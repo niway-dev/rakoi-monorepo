@@ -3,7 +3,7 @@
 ---
 
 description: Document a completed feature or sub-feature with context, decisions, and gotchas. Supports nested structure (parent/sub-feature).
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash(git log:_), Bash(git diff:_), Bash(git branch:_), Bash(ls:_), Bash(find:_), Bash(date:_)
+allowed-tools: Read, Edit, Write, Glob, Grep, Skill, Bash(git log:_), Bash(git diff:_), Bash(git branch:_), Bash(ls:_), Bash(find:_), Bash(date:_)
 argument-hint: [parent-feature/sub-feature-name]
 
 ---
@@ -116,15 +116,13 @@ If `{DOCS_BASE}/CHANGELOG{DOCS_EXT}` doesn't exist, create it with the header fr
 Append an entry to the **top of the table** (newest first) following the changelog
 format in the template skill. Link to the sub-feature doc, not the parent index.
 
-## Step 8: Update CLAUDE.md pointer (if needed)
+## Step 8: Update CLAUDE.md with global context
 
-Only add a pointer if this is a **new main feature area** not yet referenced
-in any CLAUDE.md file. Don't add pointers for every sub-feature.
+After saving the feature docs, run the `claude-md-management:revise-claude-md` skill
+to distill key conventions, gotchas, and patterns from the new feature into CLAUDE.md.
 
-Format: `For {feature} details, see {DOCS_BASE}/features/{parent}/{INDEX_FILE}`
-
-Check if a subdirectory CLAUDE.md (e.g., `apps/web/CLAUDE.md` or
-`packages/core/CLAUDE.md`) is more appropriate than the root CLAUDE.md.
+This ensures CLAUDE.md stays up-to-date with the best global summary without
+requiring manual edits or duplicate pointers.
 
 ## Step 9: Present summary
 
@@ -132,7 +130,7 @@ Show the user:
 
 - Path to the new/updated doc files
 - Changelog entry added
-- Any CLAUDE.md updates made
+- CLAUDE.md updates from revise-claude-md
 - Updated sub-features table in parent index
 
 Ask: "Want me to commit these documentation changes?"

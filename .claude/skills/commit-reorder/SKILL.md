@@ -1,9 +1,6 @@
 ---
 name: commit-reorder
-description: Organize changes into logical, atomic commits. Works with both
-  staged/unstaged changes (no commits yet) and existing commits ahead of base.
-  Use when the user asks to clean up commits, reorder commits, squash and
-  reorganize, or prepare a branch for PR review.
+description: Organize changes into logical, atomic commits. Works with both staged/unstaged changes (no commits yet) and existing commits ahead of base. Use when the user asks to clean up commits, reorder commits, squash and reorganize, or prepare a branch for PR review.
 ---
 
 # Git Commit Reorder
