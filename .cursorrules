@@ -7,17 +7,12 @@
 - **Build Tool**: Turbo
 - **Monorepo**: Turborepo with workspace packages
 
-### Backend
-- **Framework**: Elysia
-- **Database**: PostgreSQL with Drizzle ORM
-- **Authentication**: better-auth
-- **Validation**: Zod v4
-- **API Type Safety**: Eden Treaty
-
-### Frontend
-- **Framework**: React with TanStack Start
+### Fullstack
+- **Framework**: React with TanStack Start (serverFn for backend logic)
 - **Routing**: TanStack Router
 - **State Management**: TanStack Query (React Query)
+- **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: better-auth
 - **UI Library**: shadcn/ui with TailwindCSS
 - **Forms**: React Hook Form with Zod resolver
 - **Validation**: Zod v4
@@ -282,38 +277,20 @@ All API responses MUST follow the `ApiResponse<T>` structure:
 - Error: `{ data: null, error: { message: string } }`
 - Paginated: Include `meta.pagination` with pagination metadata
 
-### Response Helpers
+### Validation in Server Functions
 
-Always use helpers from `apps/server/src/utils/response-helpers.ts`:
-- `successBody(data)` - 200 OK
-- `createdBody(data)` - 201 Created
-- `successWithPaginationBody(data, pagination, total)` - Paginated response
-- `errorBody(message)` - Error response
-
-### Validation in Routes
-
-Use Zod schemas from `@monorepo-template/domain/schemas`:
+Use Zod schemas from `@raiko/domain/schemas`:
 
 ```typescript
-import { updateEntitySchema } from "@monorepo-template/domain/schemas";
+import { updateEntitySchema } from "@raiko/domain/schemas";
+import { createServerFn } from "@tanstack/react-start";
 
-export const routes = new Elysia({ prefix: "/api/entities" })
-  .put("/:id", async ({ body }) => {
-    // body is automatically validated and typed
-  }, {
-    body: updateEntitySchema,  // ✅ Use Zod schema from domain
+export const updateEntity = createServerFn({ method: "POST" })
+  .validator(updateEntitySchema)
+  .handler(async ({ data }) => {
+    // data is validated and typed
   });
 ```
-
-### Error Handling
-
-Use custom errors from `apps/server/src/utils/errors.ts`:
-- `BadRequestError` - 400 (validation failures)
-- `UnauthorizedError` - 401 (auth required)
-- `ForbiddenError` - 403 (authorization failed)
-- `NotFoundError` - 404 (resource not found)
-- `ConflictError` - 409 (resource conflict)
-- `InternalServerError` - 500 (server errors)
 
 ### Database Operations
 
@@ -328,7 +305,7 @@ Use custom errors from `apps/server/src/utils/errors.ts`:
 ```typescript
 // ✅ CORRECT: Use the const object directly
 import { z } from "zod";
-import { TODO_STATUSES } from "@monorepo-template/domain/constants";
+import { TODO_STATUSES } from "@raiko/domain/constants";
 
 export const schema = z.object({
   status: z.enum(TODO_STATUSES),
@@ -353,7 +330,7 @@ For database enums (Drizzle), use the values array:
 ```typescript
 // ✅ CORRECT: Database enum (Drizzle requires array)
 import { pgEnum } from "drizzle-orm/pg-core";
-import { TODO_STATUS_VALUES } from "@monorepo-template/domain/constants";
+import { TODO_STATUS_VALUES } from "@raiko/domain/constants";
 
 export const todoStatusEnum = pgEnum(
   "todo_status",
@@ -399,7 +376,7 @@ Use Zod schemas with React Hook Form:
 ```typescript
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { updateEntitySchema, type UpdateEntity } from "@monorepo-template/domain/schemas";
+import { updateEntitySchema, type UpdateEntity } from "@raiko/domain/schemas";
 
 export function EntityForm() {
   const form = useForm<UpdateEntity>({
@@ -433,17 +410,18 @@ export const entityKeys = {
 ## Workspace Structure
 
 ```
-monorepo-template/
+raiko/
 ├── apps/
+│   ├── fullstack-fn-only/ # TanStack Start fullstack app (serverFn)
 │   ├── fumadocs/          # Documentation
-│   ├── server/            # Elysia backend
-│   └── web/               # TanStack Start frontend
+│   └── mobile/            # Expo React Native app
 ├── packages/
-│   ├── infra-auth/        # better-auth config
-│   ├── config/            # Shared TS configs
-│   ├── infra-db/          # Drizzle ORM schemas
-│   ├── domain/            # Constants, types, schemas
 │   ├── application/       # Use cases and application logic
+│   ├── config/            # Shared TS configs
+│   ├── domain/            # Constants, types, schemas
+│   ├── infra-auth/        # better-auth config
+│   ├── infra-db/          # Drizzle ORM schemas
+│   ├── infra-env/         # Zod env validation
 │   └── web-ui/            # shadcn/ui components
 ```
 
@@ -451,19 +429,19 @@ monorepo-template/
 
 ```typescript
 // From domain
-import { TODO_STATUSES } from "@monorepo-template/domain/constants";
-import { type ApiResponse } from "@monorepo-template/domain/types";
-import { updateTodoSchema } from "@monorepo-template/domain/schemas";
+import { TODO_STATUSES } from "@raiko/domain/constants";
+import { type ApiResponse } from "@raiko/domain/types";
+import { updateTodoSchema } from "@raiko/domain/schemas";
 
 // From database
-import { db } from "@monorepo-template/infra-db";
-import { todos } from "@monorepo-template/infra-db/schema";
+import { db } from "@raiko/infra-db";
+import { todos } from "@raiko/infra-db/schema";
 
 // From auth
-import { auth } from "@monorepo-template/infra-auth";
+import { auth } from "@raiko/infra-auth";
 
 // From web-ui
-import { Button, Card } from "@monorepo-template/web-ui";
+import { Button, Card } from "@raiko/web-ui";
 ```
 
 ---
@@ -534,16 +512,16 @@ If complexity grows:
 2. Create schemas in `packages/domain/src/schemas/`
 3. Create database schema in `packages/infra-db/src/schema/`
 4. Run migrations
-5. Create backend routes in `apps/server/src/routes/`
-6. Create frontend hooks in `apps/web/src/hooks/`
-7. Create UI components in `apps/web/src/components/`
+5. Create server functions in `apps/fullstack-fn-only/src/server-functions/`
+6. Create UI components in `apps/fullstack-fn-only/src/components/`
+7. Create routes in `apps/fullstack-fn-only/src/routes/`
 8. Document in `apps/fumadocs/content/docs/`
 
 ### Building Packages
 
 ```bash
-# Build domain package
-bun run --filter=@monorepo-template/domain build
+# Build a specific package
+bun run --filter=@raiko/domain build
 
 # Build all packages
 bun run build

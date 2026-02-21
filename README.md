@@ -1,6 +1,6 @@
-# Monorepo Template
+# Raiko
 
-A production-ready monorepo template with DDD + Hexagonal Architecture, authentication, deployment configs, and a Todo CRUD example. Built with TypeScript, Bun, and Turborepo.
+A production-ready monorepo with DDD + Hexagonal Architecture, authentication, deployment configs, and a Todo CRUD example. Built with TypeScript, Bun, and Turborepo.
 
 ## Getting Started
 
@@ -15,7 +15,7 @@ A production-ready monorepo template with DDD + Hexagonal Architecture, authenti
 
 ```bash
 git clone <repository-url>
-cd monorepo-template
+cd raiko
 ```
 
 2. Install dependencies:
@@ -35,11 +35,8 @@ bun install
    Copy the `.env.example` files and fill in your values:
 
    ```bash
-   # Server (Wrangler uses .dev.vars)
-   cp apps/server/.env.example apps/server/.dev.vars
-
-   # Web
-   cp apps/web/.env.example apps/web/.env
+   # Fullstack app
+   cp apps/fullstack-fn-only/.env.example apps/fullstack-fn-only/.env
 
    # Mobile (if needed)
    cp apps/mobile/.env.example apps/mobile/.env
@@ -47,13 +44,11 @@ bun install
 
    Required variables:
 
-   | Variable             | Apps        | Description                                 |
-   | -------------------- | ----------- | ------------------------------------------- |
-   | `DATABASE_URL`       | server, web | Neon PostgreSQL connection string           |
-   | `BETTER_AUTH_SECRET` | server, web | `openssl rand -base64 32`                   |
-   | `BETTER_AUTH_URL`    | server      | Server URL (e.g., `http://localhost:3000`)  |
-   | `CORS_ORIGIN`        | server      | Web app URL (e.g., `http://localhost:3001`) |
-   | `VITE_SERVER_URL`    | web         | Server URL for Eden Treaty client           |
+   | Variable             | Apps              | Description                             |
+   | -------------------- | ----------------- | --------------------------------------- |
+   | `DATABASE_URL`       | fullstack-fn-only | Neon PostgreSQL connection string       |
+   | `BETTER_AUTH_SECRET` | fullstack-fn-only | `openssl rand -base64 32`               |
+   | `BETTER_AUTH_URL`    | fullstack-fn-only | App URL (e.g., `http://localhost:3000`) |
 
 4. Push the database schema:
 
@@ -61,34 +56,31 @@ bun install
 bun run db:push
 ```
 
-5. Start the development servers:
+5. Start the development server:
 
 ```bash
-bun run dev
+bun run dev:fullstack-fn
 ```
 
-The application will be available at:
-
-- **Web App**: http://localhost:3001
-- **API Server**: http://localhost:3000
+The application will be available at http://localhost:3000.
 
 ## Project Structure
 
 ```
-monorepo-template/
+raiko/
 ├── apps/
-│   ├── web/              # Frontend (TanStack Start on Cloudflare Workers)
-│   ├── server/           # Backend API (Elysia on Cloudflare Workers)
-│   ├── mobile/           # Mobile app (Expo / React Native)
-│   └── fumadocs/         # Documentation site (Next.js)
+│   ├── fullstack-fn-only/ # Fullstack app (TanStack Start with serverFn)
+│   ├── mobile/            # Mobile app (Expo / React Native)
+│   └── fumadocs/          # Documentation site (Next.js)
 │
 ├── packages/
-│   ├── domain/           # Pure business logic: schemas, types, repository interfaces
-│   ├── application/      # Use cases (depends only on domain interfaces)
-│   ├── infra-db/         # Infrastructure: Drizzle schemas, repositories, mappers
-│   ├── infra-auth/       # Infrastructure: Better Auth configuration
-│   ├── web-ui/           # Shared React UI components (shadcn/ui)
-│   └── config/           # Shared TypeScript configuration
+│   ├── domain/            # Pure business logic: schemas, types, repository interfaces
+│   ├── application/       # Use cases (depends only on domain interfaces)
+│   ├── infra-db/          # Infrastructure: Drizzle schemas, repositories, mappers
+│   ├── infra-auth/        # Infrastructure: Better Auth configuration
+│   ├── infra-env/         # Infrastructure: Zod env validation schemas
+│   ├── web-ui/            # Shared React UI components (shadcn/ui)
+│   └── config/            # Shared TypeScript configuration
 ```
 
 ## Available Scripts
@@ -96,8 +88,8 @@ monorepo-template/
 ### Development
 
 - `bun run dev` -- Start all applications in development mode
-- `bun run dev:web` -- Start only the web application
-- `bun run dev:server` -- Start only the server
+- `bun run dev:fullstack-fn` -- Start the fullstack app
+- `bun run dev:native` -- Start the mobile app
 
 ### Building
 
@@ -120,7 +112,7 @@ monorepo-template/
 
 ## Architecture
 
-This template follows DDD + Hexagonal Architecture with a layer-first package structure. The dependency rule is strict: inner layers never depend on outer layers.
+This project follows DDD + Hexagonal Architecture with a layer-first package structure. The dependency rule is strict: inner layers never depend on outer layers.
 
 ```
                 ┌─────────────────┐
@@ -143,7 +135,7 @@ This template follows DDD + Hexagonal Architecture with a layer-first package st
                         v
                  ┌─────────────┐
                  │    apps     │  Wire everything together.
-                 │ server, web │  Dependency injection happens here.
+                 │  fullstack  │  Dependency injection happens here.
                  │   mobile    │
                  └─────────────┘
 ```
@@ -153,8 +145,7 @@ The Todo CRUD example demonstrates this architecture end-to-end:
 1. **Domain** -- Zod schemas (`TodoBase`, `CreateTodo`, `UpdateTodo`) and repository interface (`ITodoRepository`)
 2. **Application** -- Use cases (`createTodo`, `listTodos`, `updateTodo`, `deleteTodo`)
 3. **Infrastructure** -- Drizzle table definition, `TodoRepository` implementation, `mapTodoToDomain` mapper
-4. **Server** -- Elysia REST routes at `/todos` wiring the repository to use cases
-5. **Web** -- TanStack Start pages under `/_authenticated/todos/`
+4. **Fullstack App** -- TanStack Start serverFn + pages under `/_authenticated/todos/`
 
 ## Tech Stack
 
@@ -163,8 +154,7 @@ The Todo CRUD example demonstrates this architecture end-to-end:
 | Runtime       | Bun                                    |
 | Language      | TypeScript                             |
 | Monorepo      | Turborepo + Bun Workspaces             |
-| Frontend      | TanStack Start, React, TanStack Router |
-| Backend       | Elysia                                 |
+| Fullstack     | TanStack Start, React, TanStack Router |
 | Mobile        | Expo (React Native)                    |
 | Database      | Neon PostgreSQL, Drizzle ORM           |
 | Auth          | Better Auth                            |
@@ -176,14 +166,10 @@ The Todo CRUD example demonstrates this architecture end-to-end:
 
 ## Deployment
 
-Both the web app and API server deploy to Cloudflare Workers.
+The fullstack app deploys to Cloudflare Workers.
 
 ```bash
-# Deploy the web app
-cd apps/web && bun run deploy
-
-# Deploy the server
-cd apps/server && bun run deploy
+cd apps/fullstack-fn-only && bun run deploy
 ```
 
 For Cloudflare Workers secrets:

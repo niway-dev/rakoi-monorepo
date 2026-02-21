@@ -32,19 +32,15 @@ jobs:
         run: bunx oxfmt --check .
 
       - name: Build packages
-        run: bun run build --filter='@monorepo-template/*'
+        run: bun run build --filter='@raiko/*'
 
       - name: Type check
         run: bun run check-types
 
-      - name: Build frontend
-        working-directory: apps/web
+      - name: Build fullstack app
+        working-directory: apps/fullstack-fn-only
         env:
-          VITE_SERVER_URL: https://placeholder.example.com
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           BETTER_AUTH_SECRET: placeholder-secret-for-build-validation
-        run: bun run build
-
-      - name: Build backend
-        working-directory: apps/server
+          BETTER_AUTH_URL: http://localhost:3000
         run: bun run build

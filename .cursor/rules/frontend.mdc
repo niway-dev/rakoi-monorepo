@@ -251,7 +251,7 @@ onSuccess: () => {
 ### Export Domain Types
 Re-export types from domain package for consistency:
 ```typescript
-export type { TodoStatus } from "@monorepo-template/domain/constants";
+export type { TodoStatus } from "@raiko/domain/constants";
 ```
 
 ### Define Local Types
@@ -282,7 +282,7 @@ export interface CreateResourceInput {
 ### Imports
 - TanStack Query: `@tanstack/react-query`
 - Client Treaty: `@/lib/client-treaty`
-- Domain types: `@monorepo-template/domain/constants`
+- Domain types: `@raiko/domain/constants`
 
 ## Error Handling
 

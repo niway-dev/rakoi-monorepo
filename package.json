@@ -1,8 +1,8 @@
 {
-  "name": "monorepo-template",
+  "name": "raiko",
   "version": "1.0.0",
   "private": true,
-  "description": "A monorepo template with DDD + Hexagonal Architecture, auth, deployment configs, and a Todo CRUD example",
+  "description": "A monorepo with DDD + Hexagonal Architecture, auth, deployment configs, and a Todo CRUD example",
   "license": "MIT",
   "workspaces": {
     "packages": [
@@ -13,9 +13,6 @@
       "dotenv": "^17.2.2",
       "zod": "4.3.6",
       "@types/bun": "^1.3.4",
-      "elysia": "1.4.19",
-      "@elysiajs/eden": "1.4.5",
-      "@elysiajs/cors": "1.4.0",
       "@better-auth/expo": "1.4.18",
       "better-auth": "1.4.18",
       "@tailwindcss/vite": "4.1.8",
@@ -38,15 +35,12 @@
     "build:no-cache": "turbo run build --force",
     "check-types": "turbo run check-types",
     "dev:native": "turbo run dev -F native",
-    "dev:web": "turbo run dev -F web",
-    "dev:server": "turbo run dev -F server",
     "dev:fullstack-fn": "turbo run dev -F fullstack-fn-only",
-    "dev:fullstack-elysia": "turbo run dev -F fullstack-tanstack-elysia",
-    "db:command": "dotenvx run -f apps/<application>/.env -- turbo run db:command -F @monorepo-template/infra-db",
-    "db:push": "dotenvx run -f apps/server/.env -- turbo run db:push -F @monorepo-template/infra-db",
-    "db:studio": "dotenvx run -f apps/server/.env -- turbo run db:studio -F @monorepo-template/infra-db",
-    "db:generate": "dotenvx run -f apps/server/.env -- turbo run db:generate -F @monorepo-template/infra-db",
-    "db:migrate": "dotenvx run -f apps/server/.env -- turbo run db:migrate -F @monorepo-template/infra-db"
+    "db:command": "dotenvx run -f apps/<application>/.env -- turbo run db:command -F @raiko/infra-db",
+    "db:push": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:push -F @raiko/infra-db",
+    "db:studio": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:studio -F @raiko/infra-db",
+    "db:generate": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:generate -F @raiko/infra-db",
+    "db:migrate": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:migrate -F @raiko/infra-db"
   },
   "dependencies": {
     "dotenv": "catalog:",
