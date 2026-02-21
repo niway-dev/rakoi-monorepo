@@ -59,7 +59,9 @@ A form page where users register a new expense within a group. They enter the am
 │                                                   │
 │  Split between                                    │
 │  ┌─────────────────────────────────────────────┐  │
-│  │  ☑ All members (equal split)                │  │
+│  │ [Equal (all)] [Equal (select)] [Custom]     │  │
+│  │                                             │  │
+│  │  S/11.25 each (4 members)                   │  │
 │  └─────────────────────────────────────────────┘  │
 │                                                   │
 │  ┌─────────────────────────────────────────────┐  │
@@ -93,11 +95,10 @@ A form page where users register a new expense within a group. They enter the am
    - When multiple payers are selected: amount input fields appear next to each selected payer to specify how much each paid
    - Validation: sum of payer amounts must equal expense total
 
-5. **Split Between** (MVP: equal split only)
-   - Default: all active members, equal split
-   - The split amount per person is calculated automatically and displayed as preview text
-   - Example: "S/45.00 / 4 members = S/11.25 each"
-   - Future enhancement: custom split amounts or percentages
+5. **Split Between** (3 modes)
+   - **Equal (all)** — default, splits equally among all active members. Shows preview text
+   - **Equal (select)** — checkboxes for each member, splits equally among checked members. "Select all" link to reset. Per-member share shown next to each checked member
+   - **Custom amounts** — per-member amount inputs with running total validation. Total turns red when it doesn't match the expense amount
 
 ### Form Behavior
 
@@ -119,13 +120,13 @@ The form collects user input, validates that payer amounts sum to the total, com
 
 ## Decisions
 
-| Decision                                 | Why                                           | Alternatives Considered                          |
-| ---------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| Single payer pre-selected                | Most common case is one person pays           | No default (extra click for the common case)     |
-| Multi-payer shows inline amounts         | Clear UX for splitting payment                | Modal/dialog for amounts (hidden, harder to use) |
-| Equal split only for MVP                 | Covers 90% of use cases, simplest to build    | Custom percentages (complex UX, build later)     |
-| Image as URL placeholder for MVP         | Avoids needing file upload infrastructure now | Full upload (requires R2 setup, can add later)   |
-| All members included in split by default | Simplest assumption, users can adjust later   | Select who to split with (more complex, Phase 2) |
+| Decision                                            | Why                                                                     | Alternatives Considered                                        |
+| --------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Single payer pre-selected                           | Most common case is one person pays                                     | No default (extra click for the common case)                   |
+| Multi-payer shows inline amounts                    | Clear UX for splitting payment                                          | Modal/dialog for amounts (hidden, harder to use)               |
+| Three split modes (equal-all, equal-select, custom) | Covers equal splits, selective member splits, and custom amounts        | Single select-members mode (less discoverable for common case) |
+| Image as URL placeholder for MVP                    | Avoids needing file upload infrastructure now                           | Full upload (requires R2 setup, can add later)                 |
+| All members included in split by default            | Simplest assumption, users switch to equal-select or custom when needed | No default (extra clicks for the common case)                  |
 
 ## Gotchas & Warnings
 
@@ -142,4 +143,5 @@ None beyond existing stack. Image upload deferred to future iteration.
 
 - [Group Detail](group-detail) - Navigates back here after saving
 - [Balance Details](balance-details) - New expense immediately reflected in balance calculations
+- [Expense Splitting](expense-splitting) - Split mode logic and balance calculation details
 - [Database Schema](database-schema) - Creates records in expense, expense_payer, expense_split tables
