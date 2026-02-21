@@ -20,6 +20,7 @@ import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authe
 import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
 import { Route as AuthenticatedGroupsGroupIdBalancesRouteImport } from './routes/_authenticated/groups/$groupId/balances'
 import { Route as AuthenticatedGroupsGroupIdExpensesNewRouteImport } from './routes/_authenticated/groups/$groupId/expenses/new'
+import { Route as AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport } from './routes/_authenticated/groups/$groupId/expenses/$expenseId/edit'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -80,6 +81,12 @@ const AuthenticatedGroupsGroupIdExpensesNewRoute =
     path: '/groups/$groupId/expenses/new',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute =
+  AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport.update({
+    id: '/groups/$groupId/expenses/$expenseId/edit',
+    path: '/groups/$groupId/expenses/$expenseId/edit',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  '/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -104,6 +112,7 @@ export interface FileRoutesByTo {
   '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  '/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -118,6 +127,7 @@ export interface FileRoutesById {
   '/_authenticated/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/_authenticated/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/_authenticated/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  '/_authenticated/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/groups/$groupId/balances'
     | '/groups/$groupId/'
     | '/groups/$groupId/expenses/new'
+    | '/groups/$groupId/expenses/$expenseId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/groups/$groupId/balances'
     | '/groups/$groupId'
     | '/groups/$groupId/expenses/new'
+    | '/groups/$groupId/expenses/$expenseId/edit'
   id:
     | '__root__'
     | '/'
@@ -157,6 +169,7 @@ export interface FileRouteTypes {
     | '/_authenticated/groups/$groupId/balances'
     | '/_authenticated/groups/$groupId/'
     | '/_authenticated/groups/$groupId/expenses/new'
+    | '/_authenticated/groups/$groupId/expenses/$expenseId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -246,6 +259,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/groups/$groupId/expenses/$expenseId/edit': {
+      id: '/_authenticated/groups/$groupId/expenses/$expenseId/edit'
+      path: '/groups/$groupId/expenses/$expenseId/edit'
+      fullPath: '/groups/$groupId/expenses/$expenseId/edit'
+      preLoaderRoute: typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -256,6 +276,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedGroupsGroupIdBalancesRoute: typeof AuthenticatedGroupsGroupIdBalancesRoute
   AuthenticatedGroupsGroupIdIndexRoute: typeof AuthenticatedGroupsGroupIdIndexRoute
   AuthenticatedGroupsGroupIdExpensesNewRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute: typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -267,6 +288,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedGroupsGroupIdIndexRoute: AuthenticatedGroupsGroupIdIndexRoute,
   AuthenticatedGroupsGroupIdExpensesNewRoute:
     AuthenticatedGroupsGroupIdExpensesNewRoute,
+  AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute:
+    AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@raiko/web-ui";
-import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info, Pencil } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@raiko/domain/constants";
 import type { Currency } from "@raiko/domain/constants";
@@ -125,11 +125,21 @@ function BalancesPage() {
                         .join(", ")}
                     </TableCell>
                     <TableCell>
-                      <ExpenseDetailDialog
-                        expense={expense}
-                        currencyCode={currencyCode}
-                        currentUserId={currentUserId}
-                      />
+                      <div className="flex items-center gap-1">
+                        <Link
+                          to="/groups/$groupId/expenses/$expenseId/edit"
+                          params={{ groupId, expenseId: expense.id }}
+                        >
+                          <Button variant="ghost" size="icon-sm">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                        <ExpenseDetailDialog
+                          expense={expense}
+                          currencyCode={currencyCode}
+                          currentUserId={currentUserId}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
