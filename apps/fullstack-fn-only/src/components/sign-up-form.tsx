@@ -5,9 +5,9 @@ import z from "zod";
 
 import { authClient } from "@/lib/auth/auth-client";
 
-import { Button, Input, Label } from "@monorepo-template/web-ui";
+import { Button, Input, Label } from "@raiko/web-ui";
 
-export default function SignUpForm() {
+export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
   const navigate = useNavigate();
 
   const form = useForm({
@@ -25,9 +25,8 @@ export default function SignUpForm() {
         },
         {
           onSuccess: () => {
-            navigate({
-              to: "/todos",
-            });
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            navigate({ to: (redirectTo ?? "/groups") as any });
             toast.success("Sign up successful");
           },
           onError: (error) => {

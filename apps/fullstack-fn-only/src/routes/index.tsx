@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button, Card, CardContent } from "@monorepo-template/web-ui";
-import { CheckCircle2, ArrowRight, Layers, Shield, Smartphone } from "lucide-react";
+import { Button, Card, CardContent } from "@raiko/web-ui";
+import { ArrowRight, Layers, Shield, Smartphone, Users, Wallet } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -17,18 +17,18 @@ function HomePage() {
         <div className="max-w-4xl mx-auto text-center space-y-8">
           <div className="space-y-4">
             <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
-              Fullstack Server Functions
-              <span className="block text-primary mt-2">No External API</span>
+              Split Expenses
+              <span className="block text-primary mt-2">Without the Drama</span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              A fullstack app using only TanStack Start server functions for all CRUD operations. No
-              Elysia, no Eden treaty — just createServerFn for everything.
+              Track shared expenses with friends, roommates, or travel buddies. See who owes whom
+              and settle up with simplified debts.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
             {isAuthenticated ? (
-              <Link to="/todos">
+              <Link to="/groups">
                 <Button size="lg" className="text-lg">
                   Go to Dashboard <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
@@ -55,19 +55,45 @@ function HomePage() {
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl font-bold text-center mb-12">
-            Everything You Need to Build Fast
+            Everything You Need to Split Fair
           </h2>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card>
               <CardContent className="space-y-4 p-6">
                 <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Users className="h-6 w-6 text-primary" />
+                </div>
+                <h3 className="text-xl font-semibold">Groups</h3>
+                <p className="text-muted-foreground">
+                  Create groups for trips, roommates, or any shared spending. Invite members with a
+                  simple code.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="space-y-4 p-6">
+                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Wallet className="h-6 w-6 text-primary" />
+                </div>
+                <h3 className="text-xl font-semibold">Expense Tracking</h3>
+                <p className="text-muted-foreground">
+                  Log expenses with multiple payers, split equally among members, and keep a clear
+                  history.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="space-y-4 p-6">
+                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
                   <Layers className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="text-xl font-semibold">Server Functions Only</h3>
+                <h3 className="text-xl font-semibold">Simplified Debts</h3>
                 <p className="text-muted-foreground">
-                  All CRUD operations go through createServerFn. No separate API server, no HTTP
-                  client setup needed.
+                  Smart algorithm minimizes the number of transfers needed. Instead of everyone
+                  paying everyone, settle with fewer payments.
                 </p>
               </CardContent>
             </Card>
@@ -77,10 +103,10 @@ function HomePage() {
                 <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
                   <Shield className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="text-xl font-semibold">Authentication Ready</h3>
+                <h3 className="text-xl font-semibold">Settlements</h3>
                 <p className="text-muted-foreground">
-                  Better Auth with email/password, session management, and auth guards
-                  pre-configured.
+                  Mark debts as paid and keep a full history of who settled what, so nothing gets
+                  lost.
                 </p>
               </CardContent>
             </Card>
@@ -90,10 +116,10 @@ function HomePage() {
                 <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
                   <Smartphone className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="text-xl font-semibold">Self-Contained</h3>
+                <h3 className="text-xl font-semibold">Multi-Currency</h3>
                 <p className="text-muted-foreground">
-                  Single deployable unit. No external server dependency. Everything runs inside
-                  TanStack Start on Cloudflare Workers.
+                  Support for PEN and USD currencies. Each group picks its currency and amounts are
+                  stored precisely in centimos.
                 </p>
               </CardContent>
             </Card>
@@ -101,38 +127,12 @@ function HomePage() {
             <Card>
               <CardContent className="space-y-4 p-6">
                 <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <CheckCircle2 className="h-6 w-6 text-primary" />
+                  <ArrowRight className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="text-xl font-semibold">Todo CRUD Example</h3>
+                <h3 className="text-xl font-semibold">Invite Links</h3>
                 <p className="text-muted-foreground">
-                  A complete Todo feature using server functions for create, read, update, and
-                  delete operations.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="space-y-4 p-6">
-                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Layers className="h-6 w-6 text-primary" />
-                </div>
-                <h3 className="text-xl font-semibold">Shared Packages</h3>
-                <p className="text-muted-foreground">
-                  Reuses domain, application, and infrastructure packages from the monorepo for
-                  consistent architecture.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="space-y-4 p-6">
-                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <CheckCircle2 className="h-6 w-6 text-primary" />
-                </div>
-                <h3 className="text-xl font-semibold">Type Safety</h3>
-                <p className="text-muted-foreground">
-                  End-to-end type safety from server functions to React hooks with Zod validation at
-                  the boundary.
+                  Share a group invite code so anyone can join with one click. Manage members with
+                  admin controls.
                 </p>
               </CardContent>
             </Card>
@@ -145,14 +145,14 @@ function HomePage() {
         <Card className="max-w-3xl mx-auto">
           <CardContent className="text-center space-y-6 p-12">
             <h2 className="text-3xl font-bold">
-              {isAuthenticated ? "Your Dashboard Awaits" : "Ready to Build?"}
+              {isAuthenticated ? "Your Groups Await" : "Ready to Split?"}
             </h2>
             <p className="text-lg text-muted-foreground">
               {isAuthenticated
-                ? "Head to the dashboard to manage your todos."
-                : "Sign up and explore the Todo CRUD example to see server functions in action."}
+                ? "Head to your groups to track expenses and settle up."
+                : "Sign up and start splitting expenses with your friends."}
             </p>
-            <Link to={isAuthenticated ? "/todos" : "/auth/signup"}>
+            <Link to={isAuthenticated ? "/groups" : "/auth/signup"}>
               <Button size="lg" className="text-lg">
                 {isAuthenticated ? "Go to Dashboard" : "Create Free Account"}{" "}
                 <ArrowRight className="ml-2 h-5 w-5" />
@@ -165,7 +165,7 @@ function HomePage() {
       {/* Footer */}
       <footer className="container mx-auto px-4 py-8 border-t">
         <div className="text-center text-sm text-muted-foreground">
-          <p>Fullstack Server Functions — All CRUD via createServerFn</p>
+          <p>Raiko — Split expenses, not friendships</p>
         </div>
       </footer>
     </div>

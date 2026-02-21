@@ -15,14 +15,14 @@ export default function Header({ isAuthenticated, userName, userEmail }: HeaderP
       <div className="flex flex-row items-center justify-between px-4 py-2">
         <nav className="flex items-center gap-4 text-lg">
           <Link to="/" className="font-semibold">
-            Fullstack (Server Fn)
+            Raiko
           </Link>
           {isAuthenticated && (
             <Link
-              to="/todos"
+              to="/groups"
               className="text-muted-foreground hover:text-foreground transition-colors"
             >
-              Dashboard
+              Groups
             </Link>
           )}
         </nav>

@@ -2,10 +2,10 @@ import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import z from "zod";
-import { Button, Input, Label } from "@monorepo-template/web-ui";
+import { Button, Input, Label } from "@raiko/web-ui";
 import { authClient } from "@/lib/auth/auth-client";
 
-export default function SignInForm() {
+export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const navigate = useNavigate();
 
   const form = useForm({
@@ -21,9 +21,8 @@ export default function SignInForm() {
         },
         {
           onSuccess: () => {
-            navigate({
-              to: "/todos",
-            });
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            navigate({ to: (redirectTo ?? "/groups") as any });
             toast.success("Sign in successful");
           },
           onError: (error) => {
