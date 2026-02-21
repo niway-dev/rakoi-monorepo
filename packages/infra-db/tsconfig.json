@@ -1,5 +1,5 @@
 {
-  "extends": "@monorepo-template/config/tsconfig.base.json",
+  "extends": "@raiko/config/tsconfig.base.json",
   "compilerOptions": {
     "declaration": true,
     "declarationMap": true,

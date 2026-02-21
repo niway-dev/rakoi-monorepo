@@ -1,6 +1,6 @@
 import { eq, and, count } from "drizzle-orm";
-import type { ITodoRepository } from "@monorepo-template/domain/repositories";
-import type { CreateTodo, UpdateTodo, TodoBase } from "@monorepo-template/domain/schemas";
+import type { ITodoRepository } from "@raiko/domain/repositories";
+import type { CreateTodo, UpdateTodo, TodoBase } from "@raiko/domain/schemas";
 import { todoTable } from "../schema";
 import { mapTodoToDomain } from "../mappers/todo.mapper";
 import type { DatabaseClient } from "../client";

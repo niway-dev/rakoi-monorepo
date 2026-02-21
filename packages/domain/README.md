@@ -1,6 +1,6 @@
-# @monorepo-template/domain
+# @raiko/domain
 
-Domain constants, types, and utilities for the monorepo-template project.
+Domain constants, types, and utilities for the raiko project.
 
 ## Purpose
 
@@ -28,19 +28,19 @@ packages/domain/
 ### Importing Constants
 
 ```typescript
-import { CURRENCIES, CURRENCY_INFO, TODO_STATUSES } from "@monorepo-template/domain/constants";
+import { CURRENCIES, CURRENCY_INFO, TODO_STATUSES } from "@raiko/domain/constants";
 ```
 
 ### Importing Types
 
 ```typescript
-import type { Currency, TodoStatus } from "@monorepo-template/domain/constants";
+import type { Currency, TodoStatus } from "@raiko/domain/constants";
 ```
 
 ### Importing Utility Types
 
 ```typescript
-import type { ObjectProperties } from "@monorepo-template/domain/types";
+import type { ObjectProperties } from "@raiko/domain/types";
 ```
 
 ## Development
