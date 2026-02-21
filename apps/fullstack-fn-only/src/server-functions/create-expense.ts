@@ -16,6 +16,7 @@ type CreateExpenseInput = {
   description: string;
   amount: number; // in smallest unit (centimos)
   payers: { userId: string; amount: number }[];
+  splits?: { userId: string; amount: number }[];
   imageUrl?: string;
 };
 
@@ -34,6 +35,13 @@ export const createExpense = createServerFn({ method: "POST" })
     if (payerTotal !== input.amount)
       throw new Error("Payer amounts must equal the total expense amount");
 
+    if (input.splits) {
+      if (input.splits.length === 0) throw new Error("At least one split member is required");
+      const splitTotal = input.splits.reduce((sum, s) => sum + s.amount, 0);
+      if (splitTotal !== input.amount)
+        throw new Error("Split amounts must equal the total expense amount");
+    }
+
     return input;
   })
   .handler(async (ctx) => {
@@ -44,7 +52,7 @@ export const createExpense = createServerFn({ method: "POST" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const userId = session.user.id;
-    const { groupId, description, amount, payers, imageUrl } = ctx.data;
+    const { groupId, description, amount, payers, splits, imageUrl } = ctx.data;
 
     // Verify user is active member
     const [membership] = await db
@@ -65,7 +73,7 @@ export const createExpense = createServerFn({ method: "POST" })
       return { data: null, error: { message: "Group not found" } };
     }
 
-    // Get all active members for equal split
+    // Get all active members
     const activeMembers = await db
       .select({ userId: groupMemberTable.userId })
       .from(groupMemberTable)
@@ -75,10 +83,14 @@ export const createExpense = createServerFn({ method: "POST" })
       return { data: null, error: { message: "No active members in group" } };
     }
 
-    // Calculate equal split
-    const memberCount = activeMembers.length;
-    const baseShare = Math.floor(amount / memberCount);
-    const remainder = amount - baseShare * memberCount;
+    // Validate custom splits reference active members
+    if (splits) {
+      const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
+      const invalidUsers = splits.filter((s) => !activeMemberIds.has(s.userId));
+      if (invalidUsers.length > 0) {
+        return { data: null, error: { message: "Split includes non-active members" } };
+      }
+    }
 
     // Create expense
     const [expense] = await db
@@ -102,14 +114,29 @@ export const createExpense = createServerFn({ method: "POST" })
       })),
     );
 
-    // Create split records (equal split, distribute remainder to first N members)
-    await db.insert(expenseSplitTable).values(
-      activeMembers.map((member, index) => ({
-        expenseId: expense!.id,
-        userId: member.userId,
-        amount: baseShare + (index < remainder ? 1 : 0),
-      })),
-    );
+    // Create split records
+    if (splits) {
+      // Use provided splits directly
+      await db.insert(expenseSplitTable).values(
+        splits.map((s) => ({
+          expenseId: expense!.id,
+          userId: s.userId,
+          amount: s.amount,
+        })),
+      );
+    } else {
+      // Default: equal split among all active members
+      const memberCount = activeMembers.length;
+      const baseShare = Math.floor(amount / memberCount);
+      const remainder = amount - baseShare * memberCount;
+      await db.insert(expenseSplitTable).values(
+        activeMembers.map((member, index) => ({
+          expenseId: expense!.id,
+          userId: member.userId,
+          amount: baseShare + (index < remainder ? 1 : 0),
+        })),
+      );
+    }
 
     return { data: expense, error: null };
   });
