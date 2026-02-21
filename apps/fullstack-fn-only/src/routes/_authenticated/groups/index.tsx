@@ -173,11 +173,9 @@ function CreateGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Create Group
-        </Button>
+      <DialogTrigger render={<Button />}>
+        <Plus className="h-4 w-4 mr-2" />
+        Create Group
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit}>
@@ -245,11 +243,9 @@ function JoinGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <LogIn className="h-4 w-4 mr-2" />
-          Join Group
-        </Button>
+      <DialogTrigger render={<Button />}>
+        <LogIn className="h-4 w-4 mr-2" />
+        Join Group
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit}>
