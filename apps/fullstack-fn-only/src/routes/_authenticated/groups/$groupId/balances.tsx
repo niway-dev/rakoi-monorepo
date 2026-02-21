@@ -50,6 +50,14 @@ function formatAmount(amount: number, currencyCode: string): string {
   return `${info.symbol}${value}`;
 }
 
+function getSplitType(splits: ExpenseRow["splits"], totalMembers: number): string {
+  if (splits.length === 0) return "—";
+  const allEqual = splits.every((s) => s.amount === splits[0]!.amount);
+  if (allEqual && splits.length === totalMembers) return "Equal (all)";
+  if (allEqual) return "Equal (select)";
+  return "Custom";
+}
+
 function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString("es-PE", {
     month: "short",
@@ -106,6 +114,7 @@ function BalancesPage() {
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead>Paid by</TableHead>
+                  <TableHead>Divided by</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -123,6 +132,14 @@ function BalancesPage() {
                       {expense.paidBy
                         .map((p) => (p.userId === currentUserId ? "You" : p.name))
                         .join(", ")}
+                    </TableCell>
+                    <TableCell>
+                      <SplitDetailDialog
+                        expense={expense}
+                        currencyCode={currencyCode}
+                        totalMembers={memberBreakdown.length}
+                        currentUserId={currentUserId}
+                      />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
@@ -149,6 +166,7 @@ function BalancesPage() {
                   <TableCell className="text-right">
                     {formatAmount(totalExpenses, currencyCode)}
                   </TableCell>
+                  <TableCell />
                   <TableCell />
                   <TableCell />
                 </TableRow>
@@ -320,6 +338,77 @@ function ExpenseDetailDialog({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SplitDetailDialog({
+  expense,
+  currencyCode,
+  totalMembers,
+  currentUserId,
+}: {
+  expense: ExpenseRow;
+  currencyCode: string;
+  totalMembers: number;
+  currentUserId: string | undefined;
+}) {
+  const splitType = getSplitType(expense.splits, totalMembers);
+  const displayName = (userId: string, name: string) => (userId === currentUserId ? "You" : name);
+  const splitTotal = expense.splits.reduce((sum, s) => sum + s.amount, 0);
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <button className="text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground transition-colors cursor-pointer text-sm" />
+        }
+      >
+        {splitType}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Split details</DialogTitle>
+          <p className="text-muted-foreground">
+            {expense.description} &middot; {formatAmount(expense.amount, currencyCode)}
+          </p>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div>
+            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
+              Split type
+            </h4>
+            <p className="text-sm font-medium">{splitType}</p>
+          </div>
+
+          <hr className="border-border" />
+
+          <div>
+            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+              Amount per member
+            </h4>
+            <div className="space-y-2">
+              {expense.splits.map((s) => (
+                <div key={s.userId} className="flex justify-between text-sm">
+                  <span>{displayName(s.userId, s.name)}</span>
+                  <span className="font-medium">{formatAmount(s.amount, currencyCode)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <hr className="border-border" />
+
+          <div className="flex justify-between text-sm text-muted-foreground">
+            <span>Total</span>
+            <span className="font-medium">
+              {formatAmount(splitTotal, currencyCode)} /{" "}
+              {formatAmount(expense.amount, currencyCode)}
+            </span>
           </div>
         </div>
       </DialogContent>
