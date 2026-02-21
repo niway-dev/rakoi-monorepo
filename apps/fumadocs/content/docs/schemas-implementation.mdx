@@ -11,7 +11,7 @@ tags:
 
 # Schemas Implementation Guide
 
-This guide explains how to use the Zod schemas from the `@monorepo-template/domain` package across the monorepo-template application.
+This guide explains how to use the Zod schemas from the `@raiko/domain` package across the raiko application.
 
 ## Package Structure
 
@@ -109,7 +109,7 @@ export type UpdateYourEntity = z.infer<typeof updateYourEntitySchema>;
 ```typescript
 // apps/server/src/routes/your-entities.ts
 import { Elysia, t } from "elysia";
-import { updateYourEntitySchema } from "@monorepo-template/domain/schemas";
+import { updateYourEntitySchema } from "@raiko/domain/schemas";
 
 export const yourEntityRoutes = new Elysia({ prefix: "/api/your-entities" })
   .put(
@@ -156,7 +156,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   updateYourEntitySchema,
   type UpdateYourEntity
-} from "@monorepo-template/domain/schemas";
+} from "@raiko/domain/schemas";
 
 export function YourEntityForm() {
   const form = useForm<UpdateYourEntity>({
@@ -185,7 +185,7 @@ export function YourEntityForm() {
 ```typescript
 // apps/web/src/hooks/use-your-entities.ts
 import { useMutation } from "@tanstack/react-query";
-import type { UpdateYourEntity } from "@monorepo-template/domain/schemas";
+import type { UpdateYourEntity } from "@raiko/domain/schemas";
 
 export function useUpdateYourEntity(id: string) {
   return useMutation({
@@ -257,7 +257,7 @@ import {
   type YourEntityBase,
   type CreateYourEntity,
   type UpdateYourEntity,
-} from "@monorepo-template/domain/schemas";
+} from "@raiko/domain/schemas";
 ```
 
 ### Your Entity Details
@@ -270,7 +270,7 @@ import {
   type YourEntityDetailsBase,
   type CreateYourEntityDetails,
   type UpdateYourEntityDetails,
-} from "@monorepo-template/domain/schemas";
+} from "@raiko/domain/schemas";
 ```
 
 ### Comment
@@ -283,7 +283,7 @@ import {
   type CommentBase,
   type CreateComment,
   type UpdateComment,
-} from "@monorepo-template/domain/schemas";
+} from "@raiko/domain/schemas";
 ```
 
 ## Best Practices
@@ -368,7 +368,7 @@ try {
 
 ```typescript
 import { describe, it, expect } from "vitest";
-import { createYourEntitySchema } from "@monorepo-template/domain/schemas";
+import { createYourEntitySchema } from "@raiko/domain/schemas";
 
 describe("createYourEntitySchema", () => {
   it("should validate valid data", () => {
@@ -425,7 +425,7 @@ describe("createYourEntitySchema", () => {
 
 ```typescript
 {
-  body: updateYourEntitySchema, // from @monorepo-template/domain/schemas
+  body: updateYourEntitySchema, // from @raiko/domain/schemas
 }
 ```
 
@@ -446,7 +446,7 @@ If you get import errors:
 1. Build the domain package:
 
 ```bash
-bun run --filter=@monorepo-template/domain build
+bun run --filter=@raiko/domain build
 ```
 
 2. Check package.json exports:

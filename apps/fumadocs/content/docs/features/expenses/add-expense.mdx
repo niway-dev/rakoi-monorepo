@@ -1,0 +1,145 @@
+---
+title: Add Expense
+description: Form to register a new expense with amount, description, image, and multi-payer selection
+---
+
+# Add Expense
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-02-20              |
+| Author         | Claude + Cristian       |
+| Parent Feature | [Group Expenses](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+A form page where users register a new expense within a group. They enter the amount, description, optionally attach a receipt image, and select which member(s) paid. The expense is then automatically split equally among all active group members.
+
+## Implementation
+
+### Route
+
+`/groups/$groupId/expenses/new` - Protected route, validates user is a member
+
+### Page Layout
+
+```
+┌──────────────────────────────────────────────────┐
+│  < Back              Add Expense                  │
+├──────────────────────────────────────────────────┤
+│                                                   │
+│  Amount                                           │
+│  ┌─────────────────────────────────────────────┐  │
+│  │  PEN ▼  │        0.00                       │  │
+│  └─────────────────────────────────────────────┘  │
+│                                                   │
+│  Description                                      │
+│  ┌─────────────────────────────────────────────┐  │
+│  │  What was this expense for?                 │  │
+│  └─────────────────────────────────────────────┘  │
+│                                                   │
+│  Receipt (optional)                               │
+│  ┌─────────────────────────────────────────────┐  │
+│  │                                             │  │
+│  │     📷  Tap to add a photo                  │  │
+│  │                                             │  │
+│  └─────────────────────────────────────────────┘  │
+│                                                   │
+│  Who paid?                                        │
+│  ┌─────────────────────────────────────────────┐  │
+│  │  ☑ You (Cristian)              S/ ___       │  │
+│  │  ☐ Juan                        S/ ___       │  │
+│  │  ☐ Maria                       S/ ___       │  │
+│  │  ☐ Pedro                       S/ ___       │  │
+│  └─────────────────────────────────────────────┘  │
+│                                                   │
+│  Split between                                    │
+│  ┌─────────────────────────────────────────────┐  │
+│  │  ☑ All members (equal split)                │  │
+│  └─────────────────────────────────────────────┘  │
+│                                                   │
+│  ┌─────────────────────────────────────────────┐  │
+│  │              Save Expense                    │  │
+│  └─────────────────────────────────────────────┘  │
+│                                                   │
+└──────────────────────────────────────────────────┘
+```
+
+### Form Fields
+
+1. **Amount** (required)
+   - Currency selector on the left (default "PEN", read from group settings)
+   - Numeric input accepting decimals (e.g., "45.50")
+   - Converted to centimos before storing (45.50 -> 4550)
+   - Validation: must be > 0
+
+2. **Description** (required)
+   - Text input, max 500 characters
+   - Placeholder: "What was this expense for?"
+
+3. **Receipt Image** (optional)
+   - Placeholder area that opens file picker or camera
+   - MVP: store as URL (future: upload to R2/S3)
+   - Shows preview thumbnail after selection
+
+4. **Who Paid** (required, 1 or more)
+   - List of all active group members as checkboxes
+   - Current user pre-selected by default
+   - When one payer is selected: they paid the full amount
+   - When multiple payers are selected: amount input fields appear next to each selected payer to specify how much each paid
+   - Validation: sum of payer amounts must equal expense total
+
+5. **Split Between** (MVP: equal split only)
+   - Default: all active members, equal split
+   - The split amount per person is calculated automatically and displayed as preview text
+   - Example: "S/45.00 / 4 members = S/11.25 each"
+   - Future enhancement: custom split amounts or percentages
+
+### Form Behavior
+
+- **Single payer (default)**: Select one person, they paid the full amount. No extra input needed
+- **Multiple payers**: When 2+ payers are checked, inline amount inputs appear. They must sum to the total
+- **Save**: Creates expense + expense_payer records + expense_split records in a single server function call
+- **After save**: Navigate back to group detail, invalidate group queries
+
+### Files Changed
+
+| Path                                                                                | Purpose                                     |
+| ----------------------------------------------------------------------------------- | ------------------------------------------- |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/expenses/new.tsx` | Add expense form page                       |
+| `apps/fullstack-fn-only/src/server-functions/create-expense.ts`                     | Create expense with payers and equal splits |
+
+### Key Logic
+
+The form collects user input, validates that payer amounts sum to the total, computes equal splits (with rounding adjustment for the remainder), and sends all data to a single server function. The server function creates the expense, expense_payer, and expense_split records within a transaction. After successful creation, the client navigates back and invalidates the relevant queries.
+
+## Decisions
+
+| Decision                                 | Why                                           | Alternatives Considered                          |
+| ---------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
+| Single payer pre-selected                | Most common case is one person pays           | No default (extra click for the common case)     |
+| Multi-payer shows inline amounts         | Clear UX for splitting payment                | Modal/dialog for amounts (hidden, harder to use) |
+| Equal split only for MVP                 | Covers 90% of use cases, simplest to build    | Custom percentages (complex UX, build later)     |
+| Image as URL placeholder for MVP         | Avoids needing file upload infrastructure now | Full upload (requires R2 setup, can add later)   |
+| All members included in split by default | Simplest assumption, users can adjust later   | Select who to split with (more complex, Phase 2) |
+
+## Gotchas & Warnings
+
+- Decimal input must be carefully converted to centimos. Use `Math.round(parseFloat(input) * 100)` to avoid floating point issues
+- When splitting equally, distribute the rounding remainder to the first N members. Example: 1000 centimos / 3 = 333 + 334 + 333
+- The multi-payer amount inputs should update reactively. If the total changes, clear the individual amounts
+- Transaction is critical: if expense_split insertion fails, the expense and payers should also be rolled back
+
+## Dependencies
+
+None beyond existing stack. Image upload deferred to future iteration.
+
+## Related
+
+- [Group Detail](group-detail) - Navigates back here after saving
+- [Balance Details](balance-details) - New expense immediately reflected in balance calculations
+- [Database Schema](database-schema) - Creates records in expense, expense_payer, expense_split tables

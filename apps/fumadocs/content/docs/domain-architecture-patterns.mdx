@@ -284,7 +284,7 @@ export type UpdateYourEntity = z.infer<typeof updateYourEntitySchema>;
 
 **Example Domains**:
 
-- Your application (monorepo-template)
+- Your application (raiko)
 - Content management systems
 - Dashboards and analytics
 - Basic CRUD applications
@@ -486,7 +486,7 @@ Update `packages/domain/package.json`:
 
 ```json
 {
-  "name": "@monorepo-template/domain",
+  "name": "@raiko/domain",
   "exports": {
     "./constants": {
       "types": "./dist/constants.d.mts",
@@ -511,7 +511,7 @@ Update `packages/domain/package.json`:
 
 ## Conclusion
 
-**For monorepo-template**, we're using the **Schema-Based approach** because:
+**For raiko**, we're using the **Schema-Based approach** because:
 
 1. It's a CRUD-focused application
 2. Validation is the primary concern

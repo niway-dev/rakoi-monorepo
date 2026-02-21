@@ -1,6 +1,6 @@
 ---
 title: Web UI Package
-description: Complete guide to using the @monorepo-template/web-ui package, including theming, colors, and adding shadcn components
+description: Complete guide to using the @raiko/web-ui package, including theming, colors, and adding shadcn components
 date: 2025-01-01
 tags:
   - ui
@@ -12,7 +12,7 @@ tags:
 
 # Web UI Package
 
-The `@monorepo-template/web-ui` package is a shared UI component library that provides reusable React components, styles, and utilities for all applications in the monorepo.
+The `@raiko/web-ui` package is a shared UI component library that provides reusable React components, styles, and utilities for all applications in the monorepo.
 
 ## Overview
 
@@ -32,13 +32,13 @@ The package is part of the monorepo workspace. No installation needed - it's aut
 
 ```css
 /* apps/web/src/index.css */
-@import "@monorepo-template/web-ui/styles.css";
+@import "@raiko/web-ui/styles.css";
 ```
 
 2. **Import components** in your React components:
 
 ```tsx
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@monorepo-template/web-ui";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@raiko/web-ui";
 ```
 
 ## Package Structure
@@ -93,7 +93,7 @@ export * from "./components/dialog";
 4. **Use in your app**:
 
 ```tsx
-import { Dialog, DialogContent, DialogTrigger } from "@monorepo-template/web-ui";
+import { Dialog, DialogContent, DialogTrigger } from "@raiko/web-ui";
 ```
 
 ### Available Components
@@ -249,7 +249,7 @@ bun run check-types
 Make sure your app imports the styles from the package:
 
 ```css
-@import "@monorepo-template/web-ui/styles.css";
+@import "@raiko/web-ui/styles.css";
 ```
 
 ### 2. Use Barrel Exports
@@ -258,10 +258,10 @@ Import components from the main package export:
 
 ```tsx
 // ✅ Good
-import { Button, Card } from "@monorepo-template/web-ui";
+import { Button, Card } from "@raiko/web-ui";
 
 // ❌ Bad
-import { Button } from "@monorepo-template/web-ui/components/button";
+import { Button } from "@raiko/web-ui/components/button";
 ```
 
 ### 3. Add Components to Exports
@@ -295,7 +295,7 @@ Prefer theme colors over hardcoded colors:
 
 If components appear unstyled:
 
-1. Verify styles are imported: `@import "@monorepo-template/web-ui/styles.css";`
+1. Verify styles are imported: `@import "@raiko/web-ui/styles.css";`
 2. Check that Tailwind is processing the package's CSS
 3. Ensure the package is built: `bun run build` in `packages/web-ui`
 
@@ -349,7 +349,7 @@ Tailwind configuration for the package. Currently minimal - content scanning is 
 If you're migrating from app-specific components:
 
 1. **Remove local UI components** from `apps/web/src/components/ui/`
-2. **Update imports** to use `@monorepo-template/web-ui`
+2. **Update imports** to use `@raiko/web-ui`
 3. **Import styles** from the package instead of local CSS
 4. **Remove duplicate theme variables** from app CSS files
 

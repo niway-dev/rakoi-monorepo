@@ -1,0 +1,86 @@
+---
+title: Shareable Invite Link
+description: Full URL-based group invites that can be shared via messaging apps
+---
+
+# Shareable Invite Link
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-02-20              |
+| Author         | Claude                  |
+| Parent Feature | [Group Expenses](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+Users can share a full URL (`/join/ABCD1234`) to invite others to a group. Visiting the link shows a group preview (name, description, member count). If the visitor is already a member, they see a "Go to Group" link; otherwise they can join with one click. Unauthenticated visitors are redirected to login/signup and then back to the invite page after authenticating. The invite link is accessible from the members drawer instead of a standalone card.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                         | Purpose                                                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `apps/fullstack-fn-only/src/server-functions/get-group-by-invite-code.ts`    | Server function returning group preview info given an invite code                          |
+| `apps/fullstack-fn-only/src/server-functions/join-group.ts`                  | Idempotent join: returns success for active members, reactivates left members, inserts new |
+| `apps/fullstack-fn-only/src/routes/_authenticated/join/$inviteCode.tsx`      | Join page route showing group preview and join/go-to-group actions                         |
+| `apps/fullstack-fn-only/src/routes/_authenticated.tsx`                       | Auth guard passes original URL as `redirect` search param to login                         |
+| `apps/fullstack-fn-only/src/routes/auth/login.tsx`                           | Reads `redirect` search param, passes to form and carries to signup link                   |
+| `apps/fullstack-fn-only/src/routes/auth/signup.tsx`                          | Reads `redirect` search param, passes to form and carries to login link                    |
+| `apps/fullstack-fn-only/src/components/sign-in-form.tsx`                     | Accepts `redirectTo` prop, navigates there after successful login                          |
+| `apps/fullstack-fn-only/src/components/sign-up-form.tsx`                     | Accepts `redirectTo` prop, navigates there after successful signup                         |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/index.tsx` | Moved invite functionality into MembersDrawer, removed InviteCodeCard                      |
+
+### Domain Model
+
+N/A — reuses existing `groupTable` and `groupMemberTable` schemas. No new domain types.
+
+### Key Logic
+
+The `getGroupByInviteCode` server function looks up a group by invite code, counts active members, and checks if the current user is already a member. The join route is placed under `_authenticated/` so unauthenticated visitors get redirected to login first. The `_authenticated` layout preserves the original URL via a `redirect` search param (`/auth/login?redirect=/join/ABCD1234`), which flows through login/signup forms and back to the invite page after auth. The `joinGroup` endpoint is idempotent — calling it when already an active member returns success with the groupId instead of an error, ensuring the redirect always works even with stale frontend state.
+
+## Decisions
+
+| Decision                                            | Why                                                                                                         | Alternatives Considered                               |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Route under `_authenticated/`                       | Ensures login before join attempt; avoids building a public preview page                                    | Public route with login redirect on join click        |
+| Invite link in MembersDrawer, not standalone card   | Reduces page clutter; invite is contextually related to members                                             | Keep InviteCodeCard as separate component             |
+| Separate `getGroupByInviteCode` server function     | Lightweight query without balance/expense calculations; avoids leaking full group data to non-members       | Reuse `getGroup` with a flag                          |
+| Idempotent join (return success for active members) | Avoids error state when frontend has stale `isAlreadyMember`; makes redirect-after-login robust             | Return error "already a member"                       |
+| `redirect` search param on auth routes              | Standard pattern; preserves intent through login/signup flow without cookies or localStorage                | Store redirect in localStorage, cookie-based redirect |
+| Carry `redirect` param between login/signup links   | User might click invite link, go to login, then realize they need to sign up — redirect survives the switch | Only support redirect on login route                  |
+
+## Gotchas & Warnings
+
+- ⚠️ The invite code is uppercased in the server function input validator — URLs are case-insensitive for the code portion
+- ⚠️ `window.location.origin` is guarded with `typeof window !== "undefined"` for SSR safety
+- ⚠️ The `routeTree.gen.ts` must be regenerated (run `bun run dev`) after creating the new route file
+- ⚠️ The `navigate({ to: redirectTo })` call in sign-in/sign-up forms uses `as any` cast because TanStack Router's `to` prop is strictly typed to known route paths — dynamic redirect strings require the cast
+- ⚠️ The `redirect` search param uses `validateSearch` on both `/auth/login` and `/auth/signup` — if you add a new auth route, it needs the same pattern to preserve the redirect
+
+## Dependencies
+
+None — reuses existing `joinGroup` server function and `useJoinGroup` hook.
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Navigate to a group detail -> open members drawer -> verify invite link at bottom
+# 2. Copy the link -> open in incognito -> verify redirect to login with ?redirect= param
+# 3. On login page, click "Sign Up" -> verify redirect param carries over
+# 4. After login/signup, verify redirect back to join preview page
+# 5. Click "Join Group" -> verify redirect to group detail as member
+# 6. Visit same link again -> verify "Already a member" state with "Go to Group"
+# 7. Visit /join/INVALIDCODE -> verify error state
+# 8. Already-member clicking join (stale state) -> verify idempotent success redirect
+```
+
+## Related
+
+- [Group Detail](group-detail) — invite was moved from a standalone card into the members drawer
+- [Home Page](home-page) — join group dialog still works with raw invite codes

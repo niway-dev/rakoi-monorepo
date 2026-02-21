@@ -30,10 +30,10 @@ They implement contracts defined in the **domain** or **application**, and are w
 
 Examples:
 
-- `@monorepo-template/infra-db`
-- `@monorepo-template/infra-auth`
-- `@monorepo-template/infra-email` (future)
-- `@monorepo-template/infra-notifications` (future)
+- `@raiko/infra-db`
+- `@raiko/infra-auth`
+- `@raiko/infra-email` (future)
+- `@raiko/infra-notifications` (future)
 
 Where `<capability>` describes **what the package does**, not **how it does it**.
 
@@ -59,14 +59,14 @@ Where `<capability>` describes **what the package does**, not **how it does it**
 
 ### 4. Import Clarity
 
-- When you see `@monorepo-template/infra-db` in an import, you immediately know it's infrastructure
+- When you see `@raiko/infra-db` in an import, you immediately know it's infrastructure
 - Makes code review easier: infra imports in `domain/` or `application/` are instant red flags
 
 ---
 
 ## Current Infrastructure Packages
 
-| Package                         | Capability      | Implements                                 |
-| ------------------------------- | --------------- | ------------------------------------------ |
-| `@monorepo-template/infra-db`   | Database access | Drizzle ORM repositories, mappers, schemas |
-| `@monorepo-template/infra-auth` | Authentication  | Better Auth server configuration           |
+| Package             | Capability      | Implements                                 |
+| ------------------- | --------------- | ------------------------------------------ |
+| `@raiko/infra-db`   | Database access | Drizzle ORM repositories, mappers, schemas |
+| `@raiko/infra-auth` | Authentication  | Better Auth server configuration           |

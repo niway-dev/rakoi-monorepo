@@ -83,7 +83,7 @@ export function isValidCurrency(value: string): value is Currency {
 
 ```typescript
 // ✅ Good: Using the type from constants
-import type { Currency } from "@monorepo-template/domain/constants";
+import type { Currency } from "@raiko/domain/constants";
 
 interface YourEntity {
   currency: Currency; // Type-safe, only USD or PEN allowed
@@ -94,7 +94,7 @@ interface YourEntity {
 
 ```typescript
 // ✅ Good: Using constants instead of string literals
-import { CURRENCIES, CURRENCY_INFO } from "@monorepo-template/domain/constants";
+import { CURRENCIES, CURRENCY_INFO } from "@raiko/domain/constants";
 
 const currencyOptions = [
   { value: CURRENCIES.USD, label: CURRENCY_INFO[CURRENCIES.USD].label },
@@ -106,7 +106,7 @@ const currencyOptions = [
 
 ```typescript
 // ✅ Good: Using type guard for validation
-import { isValidCurrency } from "@monorepo-template/domain/constants";
+import { isValidCurrency } from "@raiko/domain/constants";
 
 function validateCurrency(input: string): Currency | null {
   if (isValidCurrency(input)) {
@@ -120,7 +120,7 @@ function validateCurrency(input: string): Currency | null {
 
 ```typescript
 // ✅ Good: Using constants in Elysia validation
-import { CURRENCIES } from "@monorepo-template/domain/constants";
+import { CURRENCIES } from "@raiko/domain/constants";
 import { t } from "elysia";
 
 body: t.Object({
@@ -138,7 +138,7 @@ body: t.Object({
 ```typescript
 // ✅ Good: Using the const object directly with z.enum() - simpler and less work
 import { z } from "zod";
-import { COMMENT_TYPES } from "@monorepo-template/domain/constants";
+import { COMMENT_TYPES } from "@raiko/domain/constants";
 
 export const commentSchema = z.object({
   type: z.enum(COMMENT_TYPES),
@@ -316,8 +316,8 @@ The `color` property in `YOUR_ENTITY_STATUS_INFO` provides a single source of tr
 **Web app** uses Tailwind classes that map to these color families. **Mobile app** uses the `color` hex values directly for badge backgrounds:
 
 ```typescript
-import { YOUR_ENTITY_STATUS_INFO } from "@monorepo-template/domain/constants";
-import type { YourEntityStatus } from "@monorepo-template/domain/constants";
+import { YOUR_ENTITY_STATUS_INFO } from "@raiko/domain/constants";
+import type { YourEntityStatus } from "@raiko/domain/constants";
 
 // Mobile usage
 const statusInfo = YOUR_ENTITY_STATUS_INFO[status as YourEntityStatus];
@@ -346,7 +346,7 @@ When adding a new status, always add both the Tailwind class in the web app and 
    type Status = "active" | "rejected";
 
    // ✅ Good
-   import type { YourEntityStatus } from "@monorepo-template/domain/constants";
+   import type { YourEntityStatus } from "@raiko/domain/constants";
    ```
 
 3. **Use validation functions for runtime checks**
@@ -362,7 +362,7 @@ When adding a new status, always add both the Tailwind class in the web app and 
 4. **Export from domain package**
 
    ```typescript
-   // ✅ Good: Export from @monorepo-template/domain/constants
+   // ✅ Good: Export from @raiko/domain/constants
    export * from "./constants/currency";
    ```
 

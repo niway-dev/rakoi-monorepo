@@ -63,7 +63,7 @@ packages/your-context/
 
 We chose layer-first instead because:
 
-1. **Mobile safety is structural.** The mobile app imports `@monorepo-template/domain` — a package that _cannot_ contain infrastructure by design. With vertical slicing, the mobile app would need to avoid `@monorepo-template/your-context/application` — a subpath in the same package. One wrong import and Metro bundles your DB code into the mobile binary.
+1. **Mobile safety is structural.** The mobile app imports `@raiko/domain` — a package that _cannot_ contain infrastructure by design. With vertical slicing, the mobile app would need to avoid `@raiko/your-context/application` — a subpath in the same package. One wrong import and Metro bundles your DB code into the mobile binary.
 
 2. **Package boundary > subpath boundary.** A separate package is a harder boundary than a subpath export. You can't accidentally import what doesn't exist in the dependency tree.
 
@@ -99,7 +99,7 @@ packages/infra-db/src/
 
 ## Package Details
 
-### `@monorepo-template/domain` — Pure, Mobile-Safe
+### `@raiko/domain` — Pure, Mobile-Safe
 
 Contains only:
 
@@ -112,7 +112,7 @@ Contains only:
 
 The Zod schemas serve as **contracts**: both the server (for validation) and the mobile app (for form validation) use the same schemas. This guarantees the mobile form sends exactly what the server expects.
 
-### `@monorepo-template/application` — Server-Only Use Cases
+### `@raiko/application` — Server-Only Use Cases
 
 Contains **use case functions** that orchestrate business logic. Each use case:
 
@@ -125,10 +125,10 @@ Example — `createYourEntity`:
 
 ```typescript
 // packages/application/src/your-context/create-your-entity.ts
-import type { IYourEntityRepository } from "@monorepo-template/domain/repositories";
-import type { CreateYourEntity, YourEntityBase } from "@monorepo-template/domain/schemas";
-import type { Result } from "@monorepo-template/domain/types";
-import { CURRENCIES } from "@monorepo-template/domain/constants";
+import type { IYourEntityRepository } from "@raiko/domain/repositories";
+import type { CreateYourEntity, YourEntityBase } from "@raiko/domain/schemas";
+import type { Result } from "@raiko/domain/types";
+import { CURRENCIES } from "@raiko/domain/constants";
 
 export async function createYourEntity(params: {
   repo: IYourEntityRepository;
@@ -161,7 +161,7 @@ export async function createYourEntity(params: {
 
 Notice: the function doesn't know if it's running inside an Elysia route, a TanStack serverFn, or a cron job. It doesn't care. The caller provides the repo.
 
-### `@monorepo-template/infra-db` — Infrastructure
+### `@raiko/infra-db` — Infrastructure
 
 Contains concrete implementations:
 
@@ -179,8 +179,8 @@ Each consumer is responsible for wiring the concrete dependencies:
 
 ```typescript
 // apps/server/src/routes/your-entities.ts
-import { createYourEntity } from "@monorepo-template/application/your-context";
-import { YourEntityRepository } from "@monorepo-template/infra-db/repositories";
+import { createYourEntity } from "@raiko/application/your-context";
+import { YourEntityRepository } from "@raiko/infra-db/repositories";
 
 .post("/", async ({ body, yourEntityRepo, user }) => {
   const result = await createYourEntity({
@@ -198,8 +198,8 @@ import { YourEntityRepository } from "@monorepo-template/infra-db/repositories";
 
 ```typescript
 // apps/web/src/server/your-context.ts
-import { createYourEntity } from "@monorepo-template/application/your-context";
-import { YourEntityRepository } from "@monorepo-template/infra-db/repositories";
+import { createYourEntity } from "@raiko/application/your-context";
+import { YourEntityRepository } from "@raiko/infra-db/repositories";
 
 export const createYourEntitySFn = createServerFn({ method: "POST" })
   .validator(createYourEntitySchema)
@@ -213,7 +213,7 @@ export const createYourEntitySFn = createServerFn({ method: "POST" })
 
 ```typescript
 // apps/mobile/app/your-context/create.tsx
-import { createYourEntitySchema } from "@monorepo-template/domain/schemas";
+import { createYourEntitySchema } from "@raiko/domain/schemas";
 
 // Validate client-side with the same Zod schema the server uses
 const validated = createYourEntitySchema.parse(formData);
@@ -225,7 +225,7 @@ const response = await fetch(`${API_URL}/your-entities`, {
 
 ## The Contract Pattern
 
-Zod schemas in `@monorepo-template/domain/schemas` act as the **contract** between consumers and the application layer:
+Zod schemas in `@raiko/domain/schemas` act as the **contract** between consumers and the application layer:
 
 ```
 Mobile app                                 Server
@@ -253,7 +253,7 @@ Both sides share the same types. If a field is added to the schema, both the mob
 
 The mobile JS bundle is extractable — anyone can reverse-engineer it. These are the rules:
 
-### Safe to import in mobile (`@monorepo-template/domain`)
+### Safe to import in mobile (`@raiko/domain`)
 
 - Constants, enums, labels, colors
 - Zod schemas (for client-side form validation)
@@ -262,9 +262,9 @@ The mobile JS bundle is extractable — anyone can reverse-engineer it. These ar
 
 ### Never import in mobile
 
-- `@monorepo-template/infra-db` — DB client, connection strings, Drizzle schemas
-- `@monorepo-template/application` — use cases that reference domain interfaces for repos
-- `@monorepo-template/infra-auth` server config — server-side auth secrets
+- `@raiko/infra-db` — DB client, connection strings, Drizzle schemas
+- `@raiko/application` — use cases that reference domain interfaces for repos
+- `@raiko/infra-auth` server config — server-side auth secrets
 
 An ESLint rule in `apps/mobile/eslint.config.js` enforces this:
 
@@ -272,11 +272,11 @@ An ESLint rule in `apps/mobile/eslint.config.js` enforces this:
 "no-restricted-imports": ["error", {
   patterns: [
     {
-      group: ["@monorepo-template/infra-db", "@monorepo-template/infra-db/*"],
+      group: ["@raiko/infra-db", "@raiko/infra-db/*"],
       message: "Do not import DB infrastructure into the mobile app."
     },
     {
-      group: ["@monorepo-template/application", "@monorepo-template/application/*"],
+      group: ["@raiko/application", "@raiko/application/*"],
       message: "Do not import server-side use cases into the mobile app."
     }
   ]
@@ -307,9 +307,9 @@ Keep it in the route when:
 
 ## Summary
 
-| Layer          | Package                          | Mobile-safe? | Contains                                 |
-| -------------- | -------------------------------- | :----------: | ---------------------------------------- |
-| Domain         | `@monorepo-template/domain`      |     Yes      | Constants, schemas, types, interfaces    |
-| Application    | `@monorepo-template/application` |      No      | Use cases, business logic orchestration  |
-| Infrastructure | `@monorepo-template/infra-db`    |      No      | Drizzle repos, mappers, DB client        |
-| Consumers      | `apps/*`, `workers/`             |     N/A      | Wiring: route/serverFn + repo + use case |
+| Layer          | Package              | Mobile-safe? | Contains                                 |
+| -------------- | -------------------- | :----------: | ---------------------------------------- |
+| Domain         | `@raiko/domain`      |     Yes      | Constants, schemas, types, interfaces    |
+| Application    | `@raiko/application` |      No      | Use cases, business logic orchestration  |
+| Infrastructure | `@raiko/infra-db`    |      No      | Drizzle repos, mappers, DB client        |
+| Consumers      | `apps/*`, `workers/` |     N/A      | Wiring: route/serverFn + repo + use case |

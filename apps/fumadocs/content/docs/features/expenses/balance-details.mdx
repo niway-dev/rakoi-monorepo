@@ -1,0 +1,208 @@
+---
+title: Balance Details
+description: Full expense table, member spending summaries, and debt settlement calculations
+---
+
+# Balance Details
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-02-20              |
+| Author         | Claude + Cristian       |
+| Parent Feature | [Group Expenses](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+The complete financial overview of a group. Shows every expense in a table, breaks down how much each member spent and owes, calculates simplified debts, and tracks settlements. This is the page where users understand exactly where the money went and who needs to pay whom.
+
+## Implementation
+
+### Route
+
+`/groups/$groupId/balances` - Protected route, validates user is a member
+
+### Page Layout - Three Sections
+
+#### Section 1: All Expenses Table
+
+```
+┌──────────────────────────────────────────────────┐
+│  < Back          Balance Details                  │
+├──────────────────────────────────────────────────┤
+│                                                   │
+│  All Expenses                                     │
+│  ┌────────────────────────────────────────────┐   │
+│  │ Date     │ Description │ Amount  │ Paid by  │   │
+│  │──────────│─────────────│─────────│──────────│   │
+│  │ Feb 20   │ Dinner      │ S/85.00 │ Juan     │   │
+│  │ Feb 20   │ Taxi        │ S/25.00 │ Maria    │   │
+│  │ Feb 19   │ Groceries   │ S/120.00│ You      │   │
+│  │ Feb 18   │ Movie       │ S/60.00 │ Juan,    │   │
+│  │          │             │         │ Maria    │   │
+│  │──────────│─────────────│─────────│──────────│   │
+│  │          │   TOTAL     │ S/290.00│          │   │
+│  └────────────────────────────────────────────┘   │
+```
+
+Columns:
+
+- **Date** - formatted date of the expense
+- **Description** - expense description
+- **Amount** - formatted amount (e.g., "S/85.00")
+- **Paid by** - name(s) of who paid. If multi-payer, show all names
+- **Detail button** (ℹ icon) - opens a Dialog with per-payer amounts and per-member split breakdown
+
+Sorted by date descending (newest first). Shows all expenses, no pagination (for MVP).
+
+#### Expense Detail Dialog
+
+Clicking the info icon on any expense row opens a Dialog showing:
+
+- **Paid by** section: each payer's name and the amount they contributed
+- **Split between** section: each member's share of the expense
+
+This is especially useful when an expense has multiple payers with different contribution amounts. The server returns `amount` per payer and `splits` per expense to power this view.
+
+#### Section 2: Member Breakdown
+
+```
+│                                                   │
+│  Member Breakdown                                 │
+│  ┌────────────────────────────────────────────┐   │
+│  │ Member  │ Total Paid │ Total Owed │ Balance │   │
+│  │─────────│────────────│────────────│─────────│   │
+│  │ Juan    │ S/145.00   │ S/72.50    │ +S/72.50│   │
+│  │ Maria   │ S/25.00    │ S/72.50    │ -S/47.50│   │
+│  │ You     │ S/120.00   │ S/72.50    │ +S/47.50│   │
+│  │ Pedro   │ S/0.00     │ S/72.50    │ -S/72.50│   │
+│  │─────────│────────────│────────────│─────────│   │
+│  │ TOTAL   │ S/290.00   │ S/290.00   │  S/0.00 │   │
+│  └────────────────────────────────────────────┘   │
+```
+
+Columns:
+
+- **Member** - member name (highlight current user as "You")
+- **Total Paid** - sum of all expense_payer.amount for this member
+- **Total Owed** - sum of all expense_split.amount for this member
+- **Balance** - (Total Paid - Total Owed), adjusted for settlements
+  - Positive (green): others owe them
+  - Negative (red): they owe others
+  - Zero: settled
+
+The TOTAL row validates: Total Paid = Total Owed = Total Expenses, Balance = 0.
+
+#### Section 3: Who Owes Whom + Settlements
+
+```
+│                                                   │
+│  Settlements                                      │
+│  ┌────────────────────────────────────────────┐   │
+│  │                                            │   │
+│  │  Pedro owes Juan           S/72.50         │   │
+│  │                          [Mark as Paid]    │   │
+│  │                                            │   │
+│  │  Maria owes You            S/47.50         │   │
+│  │                          [Mark as Paid]    │   │
+│  │                                            │   │
+│  └────────────────────────────────────────────┘   │
+│                                                   │
+│  Settlement History                               │
+│  ┌────────────────────────────────────────────┐   │
+│  │  Feb 15 │ Maria paid Juan  │ S/30.00       │   │
+│  │  Feb 10 │ Pedro paid You   │ S/20.00       │   │
+│  └────────────────────────────────────────────┘   │
+│                                                   │
+└──────────────────────────────────────────────────┘
+```
+
+This section has two parts:
+
+**Pending Settlements** - Simplified debt list calculated using the minimum transfers algorithm:
+
+- Take all members with negative balances (debtors) and positive balances (creditors)
+- Match the largest debtor with the largest creditor
+- Transfer the minimum of their absolute balances
+- Repeat until all balances are zero
+- Each row shows: "X owes Y: S/amount" with a "Mark as Paid" button
+
+**Settlement History** - Chronological list of past settlements:
+
+- Date, who paid whom, amount
+- Most recent first
+
+### "Mark as Paid" Flow
+
+When clicking "Mark as Paid":
+
+1. Confirmation dialog: "Confirm that Pedro paid Juan S/72.50?"
+2. On confirm: creates a settlement record
+3. Updates the pending settlements and member breakdown
+4. The settlement amount can be partial (future: allow entering custom amount)
+
+### Math Operations Summary
+
+The page computes these values server-side:
+
+1. **Total group expenses**: `SUM(expense.amount) WHERE group_id = X`
+2. **Per-member total paid**: `SUM(expense_payer.amount) WHERE user_id = Y AND expense.group_id = X`
+3. **Per-member total owed**: `SUM(expense_split.amount) WHERE user_id = Y AND expense.group_id = X`
+4. **Per-member net balance**: `total_paid - total_owed + settlements_received - settlements_sent`
+5. **Simplified debts**: Minimum transfers algorithm on the net balances array
+
+### Files Changed
+
+| Path                                                                            | Purpose                                                        |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/balances.tsx` | Balance details page with 4 sections                           |
+| `apps/fullstack-fn-only/src/server-functions/get-group-balances.ts`             | Compute all balance data, includes minimum transfers algorithm |
+| `apps/fullstack-fn-only/src/server-functions/create-settlement.ts`              | Record a settlement payment                                    |
+
+### Key Logic
+
+All balance computations happen server-side in a single query batch. The server function joins expenses with expense_payer and expense_split tables, aggregates per-member, adjusts for settlements, and returns the complete breakdown. Each expense includes per-payer amounts and per-member splits for the detail dialog. The minimum transfers algorithm runs on the resulting net balances array to produce simplified debt instructions.
+
+## Decisions
+
+| Decision                              | Why                                                      | Alternatives Considered                                      |
+| ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------ |
+| Three-section layout                  | Progressive disclosure: expenses -> breakdown -> actions | Tabs (hides information), single table (too dense)           |
+| Server-side balance computation       | Accuracy, avoids client-side floating point drift        | Client-side calculation (inconsistency risk between clients) |
+| Minimum transfers algorithm for debts | Minimizes number of payments needed to settle            | Show all pairwise debts (more transactions, confusing)       |
+| Full settlement as MVP                | Simpler to implement than partial payments               | Partial settlements (add later when users request it)        |
+| No pagination on expenses table       | Groups typically have < 100 expenses. Simpler UX         | Pagination (premature optimization for MVP)                  |
+
+## Gotchas & Warnings
+
+- The minimum transfers algorithm must handle edge cases: single member, all-settled state, and member who only paid but was never split (shouldn't happen with equal splits)
+- Net balances across all members MUST sum to zero. If they don't, there's a data integrity bug. Consider adding a validation check
+- When a settlement is recorded, it doesn't modify any expense records. It only creates a settlement record that adjusts the net balance calculation
+- "Mark as Paid" should only be available to group admins or the debtor themselves (the person who owes)
+- "You" substitution requires user IDs alongside names from the server. The `paidBy` field returns `{ userId, name }[]` (not just names) and `SettlementRow` includes `fromUserId`/`toUserId` so the frontend can compare against `currentUserId`
+
+## Dependencies
+
+None beyond existing stack.
+
+## Testing
+
+```bash
+# Manual testing scenarios
+# 1. Create group with 3 members
+# 2. Add expense of S/90 paid by member A, split equally (S/30 each)
+# 3. Verify: A balance = +60, B balance = -30, C balance = -30
+# 4. Mark B's debt as paid
+# 5. Verify: A balance = +30, B balance = 0, C balance = -30
+# 6. Add expense of S/60 paid by B and C (S/30 each), split equally (S/20 each)
+# 7. Verify updated balances reflect both expenses and settlement
+```
+
+## Related
+
+- [Group Detail](group-detail) - Navigates here from "View Balance Details" button
+- [Add Expense](add-expense) - New expenses immediately appear in the expenses table
+- [Database Schema](database-schema) - Queries across expense, expense_payer, expense_split, and settlement tables
