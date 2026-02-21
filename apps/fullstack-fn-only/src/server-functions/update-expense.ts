@@ -1,12 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { eq, sql } from "drizzle-orm";
 import { createDatabaseClient } from "@raiko/infra-db/client";
-import {
-  groupMemberTable,
-  expenseTable,
-  expensePayerTable,
-  expenseSplitTable,
-} from "@raiko/infra-db/schemas";
+import { GroupMemberRepository, ExpenseRepository } from "@raiko/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -52,38 +46,22 @@ export const updateExpense = createServerFn({ method: "POST" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const userId = session.user.id;
+    const memberRepo = new GroupMemberRepository(db);
+    const expenseRepo = new ExpenseRepository(db);
+
     const { expenseId, groupId, description, amount, payers, splits } = ctx.data;
 
-    // Verify user is active member
-    const [membership] = await db
-      .select()
-      .from(groupMemberTable)
-      .where(
-        sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.userId} = ${userId} AND ${groupMemberTable.leftAt} IS NULL`,
-      )
-      .limit(1);
-
+    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
     if (!membership) {
       return { data: null, error: { message: "Not a member of this group" } };
     }
 
-    // Verify expense exists and belongs to this group
-    const [existingExpense] = await db
-      .select()
-      .from(expenseTable)
-      .where(sql`${expenseTable.id} = ${expenseId} AND ${expenseTable.groupId} = ${groupId}`)
-      .limit(1);
-
+    const existingExpense = await expenseRepo.findByIdAndGroup(expenseId, groupId);
     if (!existingExpense) {
       return { data: null, error: { message: "Expense not found" } };
     }
 
-    // Get all active members
-    const activeMembers = await db
-      .select({ userId: groupMemberTable.userId })
-      .from(groupMemberTable)
-      .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
-
+    const activeMembers = await memberRepo.getActiveMembers(groupId);
     if (activeMembers.length === 0) {
       return { data: null, error: { message: "No active members in group" } };
     }
@@ -97,46 +75,27 @@ export const updateExpense = createServerFn({ method: "POST" })
       }
     }
 
-    // Update expense row
-    const [updatedExpense] = await db
-      .update(expenseTable)
-      .set({ description: description.trim(), amount })
-      .where(eq(expenseTable.id, expenseId))
-      .returning();
-
-    // Delete existing payers and insert new ones
-    await db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, expenseId));
-    await db.insert(expensePayerTable).values(
-      payers.map((p) => ({
-        expenseId,
-        userId: p.userId,
-        amount: p.amount,
-      })),
-    );
-
-    // Delete existing splits and insert new ones
-    await db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, expenseId));
+    // Compute equal splits if none provided
+    let resolvedSplits: { userId: string; amount: number }[];
     if (splits) {
-      await db.insert(expenseSplitTable).values(
-        splits.map((s) => ({
-          expenseId,
-          userId: s.userId,
-          amount: s.amount,
-        })),
-      );
+      resolvedSplits = splits;
     } else {
-      // Default: equal split among all active members
       const memberCount = activeMembers.length;
       const baseShare = Math.floor(amount / memberCount);
       const remainder = amount - baseShare * memberCount;
-      await db.insert(expenseSplitTable).values(
-        activeMembers.map((member, index) => ({
-          expenseId,
-          userId: member.userId,
-          amount: baseShare + (index < remainder ? 1 : 0),
-        })),
-      );
+      resolvedSplits = activeMembers.map((member, index) => ({
+        userId: member.userId,
+        amount: baseShare + (index < remainder ? 1 : 0),
+      }));
     }
+
+    const updatedExpense = await expenseRepo.update({
+      expenseId,
+      description: description.trim(),
+      amount,
+      payers,
+      splits: resolvedSplits,
+    });
 
     return { data: updatedExpense, error: null };
   });

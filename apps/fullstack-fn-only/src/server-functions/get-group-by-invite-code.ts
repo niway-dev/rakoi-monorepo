@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { eq, sql } from "drizzle-orm";
 import { createDatabaseClient } from "@raiko/infra-db/client";
-import { groupTable, groupMemberTable } from "@raiko/infra-db/schemas";
+import { GroupRepository, GroupMemberRepository } from "@raiko/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -29,35 +28,22 @@ export const getGroupByInviteCode = createServerFn({ method: "GET" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const userId = session.user.id;
+    const groupRepo = new GroupRepository(db);
+    const memberRepo = new GroupMemberRepository(db);
 
-    const [group] = await db
-      .select()
-      .from(groupTable)
-      .where(eq(groupTable.inviteCode, ctx.data.inviteCode))
-      .limit(1);
-
+    const group = await groupRepo.findByInviteCode(ctx.data.inviteCode);
     if (!group) {
       return { data: null, error: { message: "Invalid invite code" } };
     }
 
-    const [memberCountResult] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(groupMemberTable)
-      .where(sql`${groupMemberTable.groupId} = ${group.id} AND ${groupMemberTable.leftAt} IS NULL`);
-
-    const [membership] = await db
-      .select()
-      .from(groupMemberTable)
-      .where(
-        sql`${groupMemberTable.groupId} = ${group.id} AND ${groupMemberTable.userId} = ${userId} AND ${groupMemberTable.leftAt} IS NULL`,
-      )
-      .limit(1);
+    const memberCount = await memberRepo.getActiveMemberCount(group.id);
+    const membership = await memberRepo.verifyActiveMembership(group.id, userId);
 
     const preview: GroupPreview = {
       id: group.id,
       name: group.name,
       description: group.description,
-      memberCount: memberCountResult?.count ?? 0,
+      memberCount,
       currencyCode: group.currencyCode,
       isAlreadyMember: !!membership,
     };
