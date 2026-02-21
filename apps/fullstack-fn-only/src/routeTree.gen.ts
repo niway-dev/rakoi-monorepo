@@ -14,7 +14,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthenticatedTodosIndexRouteImport } from './routes/_authenticated/todos/index'
+import { Route as AuthenticatedGroupsIndexRouteImport } from './routes/_authenticated/groups/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authenticated/join/$inviteCode'
+import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
+import { Route as AuthenticatedGroupsGroupIdBalancesRouteImport } from './routes/_authenticated/groups/$groupId/balances'
+import { Route as AuthenticatedGroupsGroupIdExpensesNewRouteImport } from './routes/_authenticated/groups/$groupId/expenses/new'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -40,25 +45,65 @@ const AuthenticatedTodosIndexRoute = AuthenticatedTodosIndexRouteImport.update({
   path: '/todos/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedGroupsIndexRoute =
+  AuthenticatedGroupsIndexRouteImport.update({
+    id: '/groups/',
+    path: '/groups/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedJoinInviteCodeRoute =
+  AuthenticatedJoinInviteCodeRouteImport.update({
+    id: '/join/$inviteCode',
+    path: '/join/$inviteCode',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedGroupsGroupIdIndexRoute =
+  AuthenticatedGroupsGroupIdIndexRouteImport.update({
+    id: '/groups/$groupId/',
+    path: '/groups/$groupId/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedGroupsGroupIdBalancesRoute =
+  AuthenticatedGroupsGroupIdBalancesRouteImport.update({
+    id: '/groups/$groupId/balances',
+    path: '/groups/$groupId/balances',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedGroupsGroupIdExpensesNewRoute =
+  AuthenticatedGroupsGroupIdExpensesNewRouteImport.update({
+    id: '/groups/$groupId/expenses/new',
+    path: '/groups/$groupId/expenses/new',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/groups/': typeof AuthenticatedGroupsIndexRoute
   '/todos/': typeof AuthenticatedTodosIndexRoute
+  '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
+  '/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
+  '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/groups': typeof AuthenticatedGroupsIndexRoute
   '/todos': typeof AuthenticatedTodosIndexRoute
+  '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
+  '/groups/$groupId': typeof AuthenticatedGroupsGroupIdIndexRoute
+  '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -66,22 +111,52 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/auth/login': typeof AuthLoginRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/_authenticated/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_authenticated/groups/': typeof AuthenticatedGroupsIndexRoute
   '/_authenticated/todos/': typeof AuthenticatedTodosIndexRoute
+  '/_authenticated/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
+  '/_authenticated/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
+  '/_authenticated/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth/login' | '/auth/signup' | '/api/auth/$' | '/todos/'
+  fullPaths:
+    | '/'
+    | '/auth/login'
+    | '/auth/signup'
+    | '/join/$inviteCode'
+    | '/api/auth/$'
+    | '/groups/'
+    | '/todos/'
+    | '/groups/$groupId/balances'
+    | '/groups/$groupId/'
+    | '/groups/$groupId/expenses/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth/login' | '/auth/signup' | '/api/auth/$' | '/todos'
+  to:
+    | '/'
+    | '/auth/login'
+    | '/auth/signup'
+    | '/join/$inviteCode'
+    | '/api/auth/$'
+    | '/groups'
+    | '/todos'
+    | '/groups/$groupId/balances'
+    | '/groups/$groupId'
+    | '/groups/$groupId/expenses/new'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth/login'
     | '/auth/signup'
+    | '/_authenticated/join/$inviteCode'
     | '/api/auth/$'
+    | '/_authenticated/groups/'
     | '/_authenticated/todos/'
+    | '/_authenticated/groups/$groupId/balances'
+    | '/_authenticated/groups/$groupId/'
+    | '/_authenticated/groups/$groupId/expenses/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -129,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTodosIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/groups/': {
+      id: '/_authenticated/groups/'
+      path: '/groups'
+      fullPath: '/groups/'
+      preLoaderRoute: typeof AuthenticatedGroupsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -136,15 +218,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/join/$inviteCode': {
+      id: '/_authenticated/join/$inviteCode'
+      path: '/join/$inviteCode'
+      fullPath: '/join/$inviteCode'
+      preLoaderRoute: typeof AuthenticatedJoinInviteCodeRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/groups/$groupId/': {
+      id: '/_authenticated/groups/$groupId/'
+      path: '/groups/$groupId'
+      fullPath: '/groups/$groupId/'
+      preLoaderRoute: typeof AuthenticatedGroupsGroupIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/groups/$groupId/balances': {
+      id: '/_authenticated/groups/$groupId/balances'
+      path: '/groups/$groupId/balances'
+      fullPath: '/groups/$groupId/balances'
+      preLoaderRoute: typeof AuthenticatedGroupsGroupIdBalancesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/groups/$groupId/expenses/new': {
+      id: '/_authenticated/groups/$groupId/expenses/new'
+      path: '/groups/$groupId/expenses/new'
+      fullPath: '/groups/$groupId/expenses/new'
+      preLoaderRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedJoinInviteCodeRoute: typeof AuthenticatedJoinInviteCodeRoute
+  AuthenticatedGroupsIndexRoute: typeof AuthenticatedGroupsIndexRoute
   AuthenticatedTodosIndexRoute: typeof AuthenticatedTodosIndexRoute
+  AuthenticatedGroupsGroupIdBalancesRoute: typeof AuthenticatedGroupsGroupIdBalancesRoute
+  AuthenticatedGroupsGroupIdIndexRoute: typeof AuthenticatedGroupsGroupIdIndexRoute
+  AuthenticatedGroupsGroupIdExpensesNewRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedJoinInviteCodeRoute: AuthenticatedJoinInviteCodeRoute,
+  AuthenticatedGroupsIndexRoute: AuthenticatedGroupsIndexRoute,
   AuthenticatedTodosIndexRoute: AuthenticatedTodosIndexRoute,
+  AuthenticatedGroupsGroupIdBalancesRoute:
+    AuthenticatedGroupsGroupIdBalancesRoute,
+  AuthenticatedGroupsGroupIdIndexRoute: AuthenticatedGroupsGroupIdIndexRoute,
+  AuthenticatedGroupsGroupIdExpensesNewRoute:
+    AuthenticatedGroupsGroupIdExpensesNewRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
