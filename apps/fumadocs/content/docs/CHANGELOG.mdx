@@ -5,17 +5,19 @@ description: All notable feature work documented in this project.
 
 # Changelog
 
-| Date       | Feature                                                          | Type        | Summary                                                                                  |
-| ---------- | ---------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------- |
-| 2026-02-21 | [Edit Expense](features/expenses/edit-expense)                   | 🔄 Refactor | Shared ExpenseForm component, pre-filled edit form with split mode auto-detection        |
-| 2026-02-21 | [Edit Expense](features/expenses/edit-expense)                   | 💄 UI       | Edit button in expenses table with placeholder edit route                                |
-| 2026-02-21 | [Expense Splitting](features/expenses/expense-splitting)         | ✨ Feature  | Three split modes: equal-all, equal-select members, and custom per-member amounts        |
-| 2026-02-20 | [Balance Details](features/expenses/balance-details)             | 💄 UI       | Expense detail dialog showing per-payer amounts and split breakdown                      |
-| 2026-02-20 | [Balance Details](features/expenses/balance-details)             | 💄 UI       | "You" substitution in expenses Paid By column and settlement history From/To             |
-| 2026-02-20 | [Shareable Invite Link](features/expenses/shareable-invite-link) | 🐛 Fix      | Idempotent join endpoint, redirect-after-login for unauthenticated invite visitors       |
-| 2026-02-20 | [Shareable Invite Link](features/expenses/shareable-invite-link) | ✨ Feature  | Full URL-based group invites via /join route, moved into members drawer                  |
-| 2026-02-20 | [Balance Details](features/expenses/balance-details)             | ✨ Feature  | Expenses table, member breakdown, minimum transfers debts, settlement tracking           |
-| 2026-02-20 | [Add Expense](features/expenses/add-expense)                     | ✨ Feature  | Expense form with amount, description, multi-payer, equal split                          |
-| 2026-02-20 | [Group Detail](features/expenses/group-detail)                   | ✨ Feature  | Group overview with total expenses, balance card, members drawer, recent expenses        |
-| 2026-02-20 | [Home Page](features/expenses/home-page)                         | ✨ Feature  | Groups list page with cards, empty state, create/join dialogs                            |
-| 2026-02-20 | [Database Schema](features/expenses/database-schema)             | ✨ Feature  | 6 Drizzle tables: group, group_member, expense, expense_payer, expense_split, settlement |
+| Date       | Feature                                                                 | Type        | Summary                                                                                  |
+| ---------- | ----------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------- |
+| 2026-02-21 | [Balance Details](features/expenses/balance-details)                    | 💄 UI       | "Divided by" column with split type detection and split detail dialog                    |
+| 2026-02-21 | [Group & Expense Repositories](architecture/group-expense-repositories) | 🔄 Refactor | Moved drizzle-orm queries from 9 server functions into 5 infra-db repository classes     |
+| 2026-02-21 | [Edit Expense](features/expenses/edit-expense)                          | 🔄 Refactor | Shared ExpenseForm component, pre-filled edit form with split mode auto-detection        |
+| 2026-02-21 | [Edit Expense](features/expenses/edit-expense)                          | 💄 UI       | Edit button in expenses table with placeholder edit route                                |
+| 2026-02-21 | [Expense Splitting](features/expenses/expense-splitting)                | ✨ Feature  | Three split modes: equal-all, equal-select members, and custom per-member amounts        |
+| 2026-02-20 | [Balance Details](features/expenses/balance-details)                    | 💄 UI       | Expense detail dialog showing per-payer amounts and split breakdown                      |
+| 2026-02-20 | [Balance Details](features/expenses/balance-details)                    | 💄 UI       | "You" substitution in expenses Paid By column and settlement history From/To             |
+| 2026-02-20 | [Shareable Invite Link](features/expenses/shareable-invite-link)        | 🐛 Fix      | Idempotent join endpoint, redirect-after-login for unauthenticated invite visitors       |
+| 2026-02-20 | [Shareable Invite Link](features/expenses/shareable-invite-link)        | ✨ Feature  | Full URL-based group invites via /join route, moved into members drawer                  |
+| 2026-02-20 | [Balance Details](features/expenses/balance-details)                    | ✨ Feature  | Expenses table, member breakdown, minimum transfers debts, settlement tracking           |
+| 2026-02-20 | [Add Expense](features/expenses/add-expense)                            | ✨ Feature  | Expense form with amount, description, multi-payer, equal split                          |
+| 2026-02-20 | [Group Detail](features/expenses/group-detail)                          | ✨ Feature  | Group overview with total expenses, balance card, members drawer, recent expenses        |
+| 2026-02-20 | [Home Page](features/expenses/home-page)                                | ✨ Feature  | Groups list page with cards, empty state, create/join dialogs                            |
+| 2026-02-20 | [Database Schema](features/expenses/database-schema)                    | ✨ Feature  | 6 Drizzle tables: group, group_member, expense, expense_payer, expense_split, settlement |

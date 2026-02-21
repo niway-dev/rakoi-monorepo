@@ -30,22 +30,20 @@ The complete financial overview of a group. Shows every expense in a table, brea
 #### Section 1: All Expenses Table
 
 ```
-┌──────────────────────────────────────────────────┐
-│  < Back          Balance Details                  │
-├──────────────────────────────────────────────────┤
-│                                                   │
-│  All Expenses                                     │
-│  ┌────────────────────────────────────────────┐   │
-│  │ Date     │ Description │ Amount  │ Paid by  │   │
-│  │──────────│─────────────│─────────│──────────│   │
-│  │ Feb 20   │ Dinner      │ S/85.00 │ Juan     │   │
-│  │ Feb 20   │ Taxi        │ S/25.00 │ Maria    │   │
-│  │ Feb 19   │ Groceries   │ S/120.00│ You      │   │
-│  │ Feb 18   │ Movie       │ S/60.00 │ Juan,    │   │
-│  │          │             │         │ Maria    │   │
-│  │──────────│─────────────│─────────│──────────│   │
-│  │          │   TOTAL     │ S/290.00│          │   │
-│  └────────────────────────────────────────────┘   │
+┌───────────────────────────────────────────────────────────────┐
+│  < Back          Balance Details                               │
+├───────────────────────────────────────────────────────────────┤
+│                                                                │
+│  All Expenses                                                  │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │ Date   │ Description │ Amount   │ Paid by │ Divided by  │   │
+│  │────────│─────────────│──────────│─────────│─────────────│   │
+│  │ Feb 20 │ Dinner      │ S/85.00  │ Juan    │ Equal (all) │   │
+│  │ Feb 20 │ Taxi        │ S/25.00  │ Maria   │ Equal (sel) │   │
+│  │ Feb 19 │ Groceries   │ S/120.00 │ You     │ Custom      │   │
+│  │────────│─────────────│──────────│─────────│─────────────│   │
+│  │        │   TOTAL     │ S/230.00 │         │             │   │
+│  └─────────────────────────────────────────────────────────┘   │
 ```
 
 Columns:
@@ -54,9 +52,28 @@ Columns:
 - **Description** - expense description
 - **Amount** - formatted amount (e.g., "S/85.00")
 - **Paid by** - name(s) of who paid. If multi-payer, show all names
+- **Divided by** - split type label, clickable to open Split Detail Dialog (see below)
 - **Detail button** (ℹ icon) - opens a Dialog with per-payer amounts and per-member split breakdown
 
 Sorted by date descending (newest first). Shows all expenses, no pagination (for MVP).
+
+#### Split Type Detection
+
+The "Divided by" column derives the split type from each expense's `splits` array:
+
+- **Equal (all)** — all split amounts are equal AND the number of splits equals total group members
+- **Equal (select)** — all split amounts are equal but only a subset of members are included
+- **Custom** — split amounts differ between members
+
+#### Split Detail Dialog
+
+Clicking the "Divided by" label (rendered as a dotted-underline link) opens a Dialog showing:
+
+- **Split type** — the detected type label
+- **Amount per member** — each member's name and their split amount
+- **Total** — shows `splitTotal / expenseTotal` to match the form's preview format
+
+This mirrors the split preview from the create/edit expense form, giving users a read-only view of how any expense was divided.
 
 #### Expense Detail Dialog
 
@@ -168,13 +185,15 @@ All balance computations happen server-side in a single query batch. The server 
 
 ## Decisions
 
-| Decision                              | Why                                                      | Alternatives Considered                                      |
-| ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------ |
-| Three-section layout                  | Progressive disclosure: expenses -> breakdown -> actions | Tabs (hides information), single table (too dense)           |
-| Server-side balance computation       | Accuracy, avoids client-side floating point drift        | Client-side calculation (inconsistency risk between clients) |
-| Minimum transfers algorithm for debts | Minimizes number of payments needed to settle            | Show all pairwise debts (more transactions, confusing)       |
-| Full settlement as MVP                | Simpler to implement than partial payments               | Partial settlements (add later when users request it)        |
-| No pagination on expenses table       | Groups typically have < 100 expenses. Simpler UX         | Pagination (premature optimization for MVP)                  |
+| Decision                                  | Why                                                              | Alternatives Considered                                                |
+| ----------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Three-section layout                      | Progressive disclosure: expenses -> breakdown -> actions         | Tabs (hides information), single table (too dense)                     |
+| Server-side balance computation           | Accuracy, avoids client-side floating point drift                | Client-side calculation (inconsistency risk between clients)           |
+| Minimum transfers algorithm for debts     | Minimizes number of payments needed to settle                    | Show all pairwise debts (more transactions, confusing)                 |
+| Full settlement as MVP                    | Simpler to implement than partial payments                       | Partial settlements (add later when users request it)                  |
+| No pagination on expenses table           | Groups typically have < 100 expenses. Simpler UX                 | Pagination (premature optimization for MVP)                            |
+| Derive split type client-side             | Data already available in `splits` array, no new endpoint needed | Store split type in DB (denormalization), add field to server response |
+| Dotted-underline trigger for split dialog | Subtle clickable affordance that doesn't clutter the table       | Icon button like the info dialog (too many icons per row)              |
 
 ## Gotchas & Warnings
 

@@ -1,0 +1,81 @@
+---
+title: Group & Expense Repositories
+description: MVP repositories extracting drizzle-orm queries from server functions into infra-db
+---
+
+# Group & Expense Repositories
+
+## Status
+
+| Field          | Value                          |
+| -------------- | ------------------------------ |
+| Status         | ✅ Complete                    |
+| Completed      | 2026-02-21                     |
+| Author         | Claude                         |
+| Parent Feature | [Architecture Overview](index) |
+| Related Issues | N/A                            |
+
+## What It Does
+
+Moves all raw drizzle-orm queries out of the fullstack app's server functions and into dedicated repository classes in `packages/infra-db/src/repositories/`. Server functions now import repository classes instead of drizzle-orm operators and schema tables directly.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                            | Purpose                                                                                 |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `packages/infra-db/src/repositories/group.repository.ts`        | Group CRUD: findById, findByInviteCode, findByIds, create (with invite code generation) |
+| `packages/infra-db/src/repositories/group-member.repository.ts` | Membership queries: verify, list active, count, join/rejoin, user's groups              |
+| `packages/infra-db/src/repositories/expense.repository.ts`      | Expense CRUD with payer/split records, stats aggregation, payer name lookups            |
+| `packages/infra-db/src/repositories/settlement.repository.ts`   | Settlement create and list by group                                                     |
+| `packages/infra-db/src/repositories/balance.repository.ts`      | Deduplicates the 4-query balance pattern (paid, owed, sent, received)                   |
+| `packages/infra-db/src/repositories/index.ts`                   | Barrel export for all repositories                                                      |
+| `apps/fullstack-fn-only/src/server-functions/*.ts`              | All 9 server functions refactored to use repositories                                   |
+
+### Domain Model
+
+N/A — Following MVP rules, no domain interfaces or mappers were extracted. Repositories return raw drizzle query results. Domain interfaces will be added when a second consumer needs the same logic.
+
+### Key Logic
+
+Five repository classes replace inline drizzle-orm queries across 9 server functions. The `BalanceRepository` is the highest-value extraction: it deduplicates a 4-query pattern (totalPaid, totalOwed, totalSent, totalReceived) that was copy-pasted in `list-groups`, `get-group`, and `get-group-balances`. The `ExpenseRepository.create` and `.update` methods encapsulate the multi-table insert/replace pattern (expense + payers + splits). Business logic like equal-split computation and simplified-debts algorithm stays in server functions.
+
+## Decisions
+
+| Decision                                            | Why                                                                              | Alternatives Considered                               |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| No domain interfaces                                | MVP-first workflow from CLAUDE.md — extract when a second consumer needs them    | Full DDD with interfaces in `packages/domain/`        |
+| No mappers                                          | Server functions still shape responses; repos return raw query results           | Mapper classes converting DB rows to domain types     |
+| `BalanceRepository` as separate class               | The 4-query balance pattern was duplicated 3 times; centralizing it reduces bugs | Inline in each server function, or a utility function |
+| `generateInviteCode` moved into GroupRepository     | It's a data-creation concern; keeps server function thin                         | Keep in server function, or move to domain            |
+| Repositories accept `DatabaseClient` in constructor | Matches existing `TodoRepository` pattern                                        | Static methods, or dependency injection container     |
+
+## Gotchas & Warnings
+
+- ⚠️ `ExpenseRepository.findByGroupId` uses a type cast (`as typeof query`) on the `.limit()` return to satisfy TypeScript — drizzle's query builder changes return types after `.limit()`
+- ⚠️ `BalanceRepository.getMemberBalances` fires N parallel `getUserBalance` calls (one per member). For large groups this could be slow — consider a single aggregate query if performance becomes an issue
+- ⚠️ Server functions still import `createDatabaseClient` from `@raiko/infra-db/client` and instantiate repos inline. If DI is added later, this is the wiring point to change
+
+## Dependencies
+
+None — uses existing `drizzle-orm` and `@raiko/infra-db` packages.
+
+## Testing
+
+```bash
+# Type-check (only pre-existing asChild errors expected)
+bunx tsc --noEmit -p apps/fullstack-fn-only/tsconfig.json
+
+# Verify no drizzle-orm imports in app
+grep -r "drizzle-orm" apps/fullstack-fn-only/
+
+# Manual testing
+# Create a group, join via invite code, create expenses, view balances
+```
+
+## Related
+
+- [Repository Pattern](repository-pattern) — Full DDD repository pattern guide (target architecture)
+- [Repository Contracts and Implementations](repository-contracts-and-implementations) — Rules for when to extract domain interfaces
+- [Expense Splitting](../features/expenses/expense-splitting) — Feature that uses ExpenseRepository.create with split logic
