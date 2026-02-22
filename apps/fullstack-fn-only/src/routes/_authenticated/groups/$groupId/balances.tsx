@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@raiko/web-ui";
-import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info, Pencil } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@raiko/domain/constants";
 import type { Currency } from "@raiko/domain/constants";
@@ -48,6 +48,15 @@ function formatAmount(amount: number, currencyCode: string): string {
   if (!info) return `${amount}`;
   const value = (amount / 100).toFixed(info.decimalPlaces);
   return `${info.symbol}${value}`;
+}
+
+function getSplitType(splits: ExpenseRow["splits"], totalMembers: number): string {
+  if (splits.length === 0) return "—";
+  const firstAmount = splits[0]!.amount;
+  const allEqual = splits.every((s) => s.amount === firstAmount);
+  if (allEqual && splits.length === totalMembers) return "Equal (all)";
+  if (allEqual) return "Equal (select)";
+  return "Custom";
 }
 
 function formatDate(date: Date): string {
@@ -106,6 +115,7 @@ function BalancesPage() {
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead>Paid by</TableHead>
+                  <TableHead>Divided by</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -125,11 +135,29 @@ function BalancesPage() {
                         .join(", ")}
                     </TableCell>
                     <TableCell>
-                      <ExpenseDetailDialog
+                      <SplitDetailDialog
                         expense={expense}
                         currencyCode={currencyCode}
+                        totalMembers={memberBreakdown.length}
                         currentUserId={currentUserId}
                       />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Link
+                          to="/groups/$groupId/expenses/$expenseId/edit"
+                          params={{ groupId, expenseId: expense.id }}
+                        >
+                          <Button variant="ghost" size="icon-sm">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                        <ExpenseDetailDialog
+                          expense={expense}
+                          currencyCode={currencyCode}
+                          currentUserId={currentUserId}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -139,6 +167,7 @@ function BalancesPage() {
                   <TableCell className="text-right">
                     {formatAmount(totalExpenses, currencyCode)}
                   </TableCell>
+                  <TableCell />
                   <TableCell />
                   <TableCell />
                 </TableRow>
@@ -310,6 +339,77 @@ function ExpenseDetailDialog({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SplitDetailDialog({
+  expense,
+  currencyCode,
+  totalMembers,
+  currentUserId,
+}: {
+  expense: ExpenseRow;
+  currencyCode: string;
+  totalMembers: number;
+  currentUserId: string | undefined;
+}) {
+  const splitType = getSplitType(expense.splits, totalMembers);
+  const displayName = (userId: string, name: string) => (userId === currentUserId ? "You" : name);
+  const splitTotal = expense.splits.reduce((sum, s) => sum + s.amount, 0);
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <button className="text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground transition-colors cursor-pointer text-sm" />
+        }
+      >
+        {splitType}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Split details</DialogTitle>
+          <p className="text-muted-foreground">
+            {expense.description} &middot; {formatAmount(expense.amount, currencyCode)}
+          </p>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div>
+            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
+              Split type
+            </h4>
+            <p className="text-sm font-medium">{splitType}</p>
+          </div>
+
+          <hr className="border-border" />
+
+          <div>
+            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+              Amount per member
+            </h4>
+            <div className="space-y-2">
+              {expense.splits.map((s) => (
+                <div key={s.userId} className="flex justify-between text-sm">
+                  <span>{displayName(s.userId, s.name)}</span>
+                  <span className="font-medium">{formatAmount(s.amount, currencyCode)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <hr className="border-border" />
+
+          <div className="flex justify-between text-sm text-muted-foreground">
+            <span>Total</span>
+            <span className="font-medium">
+              {formatAmount(splitTotal, currencyCode)} /{" "}
+              {formatAmount(expense.amount, currencyCode)}
+            </span>
           </div>
         </div>
       </DialogContent>

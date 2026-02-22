@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { sql } from "drizzle-orm";
 import { createDatabaseClient } from "@raiko/infra-db/client";
-import { groupMemberTable, settlementTable } from "@raiko/infra-db/schemas";
+import { GroupMemberRepository, SettlementRepository } from "@raiko/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -28,30 +27,22 @@ export const createSettlement = createServerFn({ method: "POST" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const userId = session.user.id;
+    const memberRepo = new GroupMemberRepository(db);
+    const settlementRepo = new SettlementRepository(db);
+
     const { groupId, fromUserId, toUserId, amount } = ctx.data;
 
-    // Verify user is a member
-    const [membership] = await db
-      .select()
-      .from(groupMemberTable)
-      .where(
-        sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.userId} = ${userId} AND ${groupMemberTable.leftAt} IS NULL`,
-      )
-      .limit(1);
-
+    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
     if (!membership) {
       return { data: null, error: { message: "Not a member of this group" } };
     }
 
-    const [settlement] = await db
-      .insert(settlementTable)
-      .values({
-        groupId,
-        fromUserId,
-        toUserId,
-        amount,
-      })
-      .returning();
+    const settlement = await settlementRepo.create({
+      groupId,
+      fromUserId,
+      toUserId,
+      amount,
+    });
 
     return { data: settlement, error: null };
   });

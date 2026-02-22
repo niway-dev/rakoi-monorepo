@@ -1,13 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import { eq, sql } from "drizzle-orm";
 import { createDatabaseClient } from "@raiko/infra-db/client";
 import {
-  groupTable,
-  groupMemberTable,
-  expenseTable,
-  expensePayerTable,
-  expenseSplitTable,
-} from "@raiko/infra-db/schemas";
+  GroupRepository,
+  GroupMemberRepository,
+  ExpenseRepository,
+} from "@raiko/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -16,6 +13,7 @@ type CreateExpenseInput = {
   description: string;
   amount: number; // in smallest unit (centimos)
   payers: { userId: string; amount: number }[];
+  splits?: { userId: string; amount: number }[];
   imageUrl?: string;
 };
 
@@ -34,6 +32,13 @@ export const createExpense = createServerFn({ method: "POST" })
     if (payerTotal !== input.amount)
       throw new Error("Payer amounts must equal the total expense amount");
 
+    if (input.splits) {
+      if (input.splits.length === 0) throw new Error("At least one split member is required");
+      const splitTotal = input.splits.reduce((sum, s) => sum + s.amount, 0);
+      if (splitTotal !== input.amount)
+        throw new Error("Split amounts must equal the total expense amount");
+    }
+
     return input;
   })
   .handler(async (ctx) => {
@@ -44,72 +49,67 @@ export const createExpense = createServerFn({ method: "POST" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const userId = session.user.id;
-    const { groupId, description, amount, payers, imageUrl } = ctx.data;
+    const groupRepo = new GroupRepository(db);
+    const memberRepo = new GroupMemberRepository(db);
+    const expenseRepo = new ExpenseRepository(db);
 
-    // Verify user is active member
-    const [membership] = await db
-      .select()
-      .from(groupMemberTable)
-      .where(
-        sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.userId} = ${userId} AND ${groupMemberTable.leftAt} IS NULL`,
-      )
-      .limit(1);
+    const { groupId, description, amount, payers, splits, imageUrl } = ctx.data;
 
+    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
     if (!membership) {
       return { data: null, error: { message: "Not a member of this group" } };
     }
 
-    // Get group currency
-    const [group] = await db.select().from(groupTable).where(eq(groupTable.id, groupId)).limit(1);
+    const group = await groupRepo.findById(groupId);
     if (!group) {
       return { data: null, error: { message: "Group not found" } };
     }
 
-    // Get all active members for equal split
-    const activeMembers = await db
-      .select({ userId: groupMemberTable.userId })
-      .from(groupMemberTable)
-      .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
-
+    const activeMembers = await memberRepo.getActiveMembers(groupId);
     if (activeMembers.length === 0) {
       return { data: null, error: { message: "No active members in group" } };
     }
 
-    // Calculate equal split
-    const memberCount = activeMembers.length;
-    const baseShare = Math.floor(amount / memberCount);
-    const remainder = amount - baseShare * memberCount;
+    const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
 
-    // Create expense
-    const [expense] = await db
-      .insert(expenseTable)
-      .values({
-        groupId,
-        description: description.trim(),
-        amount,
-        currencyCode: group.currencyCode,
-        imageUrl: imageUrl || null,
-        createdById: userId,
-      })
-      .returning();
+    // Validate payers reference active members
+    const invalidPayers = payers.filter((p) => !activeMemberIds.has(p.userId));
+    if (invalidPayers.length > 0) {
+      return { data: null, error: { message: "Payers include non-active members" } };
+    }
 
-    // Create payer records
-    await db.insert(expensePayerTable).values(
-      payers.map((p) => ({
-        expenseId: expense!.id,
-        userId: p.userId,
-        amount: p.amount,
-      })),
-    );
+    // Validate custom splits reference active members
+    if (splits) {
+      const invalidUsers = splits.filter((s) => !activeMemberIds.has(s.userId));
+      if (invalidUsers.length > 0) {
+        return { data: null, error: { message: "Split includes non-active members" } };
+      }
+    }
 
-    // Create split records (equal split, distribute remainder to first N members)
-    await db.insert(expenseSplitTable).values(
-      activeMembers.map((member, index) => ({
-        expenseId: expense!.id,
+    // Compute equal splits if none provided
+    let resolvedSplits: { userId: string; amount: number }[];
+    if (splits) {
+      resolvedSplits = splits;
+    } else {
+      const memberCount = activeMembers.length;
+      const baseShare = Math.floor(amount / memberCount);
+      const remainder = amount - baseShare * memberCount;
+      resolvedSplits = activeMembers.map((member, index) => ({
         userId: member.userId,
         amount: baseShare + (index < remainder ? 1 : 0),
-      })),
-    );
+      }));
+    }
+
+    const expense = await expenseRepo.create({
+      groupId,
+      description: description.trim(),
+      amount,
+      currencyCode: group.currencyCode,
+      imageUrl: imageUrl || null,
+      createdById: userId,
+      payers,
+      splits: resolvedSplits,
+    });
 
     return { data: expense, error: null };
   });

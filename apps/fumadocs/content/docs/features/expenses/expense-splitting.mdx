@@ -1,0 +1,68 @@
+---
+title: Expense Splitting
+description: Split modes and balance calculation logic for shared expenses
+---
+
+# Expense Splitting
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-02-21              |
+| Author         | Claude + Cristian       |
+| Parent Feature | [Group Expenses](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+Users can choose how an expense is split among group members. Three modes are available: equal split among all members (default), equal split among selected members, and custom per-member amounts. Balances are calculated as Total Paid minus Total Owed (fair share), and a greedy settlement algorithm minimizes the number of transfers needed.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                                | Purpose                                                           |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `apps/fullstack-fn-only/src/server-functions/create-expense.ts`                     | Accepts optional `splits` array, validates against active members |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/expenses/new.tsx` | Split mode selector UI with three modes                           |
+
+### Domain Model
+
+N/A — uses existing `expense_split` table, no new entities.
+
+### Key Logic
+
+The server function accepts an optional `splits` parameter. When omitted, the server computes an equal split among all active members (original behavior). When provided, it validates that all user IDs are active members and that split amounts sum to the expense total, then inserts the splits directly.
+
+The UI offers three split modes via toggle buttons: "Equal (all)" sends no splits (server computes), "Equal (select)" lets users uncheck members and computes equal shares on the client, and "Custom amounts" provides per-member amount inputs with a running total validation.
+
+Rounding for equal splits distributes the remainder (in centimos) to the first N members. For example, 1000 centimos split 3 ways produces 334 + 333 + 333.
+
+## Decisions
+
+| Decision                            | Why                                                                                                    | Alternatives Considered                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Three split modes instead of one    | Covers equal-all (90% case), selective splits (dinner for 3 of 4), and custom amounts (unequal shares) | Single "select members" mode (less discoverable for the common all-members case) |
+| Client computes equal-select splits | Keeps server logic simple; server just validates and inserts                                           | Server could accept member IDs and compute splits (more server logic)            |
+| equal-all sends undefined splits    | Backward compatible; server default behavior unchanged                                                 | Always send explicit splits (unnecessary network data for the common case)       |
+
+## Gotchas & Warnings
+
+- Custom split amounts must sum exactly to the expense total in centimos. The UI shows a red total when mismatched
+- Equal-select mode requires at least one member selected; the UI prevents unchecking the last member
+- When the expense amount changes, custom split amounts are NOT auto-cleared. Users must manually adjust
+
+## Dependencies
+
+None beyond existing stack.
+
+## Testing
+
+Manual: create expenses using each split mode, verify `expense_split` records in Drizzle Studio, check balance page reflects correct splits.
+
+## Related
+
+- [Add Expense](add-expense) - Form page where split modes are surfaced
+- [Balance Details](balance-details) - Displays per-expense split breakdowns

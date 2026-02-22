@@ -1,0 +1,75 @@
+---
+title: Edit Expense
+description: Pre-filled expense edit form using shared ExpenseForm component
+---
+
+# Edit Expense
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-02-21              |
+| Author         | Claude + Cristian       |
+| Parent Feature | [Group Expenses](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+Clicking the pencil icon on any expense in the balances table opens an edit form pre-filled with the expense's current data (amount, description, payers, split mode). The form auto-detects the original split mode. Submitting calls the `updateExpense` server function which validates membership, payer/split amounts, and updates the expense with its payers and splits.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                                            | Purpose                                                              |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `apps/fullstack-fn-only/src/components/expense-form.tsx`                                        | New shared form component with `initialValues` support for edit mode |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/expenses/new.tsx`             | Simplified to consume `ExpenseForm` instead of inline form           |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/expenses/$expenseId/edit.tsx` | Loads expense data, renders `ExpenseForm` with `initialValues`       |
+| `apps/fullstack-fn-only/src/server-functions/update-expense.ts`                                 | Server function: validates, computes equal splits, calls repo update |
+| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/balances.tsx`                 | Pencil edit button in each expense row (prior work)                  |
+
+### Domain Model
+
+N/A — no new entities. Reuses existing expense, expense_payer, expense_split tables.
+
+### Key Logic
+
+A shared `ExpenseForm` component was extracted from the add-expense page. It owns all form state internally and accepts an optional `initialValues` prop. When provided, it derives initial state: amount string from centimos, payer selections from the payers array, and auto-detects split mode by checking if splits cover all members with equal amounts (equal-all), a subset with equal amounts (equal-select), or varying amounts (custom). The edit page loads expense data from the existing `getGroupBalances` server function (no new endpoint needed for MVP) and maps the `ExpenseRow` to `initialValues`.
+
+## Decisions
+
+| Decision                                                         | Why                                                                           | Alternatives Considered                                           |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Extract shared `ExpenseForm` component                           | Avoids duplicating ~250 lines of form state and UI between add and edit pages | Copy-paste the form (maintenance burden)                          |
+| Auto-detect split mode from existing splits                      | Users see the correct mode pre-selected without storing split mode in DB      | Store split mode as a column (over-engineering for now)           |
+| Load expense data from `getGroupBalances`                        | Avoids creating a new `get-expense` server function for MVP                   | New `get-expense` server fn (needed eventually but premature now) |
+| Form component calls `onSubmit(data)` instead of owning mutation | Decouples form UI from data operations, each page handles its own mutation    | Form owns the mutation (couples form to specific server function) |
+
+## Gotchas & Warnings
+
+- The `ExpenseForm` uses `useState` initializers for `initialValues`, so React won't reset state if `initialValues` changes without a `key` change. This is fine because route param changes remount the component
+- Split mode detection is best-effort: if members were added after the expense was created, auto-detection may not match the original intent
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Create a new expense — verify add form works identically to before
+# 2. Go to balances page, click pencil icon on any expense
+# 3. Verify form pre-fills with correct amount, description, payers, and split mode
+# 4. Submit the edit form — verify expense is updated correctly
+# 5. Return to balances page — verify updated values appear
+```
+
+## Related
+
+- [Add Expense](add-expense) — Both pages now share the same `ExpenseForm` component
+- [Expense Splitting](expense-splitting) — Edit form supports all 3 split modes with auto-detection
+- [Balance Details](balance-details) — Edit button lives in the expenses table on this page

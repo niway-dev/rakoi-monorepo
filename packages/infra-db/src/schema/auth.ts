@@ -1,7 +1,6 @@
 import { relations } from "drizzle-orm";
 import { text, timestamp, boolean, index } from "drizzle-orm/pg-core";
 import { createTable } from "../utils/table-creator";
-import { todoTable } from "./todo";
 
 export const userTable = createTable("user", {
   id: text("id").primaryKey(),
@@ -78,7 +77,6 @@ export const verificationTable = createTable(
 export const userRelations = relations(userTable, ({ many }) => ({
   sessions: many(sessionTable),
   accounts: many(accountTable),
-  todos: many(todoTable),
 }));
 
 export const sessionRelations = relations(sessionTable, ({ one }) => ({

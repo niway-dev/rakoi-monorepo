@@ -20,6 +20,12 @@ function formatAmount(amount: number, currencyCode: string): string {
   return `${info.symbol}${value}`;
 }
 
+function joinWithAnd(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString("es-PE", {
     month: "short",
@@ -29,6 +35,8 @@ function formatDate(date: Date): string {
 
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
+  const context = Route.useRouteContext();
+  const currentUserId = context.session?.user?.id;
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const [showMembers, setShowMembers] = useState(false);
 
@@ -46,8 +54,6 @@ function GroupDetailPage() {
   }
 
   const { group, members, recentExpenses } = response.data;
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -124,7 +130,9 @@ function GroupDetailPage() {
                     <p className="font-medium">{expense.description}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatDate(expense.createdAt)} &middot; Paid by{" "}
-                      {expense.paidByNames.join(", ")}
+                      {joinWithAnd(
+                        expense.paidBy.map((p) => (p.userId === currentUserId ? "You" : p.name)),
+                      )}
                     </p>
                   </div>
                   <p className="font-semibold text-lg">

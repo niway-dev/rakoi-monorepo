@@ -13,13 +13,13 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthSignupRouteImport } from './routes/auth/signup'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
-import { Route as AuthenticatedTodosIndexRouteImport } from './routes/_authenticated/todos/index'
 import { Route as AuthenticatedGroupsIndexRouteImport } from './routes/_authenticated/groups/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authenticated/join/$inviteCode'
 import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
 import { Route as AuthenticatedGroupsGroupIdBalancesRouteImport } from './routes/_authenticated/groups/$groupId/balances'
 import { Route as AuthenticatedGroupsGroupIdExpensesNewRouteImport } from './routes/_authenticated/groups/$groupId/expenses/new'
+import { Route as AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport } from './routes/_authenticated/groups/$groupId/expenses/$expenseId/edit'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -39,11 +39,6 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
   id: '/auth/login',
   path: '/auth/login',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedTodosIndexRoute = AuthenticatedTodosIndexRouteImport.update({
-  id: '/todos/',
-  path: '/todos/',
-  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedGroupsIndexRoute =
   AuthenticatedGroupsIndexRouteImport.update({
@@ -80,6 +75,12 @@ const AuthenticatedGroupsGroupIdExpensesNewRoute =
     path: '/groups/$groupId/expenses/new',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute =
+  AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport.update({
+    id: '/groups/$groupId/expenses/$expenseId/edit',
+    path: '/groups/$groupId/expenses/$expenseId/edit',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -88,10 +89,10 @@ export interface FileRoutesByFullPath {
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/groups/': typeof AuthenticatedGroupsIndexRoute
-  '/todos/': typeof AuthenticatedTodosIndexRoute
   '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  '/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -100,10 +101,10 @@ export interface FileRoutesByTo {
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/groups': typeof AuthenticatedGroupsIndexRoute
-  '/todos': typeof AuthenticatedTodosIndexRoute
   '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  '/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -114,10 +115,10 @@ export interface FileRoutesById {
   '/_authenticated/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_authenticated/groups/': typeof AuthenticatedGroupsIndexRoute
-  '/_authenticated/todos/': typeof AuthenticatedTodosIndexRoute
   '/_authenticated/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/_authenticated/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/_authenticated/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  '/_authenticated/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -128,10 +129,10 @@ export interface FileRouteTypes {
     | '/join/$inviteCode'
     | '/api/auth/$'
     | '/groups/'
-    | '/todos/'
     | '/groups/$groupId/balances'
     | '/groups/$groupId/'
     | '/groups/$groupId/expenses/new'
+    | '/groups/$groupId/expenses/$expenseId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -140,10 +141,10 @@ export interface FileRouteTypes {
     | '/join/$inviteCode'
     | '/api/auth/$'
     | '/groups'
-    | '/todos'
     | '/groups/$groupId/balances'
     | '/groups/$groupId'
     | '/groups/$groupId/expenses/new'
+    | '/groups/$groupId/expenses/$expenseId/edit'
   id:
     | '__root__'
     | '/'
@@ -153,10 +154,10 @@ export interface FileRouteTypes {
     | '/_authenticated/join/$inviteCode'
     | '/api/auth/$'
     | '/_authenticated/groups/'
-    | '/_authenticated/todos/'
     | '/_authenticated/groups/$groupId/balances'
     | '/_authenticated/groups/$groupId/'
     | '/_authenticated/groups/$groupId/expenses/new'
+    | '/_authenticated/groups/$groupId/expenses/$expenseId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -196,13 +197,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/login'
       preLoaderRoute: typeof AuthLoginRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/todos/': {
-      id: '/_authenticated/todos/'
-      path: '/todos'
-      fullPath: '/todos/'
-      preLoaderRoute: typeof AuthenticatedTodosIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/groups/': {
       id: '/_authenticated/groups/'
@@ -246,27 +240,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/groups/$groupId/expenses/$expenseId/edit': {
+      id: '/_authenticated/groups/$groupId/expenses/$expenseId/edit'
+      path: '/groups/$groupId/expenses/$expenseId/edit'
+      fullPath: '/groups/$groupId/expenses/$expenseId/edit'
+      preLoaderRoute: typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
   AuthenticatedJoinInviteCodeRoute: typeof AuthenticatedJoinInviteCodeRoute
   AuthenticatedGroupsIndexRoute: typeof AuthenticatedGroupsIndexRoute
-  AuthenticatedTodosIndexRoute: typeof AuthenticatedTodosIndexRoute
   AuthenticatedGroupsGroupIdBalancesRoute: typeof AuthenticatedGroupsGroupIdBalancesRoute
   AuthenticatedGroupsGroupIdIndexRoute: typeof AuthenticatedGroupsGroupIdIndexRoute
   AuthenticatedGroupsGroupIdExpensesNewRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRoute
+  AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute: typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedJoinInviteCodeRoute: AuthenticatedJoinInviteCodeRoute,
   AuthenticatedGroupsIndexRoute: AuthenticatedGroupsIndexRoute,
-  AuthenticatedTodosIndexRoute: AuthenticatedTodosIndexRoute,
   AuthenticatedGroupsGroupIdBalancesRoute:
     AuthenticatedGroupsGroupIdBalancesRoute,
   AuthenticatedGroupsGroupIdIndexRoute: AuthenticatedGroupsGroupIdIndexRoute,
   AuthenticatedGroupsGroupIdExpensesNewRoute:
     AuthenticatedGroupsGroupIdExpensesNewRoute,
+  AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute:
+    AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

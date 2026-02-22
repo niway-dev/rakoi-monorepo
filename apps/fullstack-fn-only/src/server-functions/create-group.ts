@@ -1,17 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createDatabaseClient } from "@raiko/infra-db/client";
-import { groupTable, groupMemberTable } from "@raiko/infra-db/schemas";
+import { GroupRepository, GroupMemberRepository } from "@raiko/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
-
-function generateInviteCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 8; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
 
 type CreateGroupInput = {
   name: string;
@@ -37,24 +28,17 @@ export const createGroup = createServerFn({ method: "POST" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const userId = session.user.id;
+    const groupRepo = new GroupRepository(db);
+    const memberRepo = new GroupMemberRepository(db);
 
-    const [group] = await db
-      .insert(groupTable)
-      .values({
-        name: ctx.data.name.trim(),
-        description: ctx.data.description?.trim() || null,
-        currencyCode: ctx.data.currencyCode || "PEN",
-        inviteCode: generateInviteCode(),
-        createdById: userId,
-      })
-      .returning();
-
-    // Add creator as admin member
-    await db.insert(groupMemberTable).values({
-      groupId: group!.id,
-      userId,
-      role: "admin",
+    const group = await groupRepo.create({
+      name: ctx.data.name.trim(),
+      description: ctx.data.description?.trim() || null,
+      currencyCode: ctx.data.currencyCode || "PEN",
+      createdById: userId,
     });
+
+    await memberRepo.addMember(group.id, userId, "admin");
 
     return { data: group, error: null };
   });

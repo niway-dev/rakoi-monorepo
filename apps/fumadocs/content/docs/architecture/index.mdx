@@ -113,6 +113,62 @@ Summary of the repository pattern refactoring work completed.
 
 ---
 
+#### [Group & Expense Repositories](/docs/architecture/group-expense-repositories)
+
+MVP repositories extracting drizzle-orm queries from server functions into infra-db.
+
+**Topics covered:**
+
+- 5 repository classes: Group, GroupMember, Expense, Settlement, Balance
+- Deduplication of the 4-query balance pattern
+- Server function refactoring (9 files)
+- Now implements domain interfaces (see Domain Layer Contracts)
+
+---
+
+#### [Domain Layer Contracts](/docs/architecture/domain-layer-contracts)
+
+Repository interfaces and entity types extracted into the domain package for hexagonal architecture.
+
+**Topics covered:**
+
+- 5 repository interfaces (`IGroupRepository`, `IGroupMemberRepository`, etc.)
+- 5 domain entity types (`Group`, `GroupMember`, `Expense`, `Settlement`, `MemberBalance`)
+- `generateInviteCode` moved from infra-db to domain constants
+- Infra-db repositories implement domain interfaces
+
+---
+
+#### [Application Layer](/docs/architecture/application-layer)
+
+Guide to the Application layer pattern — use cases, commands, and queries in the layer-first structure.
+
+---
+
+#### [Constants Pattern](/docs/architecture/constants-pattern)
+
+TypeScript `as const` pattern for enum-like values — why we avoid DB tables and TS enums.
+
+---
+
+#### [Domain Architecture Patterns](/docs/architecture/domain-architecture-patterns)
+
+DDD vs Schema-Based architecture — decision framework for choosing the right level of abstraction.
+
+---
+
+#### [Infrastructure Naming](/docs/architecture/infrastructure-naming)
+
+Why infrastructure packages use `infra-*` prefix and naming conventions.
+
+---
+
+#### [Schemas Implementation](/docs/architecture/schemas-implementation)
+
+Zod schema patterns — validation, parsing, and type inference across layers.
+
+---
+
 ## 🎯 Architecture Principles
 
 ### 1. **Separation of Concerns**
@@ -220,7 +276,7 @@ Each bounded context is independent, sharing only primitives from the shared ker
 ### Related Documentation
 
 - [Authentication Architecture](/docs/authentication/overview)
-- [Domain Architecture Patterns](/docs/domain-architecture-patterns)
+- [Domain Architecture Patterns](/docs/architecture/domain-architecture-patterns)
 - [Backend Response Helpers](/docs/backend/response-helpers)
 
 ### External References
