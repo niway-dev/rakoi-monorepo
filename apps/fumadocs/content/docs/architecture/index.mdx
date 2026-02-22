@@ -122,7 +122,20 @@ MVP repositories extracting drizzle-orm queries from server functions into infra
 - 5 repository classes: Group, GroupMember, Expense, Settlement, Balance
 - Deduplication of the 4-query balance pattern
 - Server function refactoring (9 files)
-- Decisions on skipping domain interfaces and mappers (MVP-first)
+- Now implements domain interfaces (see Domain Layer Contracts)
+
+---
+
+#### [Domain Layer Contracts](/docs/architecture/domain-layer-contracts)
+
+Repository interfaces and entity types extracted into the domain package for hexagonal architecture.
+
+**Topics covered:**
+
+- 5 repository interfaces (`IGroupRepository`, `IGroupMemberRepository`, etc.)
+- 5 domain entity types (`Group`, `GroupMember`, `Expense`, `Settlement`, `MemberBalance`)
+- `generateInviteCode` moved from infra-db to domain constants
+- Infra-db repositories implement domain interfaces
 
 ---
 

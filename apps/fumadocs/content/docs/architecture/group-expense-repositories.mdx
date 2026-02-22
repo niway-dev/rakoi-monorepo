@@ -35,7 +35,7 @@ Moves all raw drizzle-orm queries out of the fullstack app's server functions an
 
 ### Domain Model
 
-N/A — Following MVP rules, no domain interfaces or mappers were extracted. Repositories return raw drizzle query results. Domain interfaces will be added when a second consumer needs the same logic.
+Domain interfaces and entity types have been extracted into `packages/domain/`. See [Domain Layer Contracts](domain-layer-contracts) for the full documentation. The infra-db repositories now implement these domain interfaces.
 
 ### Key Logic
 
@@ -45,8 +45,8 @@ Five repository classes replace inline drizzle-orm queries across 9 server funct
 
 | Decision                                            | Why                                                                              | Alternatives Considered                               |
 | --------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| No domain interfaces                                | MVP-first workflow from CLAUDE.md — extract when a second consumer needs them    | Full DDD with interfaces in `packages/domain/`        |
-| No mappers                                          | Server functions still shape responses; repos return raw query results           | Mapper classes converting DB rows to domain types     |
+| Domain interfaces extracted after MVP               | Initially skipped per MVP-first workflow; extracted once architecture stabilized | Keep without interfaces indefinitely                  |
+| No mappers                                          | Infra repos return objects matching domain types directly; no conversion needed  | Mapper classes converting DB rows to domain types     |
 | `BalanceRepository` as separate class               | The 4-query balance pattern was duplicated 3 times; centralizing it reduces bugs | Inline in each server function, or a utility function |
 | `generateInviteCode` moved into GroupRepository     | It's a data-creation concern; keeps server function thin                         | Keep in server function, or move to domain            |
 | Repositories accept `DatabaseClient` in constructor | Matches existing `TodoRepository` pattern                                        | Static methods, or dependency injection container     |
@@ -54,7 +54,7 @@ Five repository classes replace inline drizzle-orm queries across 9 server funct
 ## Gotchas & Warnings
 
 - ⚠️ `ExpenseRepository.findByGroupId` uses a type cast (`as typeof query`) on the `.limit()` return to satisfy TypeScript — drizzle's query builder changes return types after `.limit()`
-- ⚠️ `BalanceRepository.getMemberBalances` fires N parallel `getUserBalance` calls (one per member). For large groups this could be slow — consider a single aggregate query if performance becomes an issue
+- `BalanceRepository.getMemberBalances` uses 4 GROUP BY queries (paid, owed, sent, received) regardless of member count. `getUserBalance` delegates to it
 - ⚠️ Server functions still import `createDatabaseClient` from `@raiko/infra-db/client` and instantiate repos inline. If DI is added later, this is the wiring point to change
 
 ## Dependencies

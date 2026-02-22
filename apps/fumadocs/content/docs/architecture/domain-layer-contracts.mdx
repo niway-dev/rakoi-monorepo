@@ -1,0 +1,80 @@
+---
+title: Domain Layer Contracts
+description: Repository interfaces and entity types extracted into the domain package for hexagonal architecture
+---
+
+# Domain Layer Contracts
+
+## Status
+
+| Field          | Value                          |
+| -------------- | ------------------------------ |
+| Status         | ✅ Complete                    |
+| Completed      | 2026-02-21                     |
+| Author         | Claude + Cristian              |
+| Parent Feature | [Architecture Overview](index) |
+| Related Issues | N/A                            |
+
+## What It Does
+
+Extracts domain-level abstractions from the infrastructure layer into `packages/domain/`. This includes repository interfaces (contracts) that define what queries the domain needs, entity types that represent the domain model independent of the database, and the `generateInviteCode` utility moved from infrastructure to domain constants. Infrastructure repositories now implement these interfaces.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                          | Purpose                                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `packages/domain/src/repositories/group.repository.ts`        | `IGroupRepository` interface: findById, findByInviteCode, etc.              |
+| `packages/domain/src/repositories/group-member.repository.ts` | `IGroupMemberRepository` interface: membership queries, join/rejoin         |
+| `packages/domain/src/repositories/expense.repository.ts`      | `IExpenseRepository` interface: CRUD with payers/splits, stats              |
+| `packages/domain/src/repositories/settlement.repository.ts`   | `ISettlementRepository` interface: create, findByGroupId                    |
+| `packages/domain/src/repositories/balance.repository.ts`      | `IBalanceRepository` interface: user/member balance queries                 |
+| `packages/domain/src/repositories/index.ts`                   | Barrel export for all interfaces                                            |
+| `packages/domain/src/types/entities.ts`                       | Domain entity types: Group, GroupMember, Expense, Settlement, MemberBalance |
+| `packages/domain/src/types/index.ts`                          | Re-exports entity types                                                     |
+| `packages/domain/src/constants/invite-code.ts`                | `generateInviteCode()` moved from infra-db                                  |
+| `packages/domain/src/constants/index.ts`                      | Re-exports invite code function                                             |
+| `packages/infra-db/src/repositories/*.ts`                     | Updated to implement domain interfaces                                      |
+
+### Domain Model
+
+Five entity types extracted: `Group`, `GroupMember`, `Expense`, `Settlement`, and `MemberBalance`. These are plain TypeScript types (no classes or methods) representing the domain model without any database or ORM coupling.
+
+### Key Logic
+
+Each domain repository interface defines the query contract that server functions depend on, while infra-db repository classes provide the Drizzle implementation. The `IGroupRepository` uses domain entity types like `Group` in its return types instead of raw query results. The `generateInviteCode` function was moved to domain constants since invite codes are a domain concept (character set, length) not an infrastructure concern.
+
+## Decisions
+
+| Decision                                         | Why                                                                                   | Alternatives Considered                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Plain types, not classes                         | Entity types are data containers; no behavior yet. Classes add ceremony with no value | Class-based entities with methods                |
+| Interfaces prefix `I` (e.g., `IGroupRepository`) | Follows the existing `IRepository` convention from architecture docs                  | Suffix `Contract` or `Port`                      |
+| `generateInviteCode` in domain constants         | Invite code rules (char set, length) are domain knowledge, not infra                  | Keep in infra-db GroupRepository                 |
+| No mappers yet                                   | Infra repos return objects matching domain types directly; mappers add overhead now   | Explicit mapper classes for DB row → domain type |
+
+## Gotchas & Warnings
+
+- The infra-db repos return objects that structurally match the domain entity types but are not explicitly mapped. If the Drizzle schema drifts from the domain types, TypeScript will catch it at the `implements` boundary
+- `MemberBalance` is a computed value object, not a stored entity. It only exists as a return type from `IBalanceRepository`
+- The todo-related files were also removed in the same batch of changes (cleanup of old boilerplate)
+
+## Dependencies
+
+None — uses existing packages only.
+
+## Testing
+
+```bash
+# Type-check to verify interfaces are correctly implemented
+bunx tsc --noEmit -p apps/fullstack-fn-only/tsconfig.json
+
+# Manual: verify all group/expense/balance flows still work
+```
+
+## Related
+
+- [Group & Expense Repositories](group-expense-repositories) — The infra-db implementations that now implement these domain interfaces
+- [Repository Pattern](repository-pattern) — Full DDD repository pattern guide (the target pattern)
+- [Repository Contracts and Implementations](repository-contracts-and-implementations) — Architectural rules for contract placement
