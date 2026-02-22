@@ -1,15 +1,19 @@
+import { useEffect } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
-import { Toaster } from "@raiko/web-ui";
+import { Button, Toaster } from "@raiko/web-ui";
 
 import Header from "../components/header";
 import appCss from "../index.css?url";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import type { AuthSession } from "@/lib/auth/types";
+import { clientEnv } from "@/env/client";
+import { identify } from "@/lib/analytics";
 
 export interface RouterAppContext {
   queryClient: QueryClient;
@@ -59,9 +63,40 @@ const criticalStyles = `
   }
 `;
 
+const posthogOptions = {
+  api_host: clientEnv.VITE_PUBLIC_POSTHOG_HOST,
+  capture_exceptions: {
+    capture_unhandled_errors: true,
+    capture_unhandled_rejections: true,
+    capture_console_errors: false,
+  },
+};
+
+function ErrorFallback({ error }: { error: unknown }) {
+  const message = error instanceof Error ? error.message : "An unexpected error occurred";
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center p-8">
+      <div className="text-center max-w-md">
+        <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
+        <p className="text-muted-foreground mb-4">{message}</p>
+        <Button onClick={() => window.location.reload()}>Reload page</Button>
+      </div>
+    </div>
+  );
+}
+
 function RootDocument() {
   const context = Route.useRouteContext();
   const { isAuthenticated, session } = context;
+
+  useEffect(() => {
+    if (session?.user?.id) {
+      identify(session.user.id, {
+        email: session.user.email,
+        name: session.user.name,
+      });
+    }
+  }, [session?.user?.id]);
 
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
@@ -70,19 +105,26 @@ function RootDocument() {
         <HeadContent />
       </head>
       <body suppressHydrationWarning>
-        <div className="min-h-svh">
-          <Header
-            isAuthenticated={isAuthenticated}
-            userName={session?.user?.name ?? ""}
-            userEmail={session?.user?.email ?? ""}
-          />
-          <main className="pt-12">
-            <Outlet />
-          </main>
-        </div>
-        <Toaster richColors />
-        <TanStackRouterDevtools position="bottom-left" />
-        <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+        <PostHogProvider apiKey={clientEnv.VITE_PUBLIC_POSTHOG_KEY} options={posthogOptions}>
+          <PostHogErrorBoundary
+            fallback={ErrorFallback}
+            additionalProperties={{ source: "react_error_boundary" }}
+          >
+            <div className="min-h-svh">
+              <Header
+                isAuthenticated={isAuthenticated}
+                userName={session?.user?.name ?? ""}
+                userEmail={session?.user?.email ?? ""}
+              />
+              <main className="pt-12">
+                <Outlet />
+              </main>
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+          </PostHogErrorBoundary>
+        </PostHogProvider>
         <Scripts />
       </body>
     </html>
