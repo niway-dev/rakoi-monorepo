@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Button, Card, CardContent, Skeleton } from "@raiko/web-ui";
 import { Users, ArrowRight } from "lucide-react";
 import { getGroupByInviteCode } from "@/server-functions/get-group-by-invite-code";
 import { useJoinGroup } from "@/hooks/use-groups";
+import { track } from "@/lib/analytics";
 
 const joinPreviewQueryOptions = (inviteCode: string) =>
   queryOptions({
@@ -23,6 +25,14 @@ function JoinGroupPage() {
   const joinGroup = useJoinGroup();
   const navigate = useNavigate();
 
+  const group = response?.data;
+
+  useEffect(() => {
+    if (group) {
+      track("invite_link_viewed", { isAlreadyMember: group.isAlreadyMember });
+    }
+  }, [group]);
+
   if (isPending) {
     return (
       <div className="container mx-auto px-4 py-16 max-w-md">
@@ -31,7 +41,7 @@ function JoinGroupPage() {
     );
   }
 
-  if (!response?.data) {
+  if (!group) {
     return (
       <div className="container mx-auto px-4 py-16 max-w-md">
         <Card>
@@ -50,11 +60,10 @@ function JoinGroupPage() {
     );
   }
 
-  const group = response.data;
-
   const handleJoin = () => {
     joinGroup.mutate(inviteCode, {
       onSuccess: (data) => {
+        track("group_joined_via_link");
         if (data?.groupId) {
           navigate({ to: "/groups/$groupId", params: { groupId: data.groupId } });
         }

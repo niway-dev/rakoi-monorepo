@@ -25,6 +25,7 @@ import { getGroupBalances, type ExpenseRow } from "@/server-functions/get-group-
 import { createSettlement } from "@/server-functions/create-settlement";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
+import { track, captureException } from "@/lib/analytics";
 
 const balanceKeys = {
   all: ["group-balances"] as const,
@@ -443,12 +444,14 @@ function DebtCard({
       return result.data;
     },
     onSuccess: () => {
+      track("settlement_recorded");
       queryClient.invalidateQueries({ queryKey: balanceKeys.all });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
       toast.success("Settlement recorded");
     },
     onError: (err: Error) => {
+      captureException(err, { source: "create_settlement", groupId });
       toast.error(err.message || "Failed to record settlement");
     },
   });
