@@ -1,4 +1,3 @@
-export { TodoRepository } from "./todo.repository";
 export { GroupRepository } from "./group.repository";
 export { GroupMemberRepository } from "./group-member.repository";
 export { ExpenseRepository } from "./expense.repository";
