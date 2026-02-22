@@ -22,6 +22,7 @@ import { useState } from "react";
 import { CURRENCY_INFO } from "@raiko/domain/constants";
 import type { Currency } from "@raiko/domain/constants";
 import { useGroups, groupsQueryOptions, useCreateGroup, useJoinGroup } from "@/hooks/use-groups";
+import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(groupsQueryOptions()),
@@ -165,6 +166,7 @@ function CreateGroupDialog() {
           setDescription("");
         },
         onError: (err) => {
+          captureException(err, { source: "create_group_dialog" });
           toast.error(err.message || "Failed to create group");
         },
       },
@@ -236,6 +238,7 @@ function JoinGroupDialog() {
         setInviteCode("");
       },
       onError: (err) => {
+        captureException(err, { source: "join_group_dialog" });
         toast.error(err.message || "Failed to join group");
       },
     });

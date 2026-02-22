@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import z from "zod";
 import { Button, Input, Label } from "@raiko/web-ui";
 import { authClient } from "@/lib/auth/auth-client";
+import { track, identify, captureException } from "@/lib/analytics";
 
 export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const navigate = useNavigate();
@@ -20,12 +21,21 @@ export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
           password: value.password,
         },
         {
-          onSuccess: () => {
+          onSuccess: (ctx) => {
+            track("sign_in_success");
+            if (ctx.data?.user?.id) {
+              identify(ctx.data.user.id, { email: ctx.data.user.email, name: ctx.data.user.name });
+            }
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             navigate({ to: (redirectTo ?? "/groups") as any });
             toast.success("Sign in successful");
           },
           onError: (error) => {
+            track("sign_in_failed", { error: error.error.message || error.error.statusText });
+            captureException(new Error(error.error.message || error.error.statusText), {
+              source: "sign_in",
+              statusCode: error.error.status,
+            });
             toast.error(error.error.message || error.error.statusText);
           },
         },

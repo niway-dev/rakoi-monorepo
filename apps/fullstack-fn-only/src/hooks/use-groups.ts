@@ -2,6 +2,7 @@ import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/r
 import { listGroups } from "@/server-functions/list-groups";
 import { createGroup } from "@/server-functions/create-group";
 import { joinGroup } from "@/server-functions/join-group";
+import { track, captureException } from "@/lib/analytics";
 
 export const groupKeys = {
   all: ["groups"] as const,
@@ -27,7 +28,12 @@ export function useCreateGroup() {
       return result.data;
     },
     onSuccess: () => {
+      track("group_created");
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
+    },
+    onError: (error) => {
+      track("group_create_failed");
+      captureException(error, { source: "create_group" });
     },
   });
 }
@@ -41,7 +47,12 @@ export function useJoinGroup() {
       return result.data;
     },
     onSuccess: () => {
+      track("group_joined");
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
+    },
+    onError: (error) => {
+      track("group_join_failed");
+      captureException(error, { source: "join_group" });
     },
   });
 }

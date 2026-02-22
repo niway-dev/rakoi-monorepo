@@ -2,10 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge } from "@raiko/web-ui";
 import { ArrowLeft, Plus, BarChart3, Users, Copy, Check } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { CURRENCY_INFO } from "@raiko/domain/constants";
 import type { Currency } from "@raiko/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import type { GroupMember } from "@/server-functions/get-group";
+import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
@@ -199,10 +201,15 @@ function MembersDrawer({
   const inviteUrl =
     typeof window !== "undefined" ? `${window.location.origin}/join/${inviteCode}` : "";
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(inviteUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      captureException(err, { source: "clipboard_copy" });
+      toast.error("Failed to copy link");
+    }
   };
 
   return (

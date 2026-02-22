@@ -11,6 +11,7 @@ import { groupKeys } from "@/hooks/use-groups";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { updateExpense } from "@/server-functions/update-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
+import { captureException } from "@/lib/analytics";
 
 const balancesQueryOptions = (groupId: string) =>
   queryOptions({
@@ -64,6 +65,7 @@ function EditExpensePage() {
       navigate({ to: "/groups/$groupId/balances", params: { groupId } });
     },
     onError: (err: Error) => {
+      captureException(err, { source: "update_expense", groupId, expenseId });
       toast.error(err.message || "Failed to update expense");
     },
   });

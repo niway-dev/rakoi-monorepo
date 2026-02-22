@@ -10,6 +10,7 @@ import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { createExpense } from "@/server-functions/create-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
+import { track, captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/expenses/new")({
   loader: ({ context, params }) =>
@@ -42,13 +43,19 @@ function AddExpensePage() {
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      track("expense_created", {
+        splitMode: variables.splits ? "custom" : "equal",
+        payerCount: variables.payers.length,
+        splitMemberCount: variables.splits?.length,
+      });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
       toast.success("Expense added");
       navigate({ to: "/groups/$groupId", params: { groupId } });
     },
     onError: (err: Error) => {
+      captureException(err, { source: "create_expense", groupId });
       toast.error(err.message || "Failed to add expense");
     },
   });

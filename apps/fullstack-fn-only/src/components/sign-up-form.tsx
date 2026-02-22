@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { authClient } from "@/lib/auth/auth-client";
+import { track, identify, captureException } from "@/lib/analytics";
 
 import { Button, Input, Label } from "@raiko/web-ui";
 
@@ -24,12 +25,21 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
           name: value.name,
         },
         {
-          onSuccess: () => {
+          onSuccess: (ctx) => {
+            track("sign_up_success");
+            if (ctx.data?.user?.id) {
+              identify(ctx.data.user.id, { email: ctx.data.user.email, name: ctx.data.user.name });
+            }
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             navigate({ to: (redirectTo ?? "/groups") as any });
             toast.success("Sign up successful");
           },
           onError: (error) => {
+            track("sign_up_failed", { error: error.error.message || error.error.statusText });
+            captureException(new Error(error.error.message || error.error.statusText), {
+              source: "sign_up",
+              statusCode: error.error.status,
+            });
             toast.error(error.error.message || error.error.statusText);
           },
         },
