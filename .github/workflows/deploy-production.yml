@@ -30,7 +30,7 @@ jobs:
         run: bun run build --filter='@raiko/*'
 
       - name: Build fullstack app
-        working-directory: apps/fullstack-fn-only
+        working-directory: apps/raiko-web
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
@@ -44,7 +44,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: apps/fullstack-fn-only
+          workingDirectory: apps/raiko-web
           secrets: |
             CLOUDFLARE_API_TOKEN
             CLOUDFLARE_ACCOUNT_ID
