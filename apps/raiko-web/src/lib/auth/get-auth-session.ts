@@ -5,14 +5,18 @@ import type { AuthSession } from "./types";
 
 export const getAuthSession = createServerFn({ method: "GET" }).handler(
   async (): Promise<AuthSession | null> => {
-    const headers = getRequestHeaders();
-    const session = await auth.api.getSession({ headers });
-    if (!session) {
+    try {
+      const headers = getRequestHeaders();
+      const session = await auth.api.getSession({ headers });
+      if (!session) {
+        return null;
+      }
+      return {
+        session: session.session,
+        user: session.user,
+      };
+    } catch {
       return null;
     }
-    return {
-      session: session.session,
-      user: session.user,
-    };
   },
 );

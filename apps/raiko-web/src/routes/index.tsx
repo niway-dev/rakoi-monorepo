@@ -16,6 +16,47 @@ function HomePage() {
       <div className="container mx-auto px-4 py-16 md:py-24">
         <div className="max-w-4xl mx-auto text-center space-y-8">
           <div className="space-y-4">
+            <svg width="120" height="120" viewBox="0 0 120 120" fill="none" className="mx-auto">
+              <defs>
+                <clipPath id="bL">
+                  <rect x="0" y="0" width="60" height="120" />
+                </clipPath>
+                <clipPath id="bR">
+                  <rect x="60" y="0" width="60" height="120" />
+                </clipPath>
+              </defs>
+              <circle
+                cx="60"
+                cy="60"
+                r="48"
+                fill="#FFBF00"
+                fillOpacity="0.15"
+                stroke="#FFBF00"
+                strokeWidth="4"
+                clipPath="url(#bL)"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="48"
+                fill="#FFBF00"
+                fillOpacity="0.15"
+                stroke="#FFBF00"
+                strokeWidth="4"
+                clipPath="url(#bR)"
+              />
+              <text
+                x="60"
+                y="68"
+                textAnchor="middle"
+                fontFamily="system-ui"
+                fontWeight="700"
+                fontSize="32"
+                fill="#FFBF00"
+              >
+                $
+              </text>
+            </svg>
             <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
               Split Expenses
               <span className="block text-primary mt-2">Without the Drama</span>
