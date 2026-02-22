@@ -1,5 +1,5 @@
 import { useForm } from "@tanstack/react-form";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import z from "zod";
 import { Button, Input, Label } from "@raiko/web-ui";
@@ -8,6 +8,7 @@ import { track, identify, captureException } from "@/lib/analytics";
 
 export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const navigate = useNavigate();
+  const router = useRouter();
 
   const form = useForm({
     defaultValues: {
@@ -21,11 +22,12 @@ export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
           password: value.password,
         },
         {
-          onSuccess: (ctx) => {
+          onSuccess: async (ctx) => {
             track("sign_in_success");
             if (ctx.data?.user?.id) {
               identify(ctx.data.user.id, { email: ctx.data.user.email, name: ctx.data.user.name });
             }
+            await router.invalidate();
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             navigate({ to: (redirectTo ?? "/groups") as any });
             toast.success("Sign in successful");
