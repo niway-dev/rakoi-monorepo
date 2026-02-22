@@ -43,6 +43,10 @@ packages/infra-auth/    Infrastructure. Server-only. Better Auth configuration.
 
 Infrastructure packages use the `infra-*` naming convention to make architectural intent explicit.
 
+## Domain Layer Status
+
+Domain repository interfaces (`IGroupRepository`, `IGroupMemberRepository`, `IExpenseRepository`, `ISettlementRepository`, `IBalanceRepository`) and entity types (`Group`, `GroupMember`, `Expense`, `Settlement`, `MemberBalance`) are extracted. Infra-db repos implement these interfaces. See `architecture/domain-layer-contracts.mdx`.
+
 ## Documentation Structure
 
 Docs live at `apps/fumadocs/content/docs/` with these categories:
@@ -88,6 +92,7 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Soft deletes use `left_at`/`deleted_at` timestamps (nullable), NOT boolean `is_active` fields
 - Financial amounts are stored as integers in the smallest currency unit (centimos for PEN: 100 = S/1.00)
 - Enum-like values use `as const` objects in `packages/domain/src/constants/` — never DB tables or TS enums. See `constants-pattern.mdx` for the full pattern
+- `generateInviteCode()` lives in `packages/domain/src/constants/invite-code.ts` — domain-level concern, not infra
 - `@raiko/web-ui` has no `RadioGroup` component — use Button with `variant={active ? "default" : "outline"}` as a toggle group pattern
 - `@raiko/web-ui` has no `Separator` component — use `<hr className="border-border" />` instead
 - `@raiko/web-ui` uses `@base-ui/react` (not Radix) — interactive components use `render` prop for custom triggers (e.g., `<DialogTrigger render={<Button />}>` or `render={<button className="..." />}` for non-Button triggers)
@@ -103,3 +108,4 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Server functions instantiate repos inline: `const repo = new GroupRepository(db)` — no DI container
 - Business logic (split computation, debt simplification, validation) stays in server functions; repos only handle DB queries
 - Prefer deriving display-only values client-side from existing server data (e.g., split type from `splits` array) rather than adding new server fields or endpoints
+- `docs/middleware-refactor.md` contains a detailed plan for extracting auth + group membership boilerplate from server functions into TanStack Start middleware — read before refactoring server function auth patterns
