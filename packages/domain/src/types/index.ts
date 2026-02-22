@@ -12,6 +12,9 @@ export { tryCatch, isSuccess, isFailure, unwrap } from "./result";
 // Export API Response types
 export type { ApiResponse, PaginatedResult, PaginationResult } from "./api-response";
 
+// Domain entities
+export type { Group, GroupMember, Expense, Settlement, MemberBalance } from "./entities";
+
 // Re-export schema-derived types for convenience
 // (source of truth lives in domain/schemas/pagination.ts)
 export type { PaginationQuery, PaginationMeta } from "../schemas/pagination";
