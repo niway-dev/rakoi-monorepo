@@ -1,6 +1,8 @@
 import { authClient } from "@/lib/auth/auth-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { captureException, reset } from "@/lib/analytics";
 
 export const sessionKeys = {
   all: ["auth"] as const,
@@ -40,10 +42,15 @@ export const useSignOut = () => {
       await authClient.signOut();
     },
     onSuccess: () => {
+      reset();
       // Clear session cache
       queryClient.setQueryData(sessionKeys.session(), null);
       queryClient.invalidateQueries({ queryKey: sessionKeys.all });
       navigate({ to: "/" });
+    },
+    onError: (error) => {
+      captureException(error, { source: "sign_out" });
+      toast.error("Failed to sign out. Please try again.");
     },
   });
 };
