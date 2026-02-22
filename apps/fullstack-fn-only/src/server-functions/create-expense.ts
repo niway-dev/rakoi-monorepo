@@ -70,9 +70,16 @@ export const createExpense = createServerFn({ method: "POST" })
       return { data: null, error: { message: "No active members in group" } };
     }
 
+    const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
+
+    // Validate payers reference active members
+    const invalidPayers = payers.filter((p) => !activeMemberIds.has(p.userId));
+    if (invalidPayers.length > 0) {
+      return { data: null, error: { message: "Payers include non-active members" } };
+    }
+
     // Validate custom splits reference active members
     if (splits) {
-      const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
       const invalidUsers = splits.filter((s) => !activeMemberIds.has(s.userId));
       if (invalidUsers.length > 0) {
         return { data: null, error: { message: "Split includes non-active members" } };

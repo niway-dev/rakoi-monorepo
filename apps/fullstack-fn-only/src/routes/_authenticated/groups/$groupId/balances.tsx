@@ -52,7 +52,8 @@ function formatAmount(amount: number, currencyCode: string): string {
 
 function getSplitType(splits: ExpenseRow["splits"], totalMembers: number): string {
   if (splits.length === 0) return "—";
-  const allEqual = splits.every((s) => s.amount === splits[0]!.amount);
+  const firstAmount = splits[0]!.amount;
+  const allEqual = splits.every((s) => s.amount === firstAmount);
   if (allEqual && splits.length === totalMembers) return "Equal (all)";
   if (allEqual) return "Equal (select)";
   return "Custom";

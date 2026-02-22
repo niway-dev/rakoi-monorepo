@@ -36,7 +36,7 @@ export type RecentExpense = {
   amount: number;
   currencyCode: string;
   createdAt: Date;
-  paidByNames: string[];
+  paidBy: { userId: string; name: string }[];
 };
 
 export const getGroup = createServerFn({ method: "GET" })
@@ -93,10 +93,10 @@ export const getGroup = createServerFn({ method: "GET" })
 
     const recentExpenses: RecentExpense[] = [];
     for (const expense of recentExpensesRaw) {
-      const paidByNames = await expenseRepo.getPayerNamesForExpense(expense.id);
+      const payers = await expenseRepo.getPayersForExpense(expense.id);
       recentExpenses.push({
         ...expense,
-        paidByNames,
+        paidBy: payers.map((p) => ({ userId: p.userId, name: p.name })),
       });
     }
 
