@@ -14,16 +14,16 @@
     "src"
   ],
   "type": "module",
-  "main": "./dist/todos.mjs",
-  "module": "./dist/todos.mjs",
-  "types": "./dist/todos.d.mts",
+  "main": "./dist/expenses.mjs",
+  "module": "./dist/expenses.mjs",
+  "types": "./dist/expenses.d.mts",
   "exports": {
-    ".": "./src/todos/index.ts",
+    ".": "./src/expenses/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
-      ".": "./dist/todos.mjs",
+      ".": "./dist/expenses.mjs",
       "./package.json": "./package.json"
     }
   },
