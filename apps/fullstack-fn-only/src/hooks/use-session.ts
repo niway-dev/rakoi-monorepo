@@ -1,6 +1,6 @@
 import { authClient } from "@/lib/auth/auth-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { captureException, reset } from "@/lib/analytics";
 
@@ -36,16 +36,18 @@ export const useSession = () => {
 export const useSignOut = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
 
   return useMutation({
     mutationFn: async () => {
       await authClient.signOut();
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       reset();
       // Clear session cache
       queryClient.setQueryData(sessionKeys.session(), null);
       queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+      await router.invalidate();
       navigate({ to: "/" });
     },
     onError: (error) => {

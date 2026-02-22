@@ -5,7 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { randomBytes, scryptSync } from "node:crypto";
 
 export const baseConfig: BetterAuthOptions = {
-  appName: "Monorepo Template",
+  appName: "Raiko Template",
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: { user: userTable, account: accountTable, session: sessionTable },
