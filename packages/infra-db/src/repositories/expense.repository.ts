@@ -1,8 +1,9 @@
 import { eq, sql, desc } from "drizzle-orm";
+import type { IExpenseRepository } from "@raiko/domain/repositories";
 import { expenseTable, expensePayerTable, expenseSplitTable, userTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
-export class ExpenseRepository {
+export class ExpenseRepository implements IExpenseRepository {
   constructor(private db: DatabaseClient) {}
 
   async create(data: {
@@ -27,9 +28,11 @@ export class ExpenseRepository {
       })
       .returning();
 
+    if (!expense) throw new Error("Failed to create expense");
+
     await this.db.insert(expensePayerTable).values(
       data.payers.map((p) => ({
-        expenseId: expense!.id,
+        expenseId: expense.id,
         userId: p.userId,
         amount: p.amount,
       })),
@@ -37,13 +40,13 @@ export class ExpenseRepository {
 
     await this.db.insert(expenseSplitTable).values(
       data.splits.map((s) => ({
-        expenseId: expense!.id,
+        expenseId: expense.id,
         userId: s.userId,
         amount: s.amount,
       })),
     );
 
-    return expense!;
+    return expense;
   }
 
   async update(data: {
@@ -77,7 +80,8 @@ export class ExpenseRepository {
       })),
     );
 
-    return updatedExpense!;
+    if (!updatedExpense) throw new Error("Failed to update expense");
+    return updatedExpense;
   }
 
   async findByIdAndGroup(expenseId: string, groupId: string) {

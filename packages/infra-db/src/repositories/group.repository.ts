@@ -1,9 +1,10 @@
 import { eq, sql } from "drizzle-orm";
 import { generateInviteCode } from "@raiko/domain/constants";
+import type { IGroupRepository } from "@raiko/domain/repositories";
 import { groupTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
-export class GroupRepository {
+export class GroupRepository implements IGroupRepository {
   constructor(private db: DatabaseClient) {}
 
   async findById(groupId: string) {
@@ -45,6 +46,7 @@ export class GroupRepository {
         createdById: data.createdById,
       })
       .returning();
-    return group!;
+    if (!group) throw new Error("Failed to create group");
+    return group;
   }
 }
