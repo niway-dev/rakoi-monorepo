@@ -1,0 +1,37 @@
+---
+title: Analytics & Observability
+description: Product analytics and error tracking for understanding user behavior and fixing issues fast
+---
+
+# Analytics & Observability
+
+Product analytics and error tracking powered by PostHog. All events use the `raiko-web:` prefix for filtering in a shared PostHog account.
+
+## Architecture Overview
+
+- Domain: N/A (client-only concern)
+- Infrastructure: N/A
+- Web UI: `apps/fullstack-fn-only/src/lib/analytics.ts`, `apps/fullstack-fn-only/src/routes/__root.tsx`
+- Env: `VITE_PUBLIC_POSTHOG_KEY`, `VITE_PUBLIC_POSTHOG_HOST` in `apps/fullstack-fn-only/src/env/client.ts`
+
+## Sub-Features
+
+| Feature                                    | Status | Date       | Summary                                                                                       |
+| ------------------------------------------ | ------ | ---------- | --------------------------------------------------------------------------------------------- |
+| [PostHog Integration](posthog-integration) | ✅     | 2026-02-21 | Event tracking, user identification, error boundaries, and exception capture across all flows |
+
+## Shared Decisions
+
+| Decision                                                  | Why                                                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `raiko-web:` prefix on all custom events                  | Shared PostHog account — prefix enables per-project filtering and dashboards                |
+| `app: "raiko-web"` property on all exceptions             | PostHog `$exception` events use a reserved name, so prefix is carried as a property instead |
+| Thin wrapper in `analytics.ts` over raw `posthog-js`      | Centralizes prefix logic, avoids direct PostHog imports scattered across files              |
+| `PostHogProvider` + `PostHogErrorBoundary` at root layout | Single init point, catches all React rendering crashes automatically                        |
+
+## Shared Gotchas
+
+- `posthog.captureException()` fires a `$exception` event — you cannot rename this event; use the `app` property to filter
+- `PostHogErrorBoundary` must be a child of `PostHogProvider` (reads client from context)
+- `capture_exceptions` config auto-captures `window.onerror` and unhandled rejections — manual `captureException` is for caught errors in mutation callbacks
+- The global `QueryCache.onError` in `query-client.ts` already captures all React Query failures — individual query `onError` callbacks are NOT needed for error tracking (only for UI feedback like toasts)
