@@ -18,12 +18,14 @@
   "module": "./dist/expenses.mjs",
   "types": "./dist/expenses.d.mts",
   "exports": {
-    ".": "./src/expenses/index.ts",
+    "./expenses": "./src/expenses/index.ts",
+    "./todos": "./src/todos/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
-      ".": "./dist/expenses.mjs",
+      "./expenses": "./dist/expenses.mjs",
+      "./todos": "./dist/todos.mjs",
       "./package.json": "./package.json"
     }
   },
