@@ -1,3 +1,3 @@
-import { fullstackServerEnvSchema } from "@raiko/infra-env";
+import { raikoWebServerEnvSchema } from "@raiko/infra-env";
 
-export const env = fullstackServerEnvSchema.parse(process.env);
+export const env = raikoWebServerEnvSchema.parse(process.env);
