@@ -8,7 +8,7 @@ When building new features, follow a two-phase approach:
 
 Build the feature the simplest way possible. All logic can live inline in the frontend:
 
-- Add serverFn with inline logic in `apps/fullstack-fn-only/src/server-functions/`
+- Add serverFn with inline logic in `apps/raiko-web/src/server-functions/`
 - Use `@raiko/infra-db` repositories directly from serverFn handlers
 - Focus on making it work end-to-end (UI -> serverFn -> DB)
 - No need for use cases, domain interfaces, or mappers at this stage
@@ -39,9 +39,30 @@ packages/domain/        Pure. Mobile-safe. Constants, schemas, types, interfaces
 packages/application/   Use cases. Server-only. Depends on domain interfaces.
 packages/infra-db/      Infrastructure. Server-only. Drizzle repos, mappers, schemas.
 packages/infra-auth/    Infrastructure. Server-only. Better Auth configuration.
+packages/infra-cloudflare/ Infrastructure. Cloudflare Service Bindings, proxy utilities.
+packages/infra-env/     Infrastructure. Zod env validation schemas per app.
 ```
 
 Infrastructure packages use the `infra-*` naming convention to make architectural intent explicit.
+
+## raiko-api (Hono + oRPC)
+
+`apps/raiko-api/` is a Cloudflare Worker running Hono with oRPC for contract-first APIs.
+
+- Contracts in `src/contract/` define routes with Zod input/output schemas
+- Routers in `src/modules/{feature}/{feature}.router.ts` implement contracts
+- Auth middleware in `src/middleware/auth.ts` validates sessions via Better Auth
+- `src/index.ts` mounts: `/api/auth/*` (Better Auth), `/api/v1/health`, `/api/v1/*` (oRPC OpenAPI)
+- Response pattern: `{ data: T | null, error: { message: string } | null }` via `response-helpers.ts`
+- `tsdown.config.ts` bundles `@raiko/*` workspace packages into the worker with `noExternal: [/@raiko\/.*/]`
+
+## Proxy Pattern (raiko-web → raiko-api)
+
+- raiko-web forwards `/api/auth/*` and `/api/v1/*` to raiko-api via `@raiko/infra-cloudflare` proxy handlers
+- Production: Cloudflare Service Binding `API_SERVICE` (zero-latency inter-worker)
+- Local dev: falls back to `fetch()` against `VITE_SERVER_URL` (raiko-api dev server)
+- `cloudflare:workers` must use dynamic `await import()` with try/catch in raiko-web — top-level import crashes in local dev
+- `getAuthSession()` in raiko-web server functions still works (validates cookies against DB directly, independent of auth handler)
 
 ## Domain Layer Status
 
@@ -74,7 +95,10 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 
 - `bun run db:push` — Push Drizzle schema to DB (run from monorepo root, NOT from packages/infra-db/)
 - `bun run db:studio` — Open Drizzle Studio to inspect DB
-- `bunx tsc --noEmit -p apps/fullstack-fn-only/tsconfig.json` — Type-check the fullstack app
+- `bunx tsc --noEmit -p apps/raiko-web/tsconfig.json` — Type-check the web app
+- `bunx tsc --noEmit -p apps/raiko-api/tsconfig.json` — Type-check the API app
+- `bun run dev --filter raiko-api` — Start raiko-api dev server (port 3000)
+- `bun run dev --filter raiko-web` — Start raiko-web dev server
 
 ## Known TS Errors
 
@@ -102,10 +126,10 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Auth redirects after login/signup go to `/groups` (the main authenticated landing)
 - Server functions returning user names for display must also include user IDs, so the frontend can substitute "You" for `currentUserId`
 - Export TypeScript types from server functions (e.g., `export type ExpenseRow`) when frontend components need them for props
-- When a form is needed for both add and edit pages, extract a shared component in `apps/fullstack-fn-only/src/components/` that owns all form state and calls `onSubmit(data)` — the parent page owns the mutation
+- When a form is needed for both add and edit pages, extract a shared component in `apps/raiko-web/src/components/` that owns all form state and calls `onSubmit(data)` — the parent page owns the mutation
 - For edit forms, load existing data from available server functions (e.g., `getGroupBalances`) rather than creating new single-entity endpoints until needed
-- Query options (e.g., `balancesQueryOptions`) are currently defined locally in route files — when a second consumer needs them, extract to a shared hook in `apps/fullstack-fn-only/src/hooks/`
-- Server functions in `apps/fullstack-fn-only/src/server-functions/` must NOT import `drizzle-orm` or `@raiko/infra-db/schemas` directly — use repository classes from `@raiko/infra-db/repositories` instead
+- Query options (e.g., `balancesQueryOptions`) are currently defined locally in route files — when a second consumer needs them, extract to a shared hook in `apps/raiko-web/src/hooks/`
+- Server functions in `apps/raiko-web/src/server-functions/` must NOT import `drizzle-orm` or `@raiko/infra-db/schemas` directly — use repository classes from `@raiko/infra-db/repositories` instead
 - Repository classes (`GroupRepository`, `GroupMemberRepository`, `ExpenseRepository`, `SettlementRepository`, `BalanceRepository`) live in `packages/infra-db/src/repositories/` and accept `DatabaseClient` in their constructor
 - Server functions instantiate repos inline: `const repo = new GroupRepository(db)` — no DI container
 - Business logic (split computation, debt simplification, validation) stays in server functions; repos only handle DB queries
@@ -116,4 +140,7 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - `captureException()` attaches `app: "raiko-web"` property — PostHog `$exception` is a reserved event name that cannot be prefixed
 - Every mutation `onError` callback must call both `captureException(error, { source: "..." })` and show a `toast.error()` — tracking and UX feedback are separate concerns
 - `PostHogErrorBoundary` and `capture_exceptions` config in `__root.tsx` handle unhandled errors automatically — manual `captureException` is for caught errors in callbacks
-- Client-side env vars (`VITE_PUBLIC_*`) are validated via `@raiko/infra-env` schema and accessed through `@/env/client` — never use `import.meta.env` directly
+- Env schemas are app-specific: `raikoWebClientEnvSchema`, `raikoWebServerEnvSchema`, `raikoApiServerEnvSchema` in `@raiko/infra-env`
+- Client-side env vars (`VITE_PUBLIC_*`) validated via `@raiko/infra-env` and accessed through `@/env/client` — never use `import.meta.env` directly
+- Server-side env vars validated via `@raiko/infra-env` and accessed through `@/env/server` (raiko-web) or `src/env.ts` (raiko-api)
+- URL env vars (`BETTER_AUTH_URL`, `VITE_SERVER_URL`, `VITE_PUBLIC_POSTHOG_HOST`) use Zod `.url()` — must include protocol

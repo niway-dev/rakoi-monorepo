@@ -1,0 +1,38 @@
+---
+title: API Proxy
+description: Proxy infrastructure connecting raiko-web to raiko-api via Cloudflare Service Bindings
+---
+
+# API Proxy
+
+## Architecture Overview
+
+- Domain: `packages/domain/` (entity types, schemas, interfaces)
+- Infrastructure: `packages/infra-cloudflare/` (service fetch, proxy handler utilities)
+- Infrastructure: `packages/infra-env/` (app-specific env validation schemas)
+- API: `apps/raiko-api/` (Hono server with oRPC contracts and routers)
+- Web: `apps/raiko-web/src/lib/api-fetch.ts`, `apps/raiko-web/src/lib/api-proxy.ts`
+- Web Routes: `apps/raiko-web/src/routes/api/auth/$.ts`, `apps/raiko-web/src/routes/api/v1/$.ts`
+
+## Sub-Features
+
+| Feature                                      | Status | Date       | Summary                                                                                 |
+| -------------------------------------------- | ------ | ---------- | --------------------------------------------------------------------------------------- |
+| [Package Naming](package-naming)             | ✅     | 2026-02-27 | Migrated @monorepo-template/_ to @raiko/_ across raiko-api and infra-cloudflare         |
+| [Proxy Infrastructure](proxy-infrastructure) | ✅     | 2026-02-27 | Service binding fetch + proxy handlers forwarding auth and API requests to raiko-api    |
+| [Groups Module](groups-module)               | ✅     | 2026-02-27 | oRPC contract and router for group balances and settlements, replacing todo boilerplate |
+| [Env Validation](env-validation)             | ✅     | 2026-02-27 | App-specific Zod env schemas with URL validation for raiko-web and raiko-api            |
+
+## Shared Decisions
+
+| Decision                                                                    | Why                                                                                                                                     |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Service Bindings for production, fetch fallback for dev          | Service bindings provide zero-latency inter-worker calls in production; fetch fallback keeps local dev simple without binding emulation |
+| raiko-web proxies to raiko-api rather than direct DB access from API routes | Single source of truth for API logic; mobile and web share the same backend                                                             |
+| oRPC with contract-first approach                                           | Type-safe API contracts shared between router and consumers; auto-generates OpenAPI spec                                                |
+
+## Shared Gotchas
+
+- `cloudflare:workers` import must use dynamic `await import()` with try/catch in raiko-web — top-level import fails in local dev where the module doesn't exist
+- `@orpc/*` and `hono` packages use `catalog:` references that must be defined in the workspace `pnpm-workspace.yaml` or `package.json` catalog — missing entries cause `bun install` errors
+- Service binding `API_SERVICE` must be declared in both `wrangler.jsonc` (for runtime) and `worker-configuration.d.ts` (for types)
