@@ -6,13 +6,15 @@
     "build": "vite build",
     "serve": "vite preview",
     "dev": "vite dev",
-    "check-types": "tsc -b"
+    "check-types": "tsc -b",
+    "wrangler:types": "wrangler types"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
     "@raiko/application": "workspace:*",
     "@raiko/domain": "workspace:*",
     "@raiko/infra-auth": "workspace:*",
+    "@raiko/infra-cloudflare": "workspace:*",
     "@raiko/infra-db": "workspace:*",
     "@raiko/infra-env": "workspace:*",
     "@tanstack/react-form": "^1.23.5",
