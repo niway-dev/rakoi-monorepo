@@ -11,6 +11,7 @@
     "directory": "dist/client",
     "binding": "ASSETS",
   },
+  "preview_urls": true,
   "services": [
     {
       "binding": "API_SERVICE",
