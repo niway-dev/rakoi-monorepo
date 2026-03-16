@@ -69,10 +69,8 @@ function HomePage() {
         </div>
 
         <div className="max-w-2xl mx-auto text-center space-y-8 relative">
-          {/* Icon */}
-          <div className="inline-flex items-center justify-center size-14 rounded-2xl bg-accent-muted border border-accent-border">
-            <span className="font-display font-black text-2xl text-accent leading-none">R</span>
-          </div>
+          {/* Logo */}
+          <img src="/logo.svg" alt="Rakoi" className="h-16 w-auto mx-auto" />
 
           {/* Headline */}
           <div className="space-y-1">

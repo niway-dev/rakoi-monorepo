@@ -18,9 +18,7 @@ export default function Header({ isAuthenticated, userName, userEmail }: HeaderP
           className="flex items-center gap-2 no-underline"
         >
           {/* Logomark */}
-          <div className="size-[30px] rounded-lg bg-gradient-to-br from-accent to-accent-light flex items-center justify-center shadow-[0_2px_12px_oklch(0.80_0.13_212_/_10%)] shrink-0">
-            <span className="font-display font-black text-sm text-bg leading-none">R</span>
-          </div>
+          <img src="/logo.svg" alt="Rakoi" className="h-[30px] w-auto shrink-0" />
           <span className="font-display font-bold text-[17px] text-fg leading-none">Rakoi</span>
         </Link>
 
