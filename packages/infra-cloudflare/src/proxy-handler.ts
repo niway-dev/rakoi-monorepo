@@ -13,7 +13,6 @@ export interface ProxyOptions {
  * The Service Binding routes requests directly to the API Worker.
  */
 export function createProxyHandler(options: ProxyOptions): (request: Request) => Promise<Response> {
-  console.log("options =>", options);
   const { backendUrl, fetchFn, forwardedHeaders = false, logPrefix = "proxy" } = options;
 
   return async (request: Request): Promise<Response> => {
@@ -29,6 +28,7 @@ export function createProxyHandler(options: ProxyOptions): (request: Request) =>
       }
 
       const response = await fetchFn(proxiedRequest);
+      console.log("response =>", response);
       const responseHeaders = new Headers(response.headers);
 
       const setCookies = response.headers.getSetCookie?.() ?? [];
