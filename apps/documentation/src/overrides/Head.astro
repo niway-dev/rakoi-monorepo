@@ -1,0 +1,48 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+import type { Props } from '@astrojs/starlight/props';
+---
+
+<Default {...Astro.props as Props}><slot /></Default>
+
+<script>
+  import mermaid from 'mermaid';
+
+  async function renderMermaid() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: isDark ? 'dark' : 'neutral',
+      securityLevel: 'loose',
+    });
+
+    // Handle <Mermaid> component divs
+    const divs = document.querySelectorAll<HTMLElement>('.mermaid:not([data-rendered])');
+    if (divs.length > 0) {
+      await mermaid.run({ nodes: divs });
+      divs.forEach((el) => el.setAttribute('data-rendered', 'true'));
+    }
+
+    // Handle ```mermaid fenced code blocks (Expressive Code wraps them in <figure>)
+    const codeBlocks = document.querySelectorAll('pre[data-language="mermaid"] code');
+    for (const code of codeBlocks) {
+      const source = code.textContent ?? '';
+      if (!source.trim()) continue;
+      const id = `mermaid-${Math.random().toString(36).slice(2, 9)}`;
+      try {
+        const { svg } = await mermaid.render(id, source);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'not-content mermaid-diagram';
+        wrapper.style.cssText = 'overflow-x: auto; padding: 1rem 0;';
+        wrapper.innerHTML = svg;
+        const figure = code.closest('figure');
+        (figure ?? code.closest('pre'))?.replaceWith(wrapper);
+      } catch (err) {
+        console.error('[Mermaid] render error:', err);
+      }
+    }
+  }
+
+  // Run on every page (Starlight uses View Transitions)
+  document.addEventListener('astro:page-load', renderMermaid);
+</script>

@@ -1,0 +1,91 @@
+---
+title: Rakoi Docs
+description: Full-stack expense splitting app — DDD, TanStack Start, Cloudflare Workers, and Better Auth.
+template: splash
+hero:
+  tagline: A modern expense splitting app built with DDD, Hexagonal Architecture, and Cloudflare Workers.
+  image:
+    file: ../../assets/houston.webp
+  actions:
+    - text: Architecture
+      link: /architecture/
+      icon: right-arrow
+    - text: Changelog
+      link: /CHANGELOG/
+      icon: document
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Documentation
+
+<CardGrid stagger>
+  <Card title="Architecture" icon="puzzle">
+    DDD patterns, bounded contexts, repository layer, and hexagonal architecture guides.
+
+    [Explore →](/architecture/)
+
+  </Card>
+  <Card title="Authentication" icon="approve-check-circle">
+    Better Auth with TanStack Start — full-stack session management and caching strategy.
+
+    [Explore →](/authentication/overview/)
+
+  </Card>
+  <Card title="Backend" icon="laptop">
+    Server function patterns, Result types, and error handling conventions.
+
+    [Explore →](/backend/result-types/)
+
+  </Card>
+  <Card title="Frontend" icon="seti:html">
+    TanStack Router + Query data loading, web-ui component library, and mobile app.
+
+    [Explore →](/frontend/data-loading/)
+
+  </Card>
+  <Card title="Features" icon="star">
+    Expenses, group management, analytics (PostHog), and API proxy pattern.
+
+    [Explore →](/features/expenses/)
+
+  </Card>
+  <Card title="Changelog" icon="list-format">
+    Track all notable changes, features, and architectural decisions over time.
+
+    [View →](/CHANGELOG/)
+
+  </Card>
+</CardGrid>
+
+## Tech Stack
+
+| Layer           | Technology                               |
+| --------------- | ---------------------------------------- |
+| Package manager | Bun + Turborepo                          |
+| Frontend        | TanStack Start + TanStack Router + Query |
+| UI              | `@rakoi/web-ui` (Base UI + Tailwind)     |
+| Backend         | Hono + oRPC on Cloudflare Workers        |
+| Database        | PostgreSQL + Drizzle ORM                 |
+| Auth            | Better Auth                              |
+| Mobile          | React Native + Expo                      |
+| Analytics       | PostHog                                  |
+
+## Quick Start
+
+```bash
+# Install dependencies
+bun install
+
+# Set up environment variables
+cp apps/rakoi-web/.env.example apps/rakoi-web/.env
+cp apps/rakoi-api/.env.example apps/rakoi-api/.env
+
+# Push DB schema
+bun run db:push
+
+# Start dev servers
+bun run dev --filter rakoi-web
+bun run dev --filter rakoi-api
+```

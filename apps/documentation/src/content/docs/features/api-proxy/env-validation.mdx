@@ -1,0 +1,83 @@
+---
+title: Env Validation
+description: App-specific Zod env schemas with URL validation for rakoi-web and rakoi-api
+---
+
+# Env Validation
+
+## Status
+
+| Field          | Value              |
+| -------------- | ------------------ |
+| Status         | ✅ Complete        |
+| Completed      | 2026-02-27         |
+| Author         | Claude             |
+| Parent Feature | [API Proxy](index) |
+| Related Issues | N/A                |
+
+## What It Does
+
+Restructures `@rakoi/infra-env` from generic "fullstack" client/server schemas into app-specific validators: `rakoiWebClientEnvSchema`, `rakoiWebServerEnvSchema`, and `rakoiApiServerEnvSchema`. Each schema validates only the env vars its app needs, with `.url()` validation on URL fields.
+
+## Implementation
+
+### Files Changed
+
+| Path                                         | Purpose                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| `packages/infra-env/src/rakoi-web-client.ts` | Client-side env schema (PostHog key and host URL)                   |
+| `packages/infra-env/src/rakoi-web-server.ts` | Server-side env schema (DB URL, auth secret, auth URL, server URL)  |
+| `packages/infra-env/src/rakoi-api-server.ts` | API server env schema (DB URL, auth secret, auth URL, CORS origins) |
+| `packages/infra-env/src/index.ts`            | Updated exports to new schemas                                      |
+| `apps/rakoi-web/src/env/client.ts`           | Uses `rakoiWebClientEnvSchema`                                      |
+| `apps/rakoi-web/src/env/server.ts`           | Uses `rakoiWebServerEnvSchema`                                      |
+| `apps/rakoi-api/src/env.ts`                  | Uses `rakoiApiServerEnvSchema`                                      |
+
+### Files Deleted
+
+| Path                                         | Reason                            |
+| -------------------------------------------- | --------------------------------- |
+| `packages/infra-env/src/fullstack-client.ts` | Replaced by `rakoi-web-client.ts` |
+| `packages/infra-env/src/fullstack-server.ts` | Replaced by `rakoi-web-server.ts` |
+
+### Domain Model
+
+N/A — infrastructure configuration concern.
+
+### Key Logic
+
+Each app imports its specific schema from `@rakoi/infra-env` and calls `.parse()` on the environment object. URL fields (`BETTER_AUTH_URL`, `VITE_SERVER_URL`, `VITE_PUBLIC_POSTHOG_HOST`) use Zod's `.url()` validator to catch malformed URLs at startup rather than at runtime. The `CORS_ORIGIN` field uses the existing `commaSeparatedList` transform to parse comma-separated origin strings into an array.
+
+## Decisions
+
+| Decision                                       | Why                                                                                            | Alternatives Considered                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| App-specific schemas instead of shared schemas | Each app has different env requirements; shared schemas either over-validate or under-validate | Single shared schema with optional fields — loses validation strictness |
+| `.url()` on URL fields                         | Catches typos and missing protocols early; fail-fast at startup                                | `.min(1)` — allows invalid URLs through                                 |
+| `VITE_SERVER_URL` for backend URL              | Replaces hardcoded `http://localhost:3000`; works across environments                          | Separate env vars per environment — more complex                        |
+
+## Gotchas & Warnings
+
+- `VITE_SERVER_URL` must include the protocol (e.g., `http://localhost:3000`, not just `localhost:3000`) — Zod `.url()` rejects URLs without a scheme
+- `VITE_PUBLIC_POSTHOG_HOST` also requires a full URL with protocol
+- When adding a new env var, update both the schema file and the app's `.env.example`
+
+## Dependencies
+
+- `zod` — validation library
+- `@rakoi/infra-env` `commaSeparatedList` transform — for `CORS_ORIGIN`
+
+## Testing
+
+```bash
+# Type-check infra-env
+bunx tsc --noEmit -p packages/infra-env/tsconfig.json
+
+# Verify env validation works (will fail if .env is missing required vars)
+bun run dev --filter rakoi-web
+bun run dev --filter rakoi-api
+```
+
+## Related
+
+- [Proxy Infrastructure](proxy-infrastructure) — consumes `VITE_SERVER_URL` for backend URL

@@ -1,0 +1,12 @@
+---
+interface Props {
+  code: string;
+  class?: string;
+}
+
+const { code, class: className = '' } = Astro.props;
+---
+
+<div class={`mermaid not-content ${className}`.trim()}>
+  {code}
+</div>
