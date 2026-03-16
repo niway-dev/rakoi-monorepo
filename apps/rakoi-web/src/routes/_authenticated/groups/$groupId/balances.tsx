@@ -165,7 +165,7 @@ function BalancesPage() {
                   <TableCell className="text-fg-muted font-bold text-[11px] uppercase tracking-widest">
                     Total
                   </TableCell>
-                  <TableCell className="text-right font-display font-bold text-accent">
+                  <TableCell className="text-right font-display font-bold text-gold-400">
                     {formatAmount(totalExpenses, currencyCode)}
                   </TableCell>
                   <TableCell />
@@ -480,7 +480,7 @@ function DebtCard({
           <span className="text-xs font-medium text-fg">{toLabel}</span>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className="font-display font-bold text-base text-accent">
+          <span className="font-display font-bold text-base text-gold-400">
             {formatAmount(debt.amount, currencyCode)}
           </span>
           <Button

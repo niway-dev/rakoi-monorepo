@@ -43,6 +43,18 @@
   --color-fg-secondary: oklch(0.63 0 0);
   --color-fg-muted: oklch(0.47 0 0);
 
+  /* ── Complementary — Gold (coin/total) ──
+     #F5C842 → oklch(0.83 0.18 88)   gold-400
+     #FADA6E → oklch(0.89 0.13 92)   gold-200
+     #E09C28 → oklch(0.73 0.17 70)   gold-600
+     #B8800C → oklch(0.62 0.15 60)   gold-800  */
+  --color-gold-800: oklch(0.62 0.15 60);
+  --color-gold-600: oklch(0.73 0.17 70);
+  --color-gold-400: oklch(0.83 0.18 88);
+  --color-gold-200: oklch(0.89 0.13 92);
+  --color-gold-muted: oklch(0.83 0.18 88 / 10%);
+  --color-gold-border: oklch(0.83 0.18 88 / 18%);
+
   /* ── Accent — Cyan #22D3EE ── */
   --color-accent: oklch(0.8 0.13 212);
   --color-accent-light: oklch(0.87 0.12 207);

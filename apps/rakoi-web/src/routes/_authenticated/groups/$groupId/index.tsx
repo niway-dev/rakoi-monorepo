@@ -86,7 +86,7 @@ function GroupDetailPage() {
             <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-2">
               Total Expenses
             </p>
-            <p className="font-display font-extrabold text-3xl text-fg tracking-tight">
+            <p className="font-display font-extrabold text-3xl text-gold-400 tracking-tight">
               {formatAmount(group.totalExpenses, group.currencyCode)}
             </p>
             <p className="text-xs text-fg-muted mt-1">

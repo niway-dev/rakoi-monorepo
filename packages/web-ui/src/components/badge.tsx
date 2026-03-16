@@ -17,6 +17,8 @@ const badgeVariants = cva(
         positive: "bg-positive-muted border-positive-border text-positive",
         // Negative — balance you owe
         negative: "bg-negative-muted border-negative-border text-negative",
+        // Gold — monetary totals, coin/value indicators
+        gold: "bg-gold-muted border-gold-border text-gold-400",
         // Outline — neutral tertiary
         outline: "bg-transparent border-border text-fg",
       },
