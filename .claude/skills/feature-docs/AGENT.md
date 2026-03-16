@@ -1,37 +1,40 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-16 (font migration + logo/favicon)
+Last Updated: 2026-03-16 (avatar component + paid-by avatars)
 
 ---
 
 ## Project Map
 
-| Doc Path                                      | Topic                                                                           | Last Updated |
-| --------------------------------------------- | ------------------------------------------------------------------------------- | ------------ |
-| `frontend/rakoi-design-system.mdx`            | Rakoi Design System — OKLch tokens, Cyan accent, typography, component patterns | 2026-03-15   |
-| `frontend/web-ui-package.mdx`                 | `@rakoi/web-ui` — build, add components, import patterns                        | 2026-03-15   |
-| `frontend/mobile-app.mdx`                     | Mobile app — imports only from `@rakoi/domain`, not web-ui                      | —            |
-| `frontend/data-loading.mdx`                   | TanStack Router + Query data loading patterns                                   | —            |
-| `architecture/domain-layer-contracts.mdx`     | Repository interfaces, entity types, invite code in domain package              | 2026-02-21   |
-| `architecture/group-expense-repositories.mdx` | 5 infra-db repository classes, drizzle queries moved from server functions      | 2026-02-21   |
-| `features/expenses/edit-expense.mdx`          | Edit expense flow — shared ExpenseForm, pre-filled splits                       | 2026-02-21   |
-| `features/expenses/balance-details.mdx`       | Balance details — split type detection, split detail dialog                     | 2026-02-21   |
-| `features/analytics/posthog-integration.mdx`  | PostHog event tracking, error boundaries, `rakoi-web:` prefix                   | 2026-02-21   |
-| `features/api-proxy/env-validation.mdx`       | App-specific Zod env schemas with URL validation                                | 2026-02-27   |
-| `features/api-proxy/groups-module.mdx`        | oRPC contract + router for group balances and settlements                       | 2026-02-27   |
-| `features/api-proxy/proxy-infrastructure.mdx` | Service binding proxy handlers, rakoi-web → rakoi-api                           | 2026-02-27   |
-| `features/api-proxy/package-naming.mdx`       | `@monorepo-template/*` → `@rakoi/*` migration                                   | 2026-02-27   |
+| Doc Path                                      | Topic                                                                                   | Last Updated |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- | ------------ |
+| `frontend/rakoi-design-system.mdx`            | Rakoi Design System — OKLch tokens, Cyan accent, typography, Avatar, component patterns | 2026-03-16   |
+| `frontend/web-ui-package.mdx`                 | `@rakoi/web-ui` — build, add components, import patterns                                | 2026-03-15   |
+| `frontend/mobile-app.mdx`                     | Mobile app — imports only from `@rakoi/domain`, not web-ui                              | —            |
+| `frontend/data-loading.mdx`                   | TanStack Router + Query data loading patterns                                           | —            |
+| `architecture/domain-layer-contracts.mdx`     | Repository interfaces, entity types, invite code in domain package                      | 2026-02-21   |
+| `architecture/group-expense-repositories.mdx` | 5 infra-db repository classes, drizzle queries moved from server functions              | 2026-02-21   |
+| `features/expenses/edit-expense.mdx`          | Edit expense flow — shared ExpenseForm, pre-filled splits                               | 2026-02-21   |
+| `features/expenses/balance-details.mdx`       | Balance details — split type detection, split detail dialog                             | 2026-02-21   |
+| `features/analytics/posthog-integration.mdx`  | PostHog event tracking, error boundaries, `rakoi-web:` prefix                           | 2026-02-21   |
+| `features/api-proxy/env-validation.mdx`       | App-specific Zod env schemas with URL validation                                        | 2026-02-27   |
+| `features/api-proxy/groups-module.mdx`        | oRPC contract + router for group balances and settlements                               | 2026-02-27   |
+| `features/api-proxy/proxy-infrastructure.mdx` | Service binding proxy handlers, rakoi-web → rakoi-api                                   | 2026-02-27   |
+| `features/api-proxy/package-naming.mdx`       | `@monorepo-template/*` → `@rakoi/*` migration                                           | 2026-02-27   |
 
 ---
 
 ## Recent Decisions
 
-1. **⚠️ TWO BRAND COLORS** (2026-03-15) — The design system has Cyan AND Gold. Any UI refactor must handle both. Cyan = navigation/UI/inline amounts. Gold = totals/accumulated value/settlements. Never collapse them into one.
-2. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
-3. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
-4. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
-5. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
-6. **Font amounts always use `font-display`** (2026-03-16) — All money amounts (inline and large) use Space Grotesk Variable (`font-display font-bold` min). Inter Variable is body/UI only. Fonts are self-hosted via `@fontsource-variable/*` npm packages — no Google Fonts.
+1. **Avatar shape circular, not rounded-md** (2026-03-16) — Avatar component uses `rounded-full`. Prior inline initial-spans were `rounded-md` — those are gone. If a rounded-md avatar is needed, pass `className="rounded-md"` at the usage site.
+2. **CSS hover tooltip for PaidByAvatar** (2026-03-16) — No Tooltip component in web-ui. Used `group/paid-by-avatar` + absolute-positioned span. Add a Tooltip component if hover pattern is needed in 2+ more places.
+3. **AvatarFallback as photo placeholder** (2026-03-16) — Initials via `AvatarFallback` are the placeholder until photo upload lands. Drop-in compatible: add `AvatarImage` src; Fallback renders only when image fails.
+4. **⚠️ TWO BRAND COLORS** (2026-03-15) — The design system has Cyan AND Gold. Any UI refactor must handle both. Cyan = navigation/UI/inline amounts. Gold = totals/accumulated value/settlements. Never collapse them into one.
+5. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
+6. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
+7. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
+8. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
+9. **Font amounts always use `font-display`** (2026-03-16) — All money amounts (inline and large) use Space Grotesk Variable (`font-display font-bold` min). Inter Variable is body/UI only. Fonts are self-hosted via `@fontsource-variable/*` npm packages — no Google Fonts.
 
 ---
 
@@ -63,7 +66,8 @@ Last Updated: 2026-03-16 (font migration + logo/favicon)
 - ⚠️ Cyan vs Gold rule: inline expense amounts in lists → `text-accent`. Totals and settlement amounts → `text-gold-400`. Never swap.
 - ⚠️ Gold ≠ positive balance. Gold = total accumulated value. Positive balance = `text-positive` (green).
 - ⚠️ Button `default` uses a CSS gradient (`from-accent to-accent-light`) — cannot be a single token; it's hardcoded in the CVA class string.
-- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` to regenerate `dist/` — "Cannot find module" error otherwise.
+- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` to regenerate `dist/` — "Cannot find module" error otherwise. This applies after any new export is added to `index.ts` too.
+- ⚠️ Avatar overlap (`-space-x-1` + `ring-2 ring-background`) is applied at usage site, not inside Avatar — keeps the component generic.
 - ⚠️ `routeTree.gen.ts` is auto-generated by TanStack Router — never edit manually.
 - ⚠️ `cloudflare:workers` must use dynamic `await import()` with try/catch in rakoi-web — top-level import crashes in local dev.
 - ⚠️ **Fontsource install location**: `bun add --filter @rakoi/web-ui <package>` fails with 404 (tries npm registry). Must `cd packages/web-ui && bun add <package>` directly.
