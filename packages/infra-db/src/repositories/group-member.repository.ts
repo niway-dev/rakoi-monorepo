@@ -1,5 +1,5 @@
 import { eq, sql, and } from "drizzle-orm";
-import type { IGroupMemberRepository } from "@raiko/domain/repositories";
+import type { IGroupMemberRepository } from "@rakoi/domain/repositories";
 import { groupMemberTable, userTable } from "../schema";
 import type { DatabaseClient } from "../client";
 

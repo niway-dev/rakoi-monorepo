@@ -279,10 +279,10 @@ All API responses MUST follow the `ApiResponse<T>` structure:
 
 ### Validation in Server Functions
 
-Use Zod schemas from `@raiko/domain/schemas`:
+Use Zod schemas from `@rakoi/domain/schemas`:
 
 ```typescript
-import { updateEntitySchema } from "@raiko/domain/schemas";
+import { updateEntitySchema } from "@rakoi/domain/schemas";
 import { createServerFn } from "@tanstack/react-start";
 
 export const updateEntity = createServerFn({ method: "POST" })
@@ -305,7 +305,7 @@ export const updateEntity = createServerFn({ method: "POST" })
 ```typescript
 // ✅ CORRECT: Use the const object directly
 import { z } from "zod";
-import { TODO_STATUSES } from "@raiko/domain/constants";
+import { TODO_STATUSES } from "@rakoi/domain/constants";
 
 export const schema = z.object({
   status: z.enum(TODO_STATUSES),
@@ -330,7 +330,7 @@ For database enums (Drizzle), use the values array:
 ```typescript
 // ✅ CORRECT: Database enum (Drizzle requires array)
 import { pgEnum } from "drizzle-orm/pg-core";
-import { TODO_STATUS_VALUES } from "@raiko/domain/constants";
+import { TODO_STATUS_VALUES } from "@rakoi/domain/constants";
 
 export const todoStatusEnum = pgEnum(
   "todo_status",
@@ -376,7 +376,7 @@ Use Zod schemas with React Hook Form:
 ```typescript
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { updateEntitySchema, type UpdateEntity } from "@raiko/domain/schemas";
+import { updateEntitySchema, type UpdateEntity } from "@rakoi/domain/schemas";
 
 export function EntityForm() {
   const form = useForm<UpdateEntity>({
@@ -410,7 +410,7 @@ export const entityKeys = {
 ## Workspace Structure
 
 ```
-raiko/
+rakoi/
 ├── apps/
 │   ├── fullstack-fn-only/ # TanStack Start fullstack app (serverFn)
 │   ├── fumadocs/          # Documentation
@@ -429,19 +429,19 @@ raiko/
 
 ```typescript
 // From domain
-import { TODO_STATUSES } from "@raiko/domain/constants";
-import { type ApiResponse } from "@raiko/domain/types";
-import { updateTodoSchema } from "@raiko/domain/schemas";
+import { TODO_STATUSES } from "@rakoi/domain/constants";
+import { type ApiResponse } from "@rakoi/domain/types";
+import { updateTodoSchema } from "@rakoi/domain/schemas";
 
 // From database
-import { db } from "@raiko/infra-db";
-import { todos } from "@raiko/infra-db/schema";
+import { db } from "@rakoi/infra-db";
+import { todos } from "@rakoi/infra-db/schema";
 
 // From auth
-import { auth } from "@raiko/infra-auth";
+import { auth } from "@rakoi/infra-auth";
 
 // From web-ui
-import { Button, Card } from "@raiko/web-ui";
+import { Button, Card } from "@rakoi/web-ui";
 ```
 
 ---
@@ -521,7 +521,7 @@ If complexity grows:
 
 ```bash
 # Build a specific package
-bun run --filter=@raiko/domain build
+bun run --filter=@rakoi/domain build
 
 # Build all packages
 bun run build

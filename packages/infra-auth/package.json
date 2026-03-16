@@ -1,5 +1,5 @@
 {
-  "name": "@raiko/infra-auth",
+  "name": "@rakoi/infra-auth",
   "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -23,14 +23,14 @@
     "lint:fix": "oxlint --fix src"
   },
   "dependencies": {
-    "@raiko/domain": "workspace:*",
-    "@raiko/infra-db": "workspace:*",
+    "@rakoi/domain": "workspace:*",
+    "@rakoi/infra-db": "workspace:*",
     "better-auth": "catalog:",
     "dotenv": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@raiko/config": "workspace:*",
+    "@rakoi/config": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   }

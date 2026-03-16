@@ -1,5 +1,5 @@
 {
-  "name": "@raiko/infra-env",
+  "name": "@rakoi/infra-env",
   "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -23,7 +23,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@raiko/config": "workspace:*",
+    "@rakoi/config": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   }

@@ -3,7 +3,7 @@ paths: [packages/**/*.ts]
 ---
 
 When modifying code in `packages/`, check if relevant architecture docs exist
-at `apps/fumadocs/content/docs/architecture/` before making structural decisions.
+at `apps/documentation/src/content/docs/architecture/` before making structural decisions.
 
 Key docs to consider:
 

@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rakoi-web",
+  "compatibility_date": "2025-10-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "observability": {
+    "enabled": true,
+  },
+  "assets": {
+    "directory": "dist/client",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      "binding": "API_SERVICE",
+      "service": "rakoi-api",
+    },
+  ],
+  "routes": [
+    {
+      "pattern": "rakoi.app/*",
+      "zone_name": "rakoi.app",
+    },
+    {
+      "pattern": "www.rakoi.app/*",
+      "zone_name": "rakoi.app",
+    },
+  ],
+}

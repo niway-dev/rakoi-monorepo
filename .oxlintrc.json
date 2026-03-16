@@ -142,7 +142,7 @@
     "**/routeTree.gen.ts",
     "**/*routeTree.gen.ts",
     "routeTree.gen.ts",
-    "apps/fullstack-fn-only/src/routeTree.gen.ts",
+    "apps/rakoi-web/src/routeTree.gen.ts",
     "**/.next/**",
     "**/.wrangler/**",
     "**/.source/**"

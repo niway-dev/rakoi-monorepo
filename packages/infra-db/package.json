@@ -1,5 +1,5 @@
 {
-  "name": "@raiko/infra-db",
+  "name": "@rakoi/infra-db",
   "type": "module",
   "exports": {
     "./client": "./src/client/index.ts",
@@ -30,8 +30,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@raiko/config": "workspace:*",
-    "@raiko/domain": "workspace:*",
+    "@rakoi/config": "workspace:*",
+    "@rakoi/domain": "workspace:*",
     "@types/ws": "^8.18.1",
     "drizzle-kit": "^0.31.8",
     "tsdown": "catalog:",

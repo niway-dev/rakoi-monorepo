@@ -4,7 +4,7 @@ paths: [packages/**/*.ts, apps/**/*.ts]
 
 Before modifying an existing feature, check if a matching feature doc folder exists.
 
-1. Check if `apps/fumadocs/content/docs/features/{feature-name}/` exists
+1. Check if `apps/documentation/src/content/docs/features/{feature-name}/` exists
 2. If it does:
    - Read `features/{feature-name}/index.mdx` for architecture overview and shared decisions
    - If working on a specific sub-feature, read that sub-feature's doc (`.mdx`)

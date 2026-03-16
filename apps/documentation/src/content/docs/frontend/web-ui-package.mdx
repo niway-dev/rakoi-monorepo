@@ -1,0 +1,283 @@
+---
+title: Web UI Package
+description: Complete guide to using the @rakoi/web-ui package, including theming, colors, and adding shadcn components
+date: 2025-01-01
+tags:
+  - ui
+  - components
+  - shadcn
+  - tailwind
+  - theming
+---
+
+# Web UI Package
+
+The `@rakoi/web-ui` package is a shared UI component library that provides reusable React components, styles, and utilities for all applications in the monorepo.
+
+## Overview
+
+The web-ui package centralizes:
+
+- **UI Components**: shadcn/ui components (Button, Card, Table, etc.)
+- **Styles**: Tailwind CSS configuration and theme variables
+- **Utilities**: Shared utility functions (e.g., `cn` for className merging)
+
+## Installation
+
+The package is part of the monorepo workspace. No installation needed - it's automatically available to all apps.
+
+### Using in Your App
+
+1. **Import the styles** in your app's main CSS file:
+
+```css
+/* apps/web/src/index.css */
+@import "@rakoi/web-ui/styles.css";
+```
+
+2. **Import components** in your React components:
+
+```tsx
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@rakoi/web-ui";
+```
+
+## Package Structure
+
+```
+packages/web-ui/
+├── src/
+│   ├── components/          # React components
+│   │   ├── button.tsx
+│   │   ├── card.tsx
+│   │   └── ...
+│   ├── lib/
+│   │   └── utils.ts         # Utility functions
+│   ├── styles.css           # Tailwind CSS and theme variables
+│   └── index.ts             # Barrel exports
+├── components.json          # shadcn/ui configuration
+├── tailwind.config.ts       # Tailwind configuration
+└── vite.config.ts           # Vite build configuration
+```
+
+## Adding shadcn Components
+
+The package uses shadcn/ui for component management. All components are managed in the `web-ui` package.
+
+### Adding a New Component
+
+1. **Navigate to the web-ui package**:
+
+```bash
+cd packages/web-ui
+```
+
+2. **Add the component using shadcn CLI**:
+
+```bash
+npx shadcn@latest add dialog
+```
+
+Or from the root directory:
+
+```bash
+npx shadcn@latest add dialog --cwd packages/web-ui
+```
+
+3. **Export the component** from `src/index.ts`:
+
+```tsx
+// packages/web-ui/src/index.ts
+export * from "./components/dialog";
+```
+
+4. **Use in your app**:
+
+```tsx
+import { Dialog, DialogContent, DialogTrigger } from "@rakoi/web-ui";
+```
+
+### Available Components
+
+Current components available in the package:
+
+- Accordion
+- Alert
+- AlertDialog
+- Avatar (+ AvatarImage, AvatarFallback, AvatarBadge, AvatarGroup, AvatarGroupCount)
+- Badge
+- Button
+- Card
+- Checkbox
+- Dialog
+- DropdownMenu
+- Input
+- Label
+- Select
+- Skeleton
+- Sonner (Toaster)
+- Table
+- Textarea
+
+## Theming and Colors
+
+The design system is fully documented in **[Rakoi Design System](rakoi-design-system)**.
+
+Key facts:
+
+- All tokens are defined in `packages/web-ui/src/styles.css` inside a `@theme inline` block using **OKLch** color format.
+- Tailwind v4 auto-generates `bg-*`, `text-*`, `border-*` utilities from every `--color-{name}` variable — no `tailwind.config.js` needed.
+- Brand accent: Cyan `oklch(0.80 0.13 212)` — independent from green (positive) and red (negative) semantic tokens.
+- Compat aliases for legacy shadcn names (`--color-background`, `--color-primary`, etc.) are kept to avoid breaking third-party code.
+
+### Adding a Custom Token
+
+Add to the `@theme inline` block in `packages/web-ui/src/styles.css`:
+
+```css
+@theme inline {
+  --color-example: oklch(0.5 0.2 250); /* Always use OKLch */
+}
+```
+
+Then use as `bg-example`, `text-example`, `border-example`.
+
+## Development Workflow
+
+### Building the Package
+
+```bash
+cd packages/web-ui
+bun run build
+```
+
+### Watch Mode
+
+For development with automatic rebuilding:
+
+```bash
+cd packages/web-ui
+bun run dev
+```
+
+### Type Checking
+
+```bash
+cd packages/web-ui
+bun run check-types
+```
+
+## Best Practices
+
+### 1. Always Import Styles
+
+Make sure your app imports the styles from the package:
+
+```css
+@import "@rakoi/web-ui/styles.css";
+```
+
+### 2. Use Barrel Exports
+
+Import components from the main package export:
+
+```tsx
+// ✅ Good
+import { Button, Card } from "@rakoi/web-ui";
+
+// ❌ Bad
+import { Button } from "@rakoi/web-ui/components/button";
+```
+
+### 3. Add Components to Exports
+
+When adding new components, always export them from `src/index.ts`:
+
+```tsx
+// packages/web-ui/src/index.ts
+export * from "./components/your-new-component";
+```
+
+### 4. Keep Styles Centralized
+
+All theme-related styles should be in `packages/web-ui/src/styles.css`. Don't duplicate theme variables in app-specific CSS files.
+
+### 5. Use Theme Colors
+
+Prefer theme colors over hardcoded colors:
+
+```tsx
+// ✅ Good
+<div className="bg-primary text-primary-foreground">Content</div>
+
+// ❌ Bad
+<div className="bg-blue-500 text-white">Content</div>
+```
+
+## Troubleshooting
+
+### Components Not Styled
+
+If components appear unstyled:
+
+1. Verify styles are imported: `@import "@rakoi/web-ui/styles.css";`
+2. Check that Tailwind is processing the package's CSS
+3. Ensure the package is built: `bun run build` in `packages/web-ui`
+
+### Colors Not Working
+
+If custom colors don't work:
+
+1. Verify the variable is in both `:root` and `.dark`
+2. Check it's registered in `@theme inline` block
+3. Rebuild the package if needed
+4. Clear browser cache
+
+### shadcn Components Not Found
+
+If shadcn CLI can't find components:
+
+1. Ensure you're in `packages/web-ui` directory or using `--cwd` flag
+2. Check `components.json` exists and is properly configured
+3. Verify path aliases in `tsconfig.json` match `components.json`
+
+## Configuration Files
+
+### components.json
+
+Located at `packages/web-ui/components.json`. This file configures shadcn/ui:
+
+```json
+{
+  "style": "base-lyra",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "tailwind.config.ts",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils"
+  }
+}
+```
+
+### tailwind.config.ts
+
+Tailwind configuration for the package. Currently minimal - content scanning is handled by consuming apps.
+
+## Migration Notes
+
+If you're migrating from app-specific components:
+
+1. **Remove local UI components** from `apps/web/src/components/ui/`
+2. **Update imports** to use `@rakoi/web-ui`
+3. **Import styles** from the package instead of local CSS
+4. **Remove duplicate theme variables** from app CSS files
+
+## Related Documentation
+
+- [Backend API Response Types](/docs/backend/api-response-types)
+- [Constants Pattern](/docs/architecture/constants-pattern)

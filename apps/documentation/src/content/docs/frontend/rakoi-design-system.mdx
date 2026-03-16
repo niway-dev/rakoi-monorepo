@@ -1,0 +1,145 @@
+---
+title: Rakoi Design System
+description: Token definitions, color palette, typography pairing, and component patterns for the Rakoi UI
+---
+
+# Rakoi Design System
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-03-15              |
+| Parent Feature | [Web UI Package](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+Defines the complete visual language for Rakoi using **two brand colors** and a **4-channel color system**. All token values use OKLch format throughout `packages/web-ui/src/styles.css`.
+
+| Channel           | Token              | Role                       | Example                                                    |
+| ----------------- | ------------------ | -------------------------- | ---------------------------------------------------------- |
+| **Brand / UI**    | `accent` (Cyan)    | Navigation, CTAs, identity | Buttons, logo, inline expense amounts                      |
+| **Money / Value** | `gold-400` (Gold)  | Totals, accumulated value  | Total Expenses stat card, settlement amounts, table totals |
+| **Positive**      | `positive` (Green) | Owed to you, settled       | Balance +S/127.48, Mark Paid badge                         |
+| **Negative**      | `negative` (Red)   | You owe, pending           | Balance -S/183.50, debt badges                             |
+
+> ⚠️ **Two brand colors exist**: Cyan and Gold. Any future UI refactor must handle both themes.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                 | Purpose                                                                                                        |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `packages/web-ui/src/styles.css`                                     | `@theme inline` block with all Rakoi tokens in OKLch; compat aliases for shadcn names                          |
+| `packages/web-ui/src/components/button.tsx`                          | 7 variants: default (gradient), secondary, outline, ghost, positive, destructive, link                         |
+| `packages/web-ui/src/components/badge.tsx`                           | 6 variants: default, accent, gold, positive, negative, outline                                                 |
+| `packages/web-ui/src/components/card.tsx`                            | surface/border tokens, display font for CardTitle                                                              |
+| `packages/web-ui/src/components/input.tsx`                           | accent focus ring, negative invalid state                                                                      |
+| `packages/web-ui/src/components/select.tsx`                          | surface-hover focus states, accent border on focus                                                             |
+| `packages/web-ui/src/components/dropdown-menu.tsx`                   | surface-hover focus, text-negative destructive variant                                                         |
+| `packages/web-ui/src/components/dialog.tsx`                          | bg-surface, display font title                                                                                 |
+| `packages/web-ui/src/components/alert-dialog.tsx`                    | same surface tokens                                                                                            |
+| `packages/web-ui/src/components/table.tsx`                           | border-subtle row separators, surface-raised footer                                                            |
+| `packages/web-ui/src/components/skeleton.tsx`                        | surface-raised pulse                                                                                           |
+| `packages/web-ui/src/components/sonner.tsx`                          | CSS vars mapped to Rakoi surface/border/radius tokens                                                          |
+| `apps/rakoi-web/src/routes/__root.tsx`                               | Removed Google Fonts links; favicon updated to `.svg`; OKLch critical styles                                   |
+| `apps/rakoi-web/public/logo.svg`                                     | Full brand logo: R + Andean llama + gold coin stack (cyan + gold; transparent bg)                              |
+| `apps/rakoi-web/public/favicon.svg`                                  | Square favicon 2056×2056: dark bg, R + llama in cyan, gold coins                                               |
+| `packages/web-ui/package.json`                                       | Added `@fontsource-variable/inter` and `@fontsource-variable/space-grotesk`                                    |
+| `packages/web-ui/src/components/avatar.tsx`                          | Avatar component: Root, Image, Fallback, Badge, Group, GroupCount; sm/default/lg size variants via `data-size` |
+| `apps/rakoi-web/src/components/user-menu.tsx`                        | Replaced inline initial-span with `Avatar size="sm"` + `AvatarFallback`                                        |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | `PaidByAvatar` component with CSS hover tooltip; MembersDrawer inline span replaced                            |
+
+### Domain Model
+
+N/A — purely presentational.
+
+### Key Logic
+
+All tokens are defined once in `packages/web-ui/src/styles.css` inside a `@theme inline` block. Tailwind v4 automatically generates `bg-*`, `text-*`, `border-*` utilities from every `--color-{name}` variable. No `tailwind.config.js` is needed. Legacy shadcn token names are kept as compat aliases (e.g. `--color-background` maps to `--color-bg`) so third-party code continues to work during incremental migration.
+
+## Decisions
+
+| Decision                                      | Why                                                                                                                                   | Alternatives Considered                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| OKLch for all color values                    | Perceptually uniform; modern CSS standard; required project rule                                                                      | Hex, HSL                                                    |
+| Cyan accent (`oklch(0.80 0.13 212)`)          | Independent chromatic channel from green (positive) and red (negative) semantic colors                                                | Coral (clashes with negative), Mint (clashes with positive) |
+| Gold (`oklch(0.83 0.18 88)`) for totals       | Fourth channel for accumulated monetary value; connects to Kori (gold) in Quechua etymology; complements cyan (cold + warm contrast)  | Use cyan for everything; use positive/green                 |
+| Neutral dark surfaces (`#121212` → `#1A1A1A`) | Prevent accent tinting of backgrounds; financial data needs visual clarity                                                            | Tinted surfaces                                             |
+| Compat aliases for shadcn tokens              | Allows incremental migration without breaking third-party components                                                                  | Remove all at once                                          |
+| `pt-14` for header offset                     | Tailwind spacing scale; avoids arbitrary `pt-[58px]` values                                                                           | `pt-[58px]`, `pt-16`                                        |
+| Fontsource npm over Google Fonts              | Fonts bundled by Vite and served from Cloudflare edge — zero external DNS lookup, works offline, no privacy concerns                  | Google Fonts CDN (external request + DNS lookup per user)   |
+| Variable fonts over static weights            | One file covers all weights; ~260 KB total for both fonts; supports arbitrary weight values                                           | Static weight subsets (multiple requests)                   |
+| Space Grotesk for `font-display`              | Tabular figures for number alignment; strong geometric personality gives amounts visual prominence                                    | Bricolage Grotesque (previous), Geist Mono                  |
+| Inter for `font-body` / `font-sans`           | Optimized for screen readability at small sizes; 400–700 weight range covers all UI needs                                             | DM Sans (previous), Geist                                   |
+| Avatar shape: circular not rounded-md         | Circular is semantically correct for Avatar; prior inline initial-spans were provisional styling                                      | Keep rounded-md via className override                      |
+| CSS group-hover tooltip for paid-by avatars   | No Tooltip component in web-ui; avoids adding a new component for one use case — `group/paid-by-avatar` + absolute span is sufficient | Base UI tooltip (future when needed broadly)                |
+| AvatarFallback initials as placeholder        | Photo upload not yet built; `AvatarFallback` is drop-in compatible — swap `AvatarImage` when photo upload lands                       | CSS gradient initials, external avatar service              |
+
+## Gotchas & Warnings
+
+- ⚠️ ALL hex colors must be converted to OKLch before writing CSS. Never write raw hex in `styles.css`.
+- ⚠️ Alpha variants use the `oklch(L C H / alpha%)` syntax, e.g. `oklch(0.80 0.13 212 / 10%)` for `accent-muted`.
+- ⚠️ `font-display` class maps to **Space Grotesk Variable**. All money amounts and headings must use `font-display font-bold` or higher weight. `font-body`/`font-sans` map to **Inter Variable**.
+- ⚠️ **TWO BRAND COLORS**: Cyan (`accent`) and Gold (`gold-400`). Both must be handled in any UI refactor.
+- ⚠️ **Cyan vs Gold rule**: inline expense amounts in lists → `text-accent` (cyan, UI/exploration). Totals and settlement amounts → `text-gold-400`. Never swap them.
+- ⚠️ Gold is NOT for positive balances — that is always `text-positive` (green). Gold = total value, green = owed to you.
+- ⚠️ Button `default` variant uses a CSS gradient (`from-accent to-accent-light`) — cannot be expressed as a single token; it's hardcoded in the CVA class string.
+- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` after any CSS or component change for consuming apps to pick up changes.
+- ⚠️ Avatar overlap (`-space-x-1` + `ring-2 ring-background`) is applied at usage site (e.g., `PaidByAvatar`), not inside the Avatar component — keeps the component generic.
+
+## Dependencies
+
+Self-hosted via Fontsource npm packages (zero external DNS):
+
+| Package                              | Font                   | Role                      |
+| ------------------------------------ | ---------------------- | ------------------------- |
+| `@fontsource-variable/space-grotesk` | Space Grotesk Variable | `font-display`            |
+| `@fontsource-variable/inter`         | Inter Variable         | `font-body` / `font-sans` |
+
+Both are imported in `packages/web-ui/src/styles.css` and bundled by Vite. No `<link rel="stylesheet">` in `__root.tsx` — fonts load with the CSS bundle, not via a separate network request.
+
+## Testing
+
+```bash
+# Type check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Visual
+bun run dev --filter rakoi-web
+# Verify: dark surfaces, cyan CTAs, Space Grotesk headings/amounts, Inter body text, correct positive/negative badge colors
+```
+
+## Token Reference
+
+| Token            | OKLch                        | Usage                                                            |
+| ---------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `accent`         | `oklch(0.80 0.13 212)`       | Primary CTAs, inline expense amounts, active links               |
+| `accent-light`   | `oklch(0.87 0.10 212)`       | Gradient endpoint, hover highlights                              |
+| `accent-muted`   | `oklch(0.80 0.13 212 / 10%)` | Badge/pill backgrounds                                           |
+| `accent-border`  | `oklch(0.80 0.13 212 / 18%)` | Active card borders                                              |
+| `gold-400`       | `oklch(0.83 0.18 88)`        | **Totals**: Total Expenses, settlement amounts, table total rows |
+| `gold-600`       | `oklch(0.73 0.17 70)`        | Coin mid-tone (logo sides), pressed gold                         |
+| `gold-800`       | `oklch(0.62 0.15 60)`        | Coin shadow (logo), dark gold                                    |
+| `gold-200`       | `oklch(0.89 0.13 92)`        | Light gold, subtle highlights                                    |
+| `gold-muted`     | `oklch(0.83 0.18 88 / 10%)`  | Gold badge backgrounds                                           |
+| `gold-border`    | `oklch(0.83 0.18 88 / 18%)`  | Gold badge borders                                               |
+| `positive`       | `oklch(0.77 0.15 163)`       | Owed to you, positive balance                                    |
+| `negative`       | `oklch(0.71 0.17 22)`        | You owe, negative balance                                        |
+| `bg`             | `oklch(0.18 0 0)`            | App background                                                   |
+| `surface`        | `oklch(0.21 0 0)`            | Cards, modals                                                    |
+| `surface-raised` | `oklch(0.24 0 0)`            | Table headers, badges                                            |
+| `surface-hover`  | `oklch(0.26 0 0)`            | Row hover, active states                                         |
+| `border`         | `oklch(0.28 0 0)`            | Card/component borders                                           |
+| `border-subtle`  | `oklch(0.23 0 0)`            | Row separators                                                   |
+| `fg`             | `oklch(0.94 0 0)`            | Primary text                                                     |
+| `fg-secondary`   | `oklch(0.60 0 0)`            | Labels, subtitles                                                |
+| `fg-muted`       | `oklch(0.45 0 0)`            | Placeholders, metadata                                           |
+
+## Related
+
+- [Web UI Package](web-ui-package) — build, add components, import patterns
+- [Mobile App](mobile-app) — mobile only imports from `@rakoi/domain`, not web-ui

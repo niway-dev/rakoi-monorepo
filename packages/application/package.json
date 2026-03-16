@@ -1,5 +1,5 @@
 {
-  "name": "@raiko/application",
+  "name": "@rakoi/application",
   "version": "1.0.0",
   "description": "Application layer — shared use cases for all server-side consumers (Elysia, TanStack serverFn, Astro, cron jobs)",
   "keywords": [
@@ -18,12 +18,14 @@
   "module": "./dist/expenses.mjs",
   "types": "./dist/expenses.d.mts",
   "exports": {
-    ".": "./src/expenses/index.ts",
+    "./expenses": "./src/expenses/index.ts",
+    "./groups": "./src/groups/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
-      ".": "./dist/expenses.mjs",
+      "./expenses": "./dist/expenses.mjs",
+      "./groups": "./dist/groups.mjs",
       "./package.json": "./package.json"
     }
   },
@@ -39,7 +41,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@raiko/domain": "workspace:*",
+    "@rakoi/domain": "workspace:*",
     "@types/node": "^22.14.1",
     "tsdown": "catalog:",
     "typescript": "catalog:"

@@ -1,0 +1,48 @@
+---
+title: Group Expenses
+description: Shared expense tracking and splitting between group members
+---
+
+# Group Expenses
+
+A financial tracking application where users create groups, register expenses, and split costs among members. Each group acts as a channel where members track shared spending and settle debts.
+
+## Architecture Overview
+
+- Domain: `packages/domain/src/constants/currency.ts`, `group-role.ts`
+- Application: `packages/application/src/groups/`, `packages/application/src/expenses/`
+- Infrastructure: `packages/infra-db/src/schema/group.ts`, `expense.ts`, `settlement.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/`
+- Server Functions: `apps/rakoi-web/src/server-functions/` — thin wrappers over application use cases
+- Shared Components: `apps/rakoi-web/src/components/expense-form.tsx`
+- Hooks: `apps/rakoi-web/src/hooks/use-groups.ts`, `use-group-detail.ts`
+
+## Sub-Features
+
+| Feature                                        | Status | Date       | Summary                                                                                               |
+| ---------------------------------------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------------- |
+| [Database Schema](database-schema)             | ✅     | 2026-02-20 | 6 Drizzle tables pushed to DB: group, group_member, expense, expense_payer, expense_split, settlement |
+| [Home Page](home-page)                         | ✅     | 2026-02-20 | Group cards grid, empty state, create/join group dialogs                                              |
+| [Group Detail](group-detail)                   | ✅     | 2026-02-20 | Total expenses, balance card, invite code, members drawer, recent expenses                            |
+| [Add Expense](add-expense)                     | ✅     | 2026-02-20 | Amount, description, multi-payer selector, equal split preview                                        |
+| [Balance Details](balance-details)             | ✅     | 2026-02-20 | Expenses table, member breakdown, minimum transfers debts, settlements                                |
+| [Shareable Invite Link](shareable-invite-link) | ✅     | 2026-02-20 | Full URL-based group invites via /join route, moved into members drawer                               |
+| [Expense Splitting](expense-splitting)         | ✅     | 2026-02-21 | Three split modes: equal-all, equal-select, and custom per-member amounts                             |
+| [Edit Expense](edit-expense)                   | ✅     | 2026-02-21 | Pre-filled edit form with shared ExpenseForm component, auto-detects split mode                       |
+
+## Shared Decisions
+
+| Decision                                                        | Why                                                              |
+| --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Currency as domain constant (`as const` + `CURRENCY_INFO`)      | Fixed set, no FK joins, follows existing constants pattern       |
+| Amounts stored as integers (smallest unit, e.g. 100 = S/1.00)   | Avoids floating-point precision issues in financial calculations |
+| Group membership via junction table                             | Members are linked to better-auth users, supports roles          |
+| Expense splits support 3 modes: equal-all, equal-select, custom | Equal-all covers 90% of cases; select and custom handle the rest |
+| Settlements are explicit records                                | Creates an auditable trail of who paid whom and when             |
+
+## Shared Gotchas
+
+- Amounts are always in the smallest currency unit (centimos for PEN). Display logic must divide by 100
+- An expense can have multiple payers (e.g., two people split paying a bill)
+- Deleting a group member should NOT delete their historical expenses, only set `left_at` timestamp
+- Balance calculations must consider both expense splits AND settlements to show accurate "who owes whom"

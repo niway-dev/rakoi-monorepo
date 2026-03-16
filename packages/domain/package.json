@@ -1,7 +1,7 @@
 {
-  "name": "@raiko/domain",
+  "name": "@rakoi/domain",
   "version": "1.0.0",
-  "description": "Domain constants, types, and utilities for raiko",
+  "description": "Domain constants, types, and utilities for rakoi",
   "keywords": [
     "constants",
     "domain",

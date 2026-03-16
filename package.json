@@ -1,5 +1,5 @@
 {
-  "name": "raiko",
+  "name": "rakoi",
   "version": "1.0.0",
   "private": true,
   "description": "A monorepo with DDD + Hexagonal Architecture, auth, deployment configs, and a Todo CRUD example",
@@ -20,7 +20,14 @@
       "@vitejs/plugin-react": "5.1.2",
       "tsdown": "0.18.4",
       "vite": "7.3.0",
-      "typescript": "5.9.3"
+      "typescript": "5.9.3",
+      "hono": "4.12.3",
+      "@orpc/contract": "1.13.5",
+      "@orpc/server": "1.13.5",
+      "@orpc/openapi": "1.13.5",
+      "@orpc/client": "1.13.5",
+      "@orpc/openapi-client": "1.13.5",
+      "@orpc/tanstack-query": "1.13.5"
     }
   },
   "type": "module",
@@ -35,12 +42,11 @@
     "build:no-cache": "turbo run build --force",
     "check-types": "turbo run check-types",
     "dev:native": "turbo run dev -F native",
-    "dev:fullstack-fn": "turbo run dev -F fullstack-fn-only",
-    "db:command": "dotenvx run -f apps/<application>/.env -- turbo run db:command -F @raiko/infra-db",
-    "db:push": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:push -F @raiko/infra-db",
-    "db:studio": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:studio -F @raiko/infra-db",
-    "db:generate": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:generate -F @raiko/infra-db",
-    "db:migrate": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:migrate -F @raiko/infra-db"
+    "dev:web": "turbo run dev -F rakoi-web",
+    "db:push": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:push -F @rakoi/infra-db",
+    "db:studio": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:studio -F @rakoi/infra-db",
+    "db:generate": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:generate -F @rakoi/infra-db",
+    "db:migrate": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:migrate -F @rakoi/infra-db"
   },
   "dependencies": {
     "dotenv": "catalog:",

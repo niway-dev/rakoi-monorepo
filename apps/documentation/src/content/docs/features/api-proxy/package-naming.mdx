@@ -1,0 +1,73 @@
+---
+title: Package Naming Migration
+description: Renamed @monorepo-template/* packages to @rakoi/* across rakoi-api and infra-cloudflare
+---
+
+# Package Naming Migration
+
+## Status
+
+| Field          | Value              |
+| -------------- | ------------------ |
+| Status         | ✅ Complete        |
+| Completed      | 2026-02-27         |
+| Author         | Claude             |
+| Parent Feature | [API Proxy](index) |
+| Related Issues | N/A                |
+
+## What It Does
+
+Updates all package references from the original monorepo template naming (`@monorepo-template/*`) to the project's actual namespace (`@rakoi/*`). This affects `packages/infra-cloudflare/` and `apps/rakoi-api/`, which were still using template names after being scaffolded.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                 | Purpose                                                        |
+| ---------------------------------------------------- | -------------------------------------------------------------- |
+| `packages/infra-cloudflare/package.json`             | Package name `@rakoi/infra-cloudflare`, devDep `@rakoi/config` |
+| `packages/infra-cloudflare/tsconfig.json`            | Extends `@rakoi/config/tsconfig.base.json`                     |
+| `apps/rakoi-api/package.json`                        | Name `rakoi-api`, all workspace deps to `@rakoi/*`             |
+| `apps/rakoi-api/tsconfig.json`                       | Extends `@rakoi/config/tsconfig.base.json`                     |
+| `apps/rakoi-api/tsdown.config.ts`                    | noExternal regex `/@rakoi\/.*/`                                |
+| `apps/rakoi-api/src/lib/auth.ts`                     | Import from `@rakoi/infra-auth`                                |
+| `apps/rakoi-api/src/utils/response-helpers.ts`       | Import from `@rakoi/domain/types`                              |
+| `apps/rakoi-api/src/contract/groups.contract.ts`     | Import from `@rakoi/domain/schemas`                            |
+| `apps/rakoi-api/src/modules/groups/groups.router.ts` | Imports from `@rakoi/infra-db/*`, `@rakoi/application`         |
+
+### Domain Model
+
+N/A — pure naming refactor.
+
+### Key Logic
+
+Systematic find-and-replace of `@monorepo-template/` with `@rakoi/` across all source files, config files, and build configs. The `tsdown.config.ts` noExternal regex ensures workspace packages are bundled into the worker output.
+
+## Decisions
+
+| Decision                                | Why                                                               | Alternatives Considered                                   |
+| --------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
+| Rename in-place rather than re-scaffold | Preserves all existing logic and configuration; only names change | Creating new packages from scratch — unnecessary overhead |
+
+## Gotchas & Warnings
+
+- After renaming, `bun install` must be re-run to update workspace symlinks
+- The `tsdown.config.ts` noExternal regex must match the new package prefix — otherwise workspace packages won't be bundled into the Cloudflare Worker
+
+## Dependencies
+
+None — purely internal namespace change.
+
+## Testing
+
+```bash
+# Verify no remaining old references
+grep -r "@monorepo-template" apps/rakoi-api/ packages/infra-cloudflare/ --include="*.ts" --include="*.json"
+
+# Type-check
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+```
+
+## Related
+
+- [Proxy Infrastructure](proxy-infrastructure) — depends on correctly named `@rakoi/infra-cloudflare` package

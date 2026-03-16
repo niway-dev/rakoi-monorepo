@@ -32,15 +32,17 @@ jobs:
         run: bunx oxfmt --check .
 
       - name: Build packages
-        run: bun run build --filter='@raiko/*'
+        run: bun run build --filter='@rakoi/*'
 
       - name: Type check
         run: bun run check-types
 
       - name: Build fullstack app
-        working-directory: apps/fullstack-fn-only
+        working-directory: apps/rakoi-web
         env:
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           BETTER_AUTH_SECRET: placeholder-secret-for-build-validation
           BETTER_AUTH_URL: http://localhost:3000
+          VITE_PUBLIC_POSTHOG_KEY: placeholder
+          VITE_PUBLIC_POSTHOG_HOST: http://localhost
         run: bun run build
