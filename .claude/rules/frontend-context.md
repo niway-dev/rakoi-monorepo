@@ -3,7 +3,7 @@ paths: [apps/*/src/routes/**, apps/*/src/components/**]
 ---
 
 When writing or modifying routes and components, check if relevant frontend docs exist
-at `apps/fumadocs/content/docs/frontend/` for data loading and UI patterns.
+at `apps/documentation/src/content/docs/frontend/` for data loading and UI patterns.
 
 Key docs to consider:
 

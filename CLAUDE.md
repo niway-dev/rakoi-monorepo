@@ -70,7 +70,7 @@ Domain repository interfaces (`IGroupRepository`, `IGroupMemberRepository`, `IEx
 
 ## Documentation Structure
 
-Docs live at `apps/fumadocs/content/docs/` with these categories:
+Docs live at `apps/documentation/src/content/docs/` with these categories:
 
 - `architecture/` — Code structure patterns (layers, repos, DDD, naming, constants, schemas)
 - `authentication/` — Auth proxy pattern, Better Auth, caching strategy

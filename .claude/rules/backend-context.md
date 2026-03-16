@@ -3,7 +3,7 @@ paths: [apps/*/src/server-functions/**]
 ---
 
 When writing or modifying server functions, check if relevant backend docs exist
-at `apps/fumadocs/content/docs/backend/` for response and error patterns.
+at `apps/documentation/src/content/docs/backend/` for response and error patterns.
 
 Key docs to consider:
 
