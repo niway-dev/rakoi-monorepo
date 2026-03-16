@@ -2,6 +2,7 @@ import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: {
+    groups: "src/groups/index.ts",
     expenses: "src/expenses/index.ts",
     todos: "src/todos/index.ts",
   },
