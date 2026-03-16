@@ -109,14 +109,15 @@ A form page where users register a new expense within a group. They enter the am
 
 ### Files Changed
 
-| Path                                                                                | Purpose                                     |
-| ----------------------------------------------------------------------------------- | ------------------------------------------- |
-| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/expenses/new.tsx` | Add expense form page                       |
-| `apps/fullstack-fn-only/src/server-functions/create-expense.ts`                     | Create expense with payers and equal splits |
+| Path                                                                        | Purpose                                                    |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/expenses/new.tsx` | Add expense form page                                      |
+| `apps/rakoi-web/src/server-functions/create-expense.ts`                     | Thin wrapper: auth + repo instantiation → calls use case   |
+| `packages/application/src/expenses/create-expense.ts`                       | Use case: membership check, member validation, split logic |
 
 ### Key Logic
 
-The form collects user input, validates that payer amounts sum to the total, computes equal splits (with rounding adjustment for the remainder), and sends all data to a single server function. The server function creates the expense, expense_payer, and expense_split records within a transaction. After successful creation, the client navigates back and invalidates the relevant queries.
+The form collects user input, validates that payer amounts sum to the total, computes equal splits (with rounding adjustment for the remainder), and sends all data to a single server function. The server function is a thin wrapper: it checks auth, instantiates repos, and delegates to `createExpense` in `@rakoi/application/expenses`. The use case verifies membership, validates payers and splits against active members, computes the equal split (remainder distributed to first N members), and persists all records. After success, the client navigates back and invalidates the relevant queries.
 
 ## Decisions
 

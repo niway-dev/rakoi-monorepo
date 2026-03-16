@@ -58,7 +58,9 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
 
   return (
     <>
-      <h1 className="mb-6 text-center text-3xl font-bold">Create Account</h1>
+      <h1 className="mb-6 text-center font-display font-bold text-2xl text-fg tracking-tight">
+        Create Account
+      </h1>
 
       <form
         onSubmit={(e) => {
@@ -81,7 +83,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-negative text-xs">
                     {error?.message}
                   </p>
                 ))}
@@ -104,7 +106,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-negative text-xs">
                     {error?.message}
                   </p>
                 ))}
@@ -127,7 +129,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-negative text-xs">
                     {error?.message}
                   </p>
                 ))}

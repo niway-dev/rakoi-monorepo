@@ -5,6 +5,7 @@ import {
   GroupMemberRepository,
   ExpenseRepository,
 } from "@rakoi/infra-db/repositories";
+import { createExpense as createExpenseUseCase } from "@rakoi/application/expenses";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -48,68 +49,19 @@ export const createExpense = createServerFn({ method: "POST" })
     }
 
     const db = createDatabaseClient(env.DATABASE_URL);
-    const userId = session.user.id;
-    const groupRepo = new GroupRepository(db);
-    const memberRepo = new GroupMemberRepository(db);
-    const expenseRepo = new ExpenseRepository(db);
+    const result = await createExpenseUseCase(
+      {
+        groupRepo: new GroupRepository(db),
+        memberRepo: new GroupMemberRepository(db),
+        expenseRepo: new ExpenseRepository(db),
+      },
+      ctx.data,
+      session.user.id,
+    );
 
-    const { groupId, description, amount, payers, splits, imageUrl } = ctx.data;
-
-    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) {
-      return { data: null, error: { message: "Not a member of this group" } };
+    if (result.error) {
+      return { data: null, error: { message: result.error.message } };
     }
 
-    const group = await groupRepo.findById(groupId);
-    if (!group) {
-      return { data: null, error: { message: "Group not found" } };
-    }
-
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
-    if (activeMembers.length === 0) {
-      return { data: null, error: { message: "No active members in group" } };
-    }
-
-    const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
-
-    // Validate payers reference active members
-    const invalidPayers = payers.filter((p) => !activeMemberIds.has(p.userId));
-    if (invalidPayers.length > 0) {
-      return { data: null, error: { message: "Payers include non-active members" } };
-    }
-
-    // Validate custom splits reference active members
-    if (splits) {
-      const invalidUsers = splits.filter((s) => !activeMemberIds.has(s.userId));
-      if (invalidUsers.length > 0) {
-        return { data: null, error: { message: "Split includes non-active members" } };
-      }
-    }
-
-    // Compute equal splits if none provided
-    let resolvedSplits: { userId: string; amount: number }[];
-    if (splits) {
-      resolvedSplits = splits;
-    } else {
-      const memberCount = activeMembers.length;
-      const baseShare = Math.floor(amount / memberCount);
-      const remainder = amount - baseShare * memberCount;
-      resolvedSplits = activeMembers.map((member, index) => ({
-        userId: member.userId,
-        amount: baseShare + (index < remainder ? 1 : 0),
-      }));
-    }
-
-    const expense = await expenseRepo.create({
-      groupId,
-      description: description.trim(),
-      amount,
-      currencyCode: group.currencyCode,
-      imageUrl: imageUrl || null,
-      createdById: userId,
-      payers,
-      splits: resolvedSplits,
-    });
-
-    return { data: expense, error: null };
+    return { data: result.data, error: null };
   });

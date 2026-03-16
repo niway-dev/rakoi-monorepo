@@ -17,6 +17,7 @@ export * from "./components/badge";
 export * from "./components/select";
 export * from "./components/dialog";
 export * from "./components/alert-dialog";
+export * from "./components/avatar";
 
 // Export utilities
 export * from "./lib/utils";

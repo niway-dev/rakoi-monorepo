@@ -19,13 +19,13 @@
   "types": "./dist/expenses.d.mts",
   "exports": {
     "./expenses": "./src/expenses/index.ts",
-    "./todos": "./src/todos/index.ts",
+    "./groups": "./src/groups/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       "./expenses": "./dist/expenses.mjs",
-      "./todos": "./dist/todos.mjs",
+      "./groups": "./dist/groups.mjs",
       "./package.json": "./package.json"
     }
   },

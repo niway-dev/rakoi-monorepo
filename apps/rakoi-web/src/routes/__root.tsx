@@ -38,7 +38,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     links: [
       {
         rel: "icon",
-        href: "/favicon.ico",
+        href: "/favicon.svg",
+        type: "image/svg+xml",
       },
       {
         rel: "stylesheet",
@@ -60,8 +61,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 // Critical inline styles to prevent flash of unstyled content
 const criticalStyles = `
   html, body {
-    background-color: oklch(14.5% 0 0);
-    color: oklch(98.5% 0 0);
+    background-color: oklch(0.18 0 0);
+    color: oklch(0.94 0 0);
     margin: 0;
     padding: 0;
   }
@@ -82,7 +83,7 @@ function ErrorFallback({ error }: { error: unknown }) {
     <div className="flex min-h-[50vh] items-center justify-center p-8">
       <div className="text-center max-w-md">
         <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
-        <p className="text-muted-foreground mb-4">{message}</p>
+        <p className="text-fg-secondary mb-4">{message}</p>
         <Button onClick={() => window.location.reload()}>Reload page</Button>
       </div>
     </div>
@@ -120,7 +121,7 @@ function RootDocument() {
                 userName={session?.user?.name ?? ""}
                 userEmail={session?.user?.email ?? ""}
               />
-              <main className="pt-12">
+              <main className="pt-14">
                 <Outlet />
               </main>
             </div>

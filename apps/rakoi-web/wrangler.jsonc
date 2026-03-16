@@ -17,4 +17,14 @@
       "service": "rakoi-api",
     },
   ],
+  "routes": [
+    {
+      "pattern": "rakoi.app/*",
+      "zone_name": "rakoi.app",
+    },
+    {
+      "pattern": "www.rakoi.app/*",
+      "zone_name": "rakoi.app",
+    },
+  ],
 }

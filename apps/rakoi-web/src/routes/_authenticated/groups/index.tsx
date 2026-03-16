@@ -43,7 +43,7 @@ function GroupsPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-3xl font-bold">My Groups</h1>
+        <h1 className="font-display font-bold text-2xl text-fg tracking-tight">My Groups</h1>
         <div className="flex gap-2">
           <CreateGroupDialog />
           <JoinGroupDialog />
@@ -51,13 +51,13 @@ function GroupsPage() {
       </div>
 
       {isPending ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3.5 md:grid-cols-2">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={`skeleton-${i}`}>
-              <CardContent className="p-6 space-y-3">
-                <Skeleton className="h-6 w-3/4" />
+              <CardContent className="p-5 space-y-3">
+                <Skeleton className="h-5 w-3/4" />
                 <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-8 w-full mt-4" />
+                <Skeleton className="h-8 w-full mt-2" />
               </CardContent>
             </Card>
           ))}
@@ -65,38 +65,38 @@ function GroupsPage() {
       ) : error ? (
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-destructive">Failed to load groups</p>
+            <p className="text-negative">Failed to load groups</p>
           </CardContent>
         </Card>
       ) : groups.length === 0 ? (
         <EmptyState />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3.5 md:grid-cols-2">
           {groups.map((group) => (
             <Link
               key={group.id}
               to="/groups/$groupId"
               params={{ groupId: group.id }}
-              className="block"
+              className="block no-underline"
             >
-              <Card className="hover:bg-accent/50 transition-colors cursor-pointer h-full">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-2">
-                    <h3 className="text-lg font-semibold">{group.name}</h3>
-                    <Badge variant="outline" className="ml-2 shrink-0">
-                      <Users className="h-3 w-3 mr-1" />
+              <Card className="hover:border-accent-border hover:-translate-y-px transition-all cursor-pointer h-full">
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between mb-1">
+                    <h3 className="font-display font-bold text-sm text-fg">{group.name}</h3>
+                    <Badge className="ml-2 shrink-0">
+                      <Users className="mr-1" />
                       {group.memberCount}
                     </Badge>
                   </div>
                   {group.description && (
-                    <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                    <p className="text-xs text-fg-secondary mb-3 line-clamp-2">
                       {group.description}
                     </p>
                   )}
-                  <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-                    <div className="text-sm text-muted-foreground">
-                      <Wallet className="h-3.5 w-3.5 inline mr-1" />
-                      Total: {formatAmount(group.totalExpenses, group.currencyCode)}
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-border-subtle">
+                    <div className="text-xs text-fg-muted flex items-center gap-1">
+                      <Wallet className="size-3" />
+                      {formatAmount(group.totalExpenses, group.currencyCode)}
                     </div>
                     <BalanceBadge balance={group.userBalance} currencyCode={group.currencyCode} />
                   </div>
@@ -112,31 +112,27 @@ function GroupsPage() {
 
 function BalanceBadge({ balance, currencyCode }: { balance: number; currencyCode: string }) {
   if (balance === 0) {
-    return <span className="text-sm text-muted-foreground">Settled</span>;
+    return <Badge>✓ Settled</Badge>;
   }
   if (balance > 0) {
-    return (
-      <span className="text-sm text-green-500 font-medium">
-        You're owed {formatAmount(balance, currencyCode)}
-      </span>
-    );
+    return <Badge variant="positive">+{formatAmount(balance, currencyCode)}</Badge>;
   }
-  return (
-    <span className="text-sm text-red-500 font-medium">
-      You owe {formatAmount(Math.abs(balance), currencyCode)}
-    </span>
-  );
+  return <Badge variant="negative">−{formatAmount(Math.abs(balance), currencyCode)}</Badge>;
 }
 
 function EmptyState() {
   return (
     <Card>
-      <CardContent className="p-12 text-center">
-        <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-        <h2 className="text-xl font-semibold mb-2">No groups yet</h2>
-        <p className="text-muted-foreground mb-6">
-          Create a group to start tracking shared expenses with friends.
-        </p>
+      <CardContent className="p-12 text-center space-y-4">
+        <div className="size-12 rounded-2xl bg-accent-muted border border-accent-border flex items-center justify-center mx-auto">
+          <Users className="size-5 text-accent" />
+        </div>
+        <div>
+          <h2 className="font-display font-bold text-base text-fg mb-1">No groups yet</h2>
+          <p className="text-fg-secondary text-xs">
+            Create a group to start tracking shared expenses with friends.
+          </p>
+        </div>
         <div className="flex gap-3 justify-center">
           <CreateGroupDialog />
           <JoinGroupDialog />
@@ -175,8 +171,8 @@ function CreateGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>
-        <Plus className="h-4 w-4 mr-2" />
+      <DialogTrigger render={<Button variant="secondary" />}>
+        <Plus />
         Create Group
       </DialogTrigger>
       <DialogContent>
@@ -246,9 +242,9 @@ function JoinGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>
-        <LogIn className="h-4 w-4 mr-2" />
-        Join Group
+      <DialogTrigger render={<Button variant="outline" />}>
+        <LogIn />
+        Join
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit}>

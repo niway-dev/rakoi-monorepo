@@ -48,9 +48,7 @@ function JoinGroupPage() {
           <CardContent className="p-8 text-center">
             <p className="text-4xl mb-4">🔗</p>
             <h1 className="text-xl font-semibold mb-2">Invalid Invite Link</h1>
-            <p className="text-muted-foreground mb-6">
-              This invite link is invalid or has expired.
-            </p>
+            <p className="text-fg-secondary mb-6">This invite link is invalid or has expired.</p>
             <Link to="/groups">
               <Button variant="outline">Go to Groups</Button>
             </Link>
@@ -77,8 +75,8 @@ function JoinGroupPage() {
         <CardContent className="p-8 text-center">
           <p className="text-4xl mb-4">👥</p>
           <h1 className="text-2xl font-bold mb-2">{group.name}</h1>
-          {group.description && <p className="text-muted-foreground mb-4">{group.description}</p>}
-          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground mb-6">
+          {group.description && <p className="text-fg-secondary mb-4">{group.description}</p>}
+          <div className="flex items-center justify-center gap-2 text-sm text-fg-secondary mb-6">
             <Users className="h-4 w-4" />
             <span>
               {group.memberCount} member{group.memberCount !== 1 ? "s" : ""}
@@ -87,7 +85,7 @@ function JoinGroupPage() {
 
           {group.isAlreadyMember ? (
             <div>
-              <p className="text-sm text-muted-foreground mb-4">
+              <p className="text-sm text-fg-secondary mb-4">
                 You're already a member of this group.
               </p>
               <Link to="/groups/$groupId" params={{ groupId: group.id }}>
@@ -104,7 +102,7 @@ function JoinGroupPage() {
           )}
 
           {joinGroup.isError && (
-            <p className="text-sm text-destructive mt-4">{joinGroup.error.message}</p>
+            <p className="text-xs text-negative mt-4">{joinGroup.error.message}</p>
           )}
         </CardContent>
       </Card>
