@@ -45,7 +45,10 @@ Defines the complete visual language for Rakoi using **two brand colors** and a 
 | `packages/web-ui/src/components/table.tsx`         | border-subtle row separators, surface-raised footer                                    |
 | `packages/web-ui/src/components/skeleton.tsx`      | surface-raised pulse                                                                   |
 | `packages/web-ui/src/components/sonner.tsx`        | CSS vars mapped to Rakoi surface/border/radius tokens                                  |
-| `apps/rakoi-web/src/routes/__root.tsx`             | Google Fonts preconnect + stylesheet links; OKLch critical styles                      |
+| `apps/rakoi-web/src/routes/__root.tsx`             | Removed Google Fonts links; favicon updated to `.svg`; OKLch critical styles           |
+| `apps/rakoi-web/public/logo.svg`                   | Full brand logo: R + Andean llama + gold coin stack (cyan + gold; transparent bg)      |
+| `apps/rakoi-web/public/favicon.svg`                | Square favicon 2056×2056: dark bg, R + llama in cyan, gold coins                       |
+| `packages/web-ui/package.json`                     | Added `@fontsource-variable/inter` and `@fontsource-variable/space-grotesk`            |
 
 ### Domain Model
 
@@ -65,12 +68,16 @@ All tokens are defined once in `packages/web-ui/src/styles.css` inside a `@theme
 | Neutral dark surfaces (`#121212` → `#1A1A1A`) | Prevent accent tinting of backgrounds; financial data needs visual clarity                                                           | Tinted surfaces                                             |
 | Compat aliases for shadcn tokens              | Allows incremental migration without breaking third-party components                                                                 | Remove all at once                                          |
 | `pt-14` for header offset                     | Tailwind spacing scale; avoids arbitrary `pt-[58px]` values                                                                          | `pt-[58px]`, `pt-16`                                        |
+| Fontsource npm over Google Fonts              | Fonts bundled by Vite and served from Cloudflare edge — zero external DNS lookup, works offline, no privacy concerns                 | Google Fonts CDN (external request + DNS lookup per user)   |
+| Variable fonts over static weights            | One file covers all weights; ~260 KB total for both fonts; supports arbitrary weight values                                          | Static weight subsets (multiple requests)                   |
+| Space Grotesk for `font-display`              | Tabular figures for number alignment; strong geometric personality gives amounts visual prominence                                   | Bricolage Grotesque (previous), Geist Mono                  |
+| Inter for `font-body` / `font-sans`           | Optimized for screen readability at small sizes; 400–700 weight range covers all UI needs                                            | DM Sans (previous), Geist                                   |
 
 ## Gotchas & Warnings
 
 - ⚠️ ALL hex colors must be converted to OKLch before writing CSS. Never write raw hex in `styles.css`.
 - ⚠️ Alpha variants use the `oklch(L C H / alpha%)` syntax, e.g. `oklch(0.80 0.13 212 / 10%)` for `accent-muted`.
-- ⚠️ `font-display` class maps to Bricolage Grotesque. All money amounts and headings must use `font-display font-bold` or higher weight.
+- ⚠️ `font-display` class maps to **Space Grotesk Variable**. All money amounts and headings must use `font-display font-bold` or higher weight. `font-body`/`font-sans` map to **Inter Variable**.
 - ⚠️ **TWO BRAND COLORS**: Cyan (`accent`) and Gold (`gold-400`). Both must be handled in any UI refactor.
 - ⚠️ **Cyan vs Gold rule**: inline expense amounts in lists → `text-accent` (cyan, UI/exploration). Totals and settlement amounts → `text-gold-400`. Never swap them.
 - ⚠️ Gold is NOT for positive balances — that is always `text-positive` (green). Gold = total value, green = owed to you.
@@ -79,7 +86,14 @@ All tokens are defined once in `packages/web-ui/src/styles.css` inside a `@theme
 
 ## Dependencies
 
-Google Fonts: Bricolage Grotesque (opsz,wght@12..96,400–800) and DM Sans (ital,opsz,wght@...) loaded via `preconnect` + `stylesheet` links in `apps/rakoi-web/src/routes/__root.tsx` `head()`.
+Self-hosted via Fontsource npm packages (zero external DNS):
+
+| Package                              | Font                   | Role                      |
+| ------------------------------------ | ---------------------- | ------------------------- |
+| `@fontsource-variable/space-grotesk` | Space Grotesk Variable | `font-display`            |
+| `@fontsource-variable/inter`         | Inter Variable         | `font-body` / `font-sans` |
+
+Both are imported in `packages/web-ui/src/styles.css` and bundled by Vite. No `<link rel="stylesheet">` in `__root.tsx` — fonts load with the CSS bundle, not via a separate network request.
 
 ## Testing
 
@@ -89,7 +103,7 @@ bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
 
 # Visual
 bun run dev --filter rakoi-web
-# Verify: dark surfaces, cyan CTAs, Bricolage Grotesque headings, correct positive/negative badge colors
+# Verify: dark surfaces, cyan CTAs, Space Grotesk headings/amounts, Inter body text, correct positive/negative badge colors
 ```
 
 ## Token Reference
