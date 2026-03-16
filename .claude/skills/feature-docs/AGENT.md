@@ -1,0 +1,62 @@
+# Feature Docs — Agent Memory
+
+Last Updated: 2026-03-15
+
+---
+
+## Project Map
+
+| Doc Path                                      | Topic                                                                           | Last Updated |
+| --------------------------------------------- | ------------------------------------------------------------------------------- | ------------ |
+| `frontend/rakoi-design-system.mdx`            | Rakoi Design System — OKLch tokens, Cyan accent, typography, component patterns | 2026-03-15   |
+| `frontend/web-ui-package.mdx`                 | `@rakoi/web-ui` — build, add components, import patterns                        | 2026-03-15   |
+| `frontend/mobile-app.mdx`                     | Mobile app — imports only from `@rakoi/domain`, not web-ui                      | —            |
+| `frontend/data-loading.mdx`                   | TanStack Router + Query data loading patterns                                   | —            |
+| `architecture/domain-layer-contracts.mdx`     | Repository interfaces, entity types, invite code in domain package              | 2026-02-21   |
+| `architecture/group-expense-repositories.mdx` | 5 infra-db repository classes, drizzle queries moved from server functions      | 2026-02-21   |
+| `features/expenses/edit-expense.mdx`          | Edit expense flow — shared ExpenseForm, pre-filled splits                       | 2026-02-21   |
+| `features/expenses/balance-details.mdx`       | Balance details — split type detection, split detail dialog                     | 2026-02-21   |
+| `features/analytics/posthog-integration.mdx`  | PostHog event tracking, error boundaries, `rakoi-web:` prefix                   | 2026-02-21   |
+| `features/api-proxy/env-validation.mdx`       | App-specific Zod env schemas with URL validation                                | 2026-02-27   |
+| `features/api-proxy/groups-module.mdx`        | oRPC contract + router for group balances and settlements                       | 2026-02-27   |
+| `features/api-proxy/proxy-infrastructure.mdx` | Service binding proxy handlers, rakoi-web → rakoi-api                           | 2026-02-27   |
+| `features/api-proxy/package-naming.mdx`       | `@monorepo-template/*` → `@rakoi/*` migration                                   | 2026-02-27   |
+
+---
+
+## Recent Decisions
+
+1. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
+2. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
+3. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
+4. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
+5. **Font amounts always use `font-display`** (2026-03-15) — All money amounts (inline and large) use Bricolage Grotesque (`font-display font-bold` min). DM Sans is body/UI only.
+
+---
+
+## Domain Vocabulary
+
+| Term             | Meaning                                                                    |
+| ---------------- | -------------------------------------------------------------------------- |
+| `accent`         | Cyan `oklch(0.80 0.13 212)` — brand color for CTAs, amounts, active states |
+| `positive`       | Emerald `oklch(0.77 0.15 163)` — "you are owed" / positive balance         |
+| `negative`       | Red `oklch(0.71 0.17 22)` — "you owe" / negative balance                   |
+| `surface`        | Card/container background `oklch(0.21 0 0)`                                |
+| `surface-raised` | Table headers, badges `oklch(0.24 0 0)`                                    |
+| `fg`             | Primary text `oklch(0.94 0 0)`                                             |
+| `fg-secondary`   | Labels, subtitles `oklch(0.60 0 0)`                                        |
+| `fg-muted`       | Placeholders, metadata `oklch(0.45 0 0)`                                   |
+| `font-display`   | Bricolage Grotesque — used for headings and all money amounts              |
+| `font-body`      | DM Sans — used for body text, labels, buttons                              |
+| `border-subtle`  | Row separator color `oklch(0.23 0 0)` — lighter than `border`              |
+
+---
+
+## Known Gotchas
+
+- ⚠️ All hex must be converted to OKLch before writing CSS — this is a hard project rule.
+- ⚠️ Financial amounts in lists/tables use `text-accent`, NOT `text-positive`/`text-negative`. Semantic colors only for balance sign badges.
+- ⚠️ Button `default` uses a CSS gradient (`from-accent to-accent-light`) — cannot be a single token; it's hardcoded in the CVA class string.
+- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` to regenerate `dist/` — "Cannot find module" error otherwise.
+- ⚠️ `routeTree.gen.ts` is auto-generated by TanStack Router — never edit manually.
+- ⚠️ `cloudflare:workers` must use dynamic `await import()` with try/catch in rakoi-web — top-level import crashes in local dev.

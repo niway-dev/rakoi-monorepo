@@ -1,0 +1,106 @@
+---
+title: Rakoi Design System
+description: Token definitions, color palette, typography pairing, and component patterns for the Rakoi UI
+---
+
+# Rakoi Design System
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-03-15              |
+| Parent Feature | [Web UI Package](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+Defines the complete visual language for Rakoi: a dark-neutral design system with Cyan (`oklch(0.80 0.13 212)`) as the brand accent, purpose-specific semantic tokens for financial UI (positive/negative), and a Bricolage Grotesque + DM Sans font pairing. All token values use OKLch format throughout `packages/web-ui/src/styles.css`.
+
+## Implementation
+
+### Files Changed
+
+| Path                                               | Purpose                                                                                |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `packages/web-ui/src/styles.css`                   | `@theme inline` block with all Rakoi tokens in OKLch; compat aliases for shadcn names  |
+| `packages/web-ui/src/components/button.tsx`        | 7 variants: default (gradient), secondary, outline, ghost, positive, destructive, link |
+| `packages/web-ui/src/components/badge.tsx`         | 5 variants: default, accent, positive, negative, outline                               |
+| `packages/web-ui/src/components/card.tsx`          | surface/border tokens, display font for CardTitle                                      |
+| `packages/web-ui/src/components/input.tsx`         | accent focus ring, negative invalid state                                              |
+| `packages/web-ui/src/components/select.tsx`        | surface-hover focus states, accent border on focus                                     |
+| `packages/web-ui/src/components/dropdown-menu.tsx` | surface-hover focus, text-negative destructive variant                                 |
+| `packages/web-ui/src/components/dialog.tsx`        | bg-surface, display font title                                                         |
+| `packages/web-ui/src/components/alert-dialog.tsx`  | same surface tokens                                                                    |
+| `packages/web-ui/src/components/table.tsx`         | border-subtle row separators, surface-raised footer                                    |
+| `packages/web-ui/src/components/skeleton.tsx`      | surface-raised pulse                                                                   |
+| `packages/web-ui/src/components/sonner.tsx`        | CSS vars mapped to Rakoi surface/border/radius tokens                                  |
+| `apps/rakoi-web/src/routes/__root.tsx`             | Google Fonts preconnect + stylesheet links; OKLch critical styles                      |
+
+### Domain Model
+
+N/A — purely presentational.
+
+### Key Logic
+
+All tokens are defined once in `packages/web-ui/src/styles.css` inside a `@theme inline` block. Tailwind v4 automatically generates `bg-*`, `text-*`, `border-*` utilities from every `--color-{name}` variable. No `tailwind.config.js` is needed. Legacy shadcn token names are kept as compat aliases (e.g. `--color-background` maps to `--color-bg`) so third-party code continues to work during incremental migration.
+
+## Decisions
+
+| Decision                                      | Why                                                                                    | Alternatives Considered                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| OKLch for all color values                    | Perceptually uniform; modern CSS standard; required project rule                       | Hex, HSL                                                    |
+| Cyan accent (`oklch(0.80 0.13 212)`)          | Independent chromatic channel from green (positive) and red (negative) semantic colors | Coral (clashes with negative), Mint (clashes with positive) |
+| Neutral dark surfaces (`#121212` → `#1A1A1A`) | Prevent accent tinting of backgrounds; financial data needs visual clarity             | Tinted surfaces                                             |
+| Compat aliases for shadcn tokens              | Allows incremental migration without breaking third-party components                   | Remove all at once                                          |
+| `pt-14` for header offset                     | Tailwind spacing scale; avoids arbitrary `pt-[58px]` values                            | `pt-[58px]`, `pt-16`                                        |
+
+## Gotchas & Warnings
+
+- ⚠️ ALL hex colors must be converted to OKLch before writing CSS. Never write raw hex in `styles.css`.
+- ⚠️ Alpha variants use the `oklch(L C H / alpha%)` syntax, e.g. `oklch(0.80 0.13 212 / 10%)` for `accent-muted`.
+- ⚠️ `font-display` class maps to Bricolage Grotesque. All money amounts and headings must use `font-display font-bold` or higher weight.
+- ⚠️ Financial amounts use `text-accent` (money values in lists/tables), NOT `text-positive`/`text-negative`. Semantic colors are only for balance sign indicators.
+- ⚠️ Button `default` variant uses a CSS gradient (`from-accent to-accent-light`) — cannot be expressed as a single token; it's hardcoded in the CVA class string.
+- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` after any CSS or component change for consuming apps to pick up changes.
+
+## Dependencies
+
+Google Fonts: Bricolage Grotesque (opsz,wght@12..96,400–800) and DM Sans (ital,opsz,wght@...) loaded via `preconnect` + `stylesheet` links in `apps/rakoi-web/src/routes/__root.tsx` `head()`.
+
+## Testing
+
+```bash
+# Type check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Visual
+bun run dev --filter rakoi-web
+# Verify: dark surfaces, cyan CTAs, Bricolage Grotesque headings, correct positive/negative badge colors
+```
+
+## Token Reference
+
+| Token            | OKLch                        | Usage                               |
+| ---------------- | ---------------------------- | ----------------------------------- |
+| `accent`         | `oklch(0.80 0.13 212)`       | Primary CTAs, amounts, active links |
+| `accent-light`   | `oklch(0.87 0.10 212)`       | Gradient endpoint, hover highlights |
+| `accent-muted`   | `oklch(0.80 0.13 212 / 10%)` | Badge/pill backgrounds              |
+| `accent-border`  | `oklch(0.80 0.13 212 / 18%)` | Active card borders                 |
+| `positive`       | `oklch(0.77 0.15 163)`       | Owed to you, positive balance       |
+| `negative`       | `oklch(0.71 0.17 22)`        | You owe, negative balance           |
+| `bg`             | `oklch(0.18 0 0)`            | App background                      |
+| `surface`        | `oklch(0.21 0 0)`            | Cards, modals                       |
+| `surface-raised` | `oklch(0.24 0 0)`            | Table headers, badges               |
+| `surface-hover`  | `oklch(0.26 0 0)`            | Row hover, active states            |
+| `border`         | `oklch(0.28 0 0)`            | Card/component borders              |
+| `border-subtle`  | `oklch(0.23 0 0)`            | Row separators                      |
+| `fg`             | `oklch(0.94 0 0)`            | Primary text                        |
+| `fg-secondary`   | `oklch(0.60 0 0)`            | Labels, subtitles                   |
+| `fg-muted`       | `oklch(0.45 0 0)`            | Placeholders, metadata              |
+
+## Related
+
+- [Web UI Package](web-ui-package) — build, add components, import patterns
+- [Mobile App](mobile-app) — mobile only imports from `@rakoi/domain`, not web-ui
