@@ -48,7 +48,7 @@ function GroupDetailPage() {
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-destructive">Failed to load group</p>
+            <p className="text-negative">Failed to load group</p>
           </CardContent>
         </Card>
       </div>
@@ -60,55 +60,66 @@ function GroupDetailPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-2">
           <Link to="/groups">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon-sm">
+              <ArrowLeft />
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold">{group.name}</h1>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">{group.name}</h1>
+          <Badge className="ml-1">
+            <Users className="mr-1" />
+            {group.memberCount}
+          </Badge>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setShowMembers(!showMembers)}>
-          <Users className="h-4 w-4 mr-2" />
-          {group.memberCount}
+        <Button variant="ghost" size="icon-sm" onClick={() => setShowMembers(!showMembers)}>
+          <Users />
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3 mb-8">
+      {/* Stat Cards */}
+      <div className="grid gap-3.5 md:grid-cols-[5fr_3fr] mb-6">
         {/* Total Expenses */}
-        <Card className="md:col-span-2">
-          <CardContent className="p-6">
-            <p className="text-sm text-muted-foreground mb-1">Total Expenses</p>
-            <p className="text-4xl font-bold">
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-2">
+              Total Expenses
+            </p>
+            <p className="font-display font-extrabold text-3xl text-fg tracking-tight">
               {formatAmount(group.totalExpenses, group.currencyCode)}
             </p>
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="text-xs text-fg-muted mt-1">
               {group.expenseCount} expense{group.expenseCount !== 1 ? "s" : ""}
             </p>
           </CardContent>
         </Card>
 
         {/* User Balance */}
-        <Card>
-          <CardContent className="p-6">
-            <p className="text-sm text-muted-foreground mb-1">Your Balance</p>
+        <Card
+          className="border-accent-border"
+          style={{ boxShadow: "inset 0 0 40px oklch(0.80 0.13 212 / 4%)" }}
+        >
+          <CardContent className="p-5">
+            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-2">
+              Your Balance
+            </p>
             <BalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
           </CardContent>
         </Card>
       </div>
 
       {/* Actions */}
-      <div className="flex gap-3 mb-8">
+      <div className="flex gap-2 mb-6">
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }}>
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
+          <Button variant="secondary">
+            <Plus />
             Add Expense
           </Button>
         </Link>
         <Link to="/groups/$groupId/balances" params={{ groupId }}>
           <Button variant="outline">
-            <BarChart3 className="h-4 w-4 mr-2" />
+            <BarChart3 />
             View Balances
           </Button>
         </Link>
@@ -116,34 +127,39 @@ function GroupDetailPage() {
 
       {/* Recent Expenses */}
       <div className="mb-8">
-        <h2 className="text-xl font-semibold mb-4">Recent Expenses</h2>
+        <h2 className="font-display font-bold text-base text-fg mb-3">Recent Expenses</h2>
         {recentExpenses.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center">
-              <p className="text-muted-foreground">No expenses yet. Add your first one!</p>
+              <p className="text-fg-secondary text-xs">No expenses yet. Add your first one!</p>
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-2">
-            {recentExpenses.map((expense) => (
-              <Card key={expense.id}>
-                <CardContent className="p-4 flex items-center justify-between">
+          <Card>
+            <div className="divide-y divide-border-subtle">
+              {recentExpenses.map((expense) => (
+                <Link
+                  key={expense.id}
+                  to="/groups/$groupId/expenses/$expenseId/edit"
+                  params={{ groupId, expenseId: expense.id }}
+                  className="flex items-center justify-between px-5 py-3.5 hover:bg-surface-hover transition-colors no-underline"
+                >
                   <div>
-                    <p className="font-medium">{expense.description}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {formatDate(expense.createdAt)} &middot; Paid by{" "}
+                    <p className="text-xs font-medium text-fg">{expense.description}</p>
+                    <p className="text-xs text-fg-muted mt-0.5">
+                      {formatDate(expense.createdAt)} · Paid by{" "}
                       {joinWithAnd(
                         expense.paidBy.map((p) => (p.userId === currentUserId ? "You" : p.name)),
                       )}
                     </p>
                   </div>
-                  <p className="font-semibold text-lg">
+                  <p className="font-display font-bold text-sm text-accent shrink-0 ml-4">
                     {formatAmount(expense.amount, expense.currencyCode)}
                   </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          </Card>
         )}
       </div>
 
@@ -163,22 +179,26 @@ function GroupDetailPage() {
 
 function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCode: string }) {
   if (balance === 0) {
-    return <p className="text-2xl font-bold text-muted-foreground">All settled</p>;
+    return (
+      <p className="font-display font-extrabold text-2xl text-fg-muted tracking-tight">Settled</p>
+    );
   }
   if (balance > 0) {
     return (
       <div>
-        <p className="text-2xl font-bold text-green-500">{formatAmount(balance, currencyCode)}</p>
-        <p className="text-sm text-green-500">You're owed</p>
+        <p className="font-display font-extrabold text-2xl text-positive tracking-tight">
+          +{formatAmount(balance, currencyCode)}
+        </p>
+        <p className="text-xs text-positive mt-1">You're owed</p>
       </div>
     );
   }
   return (
     <div>
-      <p className="text-2xl font-bold text-red-500">
-        {formatAmount(Math.abs(balance), currencyCode)}
+      <p className="font-display font-extrabold text-2xl text-negative tracking-tight">
+        −{formatAmount(Math.abs(balance), currencyCode)}
       </p>
-      <p className="text-sm text-red-500">You owe</p>
+      <p className="text-xs text-negative mt-1">You owe</p>
     </div>
   );
 }
@@ -214,43 +234,48 @@ function MembersDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-sm bg-background border-l shadow-xl p-6 overflow-y-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold">Members</h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="relative w-full max-w-sm bg-surface border-l border-border shadow-xl p-5 overflow-y-auto">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="font-display font-bold text-base text-fg">Members</h2>
+          <Button variant="ghost" size="icon-sm" onClick={onClose}>
             &times;
           </Button>
         </div>
-        <div className="space-y-4">
+        <div className="divide-y divide-border-subtle">
           {members.map((member) => (
-            <div key={member.id} className="flex items-center justify-between py-2">
-              <div>
-                <p className="font-medium">
-                  {member.userId === currentUserId ? "You" : member.name}
-                  {member.role === "admin" && (
-                    <Badge variant="outline" className="ml-2 text-xs">
-                      admin
-                    </Badge>
-                  )}
-                </p>
-                <p className="text-sm text-muted-foreground">{member.email}</p>
+            <div key={member.id} className="flex items-center justify-between py-3">
+              <div className="flex items-center gap-2">
+                <span className="size-7 rounded-md bg-accent-muted border border-accent-border flex items-center justify-center text-accent text-xs font-bold shrink-0">
+                  {member.name?.charAt(0)?.toUpperCase() ?? "?"}
+                </span>
+                <div>
+                  <p className="text-xs font-medium text-fg flex items-center gap-1.5">
+                    {member.userId === currentUserId ? "You" : member.name}
+                    {member.role === "admin" && (
+                      <Badge variant="accent" className="text-[10px]">
+                        admin
+                      </Badge>
+                    )}
+                  </p>
+                  <p className="text-xs text-fg-muted">{member.email}</p>
+                </div>
               </div>
               <MemberBalance balance={member.balance} currencyCode={currencyCode} />
             </div>
           ))}
         </div>
 
-        <hr className="my-6 border-border" />
+        <hr className="my-5 border-border" />
 
         <div>
-          <p className="text-sm font-medium mb-2">Invite Link</p>
+          <p className="text-xs font-medium text-fg-secondary mb-2">Invite Link</p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 text-xs bg-muted px-3 py-2 rounded-md truncate">
+            <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
               {inviteUrl}
             </code>
-            <Button variant="outline" size="sm" onClick={handleCopyLink}>
-              {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+            <Button variant="outline" size="icon-sm" onClick={handleCopyLink}>
+              {copied ? <Check className="text-positive" /> : <Copy />}
             </Button>
           </div>
         </div>
@@ -260,11 +285,19 @@ function MembersDrawer({
 }
 
 function MemberBalance({ balance, currencyCode }: { balance: number; currencyCode: string }) {
-  if (balance === 0) return <span className="text-sm text-muted-foreground">Settled</span>;
+  if (balance === 0) return <span className="text-xs text-fg-muted">Settled</span>;
   if (balance > 0) {
-    return <span className="text-sm text-green-500">+{formatAmount(balance, currencyCode)}</span>;
+    return (
+      <span className="text-xs text-positive font-display font-bold">
+        +{formatAmount(balance, currencyCode)}
+      </span>
+    );
   }
-  return <span className="text-sm text-red-500">{formatAmount(balance, currencyCode)}</span>;
+  return (
+    <span className="text-xs text-negative font-display font-bold">
+      {formatAmount(balance, currencyCode)}
+    </span>
+  );
 }
 
 function LoadingSkeleton() {

@@ -41,6 +41,19 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         href: "/favicon.ico",
       },
       {
+        rel: "preconnect",
+        href: "https://fonts.googleapis.com",
+      },
+      {
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap",
+      },
+      {
         rel: "stylesheet",
         href: appCss,
       },
@@ -60,8 +73,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 // Critical inline styles to prevent flash of unstyled content
 const criticalStyles = `
   html, body {
-    background-color: oklch(14.5% 0 0);
-    color: oklch(98.5% 0 0);
+    background-color: oklch(0.18 0 0);
+    color: oklch(0.94 0 0);
     margin: 0;
     padding: 0;
   }
@@ -82,7 +95,7 @@ function ErrorFallback({ error }: { error: unknown }) {
     <div className="flex min-h-[50vh] items-center justify-center p-8">
       <div className="text-center max-w-md">
         <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
-        <p className="text-muted-foreground mb-4">{message}</p>
+        <p className="text-fg-secondary mb-4">{message}</p>
         <Button onClick={() => window.location.reload()}>Reload page</Button>
       </div>
     </div>
@@ -120,7 +133,7 @@ function RootDocument() {
                 userName={session?.user?.name ?? ""}
                 userEmail={session?.user?.email ?? ""}
               />
-              <main className="pt-12">
+              <main className="pt-14">
                 <Outlet />
               </main>
             </div>

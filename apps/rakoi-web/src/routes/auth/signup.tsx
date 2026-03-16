@@ -26,12 +26,12 @@ function SignUpPage() {
   return (
     <div className="mx-auto w-full mt-10 max-w-md p-6">
       <SignUpForm redirectTo={redirectTo} />
-      <div className="mt-4 text-center text-sm text-muted-foreground">
+      <div className="mt-4 text-center text-xs text-fg-secondary">
         Already have an account?{" "}
         <Link
           to="/auth/login"
           search={{ redirect: redirectTo }}
-          className="text-primary hover:underline"
+          className="text-accent hover:underline"
         >
           Sign In
         </Link>

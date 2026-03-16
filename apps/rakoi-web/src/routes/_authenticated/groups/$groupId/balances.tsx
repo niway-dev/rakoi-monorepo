@@ -89,22 +89,22 @@ function BalancesPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
+      <div className="flex items-center gap-2 mb-6">
         <Link to="/groups/$groupId" params={{ groupId }}>
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="ghost" size="icon-sm">
+            <ArrowLeft />
           </Button>
         </Link>
-        <h1 className="text-3xl font-bold">Balance Details</h1>
+        <h1 className="font-display font-bold text-xl text-fg tracking-tight">Balance Details</h1>
       </div>
 
       {/* All Expenses */}
       <section className="mb-8">
-        <h2 className="text-xl font-semibold mb-4">All Expenses</h2>
+        <h2 className="font-display font-bold text-base text-fg mb-3">All Expenses</h2>
         {expenses.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center">
-              <p className="text-muted-foreground">No expenses yet</p>
+              <p className="text-fg-secondary text-xs">No expenses yet</p>
             </CardContent>
           </Card>
         ) : (
@@ -116,21 +116,19 @@ function BalancesPage() {
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead>Paid by</TableHead>
-                  <TableHead>Divided by</TableHead>
+                  <TableHead>Split</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {expenses.map((expense) => (
                   <TableRow key={expense.id}>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(expense.createdAt)}
-                    </TableCell>
-                    <TableCell>{expense.description}</TableCell>
-                    <TableCell className="text-right font-medium">
+                    <TableCell className="text-fg-muted">{formatDate(expense.createdAt)}</TableCell>
+                    <TableCell className="text-fg">{expense.description}</TableCell>
+                    <TableCell className="text-right font-display font-bold text-accent">
                       {formatAmount(expense.amount, currencyCode)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="text-fg-secondary">
                       {expense.paidBy
                         .map((p) => (p.userId === currentUserId ? "You" : p.name))
                         .join(", ")}
@@ -150,7 +148,7 @@ function BalancesPage() {
                           params={{ groupId, expenseId: expense.id }}
                         >
                           <Button variant="ghost" size="icon-sm">
-                            <Pencil className="h-4 w-4" />
+                            <Pencil />
                           </Button>
                         </Link>
                         <ExpenseDetailDialog
@@ -162,10 +160,12 @@ function BalancesPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="font-bold">
+                <TableRow>
                   <TableCell />
-                  <TableCell>TOTAL</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-fg-muted font-bold text-[11px] uppercase tracking-widest">
+                    Total
+                  </TableCell>
+                  <TableCell className="text-right font-display font-bold text-accent">
                     {formatAmount(totalExpenses, currencyCode)}
                   </TableCell>
                   <TableCell />
@@ -180,27 +180,27 @@ function BalancesPage() {
 
       {/* Member Breakdown */}
       <section className="mb-8">
-        <h2 className="text-xl font-semibold mb-4">Member Breakdown</h2>
+        <h2 className="font-display font-bold text-base text-fg mb-3">Member Breakdown</h2>
         <Card>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>
-                <TableHead className="text-right">Total Paid</TableHead>
-                <TableHead className="text-right">Total Owed</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
+                <TableHead className="text-right">Owed</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {memberBreakdown.map((member) => (
                 <TableRow key={member.userId}>
-                  <TableCell className="font-medium">
+                  <TableCell className="text-fg font-medium">
                     {member.userId === currentUserId ? "You" : member.name}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right text-fg-secondary">
                     {formatAmount(member.totalPaid, currencyCode)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right text-fg-secondary">
                     {formatAmount(member.totalOwed, currencyCode)}
                   </TableCell>
                   <TableCell className="text-right">
@@ -215,11 +215,11 @@ function BalancesPage() {
 
       {/* Simplified Debts */}
       <section className="mb-8">
-        <h2 className="text-xl font-semibold mb-4">Settlements Needed</h2>
+        <h2 className="font-display font-bold text-base text-fg mb-3">Settlements Needed</h2>
         {simplifiedDebts.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center">
-              <p className="text-muted-foreground">All settled!</p>
+              <p className="text-fg-secondary text-xs">All settled!</p>
             </CardContent>
           </Card>
         ) : (
@@ -240,7 +240,7 @@ function BalancesPage() {
       {/* Settlement History */}
       {settlements.length > 0 && (
         <section>
-          <h2 className="text-xl font-semibold mb-4">Settlement History</h2>
+          <h2 className="font-display font-bold text-base text-fg mb-3">Settlement History</h2>
           <Card>
             <Table>
               <TableHeader>
@@ -254,16 +254,16 @@ function BalancesPage() {
               <TableBody>
                 {settlements.map((settlement) => (
                   <TableRow key={settlement.id}>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="text-fg-muted">
                       {formatDate(settlement.createdAt)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-fg">
                       {settlement.fromUserId === currentUserId ? "You" : settlement.fromName}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-fg">
                       {settlement.toUserId === currentUserId ? "You" : settlement.toName}
                     </TableCell>
-                    <TableCell className="text-right font-medium">
+                    <TableCell className="text-right font-display font-bold text-accent">
                       {formatAmount(settlement.amount, currencyCode)}
                     </TableCell>
                   </TableRow>
@@ -278,13 +278,19 @@ function BalancesPage() {
 }
 
 function BalanceText({ balance, currencyCode }: { balance: number; currencyCode: string }) {
-  if (balance === 0) return <span className="text-muted-foreground">Settled</span>;
+  if (balance === 0) return <span className="text-fg-muted">Settled</span>;
   if (balance > 0) {
     return (
-      <span className="text-green-500 font-medium">+{formatAmount(balance, currencyCode)}</span>
+      <span className="text-positive font-display font-bold">
+        +{formatAmount(balance, currencyCode)}
+      </span>
     );
   }
-  return <span className="text-red-500 font-medium">{formatAmount(balance, currencyCode)}</span>;
+  return (
+    <span className="text-negative font-display font-bold">
+      {formatAmount(balance, currencyCode)}
+    </span>
+  );
 }
 
 function ExpenseDetailDialog({
@@ -306,7 +312,7 @@ function ExpenseDetailDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{expense.description}</DialogTitle>
-          <p className="text-muted-foreground">
+          <p className="text-fg-secondary">
             {formatDate(expense.createdAt)} &middot; {formatAmount(expense.amount, currencyCode)}
           </p>
         </DialogHeader>
@@ -314,7 +320,7 @@ function ExpenseDetailDialog({
         <div className="space-y-4">
           {/* Who paid */}
           <div>
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+            <h4 className="text-xs font-medium text-fg-secondary uppercase tracking-wide mb-2">
               Paid by
             </h4>
             <div className="space-y-1">
@@ -329,7 +335,7 @@ function ExpenseDetailDialog({
 
           {/* Who owes */}
           <div>
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+            <h4 className="text-xs font-medium text-fg-secondary uppercase tracking-wide mb-2">
               Split between
             </h4>
             <div className="space-y-1">
@@ -366,7 +372,7 @@ function SplitDetailDialog({
     <Dialog>
       <DialogTrigger
         render={
-          <button className="text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground transition-colors cursor-pointer text-sm" />
+          <button className="text-accent bg-accent-muted border border-accent-border rounded-md px-2 py-0.5 text-xs font-medium hover:bg-accent/15 transition-colors cursor-pointer" />
         }
       >
         {splitType}
@@ -374,14 +380,14 @@ function SplitDetailDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Split details</DialogTitle>
-          <p className="text-muted-foreground">
+          <p className="text-fg-secondary">
             {expense.description} &middot; {formatAmount(expense.amount, currencyCode)}
           </p>
         </DialogHeader>
 
         <div className="space-y-4">
           <div>
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
+            <h4 className="text-xs font-medium text-fg-secondary uppercase tracking-wide mb-1">
               Split type
             </h4>
             <p className="text-sm font-medium">{splitType}</p>
@@ -390,7 +396,7 @@ function SplitDetailDialog({
           <hr className="border-border" />
 
           <div>
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+            <h4 className="text-xs font-medium text-fg-secondary uppercase tracking-wide mb-2">
               Amount per member
             </h4>
             <div className="space-y-2">
@@ -405,7 +411,7 @@ function SplitDetailDialog({
 
           <hr className="border-border" />
 
-          <div className="flex justify-between text-sm text-muted-foreground">
+          <div className="flex justify-between text-sm text-fg-secondary">
             <span>Total</span>
             <span className="font-medium">
               {formatAmount(splitTotal, currencyCode)} /{" "}
@@ -461,21 +467,29 @@ function DebtCard({
 
   return (
     <Card>
-      <CardContent className="p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="font-medium">{fromLabel}</span>
-          <ArrowRight className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium">{toLabel}</span>
+      <CardContent className="p-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <span className="size-7 rounded-md bg-negative-muted border border-negative-border flex items-center justify-center text-negative text-xs font-bold shrink-0">
+            {fromLabel.charAt(0).toUpperCase()}
+          </span>
+          <span className="text-xs font-medium text-fg">{fromLabel}</span>
+          <ArrowRight className="size-3.5 text-accent shrink-0" />
+          <span className="size-7 rounded-md bg-positive-muted border border-positive-border flex items-center justify-center text-positive text-xs font-bold shrink-0">
+            {toLabel.charAt(0).toUpperCase()}
+          </span>
+          <span className="text-xs font-medium text-fg">{toLabel}</span>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="font-semibold text-lg">{formatAmount(debt.amount, currencyCode)}</span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="font-display font-bold text-base text-accent">
+            {formatAmount(debt.amount, currencyCode)}
+          </span>
           <Button
-            variant="outline"
+            variant="positive"
             size="sm"
             onClick={() => settleMutation.mutate()}
             disabled={settleMutation.isPending}
           >
-            {settleMutation.isPending ? "..." : "Mark as Paid"}
+            {settleMutation.isPending ? "..." : "Mark Paid ✓"}
           </Button>
         </div>
       </CardContent>

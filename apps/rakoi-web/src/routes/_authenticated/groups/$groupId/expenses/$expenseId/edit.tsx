@@ -86,17 +86,19 @@ function EditExpensePage() {
   if (!expense) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-2xl">
-        <div className="flex items-center gap-3 mb-8">
+        <div className="flex items-center gap-2 mb-6">
           <Link to="/groups/$groupId/balances" params={{ groupId }}>
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon-sm">
+              <ArrowLeft />
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold">Expense Not Found</h1>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">
+            Expense Not Found
+          </h1>
         </div>
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-muted-foreground">This expense could not be found.</p>
+            <p className="text-fg-secondary">This expense could not be found.</p>
           </CardContent>
         </Card>
       </div>
@@ -120,13 +122,13 @@ function EditExpensePage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <div className="flex items-center gap-3 mb-8">
+      <div className="flex items-center gap-2 mb-6">
         <Link to="/groups/$groupId/balances" params={{ groupId }}>
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="ghost" size="icon-sm">
+            <ArrowLeft />
           </Button>
         </Link>
-        <h1 className="text-3xl font-bold">Edit Expense</h1>
+        <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
       </div>
 
       <ExpenseForm

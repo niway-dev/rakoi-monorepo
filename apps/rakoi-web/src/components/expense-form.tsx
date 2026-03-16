@@ -209,9 +209,7 @@ export function ExpenseForm({
           <div className="space-y-2">
             <Label htmlFor="amount">Amount</Label>
             <div className="flex items-center gap-2">
-              <span className="text-lg font-medium text-muted-foreground w-10">
-                {currencySymbol}
-              </span>
+              <span className="text-lg font-medium text-fg-secondary w-10">{currencySymbol}</span>
               <Input
                 id="amount"
                 type="number"
@@ -243,8 +241,8 @@ export function ExpenseForm({
           {/* Receipt placeholder */}
           <div className="space-y-2">
             <Label>Receipt (optional)</Label>
-            <div className="border-2 border-dashed border-border rounded-lg p-8 text-center text-muted-foreground">
-              <p className="text-sm">Image upload coming soon</p>
+            <div className="border border-dashed border-border rounded-xl p-8 text-center text-fg-muted">
+              <p className="text-xs">Image upload coming soon</p>
             </div>
           </div>
         </CardContent>
@@ -268,7 +266,7 @@ export function ExpenseForm({
                   <span className="flex-1">{displayName}</span>
                   {isMultiPayer && isSelected && (
                     <div className="flex items-center gap-1 w-32">
-                      <span className="text-sm text-muted-foreground">{currencySymbol}</span>
+                      <span className="text-sm text-fg-secondary">{currencySymbol}</span>
                       <Input
                         type="number"
                         step="0.01"
@@ -328,7 +326,7 @@ export function ExpenseForm({
           {/* equal-all: static preview */}
           {splitMode === "equal-all" && (
             <div>
-              <p className="text-sm text-muted-foreground">Equal split among all active members</p>
+              <p className="text-sm text-fg-secondary">Equal split among all active members</p>
               {splitPreview && <p className="text-sm font-medium mt-2">{splitPreview}</p>}
             </div>
           )}
@@ -337,10 +335,10 @@ export function ExpenseForm({
           {splitMode === "equal-select" && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">Select who to split with</p>
+                <p className="text-sm text-fg-secondary">Select who to split with</p>
                 <button
                   type="button"
-                  className="text-xs text-primary hover:underline"
+                  className="text-xs text-accent hover:underline"
                   onClick={resetSplitMembers}
                 >
                   Select all
@@ -362,7 +360,7 @@ export function ExpenseForm({
                     />
                     <span className="flex-1">{displayName}</span>
                     {isSelected && amountCentimos > 0 && (
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm text-fg-secondary">
                         {currencySymbol}
                         {perPerson.toFixed(2)}
                       </span>
@@ -377,7 +375,7 @@ export function ExpenseForm({
           {/* custom: per-member amount inputs */}
           {splitMode === "custom" && (
             <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">Enter amount per member</p>
+              <p className="text-sm text-fg-secondary">Enter amount per member</p>
               {members.map((member) => {
                 const displayName =
                   member.userId === currentUserId ? `You (${member.name})` : member.name;
@@ -385,7 +383,7 @@ export function ExpenseForm({
                   <div key={member.userId} className="flex items-center gap-3">
                     <span className="flex-1">{displayName}</span>
                     <div className="flex items-center gap-1 w-32">
-                      <span className="text-sm text-muted-foreground">{currencySymbol}</span>
+                      <span className="text-sm text-fg-secondary">{currencySymbol}</span>
                       <Input
                         type="number"
                         step="0.01"
@@ -405,11 +403,11 @@ export function ExpenseForm({
                 );
               })}
               <div className="flex justify-between text-sm pt-2 border-t border-border">
-                <span className="text-muted-foreground">Total</span>
+                <span className="text-fg-secondary">Total</span>
                 <span
                   className={
                     amountCentimos > 0 && customSplitTotal !== amountCentimos
-                      ? "text-destructive font-medium"
+                      ? "text-negative font-medium"
                       : "font-medium"
                   }
                 >
