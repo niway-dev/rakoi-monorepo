@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-15
+Last Updated: 2026-03-15 (gold tokens added)
 
 ---
 
@@ -26,36 +26,42 @@ Last Updated: 2026-03-15
 
 ## Recent Decisions
 
-1. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
-2. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
-3. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
-4. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
-5. **Font amounts always use `font-display`** (2026-03-15) — All money amounts (inline and large) use Bricolage Grotesque (`font-display font-bold` min). DM Sans is body/UI only.
+1. **⚠️ TWO BRAND COLORS** (2026-03-15) — The design system has Cyan AND Gold. Any UI refactor must handle both. Cyan = navigation/UI/inline amounts. Gold = totals/accumulated value/settlements. Never collapse them into one.
+2. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
+3. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
+4. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
+5. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
+6. **Font amounts always use `font-display`** (2026-03-15) — All money amounts (inline and large) use Bricolage Grotesque (`font-display font-bold` min). DM Sans is body/UI only.
 
 ---
 
 ## Domain Vocabulary
 
-| Term             | Meaning                                                                    |
-| ---------------- | -------------------------------------------------------------------------- |
-| `accent`         | Cyan `oklch(0.80 0.13 212)` — brand color for CTAs, amounts, active states |
-| `positive`       | Emerald `oklch(0.77 0.15 163)` — "you are owed" / positive balance         |
-| `negative`       | Red `oklch(0.71 0.17 22)` — "you owe" / negative balance                   |
-| `surface`        | Card/container background `oklch(0.21 0 0)`                                |
-| `surface-raised` | Table headers, badges `oklch(0.24 0 0)`                                    |
-| `fg`             | Primary text `oklch(0.94 0 0)`                                             |
-| `fg-secondary`   | Labels, subtitles `oklch(0.60 0 0)`                                        |
-| `fg-muted`       | Placeholders, metadata `oklch(0.45 0 0)`                                   |
-| `font-display`   | Bricolage Grotesque — used for headings and all money amounts              |
-| `font-body`      | DM Sans — used for body text, labels, buttons                              |
-| `border-subtle`  | Row separator color `oklch(0.23 0 0)` — lighter than `border`              |
+| Term             | Meaning                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `gold-400`       | Gold `oklch(0.83 0.18 88)` — **totals and settlement amounts** (second brand color, from Kori = oro) |
+| `gold-muted`     | `oklch(0.83 0.18 88 / 10%)` — gold badge backgrounds                                                 |
+| `gold-border`    | `oklch(0.83 0.18 88 / 18%)` — gold badge borders                                                     |
+| `accent`         | Cyan `oklch(0.80 0.13 212)` — brand color for CTAs, inline expense amounts, active states            |
+| `positive`       | Emerald `oklch(0.77 0.15 163)` — "you are owed" / positive balance                                   |
+| `negative`       | Red `oklch(0.71 0.17 22)` — "you owe" / negative balance                                             |
+| `surface`        | Card/container background `oklch(0.21 0 0)`                                                          |
+| `surface-raised` | Table headers, badges `oklch(0.24 0 0)`                                                              |
+| `fg`             | Primary text `oklch(0.94 0 0)`                                                                       |
+| `fg-secondary`   | Labels, subtitles `oklch(0.60 0 0)`                                                                  |
+| `fg-muted`       | Placeholders, metadata `oklch(0.45 0 0)`                                                             |
+| `font-display`   | Bricolage Grotesque — used for headings and all money amounts                                        |
+| `font-body`      | DM Sans — used for body text, labels, buttons                                                        |
+| `border-subtle`  | Row separator color `oklch(0.23 0 0)` — lighter than `border`                                        |
 
 ---
 
 ## Known Gotchas
 
 - ⚠️ All hex must be converted to OKLch before writing CSS — this is a hard project rule.
-- ⚠️ Financial amounts in lists/tables use `text-accent`, NOT `text-positive`/`text-negative`. Semantic colors only for balance sign badges.
+- ⚠️ **TWO BRAND COLORS** — Cyan and Gold both exist. UI refactors must handle both themes.
+- ⚠️ Cyan vs Gold rule: inline expense amounts in lists → `text-accent`. Totals and settlement amounts → `text-gold-400`. Never swap.
+- ⚠️ Gold ≠ positive balance. Gold = total accumulated value. Positive balance = `text-positive` (green).
 - ⚠️ Button `default` uses a CSS gradient (`from-accent to-accent-light`) — cannot be a single token; it's hardcoded in the CVA class string.
 - ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` to regenerate `dist/` — "Cannot find module" error otherwise.
 - ⚠️ `routeTree.gen.ts` is auto-generated by TanStack Router — never edit manually.

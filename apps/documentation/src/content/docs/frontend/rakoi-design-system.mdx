@@ -16,7 +16,16 @@ description: Token definitions, color palette, typography pairing, and component
 
 ## What It Does
 
-Defines the complete visual language for Rakoi: a dark-neutral design system with Cyan (`oklch(0.80 0.13 212)`) as the brand accent, purpose-specific semantic tokens for financial UI (positive/negative), and a Bricolage Grotesque + DM Sans font pairing. All token values use OKLch format throughout `packages/web-ui/src/styles.css`.
+Defines the complete visual language for Rakoi using **two brand colors** and a **4-channel color system**. All token values use OKLch format throughout `packages/web-ui/src/styles.css`.
+
+| Channel           | Token              | Role                       | Example                                                    |
+| ----------------- | ------------------ | -------------------------- | ---------------------------------------------------------- |
+| **Brand / UI**    | `accent` (Cyan)    | Navigation, CTAs, identity | Buttons, logo, inline expense amounts                      |
+| **Money / Value** | `gold-400` (Gold)  | Totals, accumulated value  | Total Expenses stat card, settlement amounts, table totals |
+| **Positive**      | `positive` (Green) | Owed to you, settled       | Balance +S/127.48, Mark Paid badge                         |
+| **Negative**      | `negative` (Red)   | You owe, pending           | Balance -S/183.50, debt badges                             |
+
+> ⚠️ **Two brand colors exist**: Cyan and Gold. Any future UI refactor must handle both themes.
 
 ## Implementation
 
@@ -26,7 +35,7 @@ Defines the complete visual language for Rakoi: a dark-neutral design system wit
 | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `packages/web-ui/src/styles.css`                   | `@theme inline` block with all Rakoi tokens in OKLch; compat aliases for shadcn names  |
 | `packages/web-ui/src/components/button.tsx`        | 7 variants: default (gradient), secondary, outline, ghost, positive, destructive, link |
-| `packages/web-ui/src/components/badge.tsx`         | 5 variants: default, accent, positive, negative, outline                               |
+| `packages/web-ui/src/components/badge.tsx`         | 6 variants: default, accent, gold, positive, negative, outline                         |
 | `packages/web-ui/src/components/card.tsx`          | surface/border tokens, display font for CardTitle                                      |
 | `packages/web-ui/src/components/input.tsx`         | accent focus ring, negative invalid state                                              |
 | `packages/web-ui/src/components/select.tsx`        | surface-hover focus states, accent border on focus                                     |
@@ -48,20 +57,23 @@ All tokens are defined once in `packages/web-ui/src/styles.css` inside a `@theme
 
 ## Decisions
 
-| Decision                                      | Why                                                                                    | Alternatives Considered                                     |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| OKLch for all color values                    | Perceptually uniform; modern CSS standard; required project rule                       | Hex, HSL                                                    |
-| Cyan accent (`oklch(0.80 0.13 212)`)          | Independent chromatic channel from green (positive) and red (negative) semantic colors | Coral (clashes with negative), Mint (clashes with positive) |
-| Neutral dark surfaces (`#121212` → `#1A1A1A`) | Prevent accent tinting of backgrounds; financial data needs visual clarity             | Tinted surfaces                                             |
-| Compat aliases for shadcn tokens              | Allows incremental migration without breaking third-party components                   | Remove all at once                                          |
-| `pt-14` for header offset                     | Tailwind spacing scale; avoids arbitrary `pt-[58px]` values                            | `pt-[58px]`, `pt-16`                                        |
+| Decision                                      | Why                                                                                                                                  | Alternatives Considered                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| OKLch for all color values                    | Perceptually uniform; modern CSS standard; required project rule                                                                     | Hex, HSL                                                    |
+| Cyan accent (`oklch(0.80 0.13 212)`)          | Independent chromatic channel from green (positive) and red (negative) semantic colors                                               | Coral (clashes with negative), Mint (clashes with positive) |
+| Gold (`oklch(0.83 0.18 88)`) for totals       | Fourth channel for accumulated monetary value; connects to Kori (gold) in Quechua etymology; complements cyan (cold + warm contrast) | Use cyan for everything; use positive/green                 |
+| Neutral dark surfaces (`#121212` → `#1A1A1A`) | Prevent accent tinting of backgrounds; financial data needs visual clarity                                                           | Tinted surfaces                                             |
+| Compat aliases for shadcn tokens              | Allows incremental migration without breaking third-party components                                                                 | Remove all at once                                          |
+| `pt-14` for header offset                     | Tailwind spacing scale; avoids arbitrary `pt-[58px]` values                                                                          | `pt-[58px]`, `pt-16`                                        |
 
 ## Gotchas & Warnings
 
 - ⚠️ ALL hex colors must be converted to OKLch before writing CSS. Never write raw hex in `styles.css`.
 - ⚠️ Alpha variants use the `oklch(L C H / alpha%)` syntax, e.g. `oklch(0.80 0.13 212 / 10%)` for `accent-muted`.
 - ⚠️ `font-display` class maps to Bricolage Grotesque. All money amounts and headings must use `font-display font-bold` or higher weight.
-- ⚠️ Financial amounts use `text-accent` (money values in lists/tables), NOT `text-positive`/`text-negative`. Semantic colors are only for balance sign indicators.
+- ⚠️ **TWO BRAND COLORS**: Cyan (`accent`) and Gold (`gold-400`). Both must be handled in any UI refactor.
+- ⚠️ **Cyan vs Gold rule**: inline expense amounts in lists → `text-accent` (cyan, UI/exploration). Totals and settlement amounts → `text-gold-400`. Never swap them.
+- ⚠️ Gold is NOT for positive balances — that is always `text-positive` (green). Gold = total value, green = owed to you.
 - ⚠️ Button `default` variant uses a CSS gradient (`from-accent to-accent-light`) — cannot be expressed as a single token; it's hardcoded in the CVA class string.
 - ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` after any CSS or component change for consuming apps to pick up changes.
 
@@ -82,23 +94,29 @@ bun run dev --filter rakoi-web
 
 ## Token Reference
 
-| Token            | OKLch                        | Usage                               |
-| ---------------- | ---------------------------- | ----------------------------------- |
-| `accent`         | `oklch(0.80 0.13 212)`       | Primary CTAs, amounts, active links |
-| `accent-light`   | `oklch(0.87 0.10 212)`       | Gradient endpoint, hover highlights |
-| `accent-muted`   | `oklch(0.80 0.13 212 / 10%)` | Badge/pill backgrounds              |
-| `accent-border`  | `oklch(0.80 0.13 212 / 18%)` | Active card borders                 |
-| `positive`       | `oklch(0.77 0.15 163)`       | Owed to you, positive balance       |
-| `negative`       | `oklch(0.71 0.17 22)`        | You owe, negative balance           |
-| `bg`             | `oklch(0.18 0 0)`            | App background                      |
-| `surface`        | `oklch(0.21 0 0)`            | Cards, modals                       |
-| `surface-raised` | `oklch(0.24 0 0)`            | Table headers, badges               |
-| `surface-hover`  | `oklch(0.26 0 0)`            | Row hover, active states            |
-| `border`         | `oklch(0.28 0 0)`            | Card/component borders              |
-| `border-subtle`  | `oklch(0.23 0 0)`            | Row separators                      |
-| `fg`             | `oklch(0.94 0 0)`            | Primary text                        |
-| `fg-secondary`   | `oklch(0.60 0 0)`            | Labels, subtitles                   |
-| `fg-muted`       | `oklch(0.45 0 0)`            | Placeholders, metadata              |
+| Token            | OKLch                        | Usage                                                            |
+| ---------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `accent`         | `oklch(0.80 0.13 212)`       | Primary CTAs, inline expense amounts, active links               |
+| `accent-light`   | `oklch(0.87 0.10 212)`       | Gradient endpoint, hover highlights                              |
+| `accent-muted`   | `oklch(0.80 0.13 212 / 10%)` | Badge/pill backgrounds                                           |
+| `accent-border`  | `oklch(0.80 0.13 212 / 18%)` | Active card borders                                              |
+| `gold-400`       | `oklch(0.83 0.18 88)`        | **Totals**: Total Expenses, settlement amounts, table total rows |
+| `gold-600`       | `oklch(0.73 0.17 70)`        | Coin mid-tone (logo sides), pressed gold                         |
+| `gold-800`       | `oklch(0.62 0.15 60)`        | Coin shadow (logo), dark gold                                    |
+| `gold-200`       | `oklch(0.89 0.13 92)`        | Light gold, subtle highlights                                    |
+| `gold-muted`     | `oklch(0.83 0.18 88 / 10%)`  | Gold badge backgrounds                                           |
+| `gold-border`    | `oklch(0.83 0.18 88 / 18%)`  | Gold badge borders                                               |
+| `positive`       | `oklch(0.77 0.15 163)`       | Owed to you, positive balance                                    |
+| `negative`       | `oklch(0.71 0.17 22)`        | You owe, negative balance                                        |
+| `bg`             | `oklch(0.18 0 0)`            | App background                                                   |
+| `surface`        | `oklch(0.21 0 0)`            | Cards, modals                                                    |
+| `surface-raised` | `oklch(0.24 0 0)`            | Table headers, badges                                            |
+| `surface-hover`  | `oklch(0.26 0 0)`            | Row hover, active states                                         |
+| `border`         | `oklch(0.28 0 0)`            | Card/component borders                                           |
+| `border-subtle`  | `oklch(0.23 0 0)`            | Row separators                                                   |
+| `fg`             | `oklch(0.94 0 0)`            | Primary text                                                     |
+| `fg-secondary`   | `oklch(0.60 0 0)`            | Labels, subtitles                                                |
+| `fg-muted`       | `oklch(0.45 0 0)`            | Placeholders, metadata                                           |
 
 ## Related
 
