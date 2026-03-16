@@ -28,8 +28,8 @@ export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
               identify(ctx.data.user.id, { email: ctx.data.user.email, name: ctx.data.user.name });
             }
             await router.invalidate();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            navigate({ to: (redirectTo ?? "/groups") as any });
+            // navigate({ to: (redirectTo ?? "/groups") as any });
+            navigate({ to: redirectTo ?? "/groups" });
             toast.success("Sign in successful");
           },
           onError: (error) => {
