@@ -42,12 +42,11 @@
     "build:no-cache": "turbo run build --force",
     "check-types": "turbo run check-types",
     "dev:native": "turbo run dev -F native",
-    "dev:fullstack-fn": "turbo run dev -F fullstack-fn-only",
-    "db:command": "dotenvx run -f apps/<application>/.env -- turbo run db:command -F @rakoi/infra-db",
-    "db:push": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:push -F @rakoi/infra-db",
-    "db:studio": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:studio -F @rakoi/infra-db",
-    "db:generate": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:generate -F @rakoi/infra-db",
-    "db:migrate": "dotenvx run -f apps/fullstack-fn-only/.env -- turbo run db:migrate -F @rakoi/infra-db"
+    "dev:web": "turbo run dev -F rakoi-web",
+    "db:push": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:push -F @rakoi/infra-db",
+    "db:studio": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:studio -F @rakoi/infra-db",
+    "db:generate": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:generate -F @rakoi/infra-db",
+    "db:migrate": "dotenvx run -f apps/rakoi-web/.env -- turbo run db:migrate -F @rakoi/infra-db"
   },
   "dependencies": {
     "dotenv": "catalog:",
