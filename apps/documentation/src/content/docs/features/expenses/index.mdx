@@ -10,11 +10,12 @@ A financial tracking application where users create groups, register expenses, a
 ## Architecture Overview
 
 - Domain: `packages/domain/src/constants/currency.ts`, `group-role.ts`
+- Application: `packages/application/src/groups/`, `packages/application/src/expenses/`
 - Infrastructure: `packages/infra-db/src/schema/group.ts`, `expense.ts`, `settlement.ts`
-- Web UI: `apps/fullstack-fn-only/src/routes/_authenticated/groups/`
-- Server Functions: `apps/fullstack-fn-only/src/server-functions/list-groups.ts`, `create-group.ts`, `join-group.ts`, `get-group.ts`, `get-group-by-invite-code.ts`, `create-expense.ts`, `get-group-balances.ts`, `create-settlement.ts`
-- Shared Components: `apps/fullstack-fn-only/src/components/expense-form.tsx`
-- Hooks: `apps/fullstack-fn-only/src/hooks/use-groups.ts`, `use-group-detail.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/`
+- Server Functions: `apps/rakoi-web/src/server-functions/` — thin wrappers over application use cases
+- Shared Components: `apps/rakoi-web/src/components/expense-form.tsx`
+- Hooks: `apps/rakoi-web/src/hooks/use-groups.ts`, `use-group-detail.ts`
 
 ## Sub-Features
 
