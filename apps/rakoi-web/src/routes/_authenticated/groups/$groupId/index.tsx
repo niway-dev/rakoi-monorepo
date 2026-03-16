@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button, Card, CardContent, Skeleton, Badge } from "@rakoi/web-ui";
+import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import { ArrowLeft, Plus, BarChart3, Users, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,12 +20,6 @@ function formatAmount(amount: number, currencyCode: string): string {
   if (!info) return `${amount}`;
   const value = (amount / 100).toFixed(info.decimalPlaces);
   return `${info.symbol}${value}`;
-}
-
-function joinWithAnd(items: string[]): string {
-  if (items.length <= 1) return items.join("");
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 function formatDate(date: Date): string {
@@ -146,12 +140,20 @@ function GroupDetailPage() {
                 >
                   <div>
                     <p className="text-xs font-medium text-fg">{expense.description}</p>
-                    <p className="text-xs text-fg-muted mt-0.5">
-                      {formatDate(expense.createdAt)} · Paid by{" "}
-                      {joinWithAnd(
-                        expense.paidBy.map((p) => (p.userId === currentUserId ? "You" : p.name)),
-                      )}
-                    </p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="text-xs text-fg-muted">
+                        {formatDate(expense.createdAt)} · Paid by
+                      </span>
+                      <div className="flex items-center -space-x-1">
+                        {expense.paidBy.map((p) => (
+                          <PaidByAvatar
+                            key={p.userId}
+                            name={p.name}
+                            isCurrentUser={p.userId === currentUserId}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
                   <p className="font-display font-bold text-sm text-accent shrink-0 ml-4">
                     {formatAmount(expense.amount, expense.currencyCode)}
@@ -174,6 +176,21 @@ function GroupDetailPage() {
         />
       )}
     </div>
+  );
+}
+
+function PaidByAvatar({ name, isCurrentUser }: { name: string; isCurrentUser: boolean }) {
+  const initial = name?.charAt(0)?.toUpperCase() ?? "?";
+  const displayName = isCurrentUser ? `You (${name})` : name;
+  return (
+    <span className="relative group/paid-by-avatar">
+      <Avatar size="sm" className="ring-2 ring-background">
+        <AvatarFallback className="bg-accent-muted text-accent font-bold">{initial}</AvatarFallback>
+      </Avatar>
+      <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs text-bg opacity-0 transition-opacity group-hover/paid-by-avatar:opacity-100">
+        {displayName}
+      </span>
+    </span>
   );
 }
 
@@ -246,9 +263,11 @@ function MembersDrawer({
           {members.map((member) => (
             <div key={member.id} className="flex items-center justify-between py-3">
               <div className="flex items-center gap-2">
-                <span className="size-7 rounded-md bg-accent-muted border border-accent-border flex items-center justify-center text-accent text-xs font-bold shrink-0">
-                  {member.name?.charAt(0)?.toUpperCase() ?? "?"}
-                </span>
+                <Avatar size="sm">
+                  <AvatarFallback className="bg-accent-muted text-accent font-bold">
+                    {member.name?.charAt(0)?.toUpperCase() ?? "?"}
+                  </AvatarFallback>
+                </Avatar>
                 <div>
                   <p className="text-xs font-medium text-fg flex items-center gap-1.5">
                     {member.userId === currentUserId ? "You" : member.name}

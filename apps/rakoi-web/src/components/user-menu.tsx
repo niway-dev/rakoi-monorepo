@@ -9,6 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Button,
+  Avatar,
+  AvatarFallback,
 } from "@rakoi/web-ui";
 import { useSignOut } from "@/hooks/use-session";
 import type { AuthSession } from "@/lib/auth/types";
@@ -41,9 +43,11 @@ export default function UserMenu({ userName, userEmail, isAuthenticated }: UserM
           <button className="flex items-center gap-2 bg-surface border border-border rounded-full px-3 py-1.5 hover:bg-surface-hover transition-colors outline-none cursor-pointer" />
         }
       >
-        <span className="size-5 rounded-md bg-accent-muted flex items-center justify-center text-accent text-xs font-bold shrink-0">
-          {initial}
-        </span>
+        <Avatar size="sm">
+          <AvatarFallback className="bg-accent-muted text-accent font-bold">
+            {initial}
+          </AvatarFallback>
+        </Avatar>
         <span className="text-fg-secondary text-xs font-medium max-w-[120px] truncate">
           {userName}
         </span>
