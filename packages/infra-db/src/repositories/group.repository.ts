@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import { generateInviteCode } from "@raiko/domain/constants";
-import type { IGroupRepository } from "@raiko/domain/repositories";
+import { generateInviteCode } from "@rakoi/domain/constants";
+import type { IGroupRepository } from "@rakoi/domain/repositories";
 import { groupTable } from "../schema";
 import type { DatabaseClient } from "../client";
 

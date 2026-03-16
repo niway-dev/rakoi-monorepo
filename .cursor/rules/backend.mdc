@@ -31,7 +31,7 @@ Always use response helpers from `apps/server/src/utils/response-helpers.ts`:
 
 ### Result Type Pattern
 Use the Result type pattern for functional error handling:
-- Wrap promises with `tryCatch()` from `@raiko/domain/types`
+- Wrap promises with `tryCatch()` from `@rakoi/domain/types`
 - Use `isSuccess()` or `isFailure()` to check results
 - Avoid `unwrap()` unless absolutely necessary
 
@@ -177,9 +177,9 @@ if (!resource) {
 - Database schema: `packages/db/src/schema/`
 
 ### Imports
-- Domain types: `@raiko/domain/types`
-- Database: `@raiko/infra-db`
-- Constants: `@raiko/domain/constants`
+- Domain types: `@rakoi/domain/types`
+- Database: `@rakoi/infra-db`
+- Constants: `@rakoi/domain/constants`
 
 ## Documentation
 

@@ -40,7 +40,7 @@ A **Bounded Context** is a logical boundary where a particular domain model appl
 
 ### ✅ Shared Kernel Candidates
 
-These should move to `@raiko/shared-kernel`:
+These should move to `@rakoi/shared-kernel`:
 
 #### 1. Currency (`currency.ts`)
 
@@ -132,7 +132,7 @@ export type ObjectProperties<T> = T[keyof T];
 
 ### ❌ Context-Specific (Stay in Your Context)
 
-These should remain in `@raiko/domain` (or future `@raiko/your-context`):
+These should remain in `@rakoi/domain` (or future `@rakoi/your-context`):
 
 #### 1. Entity Status (`entity-status.ts`)
 
@@ -295,13 +295,13 @@ packages/
 
 ### Shared Kernel Package Names
 
-**Recommended:** `@raiko/shared-kernel`
+**Recommended:** `@rakoi/shared-kernel`
 
 **Alternatives:**
 
-- `@raiko/shared` - Shorter, still clear
-- `@raiko/core` - Generic but semantic
-- `@raiko/common` - Common in industry
+- `@rakoi/shared` - Shorter, still clear
+- `@rakoi/core` - Generic but semantic
+- `@rakoi/common` - Common in industry
 
 **Rationale:** "Shared Kernel" is explicit DDD terminology
 
@@ -313,7 +313,7 @@ packages/
 
 ```json
 {
-  "name": "@raiko/domain"
+  "name": "@rakoi/domain"
 }
 ```
 
@@ -325,9 +325,9 @@ Keep generic until you add a second context.
 
 ```json
 {
-  "name": "@raiko/your-context",
-  "name": "@raiko/analytics",
-  "name": "@raiko/billing"
+  "name": "@rakoi/your-context",
+  "name": "@rakoi/analytics",
+  "name": "@rakoi/billing"
 }
 ```
 
@@ -341,12 +341,12 @@ Be explicit about which bounded context each package represents.
 
 ```typescript
 // Generic primitives from shared kernel
-import { CURRENCIES, Currency } from "@raiko/shared-kernel/currency";
-import { Result } from "@raiko/shared-kernel/result";
-import { ApiResponse } from "@raiko/shared-kernel/api";
+import { CURRENCIES, Currency } from "@rakoi/shared-kernel/currency";
+import { Result } from "@rakoi/shared-kernel/result";
+import { ApiResponse } from "@rakoi/shared-kernel/api";
 
 // Context-specific from domain
-import { YOUR_ENTITY_STATUSES } from "@raiko/domain/constants";
+import { YOUR_ENTITY_STATUSES } from "@rakoi/domain/constants";
 ```
 
 **Benefits:**
@@ -367,8 +367,8 @@ export * from "./result";
 export * from "./utils";
 
 // Usage
-import { CURRENCIES, Result, ApiResponse } from "@raiko/shared-kernel";
-import { YOUR_ENTITY_STATUSES } from "@raiko/domain";
+import { CURRENCIES, Result, ApiResponse } from "@rakoi/shared-kernel";
+import { YOUR_ENTITY_STATUSES } from "@rakoi/domain";
 ```
 
 **Benefits:**
@@ -384,15 +384,15 @@ import { YOUR_ENTITY_STATUSES } from "@raiko/domain";
 ```typescript
 // packages/domain/src/index.ts
 // Re-export shared kernel types for convenience
-export { CURRENCIES, Currency, CURRENCY_INFO } from "@raiko/shared-kernel/currency";
-export { Result, tryCatch } from "@raiko/shared-kernel/result";
+export { CURRENCIES, Currency, CURRENCY_INFO } from "@rakoi/shared-kernel/currency";
+export { Result, tryCatch } from "@rakoi/shared-kernel/result";
 
 // Export domain-specific
 export * from "./constants";
 export * from "./repositories";
 
 // Usage - everything from one place
-import { CURRENCIES, YOUR_ENTITY_STATUSES } from "@raiko/domain";
+import { CURRENCIES, YOUR_ENTITY_STATUSES } from "@rakoi/domain";
 ```
 
 **Benefits:**
@@ -415,7 +415,7 @@ cd packages/shared-kernel
 # Create package.json
 cat > package.json << 'EOF'
 {
-  "name": "@raiko/shared-kernel",
+  "name": "@rakoi/shared-kernel",
   "version": "1.0.0",
   "type": "module",
   "exports": {
@@ -479,17 +479,17 @@ EOF
 **Before:**
 
 ```typescript
-import { CURRENCIES, Currency } from "@raiko/domain/constants";
-import { Result } from "@raiko/domain/types";
-import { ApiResponse } from "@raiko/domain/types";
+import { CURRENCIES, Currency } from "@rakoi/domain/constants";
+import { Result } from "@rakoi/domain/types";
+import { ApiResponse } from "@rakoi/domain/types";
 ```
 
 **After:**
 
 ```typescript
-import { CURRENCIES, Currency } from "@raiko/shared-kernel/currency";
-import { Result } from "@raiko/shared-kernel/result";
-import { ApiResponse } from "@raiko/shared-kernel/api";
+import { CURRENCIES, Currency } from "@rakoi/shared-kernel/currency";
+import { Result } from "@rakoi/shared-kernel/result";
+import { ApiResponse } from "@rakoi/shared-kernel/api";
 ```
 
 ---
@@ -500,23 +500,23 @@ import { ApiResponse } from "@raiko/shared-kernel/api";
 // packages/domain/package.json
 {
   "dependencies": {
-    "@raiko/shared-kernel": "workspace:*"
+    "@rakoi/shared-kernel": "workspace:*"
   }
 }
 
 // packages/database/package.json
 {
   "dependencies": {
-    "@raiko/shared-kernel": "workspace:*",
-    "@raiko/domain": "workspace:*"
+    "@rakoi/shared-kernel": "workspace:*",
+    "@rakoi/domain": "workspace:*"
   }
 }
 
 // apps/web/package.json
 {
   "dependencies": {
-    "@raiko/shared-kernel": "workspace:*",
-    "@raiko/domain": "workspace:*"
+    "@rakoi/shared-kernel": "workspace:*",
+    "@rakoi/domain": "workspace:*"
   }
 }
 ```
@@ -564,7 +564,7 @@ Before adding to shared kernel, verify:
 
 ```typescript
 // packages/analytics/domain/repositories/entity-metrics.repository.ts
-import type { Currency } from "@raiko/shared-kernel/currency";
+import type { Currency } from "@rakoi/shared-kernel/currency";
 
 export interface IEntityMetricsRepository {
   getAverageTimeToClosure(currency?: Currency): Promise<number>;
@@ -585,7 +585,7 @@ export interface IEntityMetricsRepository {
 
 ```typescript
 // packages/billing/domain/repositories/subscription.repository.ts
-import type { Currency } from "@raiko/shared-kernel/currency";
+import type { Currency } from "@rakoi/shared-kernel/currency";
 
 export interface ISubscriptionRepository {
   getCurrentPlan(userId: string): Promise<SubscriptionPlan>;
@@ -622,7 +622,7 @@ export interface ISubscriptionRepository {
    - Repository interfaces
 
 3. **Start Small, Refactor as Needed**
-   - Begin with `@raiko/domain`
+   - Begin with `@rakoi/domain`
    - Extract shared kernel when clear
    - Split into contexts when you add 2nd domain
 

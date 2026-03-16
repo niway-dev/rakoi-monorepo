@@ -30,10 +30,10 @@ They implement contracts defined in the **domain** or **application**, and are w
 
 Examples:
 
-- `@raiko/infra-db`
-- `@raiko/infra-auth`
-- `@raiko/infra-email` (future)
-- `@raiko/infra-notifications` (future)
+- `@rakoi/infra-db`
+- `@rakoi/infra-auth`
+- `@rakoi/infra-email` (future)
+- `@rakoi/infra-notifications` (future)
 
 Where `<capability>` describes **what the package does**, not **how it does it**.
 
@@ -59,7 +59,7 @@ Where `<capability>` describes **what the package does**, not **how it does it**
 
 ### 4. Import Clarity
 
-- When you see `@raiko/infra-db` in an import, you immediately know it's infrastructure
+- When you see `@rakoi/infra-db` in an import, you immediately know it's infrastructure
 - Makes code review easier: infra imports in `domain/` or `application/` are instant red flags
 
 ---
@@ -68,5 +68,5 @@ Where `<capability>` describes **what the package does**, not **how it does it**
 
 | Package             | Capability      | Implements                                 |
 | ------------------- | --------------- | ------------------------------------------ |
-| `@raiko/infra-db`   | Database access | Drizzle ORM repositories, mappers, schemas |
-| `@raiko/infra-auth` | Authentication  | Better Auth server configuration           |
+| `@rakoi/infra-db`   | Database access | Drizzle ORM repositories, mappers, schemas |
+| `@rakoi/infra-auth` | Authentication  | Better Auth server configuration           |

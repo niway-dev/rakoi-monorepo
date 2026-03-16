@@ -17,7 +17,7 @@ description: Product analytics events, user identification, and comprehensive er
 
 ## What It Does
 
-Tracks user actions across all core flows (auth, groups, expenses, settlements) with `raiko-web:`-prefixed events. Identifies users on sign-in/sign-up and page load. Captures all exceptions — both unhandled (automatic) and caught (manual) — with contextual properties like `source` and `app` for fast debugging in the PostHog Error Tracking dashboard.
+Tracks user actions across all core flows (auth, groups, expenses, settlements) with `rakoi-web:`-prefixed events. Identifies users on sign-in/sign-up and page load. Captures all exceptions — both unhandled (automatic) and caught (manual) — with contextual properties like `source` and `app` for fast debugging in the PostHog Error Tracking dashboard.
 
 ## Implementation
 
@@ -45,7 +45,7 @@ N/A — client-only concern, no domain entities.
 
 ### Key Logic
 
-Three layers of error capture work together. Layer 1 (automatic): PostHog's `capture_exceptions` config hooks into `window.onerror` and unhandled promise rejections, while `PostHogErrorBoundary` catches React rendering crashes. Layer 2 (global): the `QueryCache.onError` handler captures every failed React Query fetch with the query key for context. Layer 3 (manual): every mutation `onError` callback calls `captureException` with a `source` property identifying the specific flow. All exceptions carry `app: "raiko-web"` for filtering.
+Three layers of error capture work together. Layer 1 (automatic): PostHog's `capture_exceptions` config hooks into `window.onerror` and unhandled promise rejections, while `PostHogErrorBoundary` catches React rendering crashes. Layer 2 (global): the `QueryCache.onError` handler captures every failed React Query fetch with the query key for context. Layer 3 (manual): every mutation `onError` callback calls `captureException` with a `source` property identifying the specific flow. All exceptions carry `app: "rakoi-web"` for filtering.
 
 ## Decisions
 
@@ -66,7 +66,7 @@ Three layers of error capture work together. Layer 1 (automatic): PostHog's `cap
 ## Dependencies
 
 - `posthog-js` (v1.352.0) — installed in `apps/fullstack-fn-only/`
-- Env vars: `VITE_PUBLIC_POSTHOG_KEY`, `VITE_PUBLIC_POSTHOG_HOST` (already in `.env.example` and `@raiko/infra-env` schema)
+- Env vars: `VITE_PUBLIC_POSTHOG_KEY`, `VITE_PUBLIC_POSTHOG_HOST` (already in `.env.example` and `@rakoi/infra-env` schema)
 
 ## Testing
 

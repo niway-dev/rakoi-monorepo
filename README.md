@@ -1,4 +1,4 @@
-# Raiko
+# Rakoi
 
 A production-ready monorepo with DDD + Hexagonal Architecture, authentication, deployment configs, and a Todo CRUD example. Built with TypeScript, Bun, and Turborepo.
 
@@ -15,7 +15,7 @@ A production-ready monorepo with DDD + Hexagonal Architecture, authentication, d
 
 ```bash
 git clone <repository-url>
-cd raiko
+cd rakoi
 ```
 
 2. Install dependencies:
@@ -67,7 +67,7 @@ The application will be available at http://localhost:3000.
 ## Project Structure
 
 ```
-raiko/
+rakoi/
 ├── apps/
 │   ├── fullstack-fn-only/ # Fullstack app (TanStack Start with serverFn)
 │   ├── mobile/            # Mobile app (Expo / React Native)

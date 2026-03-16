@@ -17,7 +17,7 @@ description: Contract-first oRPC module for group balances and settlements, repl
 
 ## What It Does
 
-Replaces the template todo oRPC module with a groups module that exposes two endpoints through raiko-api: fetching group balance details (expenses, member breakdown, simplified debts, settlements) and creating settlements. These endpoints mirror the existing server functions in raiko-web so mobile clients can access the same functionality.
+Replaces the template todo oRPC module with a groups module that exposes two endpoints through rakoi-api: fetching group balance details (expenses, member breakdown, simplified debts, settlements) and creating settlements. These endpoints mirror the existing server functions in rakoi-web so mobile clients can access the same functionality.
 
 ## Implementation
 
@@ -25,17 +25,17 @@ Replaces the template todo oRPC module with a groups module that exposes two end
 
 | Path                                                 | Purpose                                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `apps/raiko-api/src/contract/groups.contract.ts`     | oRPC contract with `getBalances` and `createSettlement` routes                 |
-| `apps/raiko-api/src/contract/index.ts`               | Replaced todo contract with groups contract                                    |
-| `apps/raiko-api/src/modules/groups/groups.router.ts` | Router implementation with auth middleware, repository calls, debt computation |
-| `apps/raiko-api/src/router.ts`                       | Wired groups router replacing todo router                                      |
+| `apps/rakoi-api/src/contract/groups.contract.ts`     | oRPC contract with `getBalances` and `createSettlement` routes                 |
+| `apps/rakoi-api/src/contract/index.ts`               | Replaced todo contract with groups contract                                    |
+| `apps/rakoi-api/src/modules/groups/groups.router.ts` | Router implementation with auth middleware, repository calls, debt computation |
+| `apps/rakoi-api/src/router.ts`                       | Wired groups router replacing todo router                                      |
 
 ### Files Deleted
 
 | Path                                             | Reason                      |
 | ------------------------------------------------ | --------------------------- |
-| `apps/raiko-api/src/contract/todo.contract.ts`   | Replaced by groups contract |
-| `apps/raiko-api/src/modules/todo/todo.router.ts` | Replaced by groups router   |
+| `apps/rakoi-api/src/contract/todo.contract.ts`   | Replaced by groups contract |
+| `apps/rakoi-api/src/modules/todo/todo.router.ts` | Replaced by groups router   |
 
 ### Domain Model
 
@@ -59,22 +59,22 @@ The `computeSimplifiedDebts` function uses a greedy algorithm: partition members
 
 ## Gotchas & Warnings
 
-- The `computeSimplifiedDebts` function lives inline in the router — when raiko-web server functions are migrated to call raiko-api instead of direct DB, this logic should be extracted to `packages/application/`
+- The `computeSimplifiedDebts` function lives inline in the router — when rakoi-web server functions are migrated to call rakoi-api instead of direct DB, this logic should be extracted to `packages/application/`
 - Contract output schemas include `data` and `error` wrappers matching the existing `ApiResponse<T>` pattern from `response-helpers.ts`
 - The `amount` field in settlements is validated as `.int().positive()` — amounts are in centimos (smallest currency unit)
 
 ## Dependencies
 
-- `@raiko/infra-db/repositories` — GroupRepository, GroupMemberRepository, ExpenseRepository, SettlementRepository, BalanceRepository
-- `@raiko/infra-auth` — Better Auth session validation via middleware
+- `@rakoi/infra-db/repositories` — GroupRepository, GroupMemberRepository, ExpenseRepository, SettlementRepository, BalanceRepository
+- `@rakoi/infra-auth` — Better Auth session validation via middleware
 
 ## Testing
 
 ```bash
 # Type-check
-bunx tsc --noEmit -p apps/raiko-api/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 
-# Manual: start raiko-api and test via proxy
+# Manual: start rakoi-api and test via proxy
 curl http://localhost:3001/api/v1/groups/{groupId}/balances -H "Cookie: ..."
 
 # Manual: create settlement
@@ -86,5 +86,5 @@ curl -X POST http://localhost:3001/api/v1/groups/{groupId}/settlements \
 
 ## Related
 
-- [Proxy Infrastructure](proxy-infrastructure) — serves these endpoints through raiko-web
+- [Proxy Infrastructure](proxy-infrastructure) — serves these endpoints through rakoi-web
 - [Balance Details](../expenses/balance-details) — web UI that displays the same data

@@ -1,6 +1,6 @@
 # Monorepo Template Customization Retrospective
 
-> Generated after customizing the template for the **Raiko** project.
+> Generated after customizing the template for the **Rakoi** project.
 > Pattern chosen: **Fullstack serverFn Only** + Mobile + Docs.
 > Use this to improve the official `monorepo-template` and reduce future customization time.
 
@@ -185,7 +185,7 @@ packages/infra-env/src/web-client.ts
 | `README.md`                               | Rewritten for fullstack-fn-only pattern                                                 |
 | `.cursorrules`                            | Updated tech stack, workspace structure, patterns                                       |
 
-### Files Modified (Rename Only — @monorepo-template → @raiko)
+### Files Modified (Rename Only — @monorepo-template → @rakoi)
 
 ```
 packages/domain/package.json

@@ -1,4 +1,4 @@
-# @raiko/infra-db — Package Spec
+# @rakoi/infra-db — Package Spec
 
 ```
 src/

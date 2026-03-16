@@ -26,7 +26,7 @@ Use TanStack Start's `createMiddleware` API (imported from `@tanstack/react-star
 
 ```ts
 import { createMiddleware } from "@tanstack/react-start";
-import { createDatabaseClient } from "@raiko/infra-db/client";
+import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -56,7 +56,7 @@ export const authMiddleware = createMiddleware({ type: "function" }).server(
 
 ```ts
 import { createMiddleware } from "@tanstack/react-start";
-import { GroupMemberRepository } from "@raiko/infra-db/repositories";
+import { GroupMemberRepository } from "@rakoi/infra-db/repositories";
 import { authMiddleware } from "./auth";
 
 export const groupMemberMiddleware = createMiddleware({ type: "function" })

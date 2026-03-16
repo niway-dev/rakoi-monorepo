@@ -1,5 +1,5 @@
 import { eq, sql, desc } from "drizzle-orm";
-import type { IExpenseRepository } from "@raiko/domain/repositories";
+import type { IExpenseRepository } from "@rakoi/domain/repositories";
 import { expenseTable, expensePayerTable, expenseSplitTable, userTable } from "../schema";
 import type { DatabaseClient } from "../client";
 

@@ -1,5 +1,5 @@
 import { eq, desc } from "drizzle-orm";
-import type { ISettlementRepository } from "@raiko/domain/repositories";
+import type { ISettlementRepository } from "@rakoi/domain/repositories";
 import { settlementTable } from "../schema";
 import type { DatabaseClient } from "../client";
 

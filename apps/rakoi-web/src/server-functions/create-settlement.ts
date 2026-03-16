@@ -1,0 +1,48 @@
+import { createServerFn } from "@tanstack/react-start";
+import { createDatabaseClient } from "@rakoi/infra-db/client";
+import { GroupMemberRepository, SettlementRepository } from "@rakoi/infra-db/repositories";
+import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { env } from "@/env/server";
+
+type CreateSettlementInput = {
+  groupId: string;
+  fromUserId: string;
+  toUserId: string;
+  amount: number;
+};
+
+export const createSettlement = createServerFn({ method: "POST" })
+  .inputValidator((input: CreateSettlementInput) => {
+    if (!input.groupId) throw new Error("Group ID is required");
+    if (!input.fromUserId || !input.toUserId) throw new Error("Both users are required");
+    if (input.fromUserId === input.toUserId) throw new Error("Cannot settle with yourself");
+    if (!input.amount || input.amount <= 0) throw new Error("Amount must be greater than 0");
+    return input;
+  })
+  .handler(async (ctx) => {
+    const session = await getAuthSession();
+    if (!session) {
+      return { data: null, error: { message: "Unauthorized" } };
+    }
+
+    const db = createDatabaseClient(env.DATABASE_URL);
+    const userId = session.user.id;
+    const memberRepo = new GroupMemberRepository(db);
+    const settlementRepo = new SettlementRepository(db);
+
+    const { groupId, fromUserId, toUserId, amount } = ctx.data;
+
+    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
+    if (!membership) {
+      return { data: null, error: { message: "Not a member of this group" } };
+    }
+
+    const settlement = await settlementRepo.create({
+      groupId,
+      fromUserId,
+      toUserId,
+      amount,
+    });
+
+    return { data: settlement, error: null };
+  });

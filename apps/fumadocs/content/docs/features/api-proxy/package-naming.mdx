@@ -1,6 +1,6 @@
 ---
 title: Package Naming Migration
-description: Renamed @monorepo-template/* packages to @raiko/* across raiko-api and infra-cloudflare
+description: Renamed @monorepo-template/* packages to @rakoi/* across rakoi-api and infra-cloudflare
 ---
 
 # Package Naming Migration
@@ -17,7 +17,7 @@ description: Renamed @monorepo-template/* packages to @raiko/* across raiko-api 
 
 ## What It Does
 
-Updates all package references from the original monorepo template naming (`@monorepo-template/*`) to the project's actual namespace (`@raiko/*`). This affects `packages/infra-cloudflare/` and `apps/raiko-api/`, which were still using template names after being scaffolded.
+Updates all package references from the original monorepo template naming (`@monorepo-template/*`) to the project's actual namespace (`@rakoi/*`). This affects `packages/infra-cloudflare/` and `apps/rakoi-api/`, which were still using template names after being scaffolded.
 
 ## Implementation
 
@@ -25,15 +25,15 @@ Updates all package references from the original monorepo template naming (`@mon
 
 | Path                                                 | Purpose                                                        |
 | ---------------------------------------------------- | -------------------------------------------------------------- |
-| `packages/infra-cloudflare/package.json`             | Package name `@raiko/infra-cloudflare`, devDep `@raiko/config` |
-| `packages/infra-cloudflare/tsconfig.json`            | Extends `@raiko/config/tsconfig.base.json`                     |
-| `apps/raiko-api/package.json`                        | Name `raiko-api`, all workspace deps to `@raiko/*`             |
-| `apps/raiko-api/tsconfig.json`                       | Extends `@raiko/config/tsconfig.base.json`                     |
-| `apps/raiko-api/tsdown.config.ts`                    | noExternal regex `/@raiko\/.*/`                                |
-| `apps/raiko-api/src/lib/auth.ts`                     | Import from `@raiko/infra-auth`                                |
-| `apps/raiko-api/src/utils/response-helpers.ts`       | Import from `@raiko/domain/types`                              |
-| `apps/raiko-api/src/contract/groups.contract.ts`     | Import from `@raiko/domain/schemas`                            |
-| `apps/raiko-api/src/modules/groups/groups.router.ts` | Imports from `@raiko/infra-db/*`, `@raiko/application`         |
+| `packages/infra-cloudflare/package.json`             | Package name `@rakoi/infra-cloudflare`, devDep `@rakoi/config` |
+| `packages/infra-cloudflare/tsconfig.json`            | Extends `@rakoi/config/tsconfig.base.json`                     |
+| `apps/rakoi-api/package.json`                        | Name `rakoi-api`, all workspace deps to `@rakoi/*`             |
+| `apps/rakoi-api/tsconfig.json`                       | Extends `@rakoi/config/tsconfig.base.json`                     |
+| `apps/rakoi-api/tsdown.config.ts`                    | noExternal regex `/@rakoi\/.*/`                                |
+| `apps/rakoi-api/src/lib/auth.ts`                     | Import from `@rakoi/infra-auth`                                |
+| `apps/rakoi-api/src/utils/response-helpers.ts`       | Import from `@rakoi/domain/types`                              |
+| `apps/rakoi-api/src/contract/groups.contract.ts`     | Import from `@rakoi/domain/schemas`                            |
+| `apps/rakoi-api/src/modules/groups/groups.router.ts` | Imports from `@rakoi/infra-db/*`, `@rakoi/application`         |
 
 ### Domain Model
 
@@ -41,7 +41,7 @@ N/A — pure naming refactor.
 
 ### Key Logic
 
-Systematic find-and-replace of `@monorepo-template/` with `@raiko/` across all source files, config files, and build configs. The `tsdown.config.ts` noExternal regex ensures workspace packages are bundled into the worker output.
+Systematic find-and-replace of `@monorepo-template/` with `@rakoi/` across all source files, config files, and build configs. The `tsdown.config.ts` noExternal regex ensures workspace packages are bundled into the worker output.
 
 ## Decisions
 
@@ -62,12 +62,12 @@ None — purely internal namespace change.
 
 ```bash
 # Verify no remaining old references
-grep -r "@monorepo-template" apps/raiko-api/ packages/infra-cloudflare/ --include="*.ts" --include="*.json"
+grep -r "@monorepo-template" apps/rakoi-api/ packages/infra-cloudflare/ --include="*.ts" --include="*.json"
 
 # Type-check
-bunx tsc --noEmit -p apps/raiko-api/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 ```
 
 ## Related
 
-- [Proxy Infrastructure](proxy-infrastructure) — depends on correctly named `@raiko/infra-cloudflare` package
+- [Proxy Infrastructure](proxy-infrastructure) — depends on correctly named `@rakoi/infra-cloudflare` package

@@ -1,11 +1,11 @@
-import { db } from "@raiko/infra-db/client";
-import { userTable, accountTable, sessionTable } from "@raiko/infra-db/schemas";
+import { db } from "@rakoi/infra-db/client";
+import { userTable, accountTable, sessionTable } from "@rakoi/infra-db/schemas";
 import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { randomBytes, scryptSync } from "node:crypto";
 
 export const baseConfig: BetterAuthOptions = {
-  appName: "Raiko Template",
+  appName: "Rakoi Template",
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: { user: userTable, account: accountTable, session: sessionTable },

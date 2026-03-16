@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import type { MemberBalance } from "@raiko/domain/types";
-import type { IBalanceRepository } from "@raiko/domain/repositories";
+import type { MemberBalance } from "@rakoi/domain/types";
+import type { IBalanceRepository } from "@rakoi/domain/repositories";
 import { expenseTable, expensePayerTable, expenseSplitTable, settlementTable } from "../schema";
 import type { DatabaseClient } from "../client";
 

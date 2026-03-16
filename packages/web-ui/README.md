@@ -1,6 +1,6 @@
-# @raiko/web-ui
+# @rakoi/web-ui
 
-Shared UI component library for the raiko monorepo.
+Shared UI component library for the rakoi monorepo.
 
 ## Installation
 
@@ -51,13 +51,13 @@ Components will be added to `src/components/` and should be exported from `src/i
 ### Import Components
 
 ```tsx
-import { Button, Card, TestComponent } from "@raiko/web-ui";
+import { Button, Card, TestComponent } from "@rakoi/web-ui";
 ```
 
 ### Import Styles
 
 ```tsx
-import "@raiko/web-ui/styles.css";
+import "@rakoi/web-ui/styles.css";
 ```
 
 ### Test Component
@@ -65,7 +65,7 @@ import "@raiko/web-ui/styles.css";
 A simple test component is included to verify the setup:
 
 ```tsx
-import { TestComponent } from "@raiko/web-ui";
+import { TestComponent } from "@rakoi/web-ui";
 
 function App() {
   return <TestComponent />;

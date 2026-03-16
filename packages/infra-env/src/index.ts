@@ -1,4 +1,4 @@
 export { commaSeparatedList } from "./transforms";
-export { raikoWebClientEnvSchema } from "./raiko-web-client";
-export { raikoWebServerEnvSchema } from "./raiko-web-server";
-export { raikoApiServerEnvSchema } from "./raiko-api-server";
+export { rakoiWebClientEnvSchema } from "./rakoi-web-client";
+export { rakoiWebServerEnvSchema } from "./rakoi-web-server";
+export { rakoiApiServerEnvSchema } from "./rakoi-api-server";

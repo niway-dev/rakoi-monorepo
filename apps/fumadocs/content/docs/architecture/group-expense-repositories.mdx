@@ -55,11 +55,11 @@ Five repository classes replace inline drizzle-orm queries across 9 server funct
 
 - ⚠️ `ExpenseRepository.findByGroupId` uses a type cast (`as typeof query`) on the `.limit()` return to satisfy TypeScript — drizzle's query builder changes return types after `.limit()`
 - `BalanceRepository.getMemberBalances` uses 4 GROUP BY queries (paid, owed, sent, received) regardless of member count. `getUserBalance` delegates to it
-- ⚠️ Server functions still import `createDatabaseClient` from `@raiko/infra-db/client` and instantiate repos inline. If DI is added later, this is the wiring point to change
+- ⚠️ Server functions still import `createDatabaseClient` from `@rakoi/infra-db/client` and instantiate repos inline. If DI is added later, this is the wiring point to change
 
 ## Dependencies
 
-None — uses existing `drizzle-orm` and `@raiko/infra-db` packages.
+None — uses existing `drizzle-orm` and `@rakoi/infra-db` packages.
 
 ## Testing
 

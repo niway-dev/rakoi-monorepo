@@ -1,5 +1,5 @@
 {
-  "name": "@raiko/application",
+  "name": "@rakoi/application",
   "version": "1.0.0",
   "description": "Application layer — shared use cases for all server-side consumers (Elysia, TanStack serverFn, Astro, cron jobs)",
   "keywords": [
@@ -41,7 +41,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@raiko/domain": "workspace:*",
+    "@rakoi/domain": "workspace:*",
     "@types/node": "^22.14.1",
     "tsdown": "catalog:",
     "typescript": "catalog:"

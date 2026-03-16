@@ -5,7 +5,7 @@ description: Product analytics and error tracking for understanding user behavio
 
 # Analytics & Observability
 
-Product analytics and error tracking powered by PostHog. All events use the `raiko-web:` prefix for filtering in a shared PostHog account.
+Product analytics and error tracking powered by PostHog. All events use the `rakoi-web:` prefix for filtering in a shared PostHog account.
 
 ## Architecture Overview
 
@@ -24,8 +24,8 @@ Product analytics and error tracking powered by PostHog. All events use the `rai
 
 | Decision                                                  | Why                                                                                         |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `raiko-web:` prefix on all custom events                  | Shared PostHog account — prefix enables per-project filtering and dashboards                |
-| `app: "raiko-web"` property on all exceptions             | PostHog `$exception` events use a reserved name, so prefix is carried as a property instead |
+| `rakoi-web:` prefix on all custom events                  | Shared PostHog account — prefix enables per-project filtering and dashboards                |
+| `app: "rakoi-web"` property on all exceptions             | PostHog `$exception` events use a reserved name, so prefix is carried as a property instead |
 | Thin wrapper in `analytics.ts` over raw `posthog-js`      | Centralizes prefix logic, avoids direct PostHog imports scattered across files              |
 | `PostHogProvider` + `PostHogErrorBoundary` at root layout | Single init point, catches all React rendering crashes automatically                        |
 

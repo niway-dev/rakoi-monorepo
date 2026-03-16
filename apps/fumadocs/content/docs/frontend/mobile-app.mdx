@@ -5,7 +5,7 @@ description: Expo React Native mobile app with tab navigation and Better Auth in
 
 ## Overview
 
-The mobile app is built with **Expo** and **React Native**, providing a native mobile experience. It shares domain logic with the web app through the `@raiko/domain` package.
+The mobile app is built with **Expo** and **React Native**, providing a native mobile experience. It shares domain logic with the web app through the `@rakoi/domain` package.
 
 ## Tab Structure
 
@@ -27,14 +27,14 @@ The Profile tab displays the authenticated user's information and provides accou
 
 ## Shared Domain Package
 
-The mobile app imports **only** from `@raiko/domain` — the pure domain package with zero infrastructure dependencies. This is safe because everything in it is pure data: constants, types, and Zod schemas.
+The mobile app imports **only** from `@rakoi/domain` — the pure domain package with zero infrastructure dependencies. This is safe because everything in it is pure data: constants, types, and Zod schemas.
 
 Currently imported:
 
-- `@raiko/domain/constants` — `YOUR_ENTITY_STATUS_INFO`, status labels, colors, and display constants
-- `@raiko/domain/schemas` — `createYourEntitySchema` for client-side form validation
+- `@rakoi/domain/constants` — `YOUR_ENTITY_STATUS_INFO`, status labels, colors, and display constants
+- `@rakoi/domain/schemas` — `createYourEntitySchema` for client-side form validation
 
-The mobile app **must never** import from `@raiko/db` or `@raiko/application`. These are server-only packages. An ESLint `no-restricted-imports` rule enforces this — see [Application Layer & Package Architecture](/docs/application-layer) for details.
+The mobile app **must never** import from `@rakoi/db` or `@rakoi/application`. These are server-only packages. An ESLint `no-restricted-imports` rule enforces this — see [Application Layer & Package Architecture](/docs/application-layer) for details.
 
 This ensures entity statuses are displayed consistently across the web and mobile apps, while keeping server code out of the mobile JS bundle.
 

@@ -1,5 +1,5 @@
 {
-  "name": "@raiko/infra-cloudflare",
+  "name": "@rakoi/infra-cloudflare",
   "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -20,7 +20,7 @@
     "clean": "rm -rf dist"
   },
   "devDependencies": {
-    "@raiko/config": "workspace:*",
+    "@rakoi/config": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   }

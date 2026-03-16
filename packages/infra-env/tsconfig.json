@@ -1,5 +1,5 @@
 {
-  "extends": "@raiko/config/tsconfig.base.json",
+  "extends": "@rakoi/config/tsconfig.base.json",
   "compilerOptions": {
     "declaration": true,
     "declarationMap": true,

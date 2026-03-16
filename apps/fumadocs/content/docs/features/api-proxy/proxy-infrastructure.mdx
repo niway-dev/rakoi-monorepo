@@ -1,6 +1,6 @@
 ---
 title: Proxy Infrastructure
-description: Service binding fetch and proxy handlers forwarding raiko-web requests to raiko-api
+description: Service binding fetch and proxy handlers forwarding rakoi-web requests to rakoi-api
 ---
 
 # Proxy Infrastructure
@@ -17,7 +17,7 @@ description: Service binding fetch and proxy handlers forwarding raiko-web reque
 
 ## What It Does
 
-Enables raiko-web to forward `/api/auth/*` and `/api/v1/*` requests to raiko-api. In production, requests route through Cloudflare Service Bindings (zero-latency inter-worker calls). In local development, requests fall back to regular `fetch()` against raiko-api's dev server.
+Enables rakoi-web to forward `/api/auth/*` and `/api/v1/*` requests to rakoi-api. In production, requests route through Cloudflare Service Bindings (zero-latency inter-worker calls). In local development, requests fall back to regular `fetch()` against rakoi-api's dev server.
 
 ## Implementation
 
@@ -25,12 +25,12 @@ Enables raiko-web to forward `/api/auth/*` and `/api/v1/*` requests to raiko-api
 
 | Path                                      | Purpose                                                        |
 | ----------------------------------------- | -------------------------------------------------------------- |
-| `apps/raiko-web/src/lib/api-fetch.ts`     | Service binding fetch wrapper with dynamic import and fallback |
-| `apps/raiko-web/src/lib/api-proxy.ts`     | Auth and API proxy handler instances using `VITE_SERVER_URL`   |
-| `apps/raiko-web/src/routes/api/auth/$.ts` | Changed from direct Better Auth handler to auth proxy          |
-| `apps/raiko-web/src/routes/api/v1/$.ts`   | New catch-all proxy route for API v1 requests                  |
-| `apps/raiko-web/wrangler.jsonc`           | Added `API_SERVICE` service binding to raiko-api               |
-| `apps/raiko-web/package.json`             | Added `@raiko/infra-cloudflare` dependency                     |
+| `apps/rakoi-web/src/lib/api-fetch.ts`     | Service binding fetch wrapper with dynamic import and fallback |
+| `apps/rakoi-web/src/lib/api-proxy.ts`     | Auth and API proxy handler instances using `VITE_SERVER_URL`   |
+| `apps/rakoi-web/src/routes/api/auth/$.ts` | Changed from direct Better Auth handler to auth proxy          |
+| `apps/rakoi-web/src/routes/api/v1/$.ts`   | New catch-all proxy route for API v1 requests                  |
+| `apps/rakoi-web/wrangler.jsonc`           | Added `API_SERVICE` service binding to rakoi-api               |
+| `apps/rakoi-web/package.json`             | Added `@rakoi/infra-cloudflare` dependency                     |
 
 ### Domain Model
 
@@ -38,7 +38,7 @@ N/A — infrastructure layer concern.
 
 ### Key Logic
 
-`createServiceFetch` from `@raiko/infra-cloudflare` wraps a getter function that returns the `API_SERVICE` binding. The getter uses dynamic `await import("cloudflare:workers")` inside try/catch so it doesn't crash in local dev where the module is unavailable. When the binding exists (production), requests route directly between workers. When it doesn't (local dev), standard `fetch()` is used with the `VITE_SERVER_URL` as the backend URL.
+`createServiceFetch` from `@rakoi/infra-cloudflare` wraps a getter function that returns the `API_SERVICE` binding. The getter uses dynamic `await import("cloudflare:workers")` inside try/catch so it doesn't crash in local dev where the module is unavailable. When the binding exists (production), requests route directly between workers. When it doesn't (local dev), standard `fetch()` is used with the `VITE_SERVER_URL` as the backend URL.
 
 `createProxyHandler` rewrites the request URL, sets `x-forwarded-host` and `x-forwarded-proto` headers, and strips `Domain=` from Set-Cookie headers so cookies work across the proxy.
 
@@ -54,22 +54,22 @@ TanStack Start server handlers on the catch-all routes (`/api/auth/$` and `/api/
 
 ## Gotchas & Warnings
 
-- The auth route previously created a direct Better Auth instance — after this change, raiko-web no longer has its own auth handler; it proxies to raiko-api's auth
-- `getAuthSession()` in raiko-web server functions still works because it validates session cookies directly against the DB, independent of the auth handler
-- The `API_SERVICE` binding name in `wrangler.jsonc` must match the service name in raiko-api's `wrangler.jsonc`
+- The auth route previously created a direct Better Auth instance — after this change, rakoi-web no longer has its own auth handler; it proxies to rakoi-api's auth
+- `getAuthSession()` in rakoi-web server functions still works because it validates session cookies directly against the DB, independent of the auth handler
+- The `API_SERVICE` binding name in `wrangler.jsonc` must match the service name in rakoi-api's `wrangler.jsonc`
 
 ## Dependencies
 
-- `@raiko/infra-cloudflare` workspace package (service fetch + proxy utilities)
-- `VITE_SERVER_URL` env var (validated in `@raiko/infra-env`)
+- `@rakoi/infra-cloudflare` workspace package (service fetch + proxy utilities)
+- `VITE_SERVER_URL` env var (validated in `@rakoi/infra-env`)
 - `API_SERVICE` Cloudflare Service Binding (production only)
 
 ## Testing
 
 ```bash
 # Start both services
-bun run dev --filter raiko-api  # port 3000
-bun run dev --filter raiko-web  # port 3001
+bun run dev --filter rakoi-api  # port 3000
+bun run dev --filter rakoi-web  # port 3001
 
 # Test auth proxy
 curl http://localhost:3001/api/auth/ok
