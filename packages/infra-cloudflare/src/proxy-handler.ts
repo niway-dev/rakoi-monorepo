@@ -13,12 +13,14 @@ export interface ProxyOptions {
  * The Service Binding routes requests directly to the API Worker.
  */
 export function createProxyHandler(options: ProxyOptions): (request: Request) => Promise<Response> {
+  console.log("options =>", options);
   const { backendUrl, fetchFn, forwardedHeaders = false, logPrefix = "proxy" } = options;
 
   return async (request: Request): Promise<Response> => {
     try {
       const url = new URL(request.url);
       const targetUrl = `${backendUrl}${url.pathname}${url.search}`;
+      console.log("targetUrl =>", targetUrl);
       const proxiedRequest = new Request(targetUrl, request);
 
       if (forwardedHeaders) {
