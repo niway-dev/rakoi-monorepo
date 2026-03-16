@@ -5,8 +5,6 @@ import { expo } from "@better-auth/expo";
 
 export const auth = betterAuth({
   ...baseConfig,
-  // import { env } from "../env";
-  // trustedOrigins: [...env.CORS_ORIGIN, "exp://", "mobile://", "exp://*"],
   trustedOrigins: ["exp://", "mobile://", "exp://*"],
   plugins: [...(baseConfig.plugins ?? []), customSession(getCustomSession, baseConfig), expo()],
 });
