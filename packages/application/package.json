@@ -20,14 +20,12 @@
   "exports": {
     "./expenses": "./src/expenses/index.ts",
     "./groups": "./src/groups/index.ts",
-    "./todos": "./src/todos/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       "./expenses": "./dist/expenses.mjs",
       "./groups": "./dist/groups.mjs",
-      "./todos": "./dist/todos.mjs",
       "./package.json": "./package.json"
     }
   },
