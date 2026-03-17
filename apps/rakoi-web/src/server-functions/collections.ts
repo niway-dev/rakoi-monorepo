@@ -39,13 +39,25 @@ export const getCollections = createServerFn({ method: "GET" }).handler(async ()
 
   const collections: CollectionItem[] = [];
 
+  // Fetch members and balances for all groups in parallel
+  const groupData = await Promise.all(
+    memberships.map(async ({ groupId }) => {
+      const activeMembers = await memberRepo.getActiveMembers(groupId);
+      const memberIds = activeMembers.map((m) => m.memberId);
+      const balances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
+      return { groupId, activeMembers, balances };
+    }),
+  );
+
+  const groupDataMap = new Map(groupData.map((d) => [d.groupId, d]));
+
   for (const { groupId, memberId: currentMemberId } of memberships) {
     const group = groupMap.get(groupId);
     if (!group) continue;
 
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
-    const memberIds = activeMembers.map((m) => m.memberId);
-    const balances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
+    const data = groupDataMap.get(groupId);
+    if (!data) continue;
+    const { activeMembers, balances } = data;
 
     // Find who owes the current user (simplified debts)
     const debtors: { memberId: string; amount: number }[] = [];
@@ -177,6 +189,11 @@ export const markAsPaid = createServerFn({ method: "POST" })
 
     const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
     if (!membership) return { data: null, error: { message: "Not a member" } };
+
+    // Only the creditor can mark a debt as paid
+    if (membership.id !== toMemberId) {
+      return { data: null, error: { message: "Only the creditor can mark a payment as received" } };
+    }
 
     const settlement = await settlementRepo.create({
       groupId,

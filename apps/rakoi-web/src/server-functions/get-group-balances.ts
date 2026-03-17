@@ -79,17 +79,39 @@ export const getGroupBalances = createServerFn({ method: "GET" })
       return { data: null, error: { message: "Not found" } };
     }
 
-    // All expenses with payer/split details
+    // All expenses with payer/split details (batch to avoid N+1)
     const expensesRaw = await expenseRepo.findByGroupId(groupId);
+    const expenseIds = expensesRaw.map((e) => e.id);
 
-    const expenses: ExpenseRow[] = [];
-    for (const expense of expensesRaw) {
-      const [paidBy, splits] = await Promise.all([
-        expenseRepo.getPayersForExpense(expense.id),
-        expenseRepo.getSplitsForExpense(expense.id),
-      ]);
-      expenses.push({ ...expense, paidBy, splits });
+    const [allPayers, allSplits] = await Promise.all([
+      expenseRepo.getPayersForExpenses(expenseIds),
+      expenseRepo.getSplitsForExpenses(expenseIds),
+    ]);
+
+    const payersByExpense = new Map<string, ExpenseRow["paidBy"]>();
+    for (const p of allPayers) {
+      const list = payersByExpense.get(p.expenseId) ?? [];
+      list.push({ memberId: p.memberId, displayName: p.displayName, amount: p.amount });
+      payersByExpense.set(p.expenseId, list);
     }
+
+    const splitsByExpense = new Map<string, ExpenseRow["splits"]>();
+    for (const s of allSplits) {
+      const list = splitsByExpense.get(s.expenseId) ?? [];
+      list.push({
+        memberId: s.memberId,
+        displayName: s.displayName,
+        amount: s.amount,
+        extraAmount: s.extraAmount,
+      });
+      splitsByExpense.set(s.expenseId, list);
+    }
+
+    const expenses: ExpenseRow[] = expensesRaw.map((expense) => ({
+      ...expense,
+      paidBy: payersByExpense.get(expense.id) ?? [],
+      splits: splitsByExpense.get(expense.id) ?? [],
+    }));
 
     // Member breakdown
     const activeMembers = await memberRepo.getActiveMembers(groupId);

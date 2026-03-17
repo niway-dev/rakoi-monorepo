@@ -32,7 +32,7 @@ export const getClaimPreview = createServerFn({ method: "GET" })
     const groupRepo = new GroupRepository(db);
 
     const member = await memberRepo.findByInviteToken(ctx.data.inviteToken);
-    if (!member || !member.isOffline) {
+    if (!member || !member.isOffline || member.leftAt) {
       return { data: null, error: { message: "Invalid or expired invite link" } };
     }
 
@@ -69,7 +69,7 @@ export const claimMember = createServerFn({ method: "POST" })
     const groupRepo = new GroupRepository(db);
 
     const member = await memberRepo.findByInviteToken(ctx.data.inviteToken);
-    if (!member || !member.isOffline) {
+    if (!member || !member.isOffline || member.leftAt) {
       return { data: null, error: { message: "Invalid or expired invite link" } };
     }
 
