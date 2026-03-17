@@ -6,7 +6,7 @@ import {
   ExpenseRepository,
   NotificationRepository,
 } from "@rakoi/infra-db/repositories";
-import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES, SPLIT_TYPES, isValidSplitType } from "@rakoi/domain/constants";
 import { createExpense as createExpenseUseCase } from "@rakoi/application/expenses";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
@@ -15,8 +15,9 @@ type CreateExpenseInput = {
   groupId: string;
   description: string;
   amount: number; // in smallest unit (centimos)
+  splitType?: string;
   payers: { memberId: string; amount: number }[];
-  splits?: { memberId: string; amount: number }[];
+  splits?: { memberId: string; amount: number; extraAmount?: number }[];
   imageUrl?: string;
 };
 
@@ -31,6 +32,10 @@ export const createExpense = createServerFn({ method: "POST" })
     if (!input.payers || input.payers.length === 0)
       throw new Error("At least one payer is required");
 
+    if (input.splitType && !isValidSplitType(input.splitType)) {
+      throw new Error("Invalid split type");
+    }
+
     const payerTotal = input.payers.reduce((sum, p) => sum + p.amount, 0);
     if (payerTotal !== input.amount)
       throw new Error("Payer amounts must equal the total expense amount");
@@ -38,8 +43,13 @@ export const createExpense = createServerFn({ method: "POST" })
     if (input.splits) {
       if (input.splits.length === 0) throw new Error("At least one split member is required");
       const splitTotal = input.splits.reduce((sum, s) => sum + s.amount, 0);
-      if (splitTotal !== input.amount)
+      if (Math.abs(splitTotal - input.amount) > 1)
         throw new Error("Split amounts must equal the total expense amount");
+
+      if (input.splitType === SPLIT_TYPES.EXTRAS) {
+        const totalExtras = input.splits.reduce((sum, s) => sum + (s.extraAmount ?? 0), 0);
+        if (totalExtras >= input.amount) throw new Error("Extras exceed total amount");
+      }
     }
 
     return input;
@@ -57,7 +67,10 @@ export const createExpense = createServerFn({ method: "POST" })
         memberRepo: new GroupMemberRepository(db),
         expenseRepo: new ExpenseRepository(db),
       },
-      ctx.data,
+      {
+        ...ctx.data,
+        splitType: (ctx.data.splitType as "even" | "amounts" | "extras") ?? SPLIT_TYPES.EVEN,
+      },
       session.user.id,
     );
 
