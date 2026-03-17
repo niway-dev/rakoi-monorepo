@@ -40,6 +40,20 @@ export interface IExpenseRepository {
   getSplitsForExpense(
     expenseId: string,
   ): Promise<{ memberId: string; displayName: string; amount: number; extraAmount: number }[]>;
+  getPayersForExpenses(
+    expenseIds: string[],
+  ): Promise<{ expenseId: string; memberId: string; displayName: string; amount: number }[]>;
+  getSplitsForExpenses(
+    expenseIds: string[],
+  ): Promise<
+    {
+      expenseId: string;
+      memberId: string;
+      displayName: string;
+      amount: number;
+      extraAmount: number;
+    }[]
+  >;
   getPayerNamesForExpense(expenseId: string): Promise<string[]>;
   getStats(groupId: string): Promise<{ totalExpenses: number; expenseCount: number }>;
   delete(expenseId: string): Promise<void>;

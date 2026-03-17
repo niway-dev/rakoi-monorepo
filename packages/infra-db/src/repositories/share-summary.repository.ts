@@ -1,4 +1,4 @@
-import { eq, sql, and, isNull } from "drizzle-orm";
+import { eq, sql, and, isNull, or, gte } from "drizzle-orm";
 import type { IShareSummaryRepository } from "@rakoi/domain/repositories";
 import { shareSummaryTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -16,7 +16,13 @@ export class ShareSummaryRepository implements IShareSummaryRepository {
     const [summary] = await this.db
       .select()
       .from(shareSummaryTable)
-      .where(and(eq(shareSummaryTable.slug, slug), isNull(shareSummaryTable.deactivatedAt)))
+      .where(
+        and(
+          eq(shareSummaryTable.slug, slug),
+          isNull(shareSummaryTable.deactivatedAt),
+          or(isNull(shareSummaryTable.expiresAt), gte(shareSummaryTable.expiresAt, new Date())),
+        ),
+      )
       .limit(1);
     return summary ?? null;
   }
