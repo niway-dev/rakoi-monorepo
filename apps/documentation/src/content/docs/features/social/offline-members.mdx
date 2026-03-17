@@ -36,7 +36,9 @@ Allows group admins to add members by name even if they don't have a Rakoi accou
 | `apps/rakoi-web/src/server-functions/add-offline-member.ts`          | Server function for adding offline members                                                           |
 | `apps/rakoi-web/src/server-functions/claim-member.ts`                | getClaimPreview + claimMember server functions                                                       |
 | `apps/rakoi-web/src/routes/_authenticated/claim/$token.tsx`          | Claim page with auto-link flow                                                                       |
-| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Members drawer: offline badge, add offline input, WhatsApp invite                                    |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Members drawer: offline badge, add offline input, WhatsApp invite, regenerate token, invite settings |
+| `apps/rakoi-web/src/server-functions/regenerate-invite-token.ts`     | Admin-only server function to regenerate an offline member's invite token                            |
+| `apps/rakoi-web/src/server-functions/manage-invite.ts`               | updateInviteSettings (max uses, expiration) and regenerateInviteCode for group invite links          |
 
 ### Domain Model
 
@@ -44,7 +46,7 @@ GroupMember entity gained nullable `userId`, `displayName` (required), `isOfflin
 
 ### Key Logic
 
-All expense_payer, expense_split, and settlement records reference `memberId` (group_member.id) instead of `userId`. When an offline member claims, only their group_member row changes (userId set, isOffline false, claimedAt set, inviteToken nulled) — all expense/settlement references stay intact via the unchanged memberId. The `generateInviteCode()` function generates the invite token. The claim page (`/claim/$token`) shows group info and auto-links on confirmation.
+All expense_payer, expense_split, and settlement records reference `memberId` (group_member.id) instead of `userId`. When an offline member claims, only their group_member row changes (userId set, isOffline false, claimedAt set, inviteToken nulled) — all expense/settlement references stay intact via the unchanged memberId. The `generateInviteCode()` function generates the invite token. The claim page (`/claim/$token`) shows group info and auto-links on confirmation. Admins can regenerate an offline member's invite token (refresh icon in members drawer) if the old link was compromised or expired. Group invite links support configurable max uses and expiration (days), managed via an inline settings panel in the members drawer.
 
 ## Decisions
 
@@ -60,7 +62,9 @@ All expense_payer, expense_split, and settlement records reference `memberId` (g
 - ⚠️ The `(group_id, user_id)` unique index allows multiple NULLs — PostgreSQL treats NULL ≠ NULL. This is correct for offline members.
 - ⚠️ `expense.createdById` still references `user.id` (auth identity of who created it) — not memberId. Only payers/splits use memberId.
 - ⚠️ `getGroupIdsForUser()` returns `{ groupId, memberId }[]` now, not `string[]` — needed for balance lookups that require memberId.
-- ⚠️ WhatsApp invite URLs use the offline member's `inviteToken`, not their `memberId`. The claim flow looks up by token.
+- ⚠️ WhatsApp invite URLs use the offline member's `inviteToken`, not their `memberId`. The claim flow looks up by token. The UI was fixed in Phase 4 — it previously used `member.id` by mistake.
+- ⚠️ Regenerating an invite token only works for offline members — the server function checks admin role. The old token becomes invalid immediately.
+- ⚠️ Group invite settings (max uses, expiration) use `IGroupInviteRepository.updateSettings()` — expiration is stored as an absolute timestamp, converted from "days" input on the client side.
 
 ## Dependencies
 

@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-16 (social & sharing phases 1-3)
+Last Updated: 2026-03-17 (social & sharing phase 4 polish + delete expense)
 
 ---
 
@@ -9,11 +9,11 @@ Last Updated: 2026-03-16 (social & sharing phases 1-3)
 | Doc Path                                       | Topic                                                                                   | Last Updated |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------- | ------------ |
 | `features/social/index.mdx`                    | Social & Sharing parent — offline members, friends, notifications, sharing, collections | 2026-03-16   |
-| `features/social/offline-members.mdx`          | Offline member support — nullable userId, claim flow, memberId migration                | 2026-03-16   |
+| `features/social/offline-members.mdx`          | Offline member support — claim flow, regenerate token, invite settings                  | 2026-03-17   |
 | `features/social/friends.mdx`                  | Friendship system — request/accept/reject, search, friend picker                        | 2026-03-16   |
-| `features/social/notifications.mdx`            | In-app notifications — bell badge, auto-triggers, anti-spam                             | 2026-03-16   |
-| `features/social/sharing.mdx`                  | Shareable summaries — public /s/:slug, snapshots, WhatsApp                              | 2026-03-16   |
-| `features/social/collections.mdx`              | Collections dashboard — cross-group debts, remind, mark as paid                         | 2026-03-16   |
+| `features/social/notifications.mdx`            | In-app notifications — bell badge, batching, rate limiting, EXPENSE_UPDATED trigger     | 2026-03-17   |
+| `features/social/sharing.mdx`                  | Shareable summaries — public /s/:slug, snapshots, WhatsApp, OG meta tags                | 2026-03-17   |
+| `features/social/collections.mdx`              | Collections dashboard — cross-group debts, remind (with rate limit), mark as paid       | 2026-03-17   |
 | `architecture/member-id-migration.mdx`         | Why expense/settlement tables reference group_member.id instead of user.id              | 2026-03-16   |
 | `features/landing/index.mdx`                   | Public `/` marketing landing page — header, hero, brand story, features grid            | 2026-03-16   |
 | `features/landing/brand-story.mdx`             | Quechua etymology of "Rakoi" — RA+KO+I cards, card order, English copy decision         | 2026-03-16   |
@@ -26,6 +26,7 @@ Last Updated: 2026-03-16 (social & sharing phases 1-3)
 | `architecture/domain-layer-contracts.mdx`      | Repository interfaces, entity types, invite code in domain package                      | 2026-03-16   |
 | `architecture/group-expense-repositories.mdx`  | 9 infra-db repository classes, drizzle queries                                          | 2026-03-16   |
 | `features/expenses/edit-expense.mdx`           | Edit expense flow — shared ExpenseForm, pre-filled splits                               | 2026-02-21   |
+| `features/expenses/delete-expense.mdx`         | Delete expense — hard delete, creator-or-admin permission, FK cascade                   | 2026-03-17   |
 | `features/expenses/balance-details.mdx`        | Balance details — split type detection, split detail dialog                             | 2026-02-21   |
 | `features/analytics/posthog-integration.mdx`   | PostHog event tracking, error boundaries, `rakoi-web:` prefix                           | 2026-02-21   |
 | `features/api-proxy/env-validation.mdx`        | App-specific Zod env schemas with URL validation                                        | 2026-02-27   |
@@ -37,18 +38,21 @@ Last Updated: 2026-03-16 (social & sharing phases 1-3)
 
 ## Recent Decisions
 
-1. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
-2. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
-3. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
-4. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
-5. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
-6. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
-7. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
-8. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
-9. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
-10. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
-11. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
-12. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
+1. **No web push for MVP — in-app polling only** (2026-03-17) — User declined Web Push Protocol implementation. 30s polling on NotificationBell is sufficient for MVP.
+2. **Notification batching: 5-min window with in-place update** (2026-03-17) — Multiple expenses in same group within 5 minutes update the existing notification's title/count instead of creating new ones. Uses `findRecentUnreadByType` + `update` repo methods.
+3. **Hard delete for expenses (not soft delete)** (2026-03-17) — expense_payer/split FKs use cascade delete. Soft delete would leave orphaned split references. Creator OR admin can delete.
+4. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
+5. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
+6. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
+7. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
+8. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
+9. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
+10. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
+11. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
+12. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
+13. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
+14. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
+15. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
 
 ---
 
@@ -104,3 +108,7 @@ Last Updated: 2026-03-16 (social & sharing phases 1-3)
 - ⚠️ **group_member.userId is now nullable** — `onDelete` is `set null`, not `cascade`.
 - ⚠️ PostgreSQL unique on `(group_id, user_id)` allows multiple NULLs — correct for offline members.
 - ⚠️ **expense.createdById still references user.id** (auth identity) — only payers/splits use memberId.
+- ⚠️ **WhatsApp invite must use `inviteToken`, not `member.id`** — was a bug, fixed in Phase 4.
+- ⚠️ **Expense delete is hard delete** — FK cascade removes payer/split rows. No soft delete for expenses.
+- ⚠️ **Reminder rate limiting checks ALL notifications** (read + unread) via `findRecentByType` — not just unread ones.
+- ⚠️ **OG meta tags use TanStack Router `head()` with `loaderData`** — the head function receives route loader data for dynamic values.

@@ -35,7 +35,7 @@ CollectionItem is a computed type (not a DB entity): `groupId`, `groupName`, `cu
 
 ### Key Logic
 
-The `getCollections` server function iterates over all groups the user belongs to, computes simplified debts for each, and collects only the debts where the user is the creditor. The `sendReminder` creates a `settlement_request` notification for registered debtors. The `markAsPaid` creates a settlement with `status: confirmed_by_creditor` and the selected payment method, then notifies the debtor. The UI groups cards by group name.
+The `getCollections` server function iterates over all groups the user belongs to, computes simplified debts for each, and collects only the debts where the user is the creditor. The `sendReminder` creates a `settlement_request` notification for registered debtors, with a 24-hour rate limit per debtor per group (checks all recent notifications, not just unread). The `markAsPaid` creates a settlement with `status: confirmed_by_creditor` and the selected payment method, then notifies the debtor. The remind action is also available on the per-group balances page (`/groups/$groupId/balances`) via a bell icon on each debt card where the current user is the creditor.
 
 ## Decisions
 
@@ -50,6 +50,8 @@ The `getCollections` server function iterates over all groups the user belongs t
 - ⚠️ "Remind" button only shows for registered members (not offline) — offline members have no userId to receive notifications.
 - ⚠️ WhatsApp button works for all members (registered and offline) — it opens the contact picker with a pre-formatted message.
 - ⚠️ The collections query runs the simplified debt algorithm for every group — may be slow for users in many groups. Optimize if needed.
+- ⚠️ Reminders are rate-limited to 1 per debtor per group per 24 hours — the server returns an error if a recent reminder exists. The check uses `findRecentByType` which checks ALL recent notifications (read + unread).
+- ⚠️ The remind button also appears on the balances page (`DebtCard` component) — only visible when the current user is the creditor.
 
 ## Dependencies
 

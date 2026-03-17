@@ -11,7 +11,7 @@ description: Friends system, offline members, notifications, shareable summaries
 - Domain Interfaces: `packages/domain/src/repositories/` (IFriendshipRepository, INotificationRepository, IShareSummaryRepository, IGroupInviteRepository, IGroupMemberRepository)
 - Infrastructure: `packages/infra-db/src/schema/` (friendship, notification, share-summary, group-invite, group-member modified, expense modified, settlement modified)
 - Infrastructure Repos: `packages/infra-db/src/repositories/` (FriendshipRepository, NotificationRepository, ShareSummaryRepository, GroupInviteRepository + updated GroupMemberRepository, ExpenseRepository, BalanceRepository, SettlementRepository)
-- Web Server Functions: `apps/rakoi-web/src/server-functions/` (friends, notifications, share-summary, collections, add-offline-member, add-registered-member, claim-member)
+- Web Server Functions: `apps/rakoi-web/src/server-functions/` (friends, notifications, share-summary, collections, add-offline-member, add-registered-member, claim-member, regenerate-invite-token, manage-invite)
 - Web Routes: `/friends`, `/notifications`, `/collections`, `/claim/$token`, `/s/$slug`
 - Web Components: `apps/rakoi-web/src/components/notification-bell.tsx`
 
