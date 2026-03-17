@@ -65,6 +65,8 @@ All expense_payer, expense_split, and settlement records reference `memberId` (g
 - ⚠️ WhatsApp invite URLs use the offline member's `inviteToken`, not their `memberId`. The claim flow looks up by token. The UI was fixed in Phase 4 — it previously used `member.id` by mistake.
 - ⚠️ Regenerating an invite token only works for offline members — the server function checks admin role. The old token becomes invalid immediately.
 - ⚠️ Group invite settings (max uses, expiration) use `IGroupInviteRepository.updateSettings()` — expiration is stored as an absolute timestamp, converted from "days" input on the client side.
+- ⚠️ **Claim rejects removed members** — both `getClaimPreview` and `claimMember` check `member.leftAt`. A removed offline member (with `leftAt` set) cannot be claimed without admin re-adding them first.
+- ⚠️ **Group invite enforcement** — `findActiveByCode` checks `expiresAt` and `maxUses` at the query level. Expired or maxed-out invites return null, preventing joins.
 
 ## Dependencies
 
@@ -86,3 +88,4 @@ bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
 
 - [Friends](friends) — registered friends can be added to groups directly
 - [Collections](collections) — offline members appear in debt dashboard with WhatsApp remind option
+- [Security Hardening](../../architecture/security-hardening) — leftAt guard and invite enforcement details
