@@ -43,9 +43,7 @@ export interface IExpenseRepository {
   getPayersForExpenses(
     expenseIds: string[],
   ): Promise<{ expenseId: string; memberId: string; displayName: string; amount: number }[]>;
-  getSplitsForExpenses(
-    expenseIds: string[],
-  ): Promise<
+  getSplitsForExpenses(expenseIds: string[]): Promise<
     {
       expenseId: string;
       memberId: string;
