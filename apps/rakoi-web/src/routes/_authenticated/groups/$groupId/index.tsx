@@ -13,6 +13,8 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(groupDetailQueryOptions(params.groupId)),
   component: GroupDetailPage,
+  pendingComponent: LoadingSkeleton,
+  pendingMs: 0,
 });
 
 function formatAmount(amount: number, currencyCode: string): string {

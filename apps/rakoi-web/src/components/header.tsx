@@ -11,7 +11,7 @@ interface HeaderProps {
 
 export default function Header({ isAuthenticated, userName, userEmail }: HeaderProps) {
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-border">
+    <header className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-bg/95 backdrop-blur-sm">
       <div className="flex flex-row items-center justify-between px-4 py-3.5">
         <Link
           to={isAuthenticated ? "/groups" : "/"}
