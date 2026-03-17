@@ -40,7 +40,11 @@ Notification entity: `userId` (recipient), `type` (from NOTIFICATION_TYPES const
 
 ### Key Logic
 
-Notifications are created as side effects in existing server functions: `createExpense` notifies all registered group members except the creator, `joinGroup` notifies admins, `claimMember` notifies admins, `sendFriendRequest` notifies the addressee, `acceptFriendRequest` notifies the requester. The `createMany` batch insert handles multi-recipient notifications efficiently. The NotificationBell component uses `refetchInterval: 30000` for polling.
+Notifications are created as side effects in existing server functions: `createExpense` notifies all registered group members except the creator (with batching), `updateExpense` notifies members about edits, `joinGroup` notifies admins, `claimMember` notifies admins, `sendFriendRequest` notifies the addressee, `acceptFriendRequest` notifies the requester. The `createMany` batch insert handles multi-recipient notifications efficiently. The NotificationBell component uses `refetchInterval: 30000` for polling.
+
+**Notification batching:** When multiple expenses are added to the same group within 5 minutes, instead of creating individual notifications per expense, the system updates the existing unread notification in-place. The title changes from "New expense: Lunch S/50.00" to "3 new expenses in Viaje Cusco" with an incremented `count` field in the data JSON. The `findRecentUnreadByType` repo method finds existing notifications within the time window, and `update` modifies the title/body/data.
+
+**Reminder rate limiting:** The `sendReminder` server function checks for recent `SETTLEMENT_REQUEST` notifications sent to the same debtor for the same group within the last 24 hours using `findRecentByType` (checks all notifications, not just unread). If a recent reminder exists, it returns an error.
 
 ## Decisions
 
@@ -54,7 +58,9 @@ Notifications are created as side effects in existing server functions: `createE
 ## Gotchas & Warnings
 
 - ⚠️ Browser has a global `Notification` type — use `NotificationItem` as the local type name in frontend components to avoid collision.
-- ⚠️ Anti-spam rules from the plan (don't notify creator, don't notify offline members, batch 5+ expenses) — only the first two are implemented. Batching is Phase 4.
+- ⚠️ Notification batching uses a 5-minute window — `findRecentUnreadByType` checks for existing unread notifications of the same type for the same users. The `count` field in the data JSON tracks how many expenses are batched.
+- ⚠️ Reminder rate limiting uses `findRecentByType` (no unread filter) — even if the debtor read the reminder, another cannot be sent within 24 hours for the same group.
+- ⚠️ `EXPENSE_UPDATED` notifications are now triggered in `updateExpense` — all registered members except the editor are notified.
 - ⚠️ The notification `data` field is a JSON string — must `JSON.stringify()` when writing, `JSON.parse()` when reading.
 
 ## Dependencies

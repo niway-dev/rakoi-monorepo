@@ -1,0 +1,72 @@
+---
+title: Delete Expense
+description: Hard delete of expenses with creator-or-admin permission check
+---
+
+# Delete Expense
+
+## Status
+
+| Field          | Value                   |
+| -------------- | ----------------------- |
+| Status         | ✅ Complete             |
+| Completed      | 2026-03-17              |
+| Author         | Claude + cristian       |
+| Parent Feature | [Group Expenses](index) |
+| Related Issues | N/A                     |
+
+## What It Does
+
+Allows the expense creator or a group admin to permanently delete an expense. The delete button appears on the edit expense page with a browser confirmation dialog. Deleting an expense removes all associated payer and split records via FK cascade.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                                    | Purpose                                                    |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `packages/domain/src/repositories/expense.repository.ts`                                | Added `delete(expenseId)` to IExpenseRepository interface  |
+| `packages/infra-db/src/repositories/expense.repository.ts`                              | Implementation using Drizzle `delete()` on expense table   |
+| `apps/rakoi-web/src/server-functions/delete-expense.ts`                                 | Server function with creator-or-admin permission check     |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/expenses/$expenseId/edit.tsx` | Delete button with confirmation dialog in edit page header |
+
+### Domain Model
+
+No new entities. The `IExpenseRepository` interface gained a `delete(expenseId: string): Promise<void>` method.
+
+### Key Logic
+
+The server function verifies the caller is either the expense creator (`expense.createdById === session.user.id`) or a group admin (`membership.role === "admin"`). On delete, the expense row is removed from the database. The `expense_payer` and `expense_split` rows are automatically cleaned up via the FK `onDelete: "cascade"` constraint. The UI uses `window.confirm()` for a simple confirmation dialog before mutation.
+
+## Decisions
+
+| Decision                              | Why                                                                                      | Alternatives Considered                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Hard delete, not soft delete          | Expense payer/split FKs use cascade delete — soft delete would leave orphaned references | Soft delete with deleted_at (requires updating balance queries) |
+| Creator OR admin can delete           | Matches the plan's permission table — admins need override for moderation                | Creator only (no moderation), any member (too permissive)       |
+| Browser confirm dialog, not custom UI | Simple MVP — avoids adding a modal component for a destructive action                    | Custom confirmation modal (more polished but more code)         |
+
+## Gotchas & Warnings
+
+- ⚠️ This is a **hard delete** — the expense and all payer/split records are permanently removed. There is no undo.
+- ⚠️ `expense.createdById` references `user.id` (auth identity), not `memberId`. The permission check compares against `session.user.id`.
+- ⚠️ After deletion, the UI navigates to the group detail page and invalidates group-detail, groups, and group-balances query caches.
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Create expense → open edit page → click Delete → confirm → verify expense removed
+# 2. As non-creator non-admin → verify Delete button shows error "Only the creator or an admin"
+# 3. As admin (non-creator) → verify Delete works
+# 4. Verify balances recalculate correctly after deletion
+```
+
+## Related
+
+- [Edit Expense](edit-expense) — delete button lives on the edit page
+- [Balance Details](balance-details) — balances update after expense deletion

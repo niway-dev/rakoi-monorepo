@@ -38,7 +38,7 @@ ShareSummary entity: `slug` (URL-friendly identifier), `snapshot` (JSON string w
 
 ### Key Logic
 
-The `generateShareSummary` server function takes a snapshot of all active member balances and computes simplified settlements at that moment. The slug is generated from the group name + a random code. The `/s/$slug` route is a public page that calls `getShareSummary` (no auth check), increments the view count, and displays the frozen snapshot. The share button on the group page generates the summary, then shows copy-link and WhatsApp options.
+The `generateShareSummary` server function takes a snapshot of all active member balances and computes simplified settlements at that moment. The slug is generated from the group name + a random code. The `/s/$slug` route is a public page that calls `getShareSummary` (no auth check), increments the view count, and displays the frozen snapshot. The share button on the group page generates the summary, then shows copy-link and WhatsApp options. The route sets OG meta tags (`og:title`, `og:description`, `og:type`, `og:image`) via TanStack Router's `head()` function using loader data, so WhatsApp and social platforms show rich link previews with the group name and member/settlement counts.
 
 ## Decisions
 
@@ -53,6 +53,7 @@ The `generateShareSummary` server function takes a snapshot of all active member
 
 - ⚠️ The `/s/$slug` route is NOT under `_authenticated` — it's a public route at `apps/rakoi-web/src/routes/s/$slug.tsx`.
 - ⚠️ Snapshot amounts are in centimos (integers). The public page must format them: `48740 → S/487.40`.
+- ⚠️ OG meta tags use TanStack Router's `head()` with `loaderData` — the `head` function receives data from the route loader for dynamic title/description. Uses `/logo.svg` as the OG image (no screenshot generation yet).
 
 ## Dependencies
 
