@@ -2,7 +2,13 @@ import { useEffect } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRouteWithContext,
+  useRouterState,
+} from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
@@ -77,6 +83,19 @@ const posthogOptions = {
   },
 };
 
+function GlobalPendingIndicator() {
+  const isLoading = useRouterState({ select: (s) => s.isLoading });
+  if (!isLoading) return null;
+  return (
+    <div className="fixed top-0 left-0 right-0 h-0.5 z-[60] overflow-hidden bg-border/30">
+      <div
+        className="h-full w-1/2 bg-accent"
+        style={{ animation: "loading-bar 0.9s ease-in-out infinite" }}
+      />
+    </div>
+  );
+}
+
 function ErrorFallback({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : "An unexpected error occurred";
   return (
@@ -115,6 +134,7 @@ function RootDocument() {
             fallback={ErrorFallback}
             additionalProperties={{ source: "react_error_boundary" }}
           >
+            <GlobalPendingIndicator />
             <div className="min-h-svh">
               <Header
                 isAuthenticated={isAuthenticated}
