@@ -1,0 +1,103 @@
+---
+title: Security Hardening
+description: Authorization fixes, data safety improvements, N+1 elimination, and validation gaps closed across the codebase
+---
+
+# Security Hardening
+
+## Status
+
+| Field          | Value                                      |
+| -------------- | ------------------------------------------ |
+| Status         | ✅ Complete                                |
+| Completed      | 2026-03-17                                 |
+| Author         | Claude + cristian                          |
+| Parent Feature | [Architecture](index)                      |
+| Related Issues | Code review of feat/improve-flow-and-logic |
+
+## What It Does
+
+A comprehensive code review identified 4 critical and 8 important issues across authorization, data safety, performance, and validation. All 12 were fixed in a single pass. The fixes establish reusable patterns for authorization checks, batch queries, transactional updates, and invite enforcement.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                             | Purpose                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/rakoi-web/src/server-functions/notifications.ts`           | Scoped `markAsRead` to caller's userId                 |
+| `packages/domain/src/repositories/notification.repository.ts`    | `markAsRead` signature: added `userId` param           |
+| `packages/infra-db/src/repositories/notification.repository.ts`  | `markAsRead` filters by `AND userId =` at DB level     |
+| `packages/infra-db/src/schema/expense.ts`                        | Added `deleted_at` nullable timestamp column           |
+| `packages/infra-db/src/repositories/expense.repository.ts`       | Soft delete, batch methods, transaction on update      |
+| `packages/infra-db/src/repositories/balance.repository.ts`       | Balance queries filter `deletedAt IS NULL`             |
+| `packages/domain/src/repositories/expense.repository.ts`         | Added batch method signatures to interface             |
+| `apps/rakoi-web/src/server-functions/create-settlement.ts`       | Party-to-settlement authorization check                |
+| `apps/rakoi-web/src/server-functions/collections.ts`             | Creditor-only markAsPaid check, parallel group queries |
+| `apps/rakoi-web/src/server-functions/update-expense.ts`          | Payer memberIds validated against active members       |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`      | Batch payer/split fetch replacing N+1 loop             |
+| `apps/rakoi-web/src/server-functions/get-group.ts`               | Batch payer fetch for recent expenses                  |
+| `apps/rakoi-web/src/server-functions/claim-member.ts`            | Reject claiming removed members (leftAt check)         |
+| `packages/infra-db/src/repositories/share-summary.repository.ts` | `findBySlug` checks `expiresAt`                        |
+| `packages/infra-db/src/repositories/group-invite.repository.ts`  | `findActiveByCode` enforces `expiresAt` + `maxUses`    |
+| `apps/rakoi-web/src/components/expense-form.tsx`                 | Auto-include new members in even split                 |
+
+### Domain Model
+
+N/A — no new entities. `IExpenseRepository` gained `getPayersForExpenses` and `getSplitsForExpenses` batch methods. `INotificationRepository.markAsRead` gained a `userId` parameter.
+
+### Key Logic
+
+**Authorization pattern:** Server functions that mutate user-owned resources must verify ownership at the DB query level (not just check authentication). `markAsRead` scopes the UPDATE to `AND userId = ?`. Settlement creation verifies the caller's `membership.id` is `fromMemberId` or `toMemberId`. `markAsPaid` verifies the caller is the creditor (`toMemberId`).
+
+**Soft delete pattern:** `expense.delete()` sets `deletedAt = new Date()`. Every query that reads expenses (`findByIdAndGroup`, `findByGroupId`, `getStats`) and every query that joins on expenses (`BalanceRepository.getAllMemberBalances`) filters `deletedAt IS NULL`.
+
+**Batch query pattern:** `getPayersForExpenses(expenseIds)` and `getSplitsForExpenses(expenseIds)` use `WHERE expense_id IN (...)` to fetch all payers/splits in 2 queries instead of 2N. Results are grouped into Maps keyed by expenseId at the call site.
+
+**Transaction pattern:** `expense.update()` wraps the update + delete-old-payers + insert-new-payers + delete-old-splits + insert-new-splits in `db.transaction()`. The neon-http driver supports this via Neon's atomic HTTP batch API.
+
+**Invite enforcement pattern:** `findActiveByCode` checks `deactivatedAt IS NULL AND (expiresAt IS NULL OR expiresAt >= now()) AND (maxUses IS NULL OR useCount < maxUses)`. `findBySlug` for share summaries uses the same pattern for `expiresAt`.
+
+## Decisions
+
+| Decision                                 | Why                                                           | Alternatives Considered                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Scope authorization at DB query level    | Prevents TOCTOU race conditions; single source of truth       | Check in server function then call unscoped repo (two-step, race-prone)                              |
+| Batch queries with IN clause             | Reduces N+1 to constant 2 queries regardless of expense count | Dataloader pattern (over-engineering for MVP), SQL JOINs returning denormalized rows (harder to map) |
+| neon-http transaction for expense update | Ensures atomicity of delete+insert for payers/splits          | Sequential queries without transaction (crash between steps loses data)                              |
+| Enforce invite limits at query level     | Single check point; impossible to bypass from any caller      | Check in server function after fetching (race condition between check and use)                       |
+
+## Gotchas & Warnings
+
+- ⚠️ The neon-http driver **does** support `db.transaction()` — it uses Neon's HTTP transaction API to batch statements atomically. Don't assume HTTP = no transactions.
+- ⚠️ When adding a new query that reads expenses, you **must** include `isNull(expenseTable.deletedAt)` — forgetting it silently includes deleted expenses.
+- ⚠️ Balance queries join on the expense table — the `deletedAt` filter must be on the joined `expenseTable`, not on a separate subquery.
+- ⚠️ `getClaimPreview` has the same guards as `claimMember` — both need the `leftAt` check. Easy to fix one and forget the other.
+- ⚠️ Batch methods return flat arrays with `expenseId` field — the caller must group into Maps. Don't assume the array is ordered by expense.
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Type check both apps
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+
+# Manual testing
+# 1. Mark notification as read → verify only own notifications affected
+# 2. Delete expense → verify soft-deleted (still in DB, excluded from UI/balances)
+# 3. Create settlement → verify rejected if caller isn't a party
+# 4. markAsPaid → verify rejected if caller isn't the creditor
+# 5. Join group via expired/maxed invite → verify rejected
+# 6. View expired share summary → verify "not found"
+# 7. Add member via drawer in expense form → verify auto-included in even split
+```
+
+## Related
+
+- [Delete Expense](../features/expenses/delete-expense) — soft delete implementation details
+- [Collections](../features/social/collections) — creditor-only markAsPaid authorization
+- [Offline Members](../features/social/offline-members) — claimMember leftAt guard

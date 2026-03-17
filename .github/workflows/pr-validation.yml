@@ -17,6 +17,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -37,7 +42,11 @@ jobs:
       - name: Type check
         run: bun run check-types
 
-      - name: Build fullstack app
+      - name: Build rakoi-api
+        working-directory: apps/rakoi-api
+        run: bun run build
+
+      - name: Build rakoi-web
         working-directory: apps/rakoi-web
         env:
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
@@ -45,4 +54,8 @@ jobs:
           BETTER_AUTH_URL: http://localhost:3000
           VITE_PUBLIC_POSTHOG_KEY: placeholder
           VITE_PUBLIC_POSTHOG_HOST: http://localhost
+        run: bun run build
+
+      - name: Build documentation
+        working-directory: apps/documentation
         run: bun run build

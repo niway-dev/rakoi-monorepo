@@ -4,13 +4,16 @@ import type {
   IExpenseRepository,
 } from "@rakoi/domain/repositories";
 import type { Expense, Result } from "@rakoi/domain/types";
+import { SPLIT_TYPES, validateSplitAmounts, validateExtras } from "@rakoi/domain/constants";
+import type { SplitType } from "@rakoi/domain/constants";
 
 export type CreateExpenseInput = {
   groupId: string;
   description: string;
   amount: number;
-  payers: { userId: string; amount: number }[];
-  splits?: { userId: string; amount: number }[];
+  splitType?: SplitType;
+  payers: { memberId: string; amount: number }[];
+  splits?: { memberId: string; amount: number; extraAmount?: number }[];
   imageUrl?: string;
 };
 
@@ -19,7 +22,8 @@ export type CreateExpenseError =
   | { code: "GROUP_NOT_FOUND"; message: string }
   | { code: "NO_ACTIVE_MEMBERS"; message: string }
   | { code: "INVALID_PAYERS"; message: string }
-  | { code: "INVALID_SPLITS"; message: string };
+  | { code: "INVALID_SPLITS"; message: string }
+  | { code: "INVALID_EXTRAS"; message: string };
 
 export async function createExpense(
   repos: {
@@ -31,6 +35,7 @@ export async function createExpense(
   userId: string,
 ): Promise<Result<Expense, CreateExpenseError>> {
   const { groupId, description, amount, payers, splits, imageUrl } = data;
+  const splitType = data.splitType ?? SPLIT_TYPES.EVEN;
 
   const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
   if (!membership) {
@@ -50,32 +55,60 @@ export async function createExpense(
     };
   }
 
-  const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
+  const activeMemberIds = new Set(activeMembers.map((m) => m.memberId));
 
-  if (payers.some((p) => !activeMemberIds.has(p.userId))) {
+  if (payers.some((p) => !activeMemberIds.has(p.memberId))) {
     return {
       data: null,
       error: { code: "INVALID_PAYERS", message: "Payers include non-active members" },
     };
   }
 
-  if (splits?.some((s) => !activeMemberIds.has(s.userId))) {
-    return {
-      data: null,
-      error: { code: "INVALID_SPLITS", message: "Split includes non-active members" },
-    };
-  }
-
-  // Compute equal splits if none provided, distributing remainder cents to first N members
-  let resolvedSplits: { userId: string; amount: number }[];
+  // Compute equal splits if none provided (backward compat for 'even' type)
+  let resolvedSplits: { memberId: string; amount: number; extraAmount?: number }[];
   if (splits) {
+    if (splits.some((s) => !activeMemberIds.has(s.memberId))) {
+      return {
+        data: null,
+        error: { code: "INVALID_SPLITS", message: "Split includes non-active members" },
+      };
+    }
+
+    // Validate split amounts sum to total
+    const validation = validateSplitAmounts(
+      amount,
+      splits.map((s) => s.amount),
+    );
+    if (!validation.valid) {
+      return {
+        data: null,
+        error: {
+          code: "INVALID_SPLITS",
+          message: `Split sum doesn't match total (off by ${validation.difference})`,
+        },
+      };
+    }
+
+    // Validate extras for 'extras' mode
+    if (splitType === SPLIT_TYPES.EXTRAS) {
+      const totalExtras = splits.reduce((s, sp) => s + (sp.extraAmount ?? 0), 0);
+      const extrasValidation = validateExtras(amount, totalExtras);
+      if (!extrasValidation.valid) {
+        return {
+          data: null,
+          error: { code: "INVALID_EXTRAS", message: "Extras exceed total amount" },
+        };
+      }
+    }
+
     resolvedSplits = splits;
   } else {
+    // Auto-compute equal splits (backward compat)
     const memberCount = activeMembers.length;
     const baseShare = Math.floor(amount / memberCount);
     const remainder = amount - baseShare * memberCount;
     resolvedSplits = activeMembers.map((member, index) => ({
-      userId: member.userId,
+      memberId: member.memberId,
       amount: baseShare + (index < remainder ? 1 : 0),
     }));
   }
@@ -85,6 +118,7 @@ export async function createExpense(
     description: description.trim(),
     amount,
     currencyCode: group.currencyCode,
+    splitType,
     imageUrl: imageUrl ?? null,
     createdById: userId,
     payers,

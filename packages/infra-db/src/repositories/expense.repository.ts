@@ -1,6 +1,6 @@
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, isNull, and, inArray } from "drizzle-orm";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
-import { expenseTable, expensePayerTable, expenseSplitTable, userTable } from "../schema";
+import { expenseTable, expensePayerTable, expenseSplitTable, groupMemberTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class ExpenseRepository implements IExpenseRepository {
@@ -11,10 +11,11 @@ export class ExpenseRepository implements IExpenseRepository {
     description: string;
     amount: number;
     currencyCode: string;
+    splitType: string;
     imageUrl: string | null;
     createdById: string;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
   }) {
     const [expense] = await this.db
       .insert(expenseTable)
@@ -23,6 +24,7 @@ export class ExpenseRepository implements IExpenseRepository {
         description: data.description,
         amount: data.amount,
         currencyCode: data.currencyCode,
+        splitType: data.splitType,
         imageUrl: data.imageUrl,
         createdById: data.createdById,
       })
@@ -33,7 +35,7 @@ export class ExpenseRepository implements IExpenseRepository {
     await this.db.insert(expensePayerTable).values(
       data.payers.map((p) => ({
         expenseId: expense.id,
-        userId: p.userId,
+        memberId: p.memberId,
         amount: p.amount,
       })),
     );
@@ -41,8 +43,9 @@ export class ExpenseRepository implements IExpenseRepository {
     await this.db.insert(expenseSplitTable).values(
       data.splits.map((s) => ({
         expenseId: expense.id,
-        userId: s.userId,
+        memberId: s.memberId,
         amount: s.amount,
+        extraAmount: s.extraAmount ?? 0,
       })),
     );
 
@@ -53,42 +56,52 @@ export class ExpenseRepository implements IExpenseRepository {
     expenseId: string;
     description: string;
     amount: number;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    splitType: string;
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
   }) {
-    const [updatedExpense] = await this.db
-      .update(expenseTable)
-      .set({ description: data.description, amount: data.amount })
-      .where(eq(expenseTable.id, data.expenseId))
-      .returning();
+    return this.db.transaction(async (tx) => {
+      const [updatedExpense] = await tx
+        .update(expenseTable)
+        .set({ description: data.description, amount: data.amount, splitType: data.splitType })
+        .where(eq(expenseTable.id, data.expenseId))
+        .returning();
 
-    await this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId));
-    await this.db.insert(expensePayerTable).values(
-      data.payers.map((p) => ({
-        expenseId: data.expenseId,
-        userId: p.userId,
-        amount: p.amount,
-      })),
-    );
+      await tx.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId));
+      await tx.insert(expensePayerTable).values(
+        data.payers.map((p) => ({
+          expenseId: data.expenseId,
+          memberId: p.memberId,
+          amount: p.amount,
+        })),
+      );
 
-    await this.db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId));
-    await this.db.insert(expenseSplitTable).values(
-      data.splits.map((s) => ({
-        expenseId: data.expenseId,
-        userId: s.userId,
-        amount: s.amount,
-      })),
-    );
+      await tx.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId));
+      await tx.insert(expenseSplitTable).values(
+        data.splits.map((s) => ({
+          expenseId: data.expenseId,
+          memberId: s.memberId,
+          amount: s.amount,
+          extraAmount: s.extraAmount ?? 0,
+        })),
+      );
 
-    if (!updatedExpense) throw new Error("Failed to update expense");
-    return updatedExpense;
+      if (!updatedExpense) throw new Error("Failed to update expense");
+      return updatedExpense;
+    });
   }
 
   async findByIdAndGroup(expenseId: string, groupId: string) {
     const [expense] = await this.db
       .select()
       .from(expenseTable)
-      .where(sql`${expenseTable.id} = ${expenseId} AND ${expenseTable.groupId} = ${groupId}`)
+      .where(
+        and(
+          eq(expenseTable.id, expenseId),
+          eq(expenseTable.groupId, groupId),
+          isNull(expenseTable.deletedAt),
+        ),
+      )
       .limit(1);
     return expense ?? null;
   }
@@ -100,10 +113,11 @@ export class ExpenseRepository implements IExpenseRepository {
         description: expenseTable.description,
         amount: expenseTable.amount,
         currencyCode: expenseTable.currencyCode,
+        splitType: expenseTable.splitType,
         createdAt: expenseTable.createdAt,
       })
       .from(expenseTable)
-      .where(eq(expenseTable.groupId, groupId))
+      .where(and(eq(expenseTable.groupId, groupId), isNull(expenseTable.deletedAt)))
       .orderBy(desc(expenseTable.createdAt));
 
     if (opts?.limit) {
@@ -116,34 +130,64 @@ export class ExpenseRepository implements IExpenseRepository {
   async getPayersForExpense(expenseId: string) {
     return this.db
       .select({
-        userId: expensePayerTable.userId,
-        name: userTable.name,
+        memberId: expensePayerTable.memberId,
+        displayName: groupMemberTable.displayName,
         amount: expensePayerTable.amount,
       })
       .from(expensePayerTable)
-      .innerJoin(userTable, eq(expensePayerTable.userId, userTable.id))
+      .innerJoin(groupMemberTable, eq(expensePayerTable.memberId, groupMemberTable.id))
       .where(eq(expensePayerTable.expenseId, expenseId));
   }
 
   async getSplitsForExpense(expenseId: string) {
     return this.db
       .select({
-        userId: expenseSplitTable.userId,
-        name: userTable.name,
+        memberId: expenseSplitTable.memberId,
+        displayName: groupMemberTable.displayName,
         amount: expenseSplitTable.amount,
+        extraAmount: expenseSplitTable.extraAmount,
       })
       .from(expenseSplitTable)
-      .innerJoin(userTable, eq(expenseSplitTable.userId, userTable.id))
+      .innerJoin(groupMemberTable, eq(expenseSplitTable.memberId, groupMemberTable.id))
       .where(eq(expenseSplitTable.expenseId, expenseId));
+  }
+
+  async getPayersForExpenses(expenseIds: string[]) {
+    if (expenseIds.length === 0) return [];
+    return this.db
+      .select({
+        expenseId: expensePayerTable.expenseId,
+        memberId: expensePayerTable.memberId,
+        displayName: groupMemberTable.displayName,
+        amount: expensePayerTable.amount,
+      })
+      .from(expensePayerTable)
+      .innerJoin(groupMemberTable, eq(expensePayerTable.memberId, groupMemberTable.id))
+      .where(inArray(expensePayerTable.expenseId, expenseIds));
+  }
+
+  async getSplitsForExpenses(expenseIds: string[]) {
+    if (expenseIds.length === 0) return [];
+    return this.db
+      .select({
+        expenseId: expenseSplitTable.expenseId,
+        memberId: expenseSplitTable.memberId,
+        displayName: groupMemberTable.displayName,
+        amount: expenseSplitTable.amount,
+        extraAmount: expenseSplitTable.extraAmount,
+      })
+      .from(expenseSplitTable)
+      .innerJoin(groupMemberTable, eq(expenseSplitTable.memberId, groupMemberTable.id))
+      .where(inArray(expenseSplitTable.expenseId, expenseIds));
   }
 
   async getPayerNamesForExpense(expenseId: string) {
     const payers = await this.db
-      .select({ name: userTable.name })
+      .select({ displayName: groupMemberTable.displayName })
       .from(expensePayerTable)
-      .innerJoin(userTable, eq(expensePayerTable.userId, userTable.id))
+      .innerJoin(groupMemberTable, eq(expensePayerTable.memberId, groupMemberTable.id))
       .where(eq(expensePayerTable.expenseId, expenseId));
-    return payers.map((p) => p.name);
+    return payers.map((p) => p.displayName);
   }
 
   async getStats(groupId: string) {
@@ -153,10 +197,17 @@ export class ExpenseRepository implements IExpenseRepository {
         expenseCount: sql<number>`count(*)::int`,
       })
       .from(expenseTable)
-      .where(eq(expenseTable.groupId, groupId));
+      .where(and(eq(expenseTable.groupId, groupId), isNull(expenseTable.deletedAt)));
     return {
       totalExpenses: stats?.totalExpenses ?? 0,
       expenseCount: stats?.expenseCount ?? 0,
     };
+  }
+
+  async delete(expenseId: string) {
+    await this.db
+      .update(expenseTable)
+      .set({ deletedAt: new Date() })
+      .where(eq(expenseTable.id, expenseId));
   }
 }

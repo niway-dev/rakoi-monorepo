@@ -1,0 +1,44 @@
+---
+title: Social & Sharing
+description: Friends system, offline members, notifications, shareable summaries, and collections dashboard
+---
+
+# Social & Sharing
+
+## Architecture Overview
+
+- Domain: `packages/domain/src/constants/` (friendship-status, notification-type, settlement-status, settlement-method), `packages/domain/src/types/entities.ts` (GroupMember, Friendship, Notification, ShareSummary, GroupInvite, Settlement)
+- Domain Interfaces: `packages/domain/src/repositories/` (IFriendshipRepository, INotificationRepository, IShareSummaryRepository, IGroupInviteRepository, IGroupMemberRepository)
+- Infrastructure: `packages/infra-db/src/schema/` (friendship, notification, share-summary, group-invite, group-member modified, expense modified, settlement modified)
+- Infrastructure Repos: `packages/infra-db/src/repositories/` (FriendshipRepository, NotificationRepository, ShareSummaryRepository, GroupInviteRepository + updated GroupMemberRepository, ExpenseRepository, BalanceRepository, SettlementRepository)
+- Web Server Functions: `apps/rakoi-web/src/server-functions/` (friends, notifications, share-summary, collections, add-offline-member, add-registered-member, claim-member, regenerate-invite-token, manage-invite)
+- Web Routes: `/friends`, `/notifications`, `/collections`, `/claim/$token`, `/s/$slug`
+- Web Components: `apps/rakoi-web/src/components/notification-bell.tsx`
+
+## Sub-Features
+
+| Feature                            | Status | Date       | Summary                                                           |
+| ---------------------------------- | ------ | ---------- | ----------------------------------------------------------------- |
+| [Offline Members](offline-members) | ✅     | 2026-03-16 | Members without accounts, claim flow via personal invite links    |
+| [Friends](friends)                 | ✅     | 2026-03-16 | Friend request/accept/reject, friend picker in group management   |
+| [Notifications](notifications)     | ✅     | 2026-03-16 | In-app notifications with bell badge, auto-triggered on mutations |
+| [Sharing](sharing)                 | ✅     | 2026-03-16 | Public share summaries with snapshots, WhatsApp integration       |
+| [Collections](collections)         | ✅     | 2026-03-16 | Cross-group pending debts, remind, mark as paid with method       |
+
+## Shared Decisions
+
+| Decision                                                             | Why                                                                                                                                                                  |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `member_id` everywhere instead of `user_id` for expenses/settlements | Offline members have no user_id. Using group_member.id as the canonical business identity means no data migration needed when an offline member claims their account |
+| Admin/member roles only (no "owner")                                 | Simpler permission model. Group creator gets "admin" role. GROUP_ROLES constant unchanged                                                                            |
+| Two link types: personal claim vs group join                         | Personal `/claim/:token` auto-links an offline member. Group `/join/:code` creates a new membership. Prevents identity confusion when multiple offline members exist |
+| `deactivated_at` timestamps, not `is_active` booleans                | Project convention: soft deletes use nullable timestamps. Applied to group_invite and share_summary                                                                  |
+| Auth tables untouched                                                | Better Auth owns user/session/account/verification tables. Business tables (group_member, friendship, notification) act as pivot tables referencing user.id via FK   |
+
+## Shared Gotchas
+
+- ⚠️ Server functions in rakoi-web cannot import `drizzle-orm` directly — keep all DB queries in repository classes from `@rakoi/infra-db/repositories`
+- ⚠️ Global browser `Notification` type conflicts with domain entity — use `NotificationItem` as local type name in frontend components
+- ⚠️ New routes (`/friends`, `/notifications`, `/collections`, `/claim/$token`, `/s/$slug`) require dev server restart for `routeTree.gen.ts` regeneration
+- ⚠️ `group_member.userId` is now nullable — `onDelete` changed from `cascade` to `set null` to preserve expense history when users are deleted
+- ⚠️ PostgreSQL unique constraint on `(group_id, user_id)` allows multiple NULL values (NULL ≠ NULL) — so multiple offline members in the same group work correctly

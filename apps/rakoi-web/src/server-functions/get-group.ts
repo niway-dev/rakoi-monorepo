@@ -3,6 +3,7 @@ import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
   GroupMemberRepository,
+  GroupInviteRepository,
   ExpenseRepository,
   BalanceRepository,
 } from "@rakoi/infra-db/repositories";
@@ -14,7 +15,10 @@ export type GroupDetail = {
   name: string;
   description: string | null;
   currencyCode: string;
-  inviteCode: string;
+  inviteCode: string | null;
+  inviteMaxUses: number | null;
+  inviteUseCount: number;
+  inviteExpiresAt: Date | null;
   totalExpenses: number;
   expenseCount: number;
   memberCount: number;
@@ -23,10 +27,12 @@ export type GroupDetail = {
 
 export type GroupMember = {
   id: string;
-  userId: string;
-  name: string;
-  email: string;
+  userId: string | null;
+  displayName: string;
+  email: string | null;
   role: string;
+  isOffline: boolean;
+  inviteToken: string | null;
   balance: number;
 };
 
@@ -36,7 +42,7 @@ export type RecentExpense = {
   amount: number;
   currencyCode: string;
   createdAt: Date;
-  paidBy: { userId: string; name: string }[];
+  paidBy: { memberId: string; displayName: string }[];
 };
 
 export const getGroup = createServerFn({ method: "GET" })
@@ -55,6 +61,7 @@ export const getGroup = createServerFn({ method: "GET" })
     const { groupId } = ctx.data;
     const groupRepo = new GroupRepository(db);
     const memberRepo = new GroupMemberRepository(db);
+    const inviteRepo = new GroupInviteRepository(db);
     const expenseRepo = new ExpenseRepository(db);
     const balanceRepo = new BalanceRepository(db);
 
@@ -68,44 +75,55 @@ export const getGroup = createServerFn({ method: "GET" })
       return { data: null, error: { message: "Not found" } };
     }
 
-    const [stats, memberCount, userBalance] = await Promise.all([
+    const [stats, memberCount, userBalance, invite] = await Promise.all([
       expenseRepo.getStats(groupId),
       memberRepo.getActiveMemberCount(groupId),
-      balanceRepo.getUserBalance(groupId, userId),
+      balanceRepo.getMemberBalance(groupId, membership.id),
+      inviteRepo.findActiveByGroupId(groupId),
     ]);
 
     // Members with balances
     const activeMembers = await memberRepo.getActiveMembersWithUserInfo(groupId);
-    const memberUserIds = activeMembers.map((m) => m.userId);
-    const memberBalances = await balanceRepo.getMemberBalances(groupId, memberUserIds);
+    const memberIds = activeMembers.map((m) => m.memberId);
+    const memberBalances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
 
     const members: GroupMember[] = activeMembers.map((member) => ({
       id: member.memberId,
       userId: member.userId,
-      name: member.name,
+      displayName: member.displayName,
       email: member.email,
       role: member.role,
-      balance: memberBalances[member.userId]?.balance ?? 0,
+      isOffline: member.isOffline,
+      inviteToken: member.inviteToken,
+      balance: memberBalances[member.memberId]?.balance ?? 0,
     }));
 
-    // Recent expenses (last 10)
+    // Recent expenses (last 10) — batch payer fetch to avoid N+1
     const recentExpensesRaw = await expenseRepo.findByGroupId(groupId, { limit: 10 });
+    const recentExpenseIds = recentExpensesRaw.map((e) => e.id);
+    const allPayers = await expenseRepo.getPayersForExpenses(recentExpenseIds);
 
-    const recentExpenses: RecentExpense[] = [];
-    for (const expense of recentExpensesRaw) {
-      const payers = await expenseRepo.getPayersForExpense(expense.id);
-      recentExpenses.push({
-        ...expense,
-        paidBy: payers.map((p) => ({ userId: p.userId, name: p.name })),
-      });
+    const payersByExpense = new Map<string, RecentExpense["paidBy"]>();
+    for (const p of allPayers) {
+      const list = payersByExpense.get(p.expenseId) ?? [];
+      list.push({ memberId: p.memberId, displayName: p.displayName });
+      payersByExpense.set(p.expenseId, list);
     }
+
+    const recentExpenses: RecentExpense[] = recentExpensesRaw.map((expense) => ({
+      ...expense,
+      paidBy: payersByExpense.get(expense.id) ?? [],
+    }));
 
     const detail: GroupDetail = {
       id: group.id,
       name: group.name,
       description: group.description,
       currencyCode: group.currencyCode,
-      inviteCode: group.inviteCode,
+      inviteCode: invite?.code ?? null,
+      inviteMaxUses: invite?.maxUses ?? null,
+      inviteUseCount: invite?.useCount ?? 0,
+      inviteExpiresAt: invite?.expiresAt ?? null,
       totalExpenses: stats.totalExpenses,
       expenseCount: stats.expenseCount,
       memberCount,
@@ -113,7 +131,7 @@ export const getGroup = createServerFn({ method: "GET" })
     };
 
     return {
-      data: { group: detail, members, recentExpenses },
+      data: { group: detail, members, recentExpenses, currentMemberId: membership.id },
       error: null,
     };
   });

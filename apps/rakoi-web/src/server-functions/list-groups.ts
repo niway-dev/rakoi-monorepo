@@ -33,20 +33,24 @@ export const listGroups = createServerFn({ method: "GET" }).handler(
     const balanceRepo = new BalanceRepository(db);
     const expenseRepo = new ExpenseRepository(db);
 
-    const groupIds = await memberRepo.getGroupIdsForUser(userId);
-    if (groupIds.length === 0) {
+    const memberships = await memberRepo.getGroupIdsForUser(userId);
+    if (memberships.length === 0) {
       return { data: [], error: null };
     }
 
-    const groups = await groupRepo.findByIds(groupIds);
+    const groups = await groupRepo.findByIds(memberships.map((m) => m.groupId));
+
+    // Build a map of groupId → memberId for balance lookups
+    const memberIdByGroup = new Map(memberships.map((m) => [m.groupId, m.memberId]));
 
     const summaries: GroupSummary[] = [];
 
     for (const group of groups) {
-      const [memberCount, stats, userBalance] = await Promise.all([
+      const memberId = memberIdByGroup.get(group.id)!;
+      const [memberCount, stats, memberBalance] = await Promise.all([
         memberRepo.getActiveMemberCount(group.id),
         expenseRepo.getStats(group.id),
-        balanceRepo.getUserBalance(group.id, userId),
+        balanceRepo.getMemberBalance(group.id, memberId),
       ]);
 
       summaries.push({
@@ -56,7 +60,7 @@ export const listGroups = createServerFn({ method: "GET" }).handler(
         currencyCode: group.currencyCode,
         memberCount,
         totalExpenses: stats.totalExpenses,
-        userBalance: userBalance.balance,
+        userBalance: memberBalance.balance,
       });
     }
 

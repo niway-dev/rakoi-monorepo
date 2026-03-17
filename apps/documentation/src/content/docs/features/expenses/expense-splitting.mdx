@@ -1,6 +1,6 @@
 ---
 title: Expense Splitting
-description: Split modes and balance calculation logic for shared expenses
+description: Three split modes — even, by amount, and shared+extras — with domain-level centavo rounding
 ---
 
 # Expense Splitting
@@ -10,49 +10,77 @@ description: Split modes and balance calculation logic for shared expenses
 | Field          | Value                   |
 | -------------- | ----------------------- |
 | Status         | ✅ Complete             |
-| Completed      | 2026-02-21              |
+| Completed      | 2026-03-17              |
 | Author         | Claude + Cristian       |
 | Parent Feature | [Group Expenses](index) |
 | Related Issues | N/A                     |
 
 ## What It Does
 
-Users can choose how an expense is split among group members. Three modes are available: equal split among all members (default), equal split among selected members, and custom per-member amounts. Balances are calculated as Total Paid minus Total Owed (fair share), and a greedy settlement algorithm minimizes the number of transfers needed.
+Users choose how an expense is split among group members. Three modes are available:
+
+- **Split evenly** — divide equally among selected members (default, all selected)
+- **By amount** — set exact amount per person
+- **Shared + extras** — even base split, then personal extras subtracted from the shared pool
+
+The split type is stored in the database so the edit form can restore the correct mode.
 
 ## Implementation
 
 ### Files Changed
 
-| Path                                                                                | Purpose                                                           |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `apps/fullstack-fn-only/src/server-functions/create-expense.ts`                     | Accepts optional `splits` array, validates against active members |
-| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/expenses/new.tsx` | Split mode selector UI with three modes                           |
+| Path                                                         | Purpose                                                                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `packages/domain/src/constants/split-type.ts`                | `SPLIT_TYPES` constant, `splitEvenly()`, `splitWithExtras()`, validation functions |
+| `packages/domain/src/constants/index.ts`                     | Re-exports all split-type symbols                                                  |
+| `packages/domain/src/types/entities.ts`                      | `Expense` entity gets `splitType` field                                            |
+| `packages/domain/src/repositories/expense.repository.ts`     | Interface updated: `splitType` + `extraAmount` on create/update/query              |
+| `packages/infra-db/src/schema/expense.ts`                    | `split_type` column on expense, `extra_amount` column on expense_split             |
+| `packages/infra-db/src/repositories/expense.repository.ts`   | Selects/inserts `splitType` and `extraAmount`                                      |
+| `packages/application/src/expenses/create-expense.ts`        | Validates splits, calls domain functions, passes `splitType` to repo               |
+| `apps/rakoi-web/src/server-functions/create-expense.ts`      | Accepts `splitType`, validates with `isValidSplitType()`                           |
+| `apps/rakoi-web/src/server-functions/update-expense.ts`      | Accepts `splitType`, validates extras, passes to repo                              |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`  | Returns `splitType` and `extraAmount` per expense                                  |
+| `apps/rakoi-web/src/components/expense-form.tsx`             | Full 3-tab split UI with live calculations, `onAddMember` callback                 |
+| `apps/rakoi-web/src/components/members-drawer.tsx`           | Shared MembersDrawer — add offline/friend, invite link, WhatsApp                   |
+| `apps/rakoi-web/src/routes/.../expenses/new.tsx`             | Wires `splitType` + `extraAmount`, renders MembersDrawer on add                    |
+| `apps/rakoi-web/src/routes/.../expenses/$expenseId/edit.tsx` | Passes `splitType` + `extraAmount` in `initialValues`, renders MembersDrawer       |
 
 ### Domain Model
 
-N/A — uses existing `expense_split` table, no new entities.
+`SPLIT_TYPES` constant follows the `as const` pattern. Domain functions `splitEvenly()` and `splitWithExtras()` handle centavo rounding. `validateSplitAmounts()` and `validateExtras()` provide server-side validation.
 
 ### Key Logic
 
-The server function accepts an optional `splits` parameter. When omitted, the server computes an equal split among all active members (original behavior). When provided, it validates that all user IDs are active members and that split amounts sum to the expense total, then inserts the splits directly.
+**Split evenly:** `splitEvenly(totalCents, memberIds)` divides equally, distributing remainder centavos to the first N members (e.g., 1000 / 3 = 334 + 333 + 333).
 
-The UI offers three split modes via toggle buttons: "Equal (all)" sends no splits (server computes), "Equal (select)" lets users uncheck members and computes equal shares on the client, and "Custom amounts" provides per-member amount inputs with a running total validation.
+**By amount:** Users enter exact amounts per person. Frontend validates sum matches total (±1 centavo tolerance). Server validates with `validateSplitAmounts()`.
 
-Rounding for equal splits distributes the remainder (in centimos) to the first N members. For example, 1000 centimos split 3 ways produces 334 + 333 + 333.
+**Shared + extras (Model B):** Personal extras are subtracted from the total to create a shared pool. The shared pool is split equally, then each person's extra is added back. Formula: `person_total = (total - sum_extras) / N + their_extra`. Domain function `splitWithExtras()` handles this with centavo rounding. The `extraAmount` field is stored per split for edit form restoration.
+
+The `split_type` column defaults to `"even"` for backward compatibility with existing expenses.
+
+**"Splitting alone?" CTA:** When the group has fewer than 2 members, a gradient card appears in the split section with two buttons: "Add from friends" (disabled placeholder for future friend picker) and "Add by name" (opens the MembersDrawer inline). The "+" Add button in the "Who paid?" section also opens the same drawer. The MembersDrawer was extracted from the group detail page into a shared component so it can be reused on expense pages without duplicating code.
 
 ## Decisions
 
-| Decision                            | Why                                                                                                    | Alternatives Considered                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Three split modes instead of one    | Covers equal-all (90% case), selective splits (dinner for 3 of 4), and custom amounts (unequal shares) | Single "select members" mode (less discoverable for the common all-members case) |
-| Client computes equal-select splits | Keeps server logic simple; server just validates and inserts                                           | Server could accept member IDs and compute splits (more server logic)            |
-| equal-all sends undefined splits    | Backward compatible; server default behavior unchanged                                                 | Always send explicit splits (unnecessary network data for the common case)       |
+| Decision                                | Why                                                                                           | Alternatives Considered                                                                   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Store `split_type` in DB                | Edit form needs to restore the correct mode; deriving from split amounts is ambiguous         | Derive from split pattern (can't distinguish "amounts" from "extras" without extraAmount) |
+| Model B for extras (subtract from pool) | Intuitive: "everyone shares equally, but X had something extra"                               | Model A (add extras on top of total — changes the total, confusing)                       |
+| Domain-level split functions            | Reusable across web and future mobile; testable without DB                                    | Inline in server functions (not reusable)                                                 |
+| ±1 centavo tolerance                    | Integer division can lose a centavo; strict equality would reject valid splits                | Exact match (rejects valid splits due to rounding)                                        |
+| `extraAmount` stored per split row      | Needed to restore extras mode in edit form                                                    | Derive from split amounts (lossy, can't distinguish modes)                                |
+| MembersDrawer as shared component       | Reused on group detail, new expense, and edit expense pages — avoids 430 lines of duplication | Keep inline per page (duplicated logic), navigate away to group page (breaks form flow)   |
+| `onAddMember` callback prop             | Expense form doesn't own drawer state; parent page controls open/close                        | Pass groupId to form and let form own drawer (too much coupling)                          |
 
 ## Gotchas & Warnings
 
-- Custom split amounts must sum exactly to the expense total in centimos. The UI shows a red total when mismatched
-- Equal-select mode requires at least one member selected; the UI prevents unchecking the last member
-- When the expense amount changes, custom split amounts are NOT auto-cleared. Users must manually adjust
+- ⚠️ Edit form MUST pass `splitType` and `extraAmount` in `initialValues` — without these, the form falls back to pattern detection which cannot distinguish "amounts" from "extras" mode
+- ⚠️ `splitEvenly` remainder goes to first N members deterministically (not random) — this means member order matters
+- ⚠️ Custom/amounts split totals must match within ±1 centavo. The UI shows green/red indicator
+- ⚠️ Switching to "By amount" mode pre-fills with equal split — avoids empty inputs
+- ⚠️ Existing expenses without `split_type` default to `"even"` via DB column default
 
 ## Dependencies
 
@@ -60,9 +88,17 @@ None beyond existing stack.
 
 ## Testing
 
-Manual: create expenses using each split mode, verify `expense_split` records in Drizzle Studio, check balance page reflects correct splits.
+```bash
+# Manual testing scenarios
+# 1. Create expense with "Split evenly", verify equal splits in DB
+# 2. Create expense with "By amount", enter custom amounts, verify sum check
+# 3. Create expense with "Shared + extras", add extras to one member, verify breakdown
+# 4. Edit an "extras" expense, verify mode and extras restore correctly
+# 5. Check balance details page shows correct split type for each expense
+```
 
 ## Related
 
-- [Add Expense](add-expense) - Form page where split modes are surfaced
-- [Balance Details](balance-details) - Displays per-expense split breakdowns
+- [Add Expense](add-expense) — Form page where split modes are surfaced
+- [Balance Details](balance-details) — Displays per-expense split breakdowns
+- [Edit Expense](edit-expense) — Pre-fills form with stored splitType and extraAmount

@@ -14,34 +14,38 @@ export type ExpenseRow = {
   id: string;
   description: string;
   amount: number;
+  splitType: string;
   createdAt: Date;
-  paidBy: { userId: string; name: string; amount: number }[];
-  splits: { userId: string; name: string; amount: number }[];
+  paidBy: { memberId: string; displayName: string; amount: number }[];
+  splits: { memberId: string; displayName: string; amount: number; extraAmount: number }[];
 };
 
 export type MemberBreakdown = {
-  userId: string;
-  name: string;
+  memberId: string;
+  displayName: string;
+  isOffline: boolean;
   totalPaid: number;
   totalOwed: number;
   balance: number;
 };
 
 export type SimplifiedDebt = {
-  fromUserId: string;
+  fromMemberId: string;
   fromName: string;
-  toUserId: string;
+  toMemberId: string;
   toName: string;
   amount: number;
 };
 
 export type SettlementRow = {
   id: string;
-  fromUserId: string;
+  fromMemberId: string;
   fromName: string;
-  toUserId: string;
+  toMemberId: string;
   toName: string;
   amount: number;
+  status: string;
+  method: string | null;
   createdAt: Date;
 };
 
@@ -75,32 +79,55 @@ export const getGroupBalances = createServerFn({ method: "GET" })
       return { data: null, error: { message: "Not found" } };
     }
 
-    // All expenses with payer/split details
+    // All expenses with payer/split details (batch to avoid N+1)
     const expensesRaw = await expenseRepo.findByGroupId(groupId);
+    const expenseIds = expensesRaw.map((e) => e.id);
 
-    const expenses: ExpenseRow[] = [];
-    for (const expense of expensesRaw) {
-      const [paidBy, splits] = await Promise.all([
-        expenseRepo.getPayersForExpense(expense.id),
-        expenseRepo.getSplitsForExpense(expense.id),
-      ]);
-      expenses.push({ ...expense, paidBy, splits });
+    const [allPayers, allSplits] = await Promise.all([
+      expenseRepo.getPayersForExpenses(expenseIds),
+      expenseRepo.getSplitsForExpenses(expenseIds),
+    ]);
+
+    const payersByExpense = new Map<string, ExpenseRow["paidBy"]>();
+    for (const p of allPayers) {
+      const list = payersByExpense.get(p.expenseId) ?? [];
+      list.push({ memberId: p.memberId, displayName: p.displayName, amount: p.amount });
+      payersByExpense.set(p.expenseId, list);
     }
 
-    // Member breakdown
-    const activeMembers = await memberRepo.getActiveMembersWithUserInfo(groupId);
-    const memberUserIds = activeMembers.map((m) => m.userId);
-    const memberBalances = await balanceRepo.getMemberBalances(groupId, memberUserIds);
+    const splitsByExpense = new Map<string, ExpenseRow["splits"]>();
+    for (const s of allSplits) {
+      const list = splitsByExpense.get(s.expenseId) ?? [];
+      list.push({
+        memberId: s.memberId,
+        displayName: s.displayName,
+        amount: s.amount,
+        extraAmount: s.extraAmount,
+      });
+      splitsByExpense.set(s.expenseId, list);
+    }
 
-    const userNameMap: Record<string, string> = {};
+    const expenses: ExpenseRow[] = expensesRaw.map((expense) => ({
+      ...expense,
+      paidBy: payersByExpense.get(expense.id) ?? [],
+      splits: splitsByExpense.get(expense.id) ?? [],
+    }));
+
+    // Member breakdown
+    const activeMembers = await memberRepo.getActiveMembers(groupId);
+    const memberIds = activeMembers.map((m) => m.memberId);
+    const memberBalances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
+
+    const memberNameMap: Record<string, string> = {};
     const memberBreakdown: MemberBreakdown[] = [];
 
     for (const member of activeMembers) {
-      userNameMap[member.userId] = member.name;
-      const bal = memberBalances[member.userId]!;
+      memberNameMap[member.memberId] = member.displayName;
+      const bal = memberBalances[member.memberId]!;
       memberBreakdown.push({
-        userId: member.userId,
-        name: member.name,
+        memberId: member.memberId,
+        displayName: member.displayName,
+        isOffline: member.isOffline,
         totalPaid: bal.totalPaid,
         totalOwed: bal.totalOwed,
         balance: bal.balance,
@@ -108,17 +135,19 @@ export const getGroupBalances = createServerFn({ method: "GET" })
     }
 
     // Simplified debts
-    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, userNameMap);
+    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
 
     // Settlement history
     const settlements = await settlementRepo.findByGroupId(groupId);
     const settlementRows: SettlementRow[] = settlements.map((s) => ({
       id: s.id,
-      fromUserId: s.fromUserId,
-      fromName: userNameMap[s.fromUserId] ?? "Unknown",
-      toUserId: s.toUserId,
-      toName: userNameMap[s.toUserId] ?? "Unknown",
+      fromMemberId: s.fromMemberId,
+      fromName: memberNameMap[s.fromMemberId] ?? "Unknown",
+      toMemberId: s.toMemberId,
+      toName: memberNameMap[s.toMemberId] ?? "Unknown",
       amount: s.amount,
+      status: s.status,
+      method: s.method,
       createdAt: s.createdAt,
     }));
 
@@ -126,6 +155,7 @@ export const getGroupBalances = createServerFn({ method: "GET" })
 
     return {
       data: {
+        currentMemberId: membership.id,
         currencyCode: group.currencyCode,
         totalExpenses,
         expenses,
@@ -141,14 +171,14 @@ function computeSimplifiedDebts(
   members: MemberBreakdown[],
   nameMap: Record<string, string>,
 ): SimplifiedDebt[] {
-  const debtors: { userId: string; amount: number }[] = [];
-  const creditors: { userId: string; amount: number }[] = [];
+  const debtors: { memberId: string; amount: number }[] = [];
+  const creditors: { memberId: string; amount: number }[] = [];
 
   for (const member of members) {
     if (member.balance < 0) {
-      debtors.push({ userId: member.userId, amount: Math.abs(member.balance) });
+      debtors.push({ memberId: member.memberId, amount: Math.abs(member.balance) });
     } else if (member.balance > 0) {
-      creditors.push({ userId: member.userId, amount: member.balance });
+      creditors.push({ memberId: member.memberId, amount: member.balance });
     }
   }
 
@@ -163,10 +193,10 @@ function computeSimplifiedDebts(
     const transfer = Math.min(debtors[i]!.amount, creditors[j]!.amount);
     if (transfer > 0) {
       debts.push({
-        fromUserId: debtors[i]!.userId,
-        fromName: nameMap[debtors[i]!.userId] ?? "Unknown",
-        toUserId: creditors[j]!.userId,
-        toName: nameMap[creditors[j]!.userId] ?? "Unknown",
+        fromMemberId: debtors[i]!.memberId,
+        fromName: nameMap[debtors[i]!.memberId] ?? "Unknown",
+        toMemberId: creditors[j]!.memberId,
+        toName: nameMap[creditors[j]!.memberId] ?? "Unknown",
         amount: transfer,
       });
     }

@@ -1,4 +1,5 @@
-import { eq, sql, and } from "drizzle-orm";
+import { eq, sql, and, isNull } from "drizzle-orm";
+import { generateInviteCode } from "@rakoi/domain/constants";
 import type { IGroupMemberRepository } from "@rakoi/domain/repositories";
 import { groupMemberTable, userTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -19,7 +20,12 @@ export class GroupMemberRepository implements IGroupMemberRepository {
 
   async getActiveMembers(groupId: string) {
     return this.db
-      .select({ userId: groupMemberTable.userId })
+      .select({
+        memberId: groupMemberTable.id,
+        userId: groupMemberTable.userId,
+        displayName: groupMemberTable.displayName,
+        isOffline: groupMemberTable.isOffline,
+      })
       .from(groupMemberTable)
       .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
   }
@@ -29,12 +35,14 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       .select({
         memberId: groupMemberTable.id,
         userId: groupMemberTable.userId,
-        name: userTable.name,
+        displayName: groupMemberTable.displayName,
         email: userTable.email,
         role: groupMemberTable.role,
+        isOffline: groupMemberTable.isOffline,
+        inviteToken: groupMemberTable.inviteToken,
       })
       .from(groupMemberTable)
-      .innerJoin(userTable, eq(groupMemberTable.userId, userTable.id))
+      .leftJoin(userTable, eq(groupMemberTable.userId, userTable.id))
       .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
   }
 
@@ -55,12 +63,65 @@ export class GroupMemberRepository implements IGroupMemberRepository {
     return member ?? null;
   }
 
-  async addMember(groupId: string, userId: string, role: string) {
-    await this.db.insert(groupMemberTable).values({
-      groupId,
-      userId,
-      role,
-    });
+  async addMember(groupId: string, userId: string, displayName: string, role: string) {
+    const [member] = await this.db
+      .insert(groupMemberTable)
+      .values({
+        groupId,
+        userId,
+        displayName,
+        role,
+        isOffline: false,
+      })
+      .returning();
+    if (!member) throw new Error("Failed to add member");
+    return member;
+  }
+
+  async addOfflineMember(groupId: string, displayName: string, invitedBy: string) {
+    const [member] = await this.db
+      .insert(groupMemberTable)
+      .values({
+        groupId,
+        userId: null,
+        displayName,
+        isOffline: true,
+        inviteToken: generateInviteCode(),
+        invitedBy,
+      })
+      .returning();
+    if (!member) throw new Error("Failed to add offline member");
+    return member;
+  }
+
+  async findByInviteToken(token: string) {
+    const [member] = await this.db
+      .select()
+      .from(groupMemberTable)
+      .where(eq(groupMemberTable.inviteToken, token))
+      .limit(1);
+    return member ?? null;
+  }
+
+  async claimMember(memberId: string, userId: string) {
+    await this.db
+      .update(groupMemberTable)
+      .set({
+        userId,
+        isOffline: false,
+        claimedAt: new Date(),
+        inviteToken: null,
+      })
+      .where(eq(groupMemberTable.id, memberId));
+  }
+
+  async regenerateInviteToken(memberId: string) {
+    const newToken = generateInviteCode();
+    await this.db
+      .update(groupMemberTable)
+      .set({ inviteToken: newToken })
+      .where(eq(groupMemberTable.id, memberId));
+    return newToken;
   }
 
   async rejoin(membershipId: string) {
@@ -71,10 +132,12 @@ export class GroupMemberRepository implements IGroupMemberRepository {
   }
 
   async getGroupIdsForUser(userId: string) {
-    const rows = await this.db
-      .select({ groupId: groupMemberTable.groupId })
+    return this.db
+      .select({
+        groupId: groupMemberTable.groupId,
+        memberId: groupMemberTable.id,
+      })
       .from(groupMemberTable)
-      .where(eq(groupMemberTable.userId, userId));
-    return rows.map((r) => r.groupId);
+      .where(and(eq(groupMemberTable.userId, userId), isNull(groupMemberTable.leftAt)));
   }
 }

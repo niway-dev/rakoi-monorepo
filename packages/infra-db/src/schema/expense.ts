@@ -2,7 +2,7 @@ import { text, timestamp, integer, index, uniqueIndex } from "drizzle-orm/pg-cor
 import { relations } from "drizzle-orm";
 import { createTable } from "../utils/table-creator";
 import { userTable } from "./auth";
-import { groupTable } from "./group";
+import { groupTable, groupMemberTable } from "./group";
 
 export const expenseTable = createTable(
   "expense",
@@ -17,6 +17,7 @@ export const expenseTable = createTable(
     amount: integer("amount").notNull(),
     currencyCode: text("currency_code").notNull().default("PEN"),
     imageUrl: text("image_url"),
+    splitType: text("split_type").notNull().default("even"),
     createdById: text("created_by_id")
       .notNull()
       .references(() => userTable.id),
@@ -25,6 +26,7 @@ export const expenseTable = createTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [
     index("expense_groupId_idx").on(table.groupId),
@@ -42,14 +44,14 @@ export const expensePayerTable = createTable(
     expenseId: text("expense_id")
       .notNull()
       .references(() => expenseTable.id, { onDelete: "cascade" }),
-    userId: text("user_id")
+    memberId: text("member_id")
       .notNull()
-      .references(() => userTable.id),
+      .references(() => groupMemberTable.id),
     amount: integer("amount").notNull(),
   },
   (table) => [
     index("expensePayer_expenseId_idx").on(table.expenseId),
-    uniqueIndex("expensePayer_expenseId_userId_idx").on(table.expenseId, table.userId),
+    uniqueIndex("expensePayer_expenseId_memberId_idx").on(table.expenseId, table.memberId),
   ],
 );
 
@@ -62,14 +64,15 @@ export const expenseSplitTable = createTable(
     expenseId: text("expense_id")
       .notNull()
       .references(() => expenseTable.id, { onDelete: "cascade" }),
-    userId: text("user_id")
+    memberId: text("member_id")
       .notNull()
-      .references(() => userTable.id),
+      .references(() => groupMemberTable.id),
     amount: integer("amount").notNull(),
+    extraAmount: integer("extra_amount").notNull().default(0),
   },
   (table) => [
     index("expenseSplit_expenseId_idx").on(table.expenseId),
-    uniqueIndex("expenseSplit_expenseId_userId_idx").on(table.expenseId, table.userId),
+    uniqueIndex("expenseSplit_expenseId_memberId_idx").on(table.expenseId, table.memberId),
   ],
 );
 
@@ -91,9 +94,9 @@ export const expensePayerRelations = relations(expensePayerTable, ({ one }) => (
     fields: [expensePayerTable.expenseId],
     references: [expenseTable.id],
   }),
-  user: one(userTable, {
-    fields: [expensePayerTable.userId],
-    references: [userTable.id],
+  member: one(groupMemberTable, {
+    fields: [expensePayerTable.memberId],
+    references: [groupMemberTable.id],
   }),
 }));
 
@@ -102,8 +105,8 @@ export const expenseSplitRelations = relations(expenseSplitTable, ({ one }) => (
     fields: [expenseSplitTable.expenseId],
     references: [expenseTable.id],
   }),
-  user: one(userTable, {
-    fields: [expenseSplitTable.userId],
-    references: [userTable.id],
+  member: one(groupMemberTable, {
+    fields: [expenseSplitTable.memberId],
+    references: [groupMemberTable.id],
   }),
 }));

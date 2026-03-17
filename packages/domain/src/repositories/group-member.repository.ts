@@ -2,19 +2,36 @@ import type { GroupMember } from "../types/entities";
 
 export interface IGroupMemberRepository {
   verifyActiveMembership(groupId: string, userId: string): Promise<GroupMember | null>;
-  getActiveMembers(groupId: string): Promise<{ userId: string }[]>;
+  getActiveMembers(groupId: string): Promise<
+    {
+      memberId: string;
+      userId: string | null;
+      displayName: string;
+      isOffline: boolean;
+    }[]
+  >;
   getActiveMembersWithUserInfo(groupId: string): Promise<
     {
       memberId: string;
-      userId: string;
-      name: string;
-      email: string;
+      userId: string | null;
+      displayName: string;
+      email: string | null;
       role: string;
+      isOffline: boolean;
     }[]
   >;
   getActiveMemberCount(groupId: string): Promise<number>;
   findByGroupAndUser(groupId: string, userId: string): Promise<GroupMember | null>;
-  addMember(groupId: string, userId: string, role: string): Promise<void>;
+  addMember(
+    groupId: string,
+    userId: string,
+    displayName: string,
+    role: string,
+  ): Promise<GroupMember>;
+  addOfflineMember(groupId: string, displayName: string, invitedBy: string): Promise<GroupMember>;
+  findByInviteToken(token: string): Promise<GroupMember | null>;
+  claimMember(memberId: string, userId: string): Promise<void>;
+  regenerateInviteToken(memberId: string): Promise<string>;
   rejoin(membershipId: string): Promise<void>;
-  getGroupIdsForUser(userId: string): Promise<string[]>;
+  getGroupIdsForUser(userId: string): Promise<{ groupId: string; memberId: string }[]>;
 }

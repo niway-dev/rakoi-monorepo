@@ -1,5 +1,4 @@
 import { eq, sql } from "drizzle-orm";
-import { generateInviteCode } from "@rakoi/domain/constants";
 import type { IGroupRepository } from "@rakoi/domain/repositories";
 import { groupTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -12,15 +11,6 @@ export class GroupRepository implements IGroupRepository {
       .select()
       .from(groupTable)
       .where(eq(groupTable.id, groupId))
-      .limit(1);
-    return group ?? null;
-  }
-
-  async findByInviteCode(inviteCode: string) {
-    const [group] = await this.db
-      .select()
-      .from(groupTable)
-      .where(eq(groupTable.inviteCode, inviteCode))
       .limit(1);
     return group ?? null;
   }
@@ -42,7 +32,6 @@ export class GroupRepository implements IGroupRepository {
         name: data.name,
         description: data.description,
         currencyCode: data.currencyCode,
-        inviteCode: generateInviteCode(),
         createdById: data.createdById,
       })
       .returning();

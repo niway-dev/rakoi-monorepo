@@ -14,6 +14,7 @@ export async function createGroup(
   },
   data: CreateGroupInput,
   userId: string,
+  userName: string,
 ): Promise<Group> {
   const group = await repos.groupRepo.create({
     name: data.name.trim(),
@@ -22,7 +23,7 @@ export async function createGroup(
     createdById: userId,
   });
 
-  await repos.memberRepo.addMember(group.id, userId, "admin");
+  await repos.memberRepo.addMember(group.id, userId, userName, "admin");
 
   return group;
 }

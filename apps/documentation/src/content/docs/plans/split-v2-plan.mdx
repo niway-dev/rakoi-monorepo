@@ -1,0 +1,1180 @@
+---
+title: Split v2 plan
+slug: split-v2-plan
+---
+
+# Split v2 plan
+
+> Spec para implementar los 3 modos de split de gastos: Split evenly, By amount, y Shared + extras.
+
+## Implementation Status — ✅ Complete (2026-03-17)
+
+| #   | Step                                                                                                   | Status                                        |
+| --- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| 1   | Add `split_type` column to `expense` table                                                             | ✅ Done                                       |
+| 2   | Add `extra_amount` column to `expense_split` table                                                     | ✅ Done                                       |
+| 3   | Data migration: existing expenses default to `split_type = 'even'`, `extra_amount = 0`                 | ✅ Done (DB column defaults)                  |
+| 4   | Update create expense endpoint to accept `split_type` and `extra_amount`                               | ✅ Done                                       |
+| 5   | Implement `splitEvenly()`, `splitWithExtras()`, `validateSplitAmounts()`, `validateExtras()` in domain | ✅ Done                                       |
+| 6   | Backend validations (sum check, extras < total, ±1 centavo tolerance)                                  | ✅ Done                                       |
+| 7   | Refactor UI: replace old modes with new 3-tab system                                                   | ✅ Done                                       |
+| 8   | Implement Split Evenly panel with toggle "all" + checkboxes                                            | ✅ Done                                       |
+| 9   | Implement By Amount panel with inputs + total check                                                    | ✅ Done                                       |
+| 10  | Implement Shared+Extras panel with breakdown + inputs + total check                                    | ✅ Done                                       |
+| 11  | Invite CTA for groups with < 2 members                                                                 | ✅ Done (Add placeholder in who-paid section) |
+| 12  | Hint/example in Shared+extras when no extras                                                           | ✅ Done                                       |
+| 13  | Pre-fill By amount with equal split                                                                    | ✅ Done                                       |
+| 14  | Edit form restores splitType + extraAmount                                                             | ✅ Done                                       |
+
+---
+
+## Overview
+
+Al crear un expense, el usuario elige cómo dividir el monto total entre los miembros del grupo. Hay 3 modos:
+
+| Tab       | Nombre              | Descripción                                                 | Caso de uso                                       |
+| --------- | ------------------- | ----------------------------------------------------------- | ------------------------------------------------- |
+| `even`    | **Split evenly**    | Divide el total igual entre los seleccionados               | "Todos compartimos parejo"                        |
+| `amounts` | **By amount**       | El usuario escribe el monto exacto por persona              | "Cada uno paga exacto lo que consumió"            |
+| `extras`  | **Shared + extras** | Base igualitaria + extras personales que se restan del pozo | "Todos compartimos pero alguien pidió algo extra" |
+
+---
+
+## 1. Split evenly
+
+### Comportamiento
+
+- Por defecto **todos los miembros están seleccionados**
+- Arriba de la lista hay un toggle "Split equally among all" con checkbox
+  - Si está activo: todos seleccionados, monto = `total / members.length`
+  - Si el usuario desmarca a alguien, el toggle se desactiva automáticamente
+  - Si el usuario reactiva el toggle, vuelve a seleccionar a todos
+- Cada miembro se puede incluir/excluir tocando su fila
+- El monto por persona se recalcula en tiempo real: `total / selected.length`
+- Los miembros excluidos muestran "excluded" en gris
+
+### Fórmula
+
+```
+amount_per_person = total / count(selected_members)
+```
+
+### Manejo de centavos (remainder)
+
+Cuando el total no es divisible exacto, la diferencia se asigna al primer miembro:
+
+```typescript
+const splitEvenly = (totalCents: number, memberIds: string[]): Map<string, number> => {
+  const count = memberIds.length;
+  const base = Math.floor(totalCents / count);
+  const remainder = totalCents - (base * count); // 0 to count-1 centavos
+
+  const splits = new Map<string, number>();
+  memberIds.forEach((id, i) => {
+    splits.set(id, base + (i < remainder ? 1 : 0));
+  });
+  return splits;
+};
+
+// Ejemplo: 21740 centavos ÷ 3 = 7246.666...
+// base = 7246, remainder = 2
+// cristian: 7247, sebastian: 7247, newton: 7246
+// Total: 21740 ✓
+```
+
+### Validaciones
+
+- Al menos 1 miembro debe estar seleccionado
+- Si solo hay 1 miembro seleccionado, el monto completo va a esa persona
+
+### UI
+
+```
+┌─────────────────────────────────────────────┐
+│ Split between                               │
+│                                             │
+│  [Split evenly]  [By amount]  [Shared+]     │
+│  Divide equal among selected                │
+│                                             │
+│  ☑ Split equally among all        3 members │
+│                                             │
+│  ☑ [C] You (cristian)            S/72.47    │
+│  ☑ [S] sebastian                 S/72.47    │
+│  ☑ [N] newton                    S/72.46    │
+│                                             │
+└─────────────────────────────────────────────┘
+```
+
+Si alguien se excluye:
+
+```
+│  ☐ Split equally among all        3 members │
+│                                             │
+│  ☑ [C] You (cristian)           S/108.70    │
+│  ☑ [S] sebastian                S/108.70    │
+│  ☐ [N] newton                    excluded   │
+│                                             │
+│  2 of 3 · S/108.70 each         S/217.40   │
+```
+
+---
+
+## 2. By amount
+
+### Comportamiento
+
+- Cada miembro tiene un input numérico para escribir su monto
+- Los inputs se pre-llenan con el split igualitario como default
+- Un indicador abajo muestra si la suma cuadra con el total:
+  - Verde: "Amounts match total"
+  - Rojo: "Off by S/X.XX"
+- El botón "Save Expense" se puede presionar aunque no cuadre (el backend valida), pero se muestra warning visual
+- Si un miembro tiene S/0.00, se incluye en el expense con monto 0 (no se excluye)
+
+### Fórmula
+
+No hay fórmula — el usuario escribe los montos directamente.
+
+### Validaciones
+
+- La suma de todos los montos debe ser igual al total del expense (en centavos)
+- Cada monto debe ser >= 0
+- Al menos 1 miembro debe tener monto > 0
+- Tolerancia de ±1 centavo por redondeo
+
+```typescript
+const validateCustomAmounts = (
+  totalCents: number,
+  amounts: Map<string, number>
+): { valid: boolean; difference: number } => {
+  const sum = Array.from(amounts.values()).reduce((s, v) => s + v, 0);
+  const diff = sum - totalCents;
+  return {
+    valid: Math.abs(diff) <= 1, // tolerancia 1 centavo
+    difference: diff,
+  };
+};
+```
+
+### UI
+
+```
+┌─────────────────────────────────────────────┐
+│ Split between                               │
+│                                             │
+│  [Split evenly]  [By amount]  [Shared+]     │
+│  Set exact amount per person                │
+│                                             │
+│  [C] You (cristian)         S/ [  72.47  ]  │
+│  ──────────────────────────────────────────  │
+│  [S] sebastian              S/ [  72.47  ]  │
+│  ──────────────────────────────────────────  │
+│  [N] newton                 S/ [  72.46  ]  │
+│                                             │
+│  ✓ Amounts match total         S/217.40     │
+│                                             │
+└─────────────────────────────────────────────┘
+```
+
+---
+
+## 3. Shared + extras
+
+### Concepto
+
+Resuelve el caso más común en la vida real: "todos compartimos algo, pero alguien consumió extra". En vez de crear múltiples expenses o hacer la matemática a mano, el usuario indica cuánto extra pidió cada persona y el sistema redistribuye automáticamente.
+
+### Ejemplo concreto
+
+```
+Almuerzo chifa. Total: S/217.40 (pagó sebastian)
+- cristian pidió un chifa para llevar: S/38 extra
+- sebastian puso propina: S/10 extra
+- newton no pidió nada extra
+
+Sin Shared+extras (incorrecto):
+  217.40 ÷ 3 = 72.47 cada uno  ← cristian paga poco, newton paga de más
+
+Con Shared+extras (correcto):
+  Shared = 217.40 - 38 - 10 = 169.40
+  Base = 169.40 ÷ 3 = 56.47
+  cristian: 56.47 + 38 = 94.47
+  sebastian: 56.47 + 10 = 66.47
+  newton: 56.47 + 0 = 56.47
+  Total: 217.41 ≈ 217.40 ✓
+```
+
+### Fórmula (Modelo B — extras salen del pozo compartido)
+
+```
+total_extras = sum(all extras)
+shared_pool = total - total_extras
+base_per_person = shared_pool / count(selected_members)
+person_owes = base_per_person + their_extra
+```
+
+**Por qué Modelo B y no Modelo A:**
+
+- Modelo A (extras se suman encima): `72.47 + 38 = 110.47` para cristian. Total sería S/265.41. No cuadra con los S/217.40 pagados.
+- Modelo B (extras se restan del pozo): `56.47 + 38 = 94.47` para cristian. Total cuadra.
+
+Los extras son gastos que ya están incluidos en el total — sacarlos del pozo compartido es lo correcto porque si no se contarían doble.
+
+### Implementación
+
+```typescript
+const splitWithExtras = (
+  totalCents: number,
+  memberIds: string[],
+  extras: Map<string, number> // centavos, solo valores >= 0
+): Map<string, number> => {
+  const count = memberIds.length;
+  const totalExtras = Array.from(extras.values()).reduce((s, v) => s + v, 0);
+  const sharedPool = totalCents - totalExtras;
+
+  // Shared pool divided evenly with remainder handling
+  const base = Math.floor(sharedPool / count);
+  const remainder = sharedPool - (base * count);
+
+  const splits = new Map<string, number>();
+  memberIds.forEach((id, i) => {
+    const baseAmount = base + (i < remainder ? 1 : 0);
+    const extra = extras.get(id) || 0;
+    splits.set(id, baseAmount + extra);
+  });
+  return splits;
+};
+
+// Ejemplo con centavos:
+// total = 21740, extras = { cristian: 3800, sebastian: 1000, newton: 0 }
+// totalExtras = 4800
+// sharedPool = 21740 - 4800 = 16940
+// base = 16940 / 3 = 5646, remainder = 2
+// cristian: 5647 + 3800 = 9447 → S/94.47
+// sebastian: 5647 + 1000 = 6647 → S/66.47
+// newton: 5646 + 0 = 5646 → S/56.46
+// Total: 21740 ✓
+```
+
+### Validaciones
+
+- Extras solo pueden ser >= 0 (no negativos)
+- La suma de extras no puede ser mayor que el total: `sum(extras) < total`
+  - Si `sum(extras) >= total`, el shared pool sería 0 o negativo — mostrar error
+- El shared pool debe ser >= 0
+- Al menos 1 miembro debe estar en el split
+- Los extras se almacenan como campo adicional en la expense para poder mostrarlos después
+
+### Edge cases
+
+| Caso                            | Qué pasa                                                                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Todos los extras son 0          | Equivale a split evenly. Base = total ÷ members                                                          |
+| Un solo miembro tiene extra     | El extra se resta del total, el resto se divide                                                          |
+| Extra > total individual        | Válido si el shared pool sigue siendo >= 0                                                               |
+| sum(extras) = total             | Shared pool = 0. Cada uno paga solo su extra. Warning al usuario                                         |
+| sum(extras) > total             | Error. No se puede guardar. "Extras exceed total amount"                                                 |
+| Solo 1 miembro en split + extra | Ese miembro paga todo (base = total - extra, pero también recibe el extra de vuelta, así que paga total) |
+
+### UI
+
+```
+┌─────────────────────────────────────────────┐
+│ Split between                               │
+│                                             │
+│  [Split evenly]  [By amount]  [Shared+]     │
+│  Even base + personal extras                │
+│                                             │
+│  ┌─ How does this work? ──────────────────┐ │
+│  │ Personal extras are subtracted from    │ │
+│  │ the total first. The rest is split     │ │
+│  │ equally among everyone.                │ │
+│  └────────────────────────────────────────┘ │
+│                                             │
+│  ┌─ Breakdown ────────────────────────────┐ │
+│  │ Total                       S/217.40   │ │
+│  │ Personal extras            − S/48.00   │ │
+│  │ ────────────────────────────────────── │ │
+│  │ Shared ÷ 3                S/56.47 each │ │
+│  └────────────────────────────────────────┘ │
+│                                             │
+│  [C] You (cristian)     [−][+38][+]  S/94.47│
+│      56.47 + 38.00 extra                    │
+│                                             │
+│  [S] sebastian          [−][+10][+]  S/66.47│
+│      56.47 + 10.00 extra                    │
+│                                             │
+│  [N] newton             [−][ +0][+]  S/56.47│
+│      56.47                                  │
+│                                             │
+│  ✓ Total matches · 48.00 in extras  S/217.40│
+│                                             │
+└─────────────────────────────────────────────┘
+```
+
+Cuando no hay extras todavía, mostrar hint:
+
+```
+│  Example: If cristian ordered a S/38 takeout,│
+│  add +38 to cristian. The shared base        │
+│  recalculates automatically.                 │
+```
+
+### Live math breakdown
+
+El bloque de "Breakdown" se actualiza en tiempo real conforme el usuario agrega extras:
+
+```
+Estado inicial (sin extras):
+  Total:                    S/217.40
+  Shared ÷ 3:              S/72.47 each
+
+Después de +38 a cristian:
+  Total:                    S/217.40
+  Personal extras:         − S/38.00
+  Shared ÷ 3:              S/59.80 each
+
+Después de +38 a cristian, +10 a sebastian:
+  Total:                    S/217.40
+  Personal extras:         − S/48.00
+  Shared ÷ 3:              S/56.47 each
+```
+
+---
+
+## 4. Database schema
+
+### Tabla: `expense_splits` (modificada)
+
+```sql
+expense_splits
+├── id                 UUID        PK
+├── expense_id         UUID        FK → expenses.id     NOT NULL
+├── member_id          UUID        FK → group_members.id NOT NULL
+├── amount             INTEGER     NOT NULL  -- centavos, lo que esta persona debe
+├── extra_amount       INTEGER     DEFAULT 0 -- centavos, solo para modo "extras"
+├── split_type         TEXT        NOT NULL  -- 'even' | 'amounts' | 'extras'
+├── created_at         TIMESTAMP   DEFAULT now()
+```
+
+**Notas:**
+
+- `amount` es el total que la persona debe (base + extra)
+- `extra_amount` se usa solo cuando `split_type = 'extras'` para poder mostrar el desglose en la UI
+- Para `even`: amount = total/selected, extra_amount = 0
+- Para `amounts`: amount = lo que el usuario ingresó, extra_amount = 0
+- Para `extras`: amount = base + extra, extra_amount = el extra personal
+
+### Tabla: `expenses` (campo adicional)
+
+```sql
+-- Agregar campo:
+split_type             TEXT        NOT NULL DEFAULT 'even'  -- 'even' | 'amounts' | 'extras'
+```
+
+Esto permite mostrar el ícono/badge correcto en la lista de expenses y saber cómo renderizar el detalle.
+
+---
+
+## 5. API
+
+### Crear expense
+
+```
+POST /api/groups/:groupId/expenses
+```
+
+```typescript
+// Body para split evenly
+{
+  amount: 21740,              // centavos
+  description: "Almuerzo chifa",
+  currency: "PEN",
+  paid_by: ["member_id_sebastian"],
+  split_type: "even",
+  splits: [
+    { member_id: "id_cristian", amount: 7247 },
+    { member_id: "id_sebastian", amount: 7247 },
+    { member_id: "id_newton", amount: 7246 },
+  ]
+}
+
+// Body para by amount
+{
+  amount: 21740,
+  description: "Almuerzo chifa",
+  currency: "PEN",
+  paid_by: ["member_id_sebastian"],
+  split_type: "amounts",
+  splits: [
+    { member_id: "id_cristian", amount: 9447 },
+    { member_id: "id_sebastian", amount: 6647 },
+    { member_id: "id_newton", amount: 5646 },
+  ]
+}
+
+// Body para shared + extras
+{
+  amount: 21740,
+  description: "Almuerzo chifa",
+  currency: "PEN",
+  paid_by: ["member_id_sebastian"],
+  split_type: "extras",
+  splits: [
+    { member_id: "id_cristian", amount: 9447, extra_amount: 3800 },
+    { member_id: "id_sebastian", amount: 6647, extra_amount: 1000 },
+    { member_id: "id_newton", amount: 5646, extra_amount: 0 },
+  ]
+}
+```
+
+### Validaciones del backend
+
+```typescript
+const validateExpenseSplits = (
+  totalCents: number,
+  splits: Split[]
+): ValidationResult => {
+  const errors: string[] = [];
+
+  // 1. Sum of splits must equal total (±1 centavo)
+  const splitsSum = splits.reduce((s, sp) => s + sp.amount, 0);
+  if (Math.abs(splitsSum - totalCents) > 1) {
+    errors.push(`Split sum (${splitsSum}) doesn't match total (${totalCents})`);
+  }
+
+  // 2. All amounts must be >= 0
+  if (splits.some(sp => sp.amount < 0)) {
+    errors.push("Split amounts cannot be negative");
+  }
+
+  // 3. All extra_amounts must be >= 0
+  if (splits.some(sp => (sp.extra_amount || 0) < 0)) {
+    errors.push("Extra amounts cannot be negative");
+  }
+
+  // 4. Sum of extras must be < total
+  const extrasSum = splits.reduce((s, sp) => s + (sp.extra_amount || 0), 0);
+  if (extrasSum >= totalCents) {
+    errors.push("Extras exceed total amount");
+  }
+
+  // 5. At least one split must have amount > 0
+  if (!splits.some(sp => sp.amount > 0)) {
+    errors.push("At least one member must have amount > 0");
+  }
+
+  return { valid: errors.length === 0, errors };
+};
+```
+
+---
+
+## 6. Frontend components
+
+### Component tree
+
+```
+AddExpensePage
+├── AmountInput                     // S/ input + description
+├── WhoPaidSection                  // Avatar cards for payer selection
+├── SplitBetweenSection
+│   ├── SplitModeTabs               // [Split evenly] [By amount] [Shared + extras]
+│   ├── SplitEvenPanel
+│   │   ├── SelectAllToggle         // "Split equally among all" checkbox
+│   │   └── MemberRow[]             // checkbox + avatar + name + amount
+│   ├── ByAmountPanel
+│   │   └── MemberAmountRow[]       // avatar + name + input
+│   ├── SharedExtrasPanel
+│   │   ├── HowItWorks              // Explainer card (violeta)
+│   │   ├── BreakdownCard           // Live math: total - extras = shared ÷ N
+│   │   ├── MemberExtrasRow[]       // avatar + name + stepper + total
+│   │   └── ExampleHint             // Mostrar cuando no hay extras todavía
+│   ├── TotalCheck                  // Verde/rojo si cuadra
+│   └── InviteCTA                   // "Splitting alone?" (si < 2 members)
+└── SaveButton
+```
+
+### SplitModeTabs
+
+```typescript
+type SplitMode = 'even' | 'amounts' | 'extras';
+
+const modes: { key: SplitMode; label: string; desc: string }[] = [
+  { key: 'even', label: 'Split evenly', desc: 'Divide equal among selected' },
+  { key: 'amounts', label: 'By amount', desc: 'Set exact amount per person' },
+  { key: 'extras', label: 'Shared + extras', desc: 'Even base + personal extras' },
+];
+```
+
+### Styling
+
+- "Split evenly" y "By amount" tabs usan cyan cuando activo
+- "Shared + extras" tab usa violeta (#A78BFA) cuando activo — se diferencia visualmente porque es un modo especial
+- El breakdown card en "Shared + extras" usa fondo y bordes violeta
+- Los miembros con extras usan fondo violeta sutil
+- El stepper (+/-) usa violeta para el valor cuando es > 0
+- El total check usa verde (match) o rojo (mismatch)
+
+### Colors usados
+
+| Elemento                   | Color       | Token                                      |
+| -------------------------- | ----------- | ------------------------------------------ |
+| Tab activo (even, amounts) | Cyan        | `#22D3EE` / `cyanMuted` / `cyanBorder`     |
+| Tab activo (extras)        | Violeta     | `#A78BFA` / `violetMuted` / `violetBorder` |
+| Montos por persona         | Cyan        | `#22D3EE`                                  |
+| Montos con extra           | Violeta     | `#A78BFA`                                  |
+| Total match                | Verde       | `#34D399` / `positiveMuted`                |
+| Total mismatch             | Rojo        | `#F87171` / `negativeMuted`                |
+| Invite CTA                 | Cyan + Gold | Gradiente                                  |
+| Offline badge              | Gold        | `#F5C842`                                  |
+
+---
+
+## 7. State management
+
+```typescript
+interface SplitState {
+  mode: 'even' | 'amounts' | 'extras';
+  selectedMembers: Set<string>;     // member IDs included in split
+  customAmounts: Map<string, number>; // member_id → centavos (for "amounts" mode)
+  extras: Map<string, number>;        // member_id → centavos (for "extras" mode)
+}
+
+// Computed values
+interface SplitComputed {
+  // Even mode
+  evenAmount: number;               // total / selected.size
+
+  // Extras mode
+  totalExtras: number;              // sum of all extras
+  sharedPool: number;               // total - totalExtras
+  basePerPerson: number;            // sharedPool / selected.size
+  personTotals: Map<string, number>; // base + their extra
+
+  // Validation
+  isValid: boolean;
+  totalCheck: number;               // sum of all person amounts
+  difference: number;               // totalCheck - expense total
+}
+```
+
+### Mode switching behavior
+
+- Cambiar de tab **mantiene** los miembros seleccionados
+- Cambiar a "Shared + extras" resetea los extras a 0
+- Cambiar a "By amount" pre-llena con split igualitario
+- Cambiar a "Split evenly" re-selecciona a todos
+
+---
+
+## 8. Who paid section
+
+### Comportamiento
+
+- Muestra avatar cards horizontales de todos los miembros
+- Un miembro seleccionado como pagador tiene borde de su color
+- Soporta múltiples pagadores (checkbox, no radio)
+- Si hay < 4 miembros, muestra botón "+" para agregar
+- Los offline members pueden ser pagadores
+
+### Datos del payer
+
+```typescript
+interface Payer {
+  member_id: string;
+  amount?: number; // Si hay múltiples pagadores, cuánto puso cada uno
+}
+
+// Single payer (común):
+paid_by: [{ member_id: "id_sebastian" }]
+// amount se infiere como el total
+
+// Multiple payers (raro pero soportado):
+paid_by: [
+  { member_id: "id_cristian", amount: 10940 },
+  { member_id: "id_sebastian", amount: 10800 },
+]
+```
+
+---
+
+## 9. Invite CTA ("Splitting alone?")
+
+### Cuándo mostrar
+
+- Cuando el grupo tiene **menos de 2 miembros**
+- Se muestra dentro del "Split between" section, debajo de los modos
+- Desaparece automáticamente cuando hay 2+ miembros
+
+### Contenido
+
+```
+┌─ gradient cyan → gold, dashed border ─────────┐
+│  [+] Splitting alone?                          │
+│      Add members to split expenses fairly      │
+│                                                │
+│  [Add from friends (cyan)] [Add by name (gold)]│
+└────────────────────────────────────────────────┘
+```
+
+### Acciones
+
+- "Add from friends" → Abre friend picker modal (si tiene amigos)
+- "Add by name" → Abre input para crear offline member
+
+---
+
+## 10. Implementation priority
+
+### Paso 1 — Schema
+
+1. Agregar campo `split_type` a tabla `expenses`
+2. Agregar campo `extra_amount` a tabla `expense_splits`
+3. Migración de datos existentes: todos los expenses existentes → `split_type = 'even'`, `extra_amount = 0`
+
+### Paso 2 — Backend
+
+4. Actualizar endpoint de crear expense para aceptar `split_type` y `extra_amount`
+5. Implementar `splitEvenly()`, `validateCustomAmounts()`, `splitWithExtras()` en el backend
+6. Validaciones del backend (sum check, extras < total, etc.)
+
+### Paso 3 — Frontend
+
+7. Refactorizar UI actual: eliminar "Equal (all)", renombrar tabs
+8. Implementar `SplitEvenPanel` con toggle "all" + checkboxes
+9. Implementar `ByAmountPanel` con inputs + total check
+10. Implementar `SharedExtrasPanel` con breakdown + steppers + total check
+11. Implementar `InviteCTA` para grupos con < 2 miembros
+
+### Paso 4 — Polish
+
+12. Animaciones de transición entre tabs
+13. Hint/example en Shared+extras cuando no hay extras
+14. Pre-fill By amount con split igualitario
+15. Persistir último modo usado por el usuario como default
+
+## JSX code
+
+```jsx
+import { useState, useEffect } from "react";
+
+const T = {
+  bg: "#121212", surface: "#1A1A1A", surfaceRaised: "#222222", surfaceHover: "#2A2A2A",
+  border: "#2E2E2E", borderSubtle: "#242424",
+  cyan: "#22D3EE", cyan400: "#47E0F5", cyanMuted: "rgba(34,211,238,0.10)", cyanBorder: "rgba(34,211,238,0.18)",
+  gold: "#F5C842", goldMuted: "rgba(245,200,66,0.10)", goldBorder: "rgba(245,200,66,0.18)",
+  violet: "#A78BFA", violetMuted: "rgba(167,139,250,0.08)", violetBorder: "rgba(167,139,250,0.20)",
+  textPrimary: "#ECECEC", textSecondary: "#8A8A8A", textMuted: "#5C5C5C",
+  positive: "#34D399", positiveMuted: "rgba(52,211,153,0.12)",
+  negative: "#F87171", negativeMuted: "rgba(248,113,113,0.12)",
+};
+
+const h = { fontFamily: "'Bricolage Grotesque', sans-serif", fontWeight: 700, letterSpacing: "-0.02em" };
+
+const SCENARIOS = {
+  full: [
+    { id: 1, name: "cristian", isYou: true, status: "active", initial: "C", color: T.cyan },
+    { id: 2, name: "sebastian", isYou: false, status: "active", initial: "S", color: "#A78BFA" },
+    { id: 3, name: "newton", isYou: false, status: "active", initial: "N", color: T.positive },
+  ],
+  sparse: [
+    { id: 1, name: "cristian", isYou: true, status: "active", initial: "C", color: T.cyan },
+  ],
+  mixed: [
+    { id: 1, name: "cristian", isYou: true, status: "active", initial: "C", color: T.cyan },
+    { id: 2, name: "Osito", isYou: false, status: "offline", initial: "O", color: T.gold },
+    { id: 3, name: "newton", isYou: false, status: "active", initial: "N", color: T.positive },
+    { id: 4, name: "María", isYou: false, status: "offline", initial: "M", color: "#FB7185" },
+  ],
+};
+
+function Check({ checked, color }) {
+  return (
+    <div style={{
+      width: 22, height: 22, borderRadius: 6, flexShrink: 0,
+      background: checked ? color : "transparent",
+      border: `2px solid ${checked ? color : T.border}`,
+      display: "flex", alignItems: "center", justifyContent: "center",
+      transition: "all 0.15s", cursor: "pointer",
+    }}>
+      {checked && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#121212" strokeWidth="3" strokeLinecap="round"><path d="M5 12l5 5L20 7"/></svg>}
+    </div>
+  );
+}
+
+function Avatar({ member, size = 32 }) {
+  return (
+    <div style={{
+      width: size, height: size, borderRadius: size * 0.25,
+      background: `${member.color}20`, display: "flex", alignItems: "center", justifyContent: "center",
+      fontSize: size * 0.38, fontWeight: 700, color: member.color, flexShrink: 0,
+    }}>{member.initial}</div>
+  );
+}
+
+export default function SplitUI() {
+  const [scenario, setScenario] = useState("full");
+  const [splitMode, setSplitMode] = useState("even");
+  const [selected, setSelected] = useState(new Set());
+  const [whoPaid, setWhoPaid] = useState(2);
+  const [extras, setExtras] = useState({});
+  const [customAmounts, setCustomAmounts] = useState({});
+  const amount = 217.40;
+
+  const members = SCENARIOS[scenario];
+
+  useEffect(() => {
+    setSelected(new Set(members.map(m => m.id)));
+    setWhoPaid(members[Math.min(1, members.length - 1)]?.id || 1);
+    setExtras({});
+    setCustomAmounts({});
+    setSplitMode("even");
+  }, [scenario]);
+
+  const allSelected = selected.size === members.length;
+
+  const toggleAll = () => {
+    setSelected(allSelected ? new Set() : new Set(members.map(m => m.id)));
+  };
+
+  const toggleMember = (id) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setSelected(next);
+  };
+
+  // ─── MODEL B: extras come OUT of the shared pool ───
+  const totalExtras = Object.values(extras).reduce((s, v) => s + (v || 0), 0);
+  const shared = amount - totalExtras;
+  const selectedCount = selected.size || 1;
+  const basePerPerson = shared / selectedCount;
+
+  const getPersonTotal = (memberId) => basePerPerson + (extras[memberId] || 0);
+
+  const getExtrasCheckTotal = () => {
+    let sum = 0;
+    for (const m of members) {
+      if (selected.has(m.id)) sum += getPersonTotal(m.id);
+    }
+    return sum;
+  };
+
+  const getCustomTotal = () => members.reduce((s, m) => s + (parseFloat(customAmounts[m.id]) || 0), 0);
+
+  const evenAmount = selected.size > 0 ? amount / selected.size : 0;
+
+  const modes = [
+    { key: "even", label: "Split evenly", desc: "Divide equal among selected" },
+    { key: "amounts", label: "By amount", desc: "Set exact amount per person" },
+    { key: "extras", label: "Shared + extras", desc: "Even base + personal extras" },
+  ];
+
+  return (
+    <>
+      <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+      <style>{`
+        * { box-sizing: border-box; margin: 0; }
+        .hl { transition: all 0.15s; cursor: pointer; }
+        .hl:hover { transform: translateY(-1px); filter: brightness(1.08); }
+        @keyframes fu { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .fu { animation: fu 0.2s ease-out both; }
+        input[type="text"]:focus { outline: none; border-color: ${T.cyan} !important; }
+      `}</style>
+
+      <div style={{ fontFamily: "'DM Sans', sans-serif", background: T.bg, color: T.textPrimary, minHeight: "100vh", padding: 20 }}>
+        <div style={{ maxWidth: 460, margin: "0 auto" }}>
+
+          {/* Scenario toggle */}
+          <div style={{ display: "flex", gap: 5, marginBottom: 18 }}>
+            {[
+              { key: "full", label: "3 activos" },
+              { key: "sparse", label: "Solo" },
+              { key: "mixed", label: "4 mixtos" },
+            ].map(s => (
+              <button key={s.key} onClick={() => setScenario(s.key)} className="hl" style={{
+                flex: 1, padding: "9px 6px", borderRadius: 9, fontSize: 11, fontWeight: 600,
+                background: scenario === s.key ? T.cyanMuted : T.surface,
+                color: scenario === s.key ? T.cyan : T.textMuted,
+                border: `1px solid ${scenario === s.key ? T.cyanBorder : T.border}`,
+                fontFamily: "'DM Sans',sans-serif", cursor: "pointer",
+              }}>{s.label}</button>
+            ))}
+          </div>
+
+          {/* Amount */}
+          <div style={{ background: T.surface, borderRadius: 16, border: `1px solid ${T.border}`, padding: 18, marginBottom: 12 }}>
+            <div style={{ fontSize: 11, color: T.textMuted, fontWeight: 600, marginBottom: 5 }}>Amount</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+              <span style={{ fontSize: 13, color: T.textMuted }}>S/</span>
+              <span style={{ fontSize: 30, fontWeight: 800, ...h }}>{amount.toFixed(2)}</span>
+            </div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 3 }}>Almuerzo chifa</div>
+          </div>
+
+          {/* Who paid */}
+          <div style={{ background: T.surface, borderRadius: 16, border: `1px solid ${T.border}`, padding: 18, marginBottom: 12 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Who paid?</div>
+            <div style={{ display: "flex", gap: 7 }}>
+              {members.map(m => (
+                <div key={m.id} onClick={() => setWhoPaid(m.id)} className="hl" style={{
+                  flex: 1, padding: "11px 8px", borderRadius: 11, textAlign: "center",
+                  background: whoPaid === m.id ? `${m.color}12` : T.surfaceRaised,
+                  border: `1.5px solid ${whoPaid === m.id ? `${m.color}40` : T.border}`,
+                }}>
+                  <div style={{
+                    width: 34, height: 34, borderRadius: 9, margin: "0 auto 6px",
+                    background: `${m.color}20`, display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: 13, fontWeight: 700, color: m.color,
+                    border: whoPaid === m.id ? `2px solid ${m.color}` : "2px solid transparent",
+                  }}>{m.initial}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: whoPaid === m.id ? T.textPrimary : T.textSecondary }}>
+                    {m.isYou ? "You" : m.name}
+                  </div>
+                  {m.status === "offline" && <div style={{ fontSize: 9, color: T.gold, marginTop: 1, fontWeight: 600 }}>Offline</div>}
+                </div>
+              ))}
+              {members.length < 4 && (
+                <div className="hl" style={{
+                  flex: members.length < 2 ? 1 : "0 0 60px", padding: "11px 8px", borderRadius: 11, textAlign: "center",
+                  background: T.surfaceRaised, border: `1.5px dashed ${T.border}`,
+                }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 9, margin: "0 auto 6px", background: T.surfaceHover, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, color: T.textMuted }}>+</div>
+                  <div style={{ fontSize: 10, color: T.textMuted }}>Add</div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Split between */}
+          <div style={{ background: T.surface, borderRadius: 16, border: `1px solid ${T.border}`, padding: 18, marginBottom: 12 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Split between</div>
+
+            {/* Mode tabs */}
+            <div style={{ display: "flex", gap: 5, marginBottom: 4 }}>
+              {modes.map(m => {
+                const isActive = splitMode === m.key;
+                const isExtras = m.key === "extras";
+                return (
+                  <button key={m.key} onClick={() => setSplitMode(m.key)} className="hl" style={{
+                    padding: "8px 14px", borderRadius: 8, fontSize: 11, fontWeight: 600,
+                    background: isActive ? (isExtras ? T.violetMuted : T.cyanMuted) : "transparent",
+                    color: isActive ? (isExtras ? T.violet : T.cyan) : T.textMuted,
+                    border: `1px solid ${isActive ? (isExtras ? T.violetBorder : T.cyanBorder) : T.border}`,
+                    fontFamily: "'DM Sans',sans-serif", cursor: "pointer",
+                  }}>{m.label}</button>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 14 }}>
+              {modes.find(m => m.key === splitMode)?.desc}
+            </div>
+
+            {/* ─── SPLIT EVENLY ─── */}
+            {splitMode === "even" && (
+              <div className="fu">
+                <div onClick={toggleAll} style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  padding: "10px 12px", marginBottom: 8, borderRadius: 9,
+                  background: allSelected ? T.cyanMuted : "transparent",
+                  border: `1px solid ${allSelected ? T.cyanBorder : T.borderSubtle}`,
+                  cursor: "pointer", transition: "all 0.15s",
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <Check checked={allSelected} color={T.cyan} />
+                    <span style={{ fontSize: 13, fontWeight: 600, color: allSelected ? T.cyan : T.textSecondary }}>
+                      Split equally among all
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 11, color: T.textMuted }}>{members.length} members</span>
+                </div>
+
+                {members.map((m, i) => {
+                  const isOn = selected.has(m.id);
+                  return (
+                    <div key={m.id} onClick={() => toggleMember(m.id)} className="fu" style={{
+                      display: "flex", alignItems: "center", justifyContent: "space-between",
+                      padding: "9px 12px", marginBottom: 4, borderRadius: 9, cursor: "pointer",
+                      background: isOn ? `${m.color}06` : "transparent",
+                      border: `1px solid ${isOn ? `${m.color}18` : "transparent"}`,
+                      transition: "all 0.15s", animationDelay: `${i * 0.04}s`,
+                    }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <Check checked={isOn} color={m.color} />
+                        <Avatar member={m} />
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 500, color: isOn ? T.textPrimary : T.textSecondary }}>
+                            {m.isYou ? `You (${m.name})` : m.name}
+                          </div>
+                          {m.status === "offline" && <div style={{ fontSize: 10, color: T.gold, fontWeight: 600 }}>Offline member</div>}
+                        </div>
+                      </div>
+                      {isOn && selected.size > 0 ? (
+                        <div style={{ fontSize: 14, fontWeight: 700, color: T.cyan, ...h }}>S/{evenAmount.toFixed(2)}</div>
+                      ) : (
+                        <div style={{ fontSize: 12, color: T.textMuted, fontStyle: "italic" }}>excluded</div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {selected.size > 0 && selected.size < members.length && (
+                  <div style={{
+                    display: "flex", justifyContent: "space-between", padding: "9px 14px",
+                    marginTop: 8, borderRadius: 8, background: T.surfaceRaised,
+                  }}>
+                    <span style={{ fontSize: 11, color: T.textMuted }}>
+                      {selected.size} of {members.length} · S/{evenAmount.toFixed(2)} each
+                    </span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: T.gold, ...h }}>S/{amount.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ─── BY AMOUNT ─── */}
+            {splitMode === "amounts" && (
+              <div className="fu">
+                {members.map((m, i) => (
+                  <div key={m.id} className="fu" style={{
+                    display: "flex", alignItems: "center", justifyContent: "space-between",
+                    padding: "8px 0", borderBottom: i < members.length - 1 ? `1px solid ${T.borderSubtle}` : "none",
+                    animationDelay: `${i * 0.04}s`,
+                  }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <Avatar member={m} />
+                      <div>
+                        <span style={{ fontSize: 13, fontWeight: 500 }}>{m.isYou ? `You (${m.name})` : m.name}</span>
+                        {m.status === "offline" && <div style={{ fontSize: 10, color: T.gold, fontWeight: 600 }}>Offline</div>}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                      <span style={{ fontSize: 11, color: T.textMuted }}>S/</span>
+                      <input type="text"
+                        value={customAmounts[m.id] ?? (amount / members.length).toFixed(2)}
+                        onChange={e => setCustomAmounts(p => ({...p, [m.id]: e.target.value}))}
+                        style={{
+                          width: 80, padding: "8px 10px", borderRadius: 8,
+                          background: T.surfaceRaised, border: `1px solid ${T.border}`,
+                          color: T.textPrimary, fontSize: 14, fontWeight: 700,
+                          fontFamily: h.fontFamily, textAlign: "right",
+                        }} />
+                    </div>
+                  </div>
+                ))}
+                {(() => {
+                  const total = getCustomTotal();
+                  const ok = Math.abs(total - amount) < 0.02;
+                  return (
+                    <div style={{
+                      display: "flex", justifyContent: "space-between", padding: "10px 14px",
+                      marginTop: 10, borderRadius: 8, background: ok ? T.positiveMuted : T.negativeMuted,
+                    }}>
+                      <span style={{ fontSize: 11, color: ok ? T.positive : T.negative }}>
+                        {ok ? "Amounts match total" : `Off by S/${(total - amount).toFixed(2)}`}
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: ok ? T.positive : T.negative, ...h }}>
+                        S/{total.toFixed(2)} / {amount.toFixed(2)}
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* ─── SHARED + EXTRAS (Model B) ─── */}
+            {splitMode === "extras" && (
+              <div className="fu">
+                {/* How it works explanation */}
+                <div style={{
+                  padding: "10px 14px", borderRadius: 9, marginBottom: 14,
+                  background: T.violetMuted, border: `1px solid ${T.violetBorder}`,
+                }}>
+                  <div style={{ fontSize: 11, color: T.violet, fontWeight: 600, marginBottom: 4 }}>
+                    How does this work?
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textSecondary, lineHeight: 1.5 }}>
+                    Personal extras are subtracted from the total first. The rest is split equally among everyone.
+                  </div>
+                </div>
+
+                {/* Live math breakdown */}
+                <div style={{
+                  padding: "10px 14px", borderRadius: 9, marginBottom: 14,
+                  background: T.surfaceRaised, border: `1px solid ${T.borderSubtle}`,
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <span style={{ fontSize: 11, color: T.textMuted }}>Total</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, ...h }}>S/{amount.toFixed(2)}</span>
+                  </div>
+                  {totalExtras > 0 && (
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                      <span style={{ fontSize: 11, color: T.violet }}>Personal extras</span>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: T.violet, ...h }}>− S/{totalExtras.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div style={{ height: 1, background: T.border, margin: "6px 0" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: 11, color: T.cyan }}>Shared ÷ {selectedCount}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: T.cyan, ...h }}>S/{basePerPerson.toFixed(2)} each</span>
+                  </div>
+                </div>
+
+                {/* Member rows */}
+                {members.map((m, i) => {
+                  if (!selected.has(m.id)) return null;
+                  const ext = extras[m.id] || 0;
+                  const personTotal = getPersonTotal(m.id);
+                  const hasExtra = ext !== 0;
+                  return (
+                    <div key={m.id} className="fu" style={{
+                      display: "flex", alignItems: "center", justifyContent: "space-between",
+                      padding: "10px 12px", marginBottom: 5, borderRadius: 10,
+                      background: hasExtra ? T.violetMuted : "transparent",
+                      border: `1px solid ${hasExtra ? T.violetBorder : T.borderSubtle}`,
+                      animationDelay: `${i * 0.04}s`,
+                    }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <Avatar member={m} />
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 500 }}>{m.isYou ? `You (${m.name})` : m.name}</div>
+                          <div style={{ fontSize: 10, color: T.textMuted }}>
+                            {basePerPerson.toFixed(2)}
+                            {hasExtra && <span style={{ color: T.violet }}> + {ext.toFixed(2)} extra</span>}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        {/* Stepper */}
+                        <button onClick={() => setExtras(p => ({...p, [m.id]: Math.max(0, (p[m.id] || 0) - 1)}))} style={{
+                          width: 26, height: 26, borderRadius: 6, background: T.surfaceRaised,
+                          border: `1px solid ${T.border}`, color: T.textSecondary, fontSize: 13,
+                          display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+                        }}>−</button>
+                        <div style={{ position: "relative" }}>
+                          <span style={{
+                            position: "absolute", left: 6, top: "50%", transform: "translateY(-50%)",
+                            fontSize: 10, color: T.violet, fontWeight: 600, pointerEvents: "none",
+                          }}>+</span>
+                          <input type="text"
+                            value={ext}
+                            onChange={e => {
+                              const v = Math.max(0, parseFloat(e.target.value) || 0);
+                              setExtras(p => ({...p, [m.id]: v}));
+                            }}
+                            style={{
+                              width: 56, padding: "5px 6px 5px 16px", borderRadius: 6, textAlign: "right",
+                              background: T.surfaceRaised, border: `1px solid ${hasExtra ? T.violetBorder : T.border}`,
+                              color: hasExtra ? T.violet : T.textMuted, fontSize: 13, fontWeight: 600,
+                              fontFamily: h.fontFamily, outline: "none",
+                            }} />
+                        </div>
+                        <button onClick={() => setExtras(p => ({...p, [m.id]: (p[m.id] || 0) + 5}))} style={{
+                          width: 26, height: 26, borderRadius: 6, background: T.surfaceRaised,
+                          border: `1px solid ${T.border}`, color: T.textSecondary, fontSize: 13,
+                          display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+                        }}>+</button>
+                        <div style={{ width: 1, height: 18, background: T.border, margin: "0 2px" }} />
+                        <span style={{
+                          fontSize: 14, fontWeight: 700,
+                          color: hasExtra ? T.violet : T.cyan,
+                          ...h, minWidth: 64, textAlign: "right",
+                        }}>
+                          S/{personTotal.toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Total check */}
+                {(() => {
+                  const total = getExtrasCheckTotal();
+                  const ok = Math.abs(total - amount) < 0.02;
+                  return (
+                    <div style={{
+                      display: "flex", justifyContent: "space-between", padding: "10px 14px",
+                      marginTop: 8, borderRadius: 8, background: ok ? T.positiveMuted : T.negativeMuted,
+                    }}>
+                      <span style={{ fontSize: 11, color: ok ? T.positive : T.negative }}>
+                        {ok ? "Total matches" : `Off by S/${(total - amount).toFixed(2)}`}
+                        {ok && totalExtras > 0 && ` · ${totalExtras.toFixed(2)} in extras`}
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: ok ? T.positive : T.negative, ...h }}>
+                        S/{total.toFixed(2)}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {/* Example hint */}
+                {totalExtras === 0 && (
+                  <div style={{
+                    padding: "10px 14px", marginTop: 8, borderRadius: 8,
+                    background: T.surfaceRaised, border: `1px dashed ${T.borderSubtle}`,
+                  }}>
+                    <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.5 }}>
+                      <span style={{ color: T.textSecondary, fontWeight: 600 }}>Example:</span> If cristian ordered a S/38 takeout, add +38 to cristian. The shared base recalculates automatically.
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ─── INVITE CTA ─── */}
+            {members.length < 2 && (
+              <div className="fu" style={{
+                marginTop: 16, padding: 16, borderRadius: 12,
+                background: `linear-gradient(135deg, ${T.cyanMuted}, ${T.goldMuted})`,
+                border: `1px dashed ${T.cyanBorder}`,
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                  <div style={{
+                    width: 34, height: 34, borderRadius: 9,
+                    background: T.cyanMuted, border: `1px solid ${T.cyanBorder}`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: 16, color: T.cyan,
+                  }}>+</div>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>Splitting alone?</div>
+                    <div style={{ fontSize: 11, color: T.textSecondary }}>Add members to split expenses fairly</div>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 7 }}>
+                  <button className="hl" style={{
+                    flex: 1, padding: 10, borderRadius: 9, fontSize: 12, fontWeight: 600,
+                    background: T.cyanMuted, color: T.cyan, border: `1px solid ${T.cyanBorder}`,
+                    cursor: "pointer", fontFamily: "'DM Sans',sans-serif",
+                  }}>Add from friends</button>
+                  <button className="hl" style={{
+                    flex: 1, padding: 10, borderRadius: 9, fontSize: 12, fontWeight: 600,
+                    background: T.goldMuted, color: T.gold, border: `1px solid ${T.goldBorder}`,
+                    cursor: "pointer", fontFamily: "'DM Sans',sans-serif",
+                  }}>Add by name</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Save */}
+          <button className="hl" style={{
+            width: "100%", padding: 15, borderRadius: 13, fontSize: 15, fontWeight: 700,
+            background: `linear-gradient(135deg, ${T.cyan}, ${T.cyan400})`,
+            color: T.bg, border: "none", cursor: "pointer",
+            fontFamily: "'DM Sans',sans-serif", boxShadow: `0 4px 20px ${T.cyanMuted}`,
+          }}>Save Expense</button>
+
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", marginTop: 8 }}>
+            <span style={{ fontSize: 11, color: T.textMuted }}>
+              {splitMode === "even" ? `Split evenly · ${selected.size} of ${members.length}` :
+               splitMode === "amounts" ? "By amount · manual" :
+               `Shared + extras · ${totalExtras > 0 ? `S/${totalExtras.toFixed(2)} in extras` : "no extras yet"}`}
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: T.gold, ...h }}>S/{amount.toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+```

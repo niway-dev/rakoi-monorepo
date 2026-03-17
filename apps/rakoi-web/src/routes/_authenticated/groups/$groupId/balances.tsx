@@ -17,12 +17,17 @@ import {
   TableHeader,
   TableRow,
 } from "@rakoi/web-ui";
-import { ArrowLeft, ArrowRight, Info, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info, Pencil, Bell } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
-import { getGroupBalances, type ExpenseRow } from "@/server-functions/get-group-balances";
+import {
+  getGroupBalances,
+  type ExpenseRow,
+  type SimplifiedDebt,
+} from "@/server-functions/get-group-balances";
 import { createSettlement } from "@/server-functions/create-settlement";
+import { sendReminder } from "@/server-functions/collections";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
@@ -70,8 +75,6 @@ function formatDate(date: Date): string {
 function BalancesPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending } = useQuery(balancesQueryOptions(groupId));
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
 
   if (isPending || !response?.data) {
     return (
@@ -83,8 +86,15 @@ function BalancesPage() {
     );
   }
 
-  const { currencyCode, totalExpenses, expenses, memberBreakdown, simplifiedDebts, settlements } =
-    response.data;
+  const {
+    currentMemberId,
+    currencyCode,
+    totalExpenses,
+    expenses,
+    memberBreakdown,
+    simplifiedDebts,
+    settlements,
+  } = response.data;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -108,29 +118,31 @@ function BalancesPage() {
             </CardContent>
           </Card>
         ) : (
-          <Card>
-            <Table>
+          <Card className="overflow-hidden">
+            <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-18">Date</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Paid by</TableHead>
-                  <TableHead>Split</TableHead>
-                  <TableHead />
+                  <TableHead className="w-22.5 text-right">Amount</TableHead>
+                  <TableHead className="w-25">Paid by</TableHead>
+                  <TableHead className="w-25">Split</TableHead>
+                  <TableHead className="w-18" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {expenses.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell className="text-fg-muted">{formatDate(expense.createdAt)}</TableCell>
-                    <TableCell className="text-fg">{expense.description}</TableCell>
+                    <TableCell className="text-fg truncate" title={expense.description}>
+                      {expense.description}
+                    </TableCell>
                     <TableCell className="text-right font-display font-bold text-accent">
                       {formatAmount(expense.amount, currencyCode)}
                     </TableCell>
                     <TableCell className="text-fg-secondary">
                       {expense.paidBy
-                        .map((p) => (p.userId === currentUserId ? "You" : p.name))
+                        .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
                         .join(", ")}
                     </TableCell>
                     <TableCell>
@@ -138,7 +150,7 @@ function BalancesPage() {
                         expense={expense}
                         currencyCode={currencyCode}
                         totalMembers={memberBreakdown.length}
-                        currentUserId={currentUserId}
+                        currentMemberId={currentMemberId}
                       />
                     </TableCell>
                     <TableCell>
@@ -154,7 +166,7 @@ function BalancesPage() {
                         <ExpenseDetailDialog
                           expense={expense}
                           currencyCode={currencyCode}
-                          currentUserId={currentUserId}
+                          currentMemberId={currentMemberId}
                         />
                       </div>
                     </TableCell>
@@ -193,9 +205,9 @@ function BalancesPage() {
             </TableHeader>
             <TableBody>
               {memberBreakdown.map((member) => (
-                <TableRow key={member.userId}>
+                <TableRow key={member.memberId}>
                   <TableCell className="text-fg font-medium">
-                    {member.userId === currentUserId ? "You" : member.name}
+                    {member.memberId === currentMemberId ? "You" : member.displayName}
                   </TableCell>
                   <TableCell className="text-right text-fg-secondary">
                     {formatAmount(member.totalPaid, currencyCode)}
@@ -230,7 +242,7 @@ function BalancesPage() {
                 debt={debt}
                 currencyCode={currencyCode}
                 groupId={groupId}
-                currentUserId={currentUserId}
+                currentMemberId={currentMemberId}
               />
             ))}
           </div>
@@ -258,10 +270,10 @@ function BalancesPage() {
                       {formatDate(settlement.createdAt)}
                     </TableCell>
                     <TableCell className="text-fg">
-                      {settlement.fromUserId === currentUserId ? "You" : settlement.fromName}
+                      {settlement.fromMemberId === currentMemberId ? "You" : settlement.fromName}
                     </TableCell>
                     <TableCell className="text-fg">
-                      {settlement.toUserId === currentUserId ? "You" : settlement.toName}
+                      {settlement.toMemberId === currentMemberId ? "You" : settlement.toName}
                     </TableCell>
                     <TableCell className="text-right font-display font-bold text-accent">
                       {formatAmount(settlement.amount, currencyCode)}
@@ -296,13 +308,14 @@ function BalanceText({ balance, currencyCode }: { balance: number; currencyCode:
 function ExpenseDetailDialog({
   expense,
   currencyCode,
-  currentUserId,
+  currentMemberId,
 }: {
   expense: ExpenseRow;
   currencyCode: string;
-  currentUserId: string | undefined;
+  currentMemberId: string | undefined;
 }) {
-  const displayName = (userId: string, name: string) => (userId === currentUserId ? "You" : name);
+  const resolveName = (memberId: string, displayName: string) =>
+    memberId === currentMemberId ? "You" : displayName;
 
   return (
     <Dialog>
@@ -325,8 +338,8 @@ function ExpenseDetailDialog({
             </h4>
             <div className="space-y-1">
               {expense.paidBy.map((p) => (
-                <div key={p.userId} className="flex justify-between text-sm">
-                  <span>{displayName(p.userId, p.name)}</span>
+                <div key={p.memberId} className="flex justify-between text-sm">
+                  <span>{resolveName(p.memberId, p.displayName)}</span>
                   <span className="font-medium">{formatAmount(p.amount, currencyCode)}</span>
                 </div>
               ))}
@@ -340,8 +353,8 @@ function ExpenseDetailDialog({
             </h4>
             <div className="space-y-1">
               {expense.splits.map((s) => (
-                <div key={s.userId} className="flex justify-between text-sm">
-                  <span>{displayName(s.userId, s.name)}</span>
+                <div key={s.memberId} className="flex justify-between text-sm">
+                  <span>{resolveName(s.memberId, s.displayName)}</span>
                   <span className="font-medium">{formatAmount(s.amount, currencyCode)}</span>
                 </div>
               ))}
@@ -357,15 +370,16 @@ function SplitDetailDialog({
   expense,
   currencyCode,
   totalMembers,
-  currentUserId,
+  currentMemberId,
 }: {
   expense: ExpenseRow;
   currencyCode: string;
   totalMembers: number;
-  currentUserId: string | undefined;
+  currentMemberId: string | undefined;
 }) {
   const splitType = getSplitType(expense.splits, totalMembers);
-  const displayName = (userId: string, name: string) => (userId === currentUserId ? "You" : name);
+  const resolveName = (memberId: string, displayName: string) =>
+    memberId === currentMemberId ? "You" : displayName;
   const splitTotal = expense.splits.reduce((sum, s) => sum + s.amount, 0);
 
   return (
@@ -380,9 +394,7 @@ function SplitDetailDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Split details</DialogTitle>
-          <p className="text-fg-secondary">
-            {expense.description} &middot; {formatAmount(expense.amount, currencyCode)}
-          </p>
+          <p className="text-fg-secondary text-sm">{expense.description}</p>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -401,8 +413,8 @@ function SplitDetailDialog({
             </h4>
             <div className="space-y-2">
               {expense.splits.map((s) => (
-                <div key={s.userId} className="flex justify-between text-sm">
-                  <span>{displayName(s.userId, s.name)}</span>
+                <div key={s.memberId} className="flex justify-between text-sm">
+                  <span>{resolveName(s.memberId, s.displayName)}</span>
                   <span className="font-medium">{formatAmount(s.amount, currencyCode)}</span>
                 </div>
               ))}
@@ -428,21 +440,44 @@ function DebtCard({
   debt,
   currencyCode,
   groupId,
-  currentUserId,
+  currentMemberId,
 }: {
-  debt: { fromUserId: string; fromName: string; toUserId: string; toName: string; amount: number };
+  debt: SimplifiedDebt;
   currencyCode: string;
   groupId: string;
-  currentUserId: string | undefined;
+  currentMemberId: string | undefined;
 }) {
   const queryClient = useQueryClient();
+  const isCreditor = debt.toMemberId === currentMemberId;
+
+  const remindMutation = useMutation({
+    mutationFn: async () => {
+      const result = await sendReminder({
+        data: {
+          groupId,
+          debtorMemberId: debt.fromMemberId,
+          amount: debt.amount,
+        },
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      toast.success("Reminder sent");
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "send_reminder", groupId });
+      toast.error(err.message || "Failed to send reminder");
+    },
+  });
+
   const settleMutation = useMutation({
     mutationFn: async () => {
       const result = await createSettlement({
         data: {
           groupId,
-          fromUserId: debt.fromUserId,
-          toUserId: debt.toUserId,
+          fromMemberId: debt.fromMemberId,
+          toMemberId: debt.toMemberId,
           amount: debt.amount,
         },
       });
@@ -462,8 +497,8 @@ function DebtCard({
     },
   });
 
-  const fromLabel = debt.fromUserId === currentUserId ? "You" : debt.fromName;
-  const toLabel = debt.toUserId === currentUserId ? "You" : debt.toName;
+  const fromLabel = debt.fromMemberId === currentMemberId ? "You" : debt.fromName;
+  const toLabel = debt.toMemberId === currentMemberId ? "You" : debt.toName;
 
   return (
     <Card>
@@ -483,6 +518,17 @@ function DebtCard({
           <span className="font-display font-bold text-base text-gold-400">
             {formatAmount(debt.amount, currencyCode)}
           </span>
+          {isCreditor && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => remindMutation.mutate()}
+              disabled={remindMutation.isPending}
+              title="Send reminder"
+            >
+              <Bell className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <Button
             variant="positive"
             size="sm"

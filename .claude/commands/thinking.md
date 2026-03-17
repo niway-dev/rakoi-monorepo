@@ -120,3 +120,8 @@ Ask the user which direction to take:
 ---
 
 Wait for the user's choice and act on it.
+
+## IMPORTANT RULES
+
+- **NEVER commit code** after building. Only write code and leave changes uncommitted. The user will explicitly ask to commit when ready.
+- This skill is for thinking and building only — committing is a separate step the user controls.

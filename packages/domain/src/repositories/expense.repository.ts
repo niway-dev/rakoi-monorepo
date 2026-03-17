@@ -6,17 +6,19 @@ export interface IExpenseRepository {
     description: string;
     amount: number;
     currencyCode: string;
+    splitType: string;
     imageUrl: string | null;
     createdById: string;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
   }): Promise<Expense>;
   update(data: {
     expenseId: string;
     description: string;
     amount: number;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    splitType: string;
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
   }): Promise<Expense>;
   findByIdAndGroup(expenseId: string, groupId: string): Promise<Expense | null>;
   findByGroupId(
@@ -28,15 +30,29 @@ export interface IExpenseRepository {
       description: string;
       amount: number;
       currencyCode: string;
+      splitType: string;
       createdAt: Date;
     }[]
   >;
   getPayersForExpense(
     expenseId: string,
-  ): Promise<{ userId: string; name: string; amount: number }[]>;
+  ): Promise<{ memberId: string; displayName: string; amount: number }[]>;
   getSplitsForExpense(
     expenseId: string,
-  ): Promise<{ userId: string; name: string; amount: number }[]>;
+  ): Promise<{ memberId: string; displayName: string; amount: number; extraAmount: number }[]>;
+  getPayersForExpenses(
+    expenseIds: string[],
+  ): Promise<{ expenseId: string; memberId: string; displayName: string; amount: number }[]>;
+  getSplitsForExpenses(expenseIds: string[]): Promise<
+    {
+      expenseId: string;
+      memberId: string;
+      displayName: string;
+      amount: number;
+      extraAmount: number;
+    }[]
+  >;
   getPayerNamesForExpense(expenseId: string): Promise<string[]>;
   getStats(groupId: string): Promise<{ totalExpenses: number; expenseCount: number }>;
+  delete(expenseId: string): Promise<void>;
 }

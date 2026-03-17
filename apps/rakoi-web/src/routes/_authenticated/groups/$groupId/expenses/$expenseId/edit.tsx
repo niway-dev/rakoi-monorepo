@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
@@ -10,7 +11,9 @@ import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { updateExpense } from "@/server-functions/update-expense";
+import { deleteExpense } from "@/server-functions/delete-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
+import { MembersDrawer } from "@/components/members-drawer";
 import { captureException } from "@/lib/analytics";
 
 const balancesQueryOptions = (groupId: string) =>
@@ -37,12 +40,30 @@ function EditExpensePage() {
   const { groupId, expenseId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
+  const [showMembers, setShowMembers] = useState(false);
   const { data: groupResponse, isPending: isGroupLoading } = useGroupDetail(groupId);
   const { data: balancesResponse, isPending: isBalancesLoading } = useQuery(
     balancesQueryOptions(groupId),
   );
+
+  const deleteExpenseMutation = useMutation({
+    mutationFn: async () => {
+      const result = await deleteExpense({ data: { expenseId, groupId } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+      queryClient.invalidateQueries({ queryKey: groupKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["group-balances"] });
+      toast.success("Expense deleted");
+      navigate({ to: "/groups/$groupId", params: { groupId } });
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "delete_expense", groupId, expenseId });
+      toast.error(err.message || "Failed to delete expense");
+    },
+  });
 
   const updateExpenseMutation = useMutation({
     mutationFn: async (data: {
@@ -50,8 +71,9 @@ function EditExpensePage() {
       groupId: string;
       description: string;
       amount: number;
-      payers: { userId: string; amount: number }[];
-      splits?: { userId: string; amount: number }[];
+      splitType: string;
+      payers: { memberId: string; amount: number }[];
+      splits: { memberId: string; amount: number; extraAmount?: number }[];
     }) => {
       const result = await updateExpense({ data });
       if (result.error) throw new Error(result.error.message);
@@ -79,8 +101,9 @@ function EditExpensePage() {
     );
   }
 
-  const { group, members } = groupResponse.data;
+  const { group, members, currentMemberId } = groupResponse.data;
   const currencySymbol = formatSymbol(group.currencyCode);
+  const formMembers = members.map((m) => ({ memberId: m.id, displayName: m.displayName }));
   const expense = balancesResponse.data.expenses.find((e) => e.id === expenseId);
 
   if (!expense) {
@@ -108,8 +131,13 @@ function EditExpensePage() {
   const initialValues = {
     description: expense.description,
     amount: expense.amount,
-    payers: expense.paidBy.map((p) => ({ userId: p.userId, amount: p.amount })),
-    splits: expense.splits.map((s) => ({ userId: s.userId, amount: s.amount })),
+    splitType: expense.splitType,
+    payers: expense.paidBy.map((p) => ({ memberId: p.memberId, amount: p.amount })),
+    splits: expense.splits.map((s) => ({
+      memberId: s.memberId,
+      amount: s.amount,
+      extraAmount: s.extraAmount,
+    })),
   };
 
   const handleSubmit = (data: ExpenseFormData) => {
@@ -122,24 +150,56 @@ function EditExpensePage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <div className="flex items-center gap-2 mb-6">
-        <Link to="/groups/$groupId/balances" params={{ groupId }}>
-          <Button variant="ghost" size="icon-sm">
-            <ArrowLeft />
-          </Button>
-        </Link>
-        <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-2">
+          <Link to="/groups/$groupId/balances" params={{ groupId }}>
+            <Button variant="ghost" size="icon-sm">
+              <ArrowLeft />
+            </Button>
+          </Link>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
+        </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => {
+            if (window.confirm("Delete this expense? This cannot be undone.")) {
+              deleteExpenseMutation.mutate();
+            }
+          }}
+          disabled={deleteExpenseMutation.isPending}
+        >
+          <Trash2 />
+          {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
+        </Button>
       </div>
 
       <ExpenseForm
-        members={members}
+        members={formMembers}
         currencySymbol={currencySymbol}
-        currentUserId={currentUserId}
+        currentMemberId={currentMemberId}
         isPending={updateExpenseMutation.isPending}
         submitLabel="Update Expense"
         initialValues={initialValues}
         onSubmit={handleSubmit}
+        onAddMember={() => setShowMembers(true)}
       />
+
+      {showMembers && (
+        <MembersDrawer
+          members={members}
+          currencyCode={group.currencyCode}
+          currentMemberId={currentMemberId}
+          inviteCode={group.inviteCode}
+          inviteMaxUses={group.inviteMaxUses}
+          inviteUseCount={group.inviteUseCount}
+          inviteExpiresAt={group.inviteExpiresAt}
+          groupId={group.id}
+          groupName={group.name}
+          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+          onClose={() => setShowMembers(false)}
+        />
+      )}
     </div>
   );
 }

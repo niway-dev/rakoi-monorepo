@@ -47,33 +47,36 @@ export const groupsRouter = impl.router({
       }),
     );
 
-    const activeMembers = await memberRepo.getActiveMembersWithUserInfo(groupId);
-    const memberUserIds = activeMembers.map((m) => m.userId);
-    const memberBalances = await balanceRepo.getMemberBalances(groupId, memberUserIds);
+    const activeMembers = await memberRepo.getActiveMembers(groupId);
+    const memberIds = activeMembers.map((m) => m.memberId);
+    const memberBalances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
 
-    const userNameMap: Record<string, string> = {};
+    const memberNameMap: Record<string, string> = {};
     const memberBreakdown = activeMembers.map((member) => {
-      userNameMap[member.userId] = member.name;
-      const bal = memberBalances[member.userId]!;
+      memberNameMap[member.memberId] = member.displayName;
+      const bal = memberBalances[member.memberId]!;
       return {
-        userId: member.userId,
-        name: member.name,
+        memberId: member.memberId,
+        displayName: member.displayName,
+        isOffline: member.isOffline,
         totalPaid: bal.totalPaid,
         totalOwed: bal.totalOwed,
         balance: bal.balance,
       };
     });
 
-    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, userNameMap);
+    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
 
     const settlements = await settlementRepo.findByGroupId(groupId);
     const settlementRows = settlements.map((s) => ({
       id: s.id,
-      fromUserId: s.fromUserId,
-      fromName: userNameMap[s.fromUserId] ?? "Unknown",
-      toUserId: s.toUserId,
-      toName: userNameMap[s.toUserId] ?? "Unknown",
+      fromMemberId: s.fromMemberId,
+      fromName: memberNameMap[s.fromMemberId] ?? "Unknown",
+      toMemberId: s.toMemberId,
+      toName: memberNameMap[s.toMemberId] ?? "Unknown",
       amount: s.amount,
+      status: s.status,
+      method: s.method,
       createdAt: s.createdAt,
     }));
 
@@ -95,10 +98,10 @@ export const groupsRouter = impl.router({
   createSettlement: impl.createSettlement
     .use(authMiddleware)
     .handler(async ({ input, context }) => {
-      const { groupId, fromUserId, toUserId, amount } = input;
+      const { groupId, fromMemberId, toMemberId, amount, status, method } = input;
       const userId = context.user.id;
 
-      if (fromUserId === toUserId) {
+      if (fromMemberId === toMemberId) {
         throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
       }
 
@@ -107,29 +110,37 @@ export const groupsRouter = impl.router({
         throw new ORPCError("FORBIDDEN", { message: "Not a member of this group" });
       }
 
-      const settlement = await settlementRepo.create({ groupId, fromUserId, toUserId, amount });
+      const settlement = await settlementRepo.create({
+        groupId,
+        fromMemberId,
+        toMemberId,
+        amount,
+        status,
+        method,
+      });
 
       return { data: settlement, error: null };
     }),
 });
 
 type MemberBreakdown = {
-  userId: string;
-  name: string;
+  memberId: string;
+  displayName: string;
+  isOffline: boolean;
   totalPaid: number;
   totalOwed: number;
   balance: number;
 };
 
 function computeSimplifiedDebts(members: MemberBreakdown[], nameMap: Record<string, string>) {
-  const debtors: { userId: string; amount: number }[] = [];
-  const creditors: { userId: string; amount: number }[] = [];
+  const debtors: { memberId: string; amount: number }[] = [];
+  const creditors: { memberId: string; amount: number }[] = [];
 
   for (const member of members) {
     if (member.balance < 0) {
-      debtors.push({ userId: member.userId, amount: Math.abs(member.balance) });
+      debtors.push({ memberId: member.memberId, amount: Math.abs(member.balance) });
     } else if (member.balance > 0) {
-      creditors.push({ userId: member.userId, amount: member.balance });
+      creditors.push({ memberId: member.memberId, amount: member.balance });
     }
   }
 
@@ -137,9 +148,9 @@ function computeSimplifiedDebts(members: MemberBreakdown[], nameMap: Record<stri
   creditors.sort((a, b) => b.amount - a.amount);
 
   const debts: {
-    fromUserId: string;
+    fromMemberId: string;
     fromName: string;
-    toUserId: string;
+    toMemberId: string;
     toName: string;
     amount: number;
   }[] = [];
@@ -150,10 +161,10 @@ function computeSimplifiedDebts(members: MemberBreakdown[], nameMap: Record<stri
     const transfer = Math.min(debtors[i]!.amount, creditors[j]!.amount);
     if (transfer > 0) {
       debts.push({
-        fromUserId: debtors[i]!.userId,
-        fromName: nameMap[debtors[i]!.userId] ?? "Unknown",
-        toUserId: creditors[j]!.userId,
-        toName: nameMap[creditors[j]!.userId] ?? "Unknown",
+        fromMemberId: debtors[i]!.memberId,
+        fromName: nameMap[debtors[i]!.memberId] ?? "Unknown",
+        toMemberId: creditors[j]!.memberId,
+        toName: nameMap[creditors[j]!.memberId] ?? "Unknown",
         amount: transfer,
       });
     }

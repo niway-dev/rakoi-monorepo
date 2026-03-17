@@ -1,0 +1,75 @@
+---
+title: Collections
+description: Cross-group pending debts dashboard with in-app reminders, WhatsApp, and mark-as-paid
+---
+
+# Collections
+
+## Status
+
+| Field          | Value                     |
+| -------------- | ------------------------- |
+| Status         | ✅ Complete               |
+| Completed      | 2026-03-16                |
+| Author         | Claude + cristian         |
+| Parent Feature | [Social & Sharing](index) |
+| Related Issues | N/A                       |
+
+## What It Does
+
+Shows all pending debts owed to the current user across all their groups in a single dashboard. For each debt, the user can send an in-app reminder (registered members), open WhatsApp with a pre-formatted message (all members), or mark the debt as paid with a payment method.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                             | Purpose                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------ |
+| `apps/rakoi-web/src/server-functions/collections.ts`             | getCollections (cross-group debts), sendReminder, markAsPaid |
+| `apps/rakoi-web/src/routes/_authenticated/collections/index.tsx` | Collections dashboard page                                   |
+| `apps/rakoi-web/src/components/user-menu.tsx`                    | Added "Collections" link to user dropdown menu               |
+
+### Domain Model
+
+CollectionItem is a computed type (not a DB entity): `groupId`, `groupName`, `currencyCode`, `debtorMemberId`, `debtorName`, `debtorIsOffline`, `creditorMemberId`, `amount`. Built by running the simplified debt algorithm across all user's groups and filtering for debts where the current user is the creditor.
+
+### Key Logic
+
+The `getCollections` server function fetches all groups the user belongs to, then fetches members and balances for all groups in parallel using `Promise.all`. For each group it computes simplified debts and collects only the debts where the user is the creditor. The `sendReminder` creates a `settlement_request` notification for registered debtors, with a 24-hour rate limit per debtor per group (checks all recent notifications, not just unread). The `markAsPaid` verifies the caller is the creditor (`membership.id === toMemberId`) before creating a settlement with `status: confirmed_by_creditor` and the selected payment method, then notifies the debtor. The remind action is also available on the per-group balances page (`/groups/$groupId/balances`) via a bell icon on each debt card where the current user is the creditor.
+
+## Decisions
+
+| Decision                                | Why                                                                                         | Alternatives Considered                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Computed per-request, not stored        | Debt data changes with every expense/settlement — caching would be stale immediately        | Materialized view (complex, D1 incompatible), background job (over-engineering) |
+| Settlement status confirmed_by_creditor | Only the creditor can mark paid from collections — debtor confirmation is a separate action | Auto-confirm (no accountability), require both parties (blocks settlement)      |
+| Method picker inline (not modal)        | Faster UX — tap "Mark as paid" → pick method → done in 2 taps                               | Modal dialog (extra click), separate page (too heavy)                           |
+
+## Gotchas & Warnings
+
+- ⚠️ "Remind" button only shows for registered members (not offline) — offline members have no userId to receive notifications.
+- ⚠️ WhatsApp button works for all members (registered and offline) — it opens the contact picker with a pre-formatted message.
+- ⚠️ The collections query runs the simplified debt algorithm for every group — members and balances are fetched in parallel per group, but may still be slow for users in many groups.
+- ⚠️ **markAsPaid is creditor-only** — the server verifies `membership.id === toMemberId`. The UI only shows the button to creditors, but the server enforces it independently.
+- ⚠️ Reminders are rate-limited to 1 per debtor per group per 24 hours — the server returns an error if a recent reminder exists. The check uses `findRecentByType` which checks ALL recent notifications (read + unread).
+- ⚠️ The remind button also appears on the balances page (`DebtCard` component) — only visible when the current user is the creditor.
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Create group with 2 users → add expense → verify debt appears in /collections
+# 2. Click Remind → verify notification received by debtor
+# 3. Click Mark as paid → select Yape → verify settlement created
+# 4. Verify debt disappears from collections after settlement
+```
+
+## Related
+
+- [Notifications](notifications) — settlement_request and settlement_paid notification types
+- [Offline Members](offline-members) — offline debtors show WhatsApp button but not Remind
+- [Security Hardening](../../architecture/security-hardening) — creditor-only authorization and parallel query optimization

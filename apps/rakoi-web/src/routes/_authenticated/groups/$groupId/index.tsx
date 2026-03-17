@@ -1,18 +1,32 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import { ArrowLeft, Plus, BarChart3, Users, Copy, Check } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  BarChart3,
+  Users,
+  Copy,
+  Check,
+  MessageCircle,
+  Share2,
+  Loader2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useMutation } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
-import type { GroupMember } from "@/server-functions/get-group";
+import { generateShareSummary } from "@/server-functions/share-summary";
+import { MembersDrawer } from "@/components/members-drawer";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(groupDetailQueryOptions(params.groupId)),
   component: GroupDetailPage,
+  pendingComponent: LoadingSkeleton,
+  pendingMs: 0,
 });
 
 function formatAmount(amount: number, currencyCode: string): string {
@@ -31,10 +45,48 @@ function formatDate(date: Date): string {
 
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const [showMembers, setShowMembers] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const shareMutation = useMutation({
+    mutationFn: async () => {
+      const result = await generateShareSummary({ data: { groupId } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: (data) => {
+      if (data?.slug) {
+        const url = `${window.location.origin}/s/${data.slug}`;
+        setShareUrl(url);
+      }
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "generate_share_summary", groupId });
+      toast.error(err.message || "Failed to generate share link");
+    },
+  });
+
+  const handleCopyShareLink = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      toast.success("Link copied!");
+      setTimeout(() => setShareCopied(false), 2000);
+    } catch (err) {
+      captureException(err, { source: "share_copy_link" });
+      toast.error("Failed to copy link");
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!shareUrl || !response?.data) return;
+    const message = `*${response.data.group.name} — Rakoi*\nShare link: ${shareUrl}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank");
+  };
 
   if (isPending) return <LoadingSkeleton />;
   if (error || !response?.data) {
@@ -49,7 +101,7 @@ function GroupDetailPage() {
     );
   }
 
-  const { group, members, recentExpenses } = response.data;
+  const { group, members, recentExpenses, currentMemberId } = response.data;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -117,7 +169,48 @@ function GroupDetailPage() {
             View Balances
           </Button>
         </Link>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setShareUrl(null);
+            setShareCopied(false);
+            shareMutation.mutate();
+          }}
+          disabled={shareMutation.isPending}
+        >
+          {shareMutation.isPending ? <Loader2 className="animate-spin" /> : <Share2 />}
+          Share
+        </Button>
       </div>
+
+      {/* Share Options */}
+      {shareUrl && (
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-3">
+              Share Summary
+            </p>
+            <div className="flex items-center gap-2 mb-3">
+              <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
+                {shareUrl}
+              </code>
+              <Button variant="outline" size="icon-sm" onClick={handleCopyShareLink}>
+                {shareCopied ? <Check className="text-positive" /> : <Copy />}
+              </Button>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={handleCopyShareLink}>
+                <Copy />
+                Copy link
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleWhatsAppShare}>
+                <MessageCircle />
+                WhatsApp
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recent Expenses */}
       <div className="mb-8">
@@ -147,9 +240,9 @@ function GroupDetailPage() {
                       <div className="flex items-center -space-x-1">
                         {expense.paidBy.map((p) => (
                           <PaidByAvatar
-                            key={p.userId}
-                            name={p.name}
-                            isCurrentUser={p.userId === currentUserId}
+                            key={p.memberId}
+                            name={p.displayName}
+                            isCurrentUser={p.memberId === currentMemberId}
                           />
                         ))}
                       </div>
@@ -170,8 +263,14 @@ function GroupDetailPage() {
         <MembersDrawer
           members={members}
           currencyCode={group.currencyCode}
-          currentUserId={currentUserId}
+          currentMemberId={currentMemberId}
           inviteCode={group.inviteCode}
+          inviteMaxUses={group.inviteMaxUses}
+          inviteUseCount={group.inviteUseCount}
+          inviteExpiresAt={group.inviteExpiresAt}
+          groupId={group.id}
+          groupName={group.name}
+          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
           onClose={() => setShowMembers(false)}
         />
       )}
@@ -217,105 +316,6 @@ function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCo
       </p>
       <p className="text-xs text-negative mt-1">You owe</p>
     </div>
-  );
-}
-
-function MembersDrawer({
-  members,
-  currencyCode,
-  currentUserId,
-  inviteCode,
-  onClose,
-}: {
-  members: GroupMember[];
-  currencyCode: string;
-  currentUserId: string | undefined;
-  inviteCode: string;
-  onClose: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  const inviteUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/join/${inviteCode}` : "";
-
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      captureException(err, { source: "clipboard_copy" });
-      toast.error("Failed to copy link");
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-w-sm bg-surface border-l border-border shadow-xl p-5 overflow-y-auto">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="font-display font-bold text-base text-fg">Members</h2>
-          <Button variant="ghost" size="icon-sm" onClick={onClose}>
-            &times;
-          </Button>
-        </div>
-        <div className="divide-y divide-border-subtle">
-          {members.map((member) => (
-            <div key={member.id} className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-2">
-                <Avatar size="sm">
-                  <AvatarFallback className="bg-accent-muted text-accent font-bold">
-                    {member.name?.charAt(0)?.toUpperCase() ?? "?"}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="text-xs font-medium text-fg flex items-center gap-1.5">
-                    {member.userId === currentUserId ? "You" : member.name}
-                    {member.role === "admin" && (
-                      <Badge variant="accent" className="text-[10px]">
-                        admin
-                      </Badge>
-                    )}
-                  </p>
-                  <p className="text-xs text-fg-muted">{member.email}</p>
-                </div>
-              </div>
-              <MemberBalance balance={member.balance} currencyCode={currencyCode} />
-            </div>
-          ))}
-        </div>
-
-        <hr className="my-5 border-border" />
-
-        <div>
-          <p className="text-xs font-medium text-fg-secondary mb-2">Invite Link</p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
-              {inviteUrl}
-            </code>
-            <Button variant="outline" size="icon-sm" onClick={handleCopyLink}>
-              {copied ? <Check className="text-positive" /> : <Copy />}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MemberBalance({ balance, currencyCode }: { balance: number; currencyCode: string }) {
-  if (balance === 0) return <span className="text-xs text-fg-muted">Settled</span>;
-  if (balance > 0) {
-    return (
-      <span className="text-xs text-positive font-display font-bold">
-        +{formatAmount(balance, currencyCode)}
-      </span>
-    );
-  }
-  return (
-    <span className="text-xs text-negative font-display font-bold">
-      {formatAmount(balance, currencyCode)}
-    </span>
   );
 }
 
