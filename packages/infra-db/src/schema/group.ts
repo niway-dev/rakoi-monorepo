@@ -1,4 +1,4 @@
-import { text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { text, timestamp, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createTable } from "../utils/table-creator";
 import { userTable } from "./auth";
@@ -14,7 +14,6 @@ export const groupTable = createTable(
     name: text("name").notNull(),
     description: text("description"),
     currencyCode: text("currency_code").notNull().default("PEN"),
-    inviteCode: text("invite_code").notNull(),
     createdById: text("created_by_id")
       .notNull()
       .references(() => userTable.id, { onDelete: "cascade" }),
@@ -24,10 +23,7 @@ export const groupTable = createTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    uniqueIndex("group_inviteCode_idx").on(table.inviteCode),
-    index("group_createdById_idx").on(table.createdById),
-  ],
+  (table) => [index("group_createdById_idx").on(table.createdById)],
 );
 
 export const groupMemberTable = createTable(
@@ -39,16 +35,22 @@ export const groupMemberTable = createTable(
     groupId: text("group_id")
       .notNull()
       .references(() => groupTable.id, { onDelete: "cascade" }),
-    userId: text("user_id")
-      .notNull()
-      .references(() => userTable.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => userTable.id, {
+      onDelete: "set null",
+    }),
+    displayName: text("display_name").notNull(),
     role: text("role").notNull().default("member"),
     nickname: text("nickname"),
+    isOffline: boolean("is_offline").notNull().default(false),
+    inviteToken: text("invite_token"),
+    invitedBy: text("invited_by").references(() => userTable.id),
+    claimedAt: timestamp("claimed_at"),
     joinedAt: timestamp("joined_at").defaultNow().notNull(),
     leftAt: timestamp("left_at"),
   },
   (table) => [
     uniqueIndex("groupMember_groupId_userId_idx").on(table.groupId, table.userId),
+    uniqueIndex("groupMember_inviteToken_idx").on(table.inviteToken),
     index("groupMember_groupId_idx").on(table.groupId),
     index("groupMember_userId_idx").on(table.userId),
   ],
