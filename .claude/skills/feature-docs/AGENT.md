@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-17 (split v2 — even/amounts/extras modes)
+Last Updated: 2026-03-17 (MembersDrawer extraction + expense form integration)
 
 ---
 
@@ -27,7 +27,8 @@ Last Updated: 2026-03-17 (split v2 — even/amounts/extras modes)
 | `architecture/group-expense-repositories.mdx`  | 9 infra-db repository classes, drizzle queries                                          | 2026-03-16   |
 | `features/expenses/edit-expense.mdx`           | Edit expense flow — shared ExpenseForm, pre-filled splits                               | 2026-02-21   |
 | `features/expenses/delete-expense.mdx`         | Delete expense — hard delete, creator-or-admin permission, FK cascade                   | 2026-03-17   |
-| `features/expenses/expense-splitting.mdx`      | Split v2 — even/amounts/extras modes, domain functions, DB columns                      | 2026-03-17   |
+| `features/expenses/expense-splitting.mdx`      | Split v2 — even/amounts/extras, MembersDrawer integration, splitting alone CTA          | 2026-03-17   |
+| `components/members-drawer.tsx`                | Shared MembersDrawer — extracted from group detail, used in expense pages               | 2026-03-17   |
 | `features/expenses/balance-details.mdx`        | Balance details — split type detection, split detail dialog                             | 2026-02-21   |
 | `plans/split-v2-plan.mdx`                      | Split v2 implementation plan — spec + JSX prototype + status checklist                  | 2026-03-17   |
 | `features/analytics/posthog-integration.mdx`   | PostHog event tracking, error boundaries, `rakoi-web:` prefix                           | 2026-02-21   |
@@ -40,23 +41,24 @@ Last Updated: 2026-03-17 (split v2 — even/amounts/extras modes)
 
 ## Recent Decisions
 
-1. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top. `person_total = (total - sum_extras) / N + their_extra`. More intuitive for users.
-2. **Store split_type in DB, don't derive** (2026-03-17) — Edit form needs to restore the correct mode. Deriving from split amounts can't distinguish "amounts" from "extras" mode.
-3. **No web push for MVP — in-app polling only** (2026-03-17) — User declined Web Push Protocol implementation. 30s polling on NotificationBell is sufficient for MVP.
-4. **Notification batching: 5-min window with in-place update** (2026-03-17) — Multiple expenses in same group within 5 minutes update the existing notification's title/count instead of creating new ones. Uses `findRecentUnreadByType` + `update` repo methods.
-5. **Hard delete for expenses (not soft delete)** (2026-03-17) — expense_payer/split FKs use cascade delete. Soft delete would leave orphaned split references. Creator OR admin can delete.
-6. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
-7. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
-8. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
-9. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
-10. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
-11. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
-12. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
-13. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
-14. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
-15. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
-16. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
-17. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
+1. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages. Parent page owns open/close state via `onAddMember` callback. Drawer invalidates `group-detail` query on add, so member list updates automatically.
+2. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top. `person_total = (total - sum_extras) / N + their_extra`. More intuitive for users.
+3. **Store split_type in DB, don't derive** (2026-03-17) — Edit form needs to restore the correct mode. Deriving from split amounts can't distinguish "amounts" from "extras" mode.
+4. **No web push for MVP — in-app polling only** (2026-03-17) — User declined Web Push Protocol implementation. 30s polling on NotificationBell is sufficient for MVP.
+5. **Notification batching: 5-min window with in-place update** (2026-03-17) — Multiple expenses in same group within 5 minutes update the existing notification's title/count instead of creating new ones. Uses `findRecentUnreadByType` + `update` repo methods.
+6. **Hard delete for expenses (not soft delete)** (2026-03-17) — expense_payer/split FKs use cascade delete. Soft delete would leave orphaned split references. Creator OR admin can delete.
+7. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
+8. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
+9. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
+10. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
+11. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
+12. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
+13. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
+14. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
+15. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
+16. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
+17. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
+18. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
 
 ---
 
@@ -122,3 +124,4 @@ Last Updated: 2026-03-17 (split v2 — even/amounts/extras modes)
 - ⚠️ **OG meta tags use TanStack Router `head()` with `loaderData`** — the head function receives route loader data for dynamic values.
 - ⚠️ **Edit form must pass `splitType` + `extraAmount` in initialValues** — without these, extras mode data is lost on edit.
 - ⚠️ **`splitEvenly` remainder goes to first N members** — member order matters for centavo distribution.
+- ⚠️ **MembersDrawer invalidates `group-detail` query** — expense pages using `useGroupDetail` will auto-refresh their member list when a member is added via the drawer.
