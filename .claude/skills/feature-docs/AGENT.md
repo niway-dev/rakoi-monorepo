@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-17 (balance details table fix + expense form textarea)
+Last Updated: 2026-03-17 (split v2 — even/amounts/extras modes)
 
 ---
 
@@ -27,7 +27,9 @@ Last Updated: 2026-03-17 (balance details table fix + expense form textarea)
 | `architecture/group-expense-repositories.mdx`  | 9 infra-db repository classes, drizzle queries                                          | 2026-03-16   |
 | `features/expenses/edit-expense.mdx`           | Edit expense flow — shared ExpenseForm, pre-filled splits                               | 2026-02-21   |
 | `features/expenses/delete-expense.mdx`         | Delete expense — hard delete, creator-or-admin permission, FK cascade                   | 2026-03-17   |
+| `features/expenses/expense-splitting.mdx`      | Split v2 — even/amounts/extras modes, domain functions, DB columns                      | 2026-03-17   |
 | `features/expenses/balance-details.mdx`        | Balance details — split type detection, split detail dialog                             | 2026-02-21   |
+| `plans/split-v2-plan.mdx`                      | Split v2 implementation plan — spec + JSX prototype + status checklist                  | 2026-03-17   |
 | `features/analytics/posthog-integration.mdx`   | PostHog event tracking, error boundaries, `rakoi-web:` prefix                           | 2026-02-21   |
 | `features/api-proxy/env-validation.mdx`        | App-specific Zod env schemas with URL validation                                        | 2026-02-27   |
 | `features/api-proxy/groups-module.mdx`         | oRPC contract + router for group balances and settlements                               | 2026-02-27   |
@@ -38,21 +40,23 @@ Last Updated: 2026-03-17 (balance details table fix + expense form textarea)
 
 ## Recent Decisions
 
-1. **No web push for MVP — in-app polling only** (2026-03-17) — User declined Web Push Protocol implementation. 30s polling on NotificationBell is sufficient for MVP.
-2. **Notification batching: 5-min window with in-place update** (2026-03-17) — Multiple expenses in same group within 5 minutes update the existing notification's title/count instead of creating new ones. Uses `findRecentUnreadByType` + `update` repo methods.
-3. **Hard delete for expenses (not soft delete)** (2026-03-17) — expense_payer/split FKs use cascade delete. Soft delete would leave orphaned split references. Creator OR admin can delete.
-4. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
-5. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
-6. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
-7. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
-8. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
-9. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
-10. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
-11. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
-12. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
-13. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
-14. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
-15. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
+1. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top. `person_total = (total - sum_extras) / N + their_extra`. More intuitive for users.
+2. **Store split_type in DB, don't derive** (2026-03-17) — Edit form needs to restore the correct mode. Deriving from split amounts can't distinguish "amounts" from "extras" mode.
+3. **No web push for MVP — in-app polling only** (2026-03-17) — User declined Web Push Protocol implementation. 30s polling on NotificationBell is sufficient for MVP.
+4. **Notification batching: 5-min window with in-place update** (2026-03-17) — Multiple expenses in same group within 5 minutes update the existing notification's title/count instead of creating new ones. Uses `findRecentUnreadByType` + `update` repo methods.
+5. **Hard delete for expenses (not soft delete)** (2026-03-17) — expense_payer/split FKs use cascade delete. Soft delete would leave orphaned split references. Creator OR admin can delete.
+6. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
+7. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
+8. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
+9. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
+10. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
+11. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
+12. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
+13. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
+14. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
+15. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
+16. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
+17. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
 
 ---
 
@@ -65,6 +69,9 @@ Last Updated: 2026-03-17 (balance details table fix + expense form textarea)
 | `claim`          | Process of linking a registered user account to an offline member placeholder                                    |
 | `invite_token`   | 8-char code on offline group_member — used in `/claim/:token` URL for personal invite                            |
 | `group invite`   | Separate group_invite table row with code — used in `/join/:code` URL for new members                            |
+| `splitType`      | `expense.split_type` — stored mode: `"even"`, `"amounts"`, or `"extras"`. Used to restore edit form              |
+| `extraAmount`    | `expense_split.extra_amount` — personal extra in centimos for "extras" mode. 0 for other modes                   |
+| `Model B`        | Extras model where personal extras are subtracted from the shared pool (not added on top of total)               |
 | `gold-400`       | Gold `oklch(0.83 0.18 88)` — **totals and settlement amounts** (second brand color, from Kori = oro)             |
 | `gold-muted`     | `oklch(0.83 0.18 88 / 10%)` — gold badge backgrounds                                                             |
 | `gold-border`    | `oklch(0.83 0.18 88 / 18%)` — gold badge borders                                                                 |
@@ -113,3 +120,5 @@ Last Updated: 2026-03-17 (balance details table fix + expense form textarea)
 - ⚠️ **Reminder rate limiting checks ALL notifications** (read + unread) via `findRecentByType` — not just unread ones.
 - ⚠️ **Balance details table uses `table-fixed`** — all non-flex columns need explicit widths (w-18, w-22.5, w-25). Description column takes remaining space with `truncate`.
 - ⚠️ **OG meta tags use TanStack Router `head()` with `loaderData`** — the head function receives route loader data for dynamic values.
+- ⚠️ **Edit form must pass `splitType` + `extraAmount` in initialValues** — without these, extras mode data is lost on edit.
+- ⚠️ **`splitEvenly` remainder goes to first N members** — member order matters for centavo distribution.
