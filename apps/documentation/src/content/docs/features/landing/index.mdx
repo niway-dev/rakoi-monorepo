@@ -1,0 +1,29 @@
+---
+title: Landing Page
+description: Public marketing landing page at / — hero, brand story, features, CTA
+---
+
+# Landing Page
+
+## Architecture Overview
+
+- Web UI: `apps/rakoi-web/src/routes/index.tsx`
+- Header: `apps/rakoi-web/src/components/header.tsx`
+- Styles: `apps/rakoi-web/src/index.css`
+
+## Sub-Features
+
+| Feature                    | Status | Date       | Summary                               |
+| -------------------------- | ------ | ---------- | ------------------------------------- |
+| [Brand Story](brand-story) | ✅     | 2026-03-16 | Quechua etymology section for "Rakoi" |
+
+## Shared Decisions
+
+| Decision                                   | Why                                                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Header uses `bg-bg/95 backdrop-blur-sm`    | Solid semi-transparent background prevents transparent overlap on scroll while preserving depth |
+| Conditional CTA based on `isAuthenticated` | Same route serves logged-out marketing and logged-in redirect — no separate pages               |
+
+## Shared Gotchas
+
+- ⚠️ `features/expenses/home-page.mdx` documents the **post-login** `/groups` page — this folder documents the **public** `/` marketing page. They are different routes.
