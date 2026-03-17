@@ -1,6 +1,6 @@
 import { eq, sql, desc } from "drizzle-orm";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
-import { expenseTable, expensePayerTable, expenseSplitTable, userTable } from "../schema";
+import { expenseTable, expensePayerTable, expenseSplitTable, groupMemberTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class ExpenseRepository implements IExpenseRepository {
@@ -13,8 +13,8 @@ export class ExpenseRepository implements IExpenseRepository {
     currencyCode: string;
     imageUrl: string | null;
     createdById: string;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number }[];
   }) {
     const [expense] = await this.db
       .insert(expenseTable)
@@ -33,7 +33,7 @@ export class ExpenseRepository implements IExpenseRepository {
     await this.db.insert(expensePayerTable).values(
       data.payers.map((p) => ({
         expenseId: expense.id,
-        userId: p.userId,
+        memberId: p.memberId,
         amount: p.amount,
       })),
     );
@@ -41,7 +41,7 @@ export class ExpenseRepository implements IExpenseRepository {
     await this.db.insert(expenseSplitTable).values(
       data.splits.map((s) => ({
         expenseId: expense.id,
-        userId: s.userId,
+        memberId: s.memberId,
         amount: s.amount,
       })),
     );
@@ -53,8 +53,8 @@ export class ExpenseRepository implements IExpenseRepository {
     expenseId: string;
     description: string;
     amount: number;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number }[];
   }) {
     const [updatedExpense] = await this.db
       .update(expenseTable)
@@ -66,7 +66,7 @@ export class ExpenseRepository implements IExpenseRepository {
     await this.db.insert(expensePayerTable).values(
       data.payers.map((p) => ({
         expenseId: data.expenseId,
-        userId: p.userId,
+        memberId: p.memberId,
         amount: p.amount,
       })),
     );
@@ -75,7 +75,7 @@ export class ExpenseRepository implements IExpenseRepository {
     await this.db.insert(expenseSplitTable).values(
       data.splits.map((s) => ({
         expenseId: data.expenseId,
-        userId: s.userId,
+        memberId: s.memberId,
         amount: s.amount,
       })),
     );
@@ -116,34 +116,34 @@ export class ExpenseRepository implements IExpenseRepository {
   async getPayersForExpense(expenseId: string) {
     return this.db
       .select({
-        userId: expensePayerTable.userId,
-        name: userTable.name,
+        memberId: expensePayerTable.memberId,
+        displayName: groupMemberTable.displayName,
         amount: expensePayerTable.amount,
       })
       .from(expensePayerTable)
-      .innerJoin(userTable, eq(expensePayerTable.userId, userTable.id))
+      .innerJoin(groupMemberTable, eq(expensePayerTable.memberId, groupMemberTable.id))
       .where(eq(expensePayerTable.expenseId, expenseId));
   }
 
   async getSplitsForExpense(expenseId: string) {
     return this.db
       .select({
-        userId: expenseSplitTable.userId,
-        name: userTable.name,
+        memberId: expenseSplitTable.memberId,
+        displayName: groupMemberTable.displayName,
         amount: expenseSplitTable.amount,
       })
       .from(expenseSplitTable)
-      .innerJoin(userTable, eq(expenseSplitTable.userId, userTable.id))
+      .innerJoin(groupMemberTable, eq(expenseSplitTable.memberId, groupMemberTable.id))
       .where(eq(expenseSplitTable.expenseId, expenseId));
   }
 
   async getPayerNamesForExpense(expenseId: string) {
     const payers = await this.db
-      .select({ name: userTable.name })
+      .select({ displayName: groupMemberTable.displayName })
       .from(expensePayerTable)
-      .innerJoin(userTable, eq(expensePayerTable.userId, userTable.id))
+      .innerJoin(groupMemberTable, eq(expensePayerTable.memberId, groupMemberTable.id))
       .where(eq(expensePayerTable.expenseId, expenseId));
-    return payers.map((p) => p.name);
+    return payers.map((p) => p.displayName);
   }
 
   async getStats(groupId: string) {
