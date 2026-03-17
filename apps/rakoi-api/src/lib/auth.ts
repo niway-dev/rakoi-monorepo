@@ -2,7 +2,7 @@ import { baseConfig, getCustomSession } from "@rakoi/infra-auth";
 import { betterAuth } from "better-auth";
 import { customSession } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
-import { env } from "../env";
+import { env } from "@/env";
 
 export const auth = betterAuth({
   ...baseConfig,

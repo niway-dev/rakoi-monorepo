@@ -6,6 +6,7 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-03-16 | [Proxy Infrastructure](features/api-proxy/proxy-infrastructure) | 🔄 Refactor | Eliminated VITE*SERVER_URL — Service Bindings work locally via Miniflare; get-auth-session uses getRequestUrl().origin; Better Auth trustedOrigins includes CORS_ORIGIN |
 | 2026-03-16 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Avatar component in web-ui; UserMenu + MembersDrawer use Avatar+AvatarFallback; paid-by section shows stacked avatars with CSS hover tooltip |
 | 2026-03-16 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Font migration: Space Grotesk Variable (display/amounts) + Inter Variable (body), self-hosted via Fontsource; real SVG logo + favicon replacing gradient placeholder |
 | 2026-03-15 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Add Gold as second brand color: OKLch tokens, badge variant, totals + settlement amounts |
@@ -14,7 +15,7 @@ description: All notable feature work documented in this project.
 | 2026-02-27 | [Env Validation](features/api-proxy/env-validation) | 🔄 Refactor | App-specific Zod env schemas with URL validation for rakoi-web and rakoi-api |
 | 2026-02-27 | [Groups Module](features/api-proxy/groups-module) | ✨ Feature | oRPC contract and router for group balances and settlements, replacing todo boilerplate |
 | 2026-02-27 | [Proxy Infrastructure](features/api-proxy/proxy-infrastructure) | ✨ Feature | Service binding fetch and proxy handlers forwarding rakoi-web to rakoi-api |
-| 2026-02-27 | [Package Naming](features/api-proxy/package-naming) | 🔄 Refactor | Migrated @monorepo-template/_ to @rakoi/_ across rakoi-api and infra-cloudflare |
+| 2026-02-27 | [Package Naming](features/api-proxy/package-naming) | 🔄 Refactor | Migrated @monorepo-template/* to @rakoi/\_ across rakoi-api and infra-cloudflare |
 | 2026-02-21 | [PostHog Integration](features/analytics/posthog-integration) | ✨ Feature | Event tracking, error boundaries, and exception capture across all flows with `rakoi-web:` prefix |
 | 2026-02-21 | [Domain Layer Contracts](architecture/domain-layer-contracts) | 🔄 Refactor | Repository interfaces, entity types, and invite code extracted into domain package |
 | 2026-02-21 | [Edit Expense](features/expenses/edit-expense) | ✨ Feature | Update expense server function completes the edit flow end-to-end |

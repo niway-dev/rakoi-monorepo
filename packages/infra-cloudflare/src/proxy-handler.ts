@@ -1,9 +1,20 @@
 export interface ProxyOptions {
-  backendUrl: string;
+  backendUrl?: string;
   fetchFn: (request: Request) => Promise<Response>;
   forwardedHeaders?: boolean;
   logPrefix?: string;
 }
+
+/**
+ * Dummy base URL used when routing via a Cloudflare Service Binding.
+ *
+ * Service Bindings don't use real HTTP — the fetch() call is an in-process
+ * RPC, so no actual network request is made and the URL's origin is ignored
+ * by the runtime. We still need a syntactically valid absolute URL to construct
+ * `new Request(targetUrl, ...)`, so this placeholder satisfies that requirement
+ * without implying any real host.
+ */
+const SERVICE_BINDING_DUMMY_ORIGIN = "http://internal";
 
 /**
  * General API proxy that forwards requests to the backend.
@@ -18,7 +29,8 @@ export function createProxyHandler(options: ProxyOptions): (request: Request) =>
   return async (request: Request): Promise<Response> => {
     try {
       const url = new URL(request.url);
-      const targetUrl = `${backendUrl}${url.pathname}${url.search}`;
+      const origin = backendUrl ?? SERVICE_BINDING_DUMMY_ORIGIN;
+      const targetUrl = `${origin}${url.pathname}${url.search}`;
       const proxiedRequest = new Request(targetUrl, request);
 
       if (forwardedHeaders) {
