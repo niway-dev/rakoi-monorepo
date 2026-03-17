@@ -26,7 +26,7 @@ export class BalanceRepository implements IBalanceRepository {
         })
         .from(expensePayerTable)
         .innerJoin(expenseTable, eq(expensePayerTable.expenseId, expenseTable.id))
-        .where(sql`${expenseTable.groupId} = ${groupId}`)
+        .where(sql`${expenseTable.groupId} = ${groupId} AND ${expenseTable.deletedAt} IS NULL`)
         .groupBy(expensePayerTable.memberId),
       this.db
         .select({
@@ -35,7 +35,7 @@ export class BalanceRepository implements IBalanceRepository {
         })
         .from(expenseSplitTable)
         .innerJoin(expenseTable, eq(expenseSplitTable.expenseId, expenseTable.id))
-        .where(sql`${expenseTable.groupId} = ${groupId}`)
+        .where(sql`${expenseTable.groupId} = ${groupId} AND ${expenseTable.deletedAt} IS NULL`)
         .groupBy(expenseSplitTable.memberId),
       this.db
         .select({

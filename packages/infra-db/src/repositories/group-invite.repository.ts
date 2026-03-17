@@ -1,4 +1,4 @@
-import { eq, sql, and, isNull } from "drizzle-orm";
+import { eq, sql, and, isNull, or, gte } from "drizzle-orm";
 import type { IGroupInviteRepository } from "@rakoi/domain/repositories";
 import { groupInviteTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -25,7 +25,17 @@ export class GroupInviteRepository implements IGroupInviteRepository {
     const [invite] = await this.db
       .select()
       .from(groupInviteTable)
-      .where(and(eq(groupInviteTable.code, code), isNull(groupInviteTable.deactivatedAt)))
+      .where(
+        and(
+          eq(groupInviteTable.code, code),
+          isNull(groupInviteTable.deactivatedAt),
+          or(isNull(groupInviteTable.expiresAt), gte(groupInviteTable.expiresAt, new Date())),
+          or(
+            isNull(groupInviteTable.maxUses),
+            sql`${groupInviteTable.useCount} < ${groupInviteTable.maxUses}`,
+          ),
+        ),
+      )
       .limit(1);
     return invite ?? null;
   }

@@ -1,4 +1,4 @@
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, isNull, and, inArray } from "drizzle-orm";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
 import { expenseTable, expensePayerTable, expenseSplitTable, groupMemberTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -60,40 +60,48 @@ export class ExpenseRepository implements IExpenseRepository {
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
   }) {
-    const [updatedExpense] = await this.db
-      .update(expenseTable)
-      .set({ description: data.description, amount: data.amount, splitType: data.splitType })
-      .where(eq(expenseTable.id, data.expenseId))
-      .returning();
+    return this.db.transaction(async (tx) => {
+      const [updatedExpense] = await tx
+        .update(expenseTable)
+        .set({ description: data.description, amount: data.amount, splitType: data.splitType })
+        .where(eq(expenseTable.id, data.expenseId))
+        .returning();
 
-    await this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId));
-    await this.db.insert(expensePayerTable).values(
-      data.payers.map((p) => ({
-        expenseId: data.expenseId,
-        memberId: p.memberId,
-        amount: p.amount,
-      })),
-    );
+      await tx.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId));
+      await tx.insert(expensePayerTable).values(
+        data.payers.map((p) => ({
+          expenseId: data.expenseId,
+          memberId: p.memberId,
+          amount: p.amount,
+        })),
+      );
 
-    await this.db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId));
-    await this.db.insert(expenseSplitTable).values(
-      data.splits.map((s) => ({
-        expenseId: data.expenseId,
-        memberId: s.memberId,
-        amount: s.amount,
-        extraAmount: s.extraAmount ?? 0,
-      })),
-    );
+      await tx.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId));
+      await tx.insert(expenseSplitTable).values(
+        data.splits.map((s) => ({
+          expenseId: data.expenseId,
+          memberId: s.memberId,
+          amount: s.amount,
+          extraAmount: s.extraAmount ?? 0,
+        })),
+      );
 
-    if (!updatedExpense) throw new Error("Failed to update expense");
-    return updatedExpense;
+      if (!updatedExpense) throw new Error("Failed to update expense");
+      return updatedExpense;
+    });
   }
 
   async findByIdAndGroup(expenseId: string, groupId: string) {
     const [expense] = await this.db
       .select()
       .from(expenseTable)
-      .where(sql`${expenseTable.id} = ${expenseId} AND ${expenseTable.groupId} = ${groupId}`)
+      .where(
+        and(
+          eq(expenseTable.id, expenseId),
+          eq(expenseTable.groupId, groupId),
+          isNull(expenseTable.deletedAt),
+        ),
+      )
       .limit(1);
     return expense ?? null;
   }
@@ -109,7 +117,7 @@ export class ExpenseRepository implements IExpenseRepository {
         createdAt: expenseTable.createdAt,
       })
       .from(expenseTable)
-      .where(eq(expenseTable.groupId, groupId))
+      .where(and(eq(expenseTable.groupId, groupId), isNull(expenseTable.deletedAt)))
       .orderBy(desc(expenseTable.createdAt));
 
     if (opts?.limit) {
@@ -144,6 +152,35 @@ export class ExpenseRepository implements IExpenseRepository {
       .where(eq(expenseSplitTable.expenseId, expenseId));
   }
 
+  async getPayersForExpenses(expenseIds: string[]) {
+    if (expenseIds.length === 0) return [];
+    return this.db
+      .select({
+        expenseId: expensePayerTable.expenseId,
+        memberId: expensePayerTable.memberId,
+        displayName: groupMemberTable.displayName,
+        amount: expensePayerTable.amount,
+      })
+      .from(expensePayerTable)
+      .innerJoin(groupMemberTable, eq(expensePayerTable.memberId, groupMemberTable.id))
+      .where(inArray(expensePayerTable.expenseId, expenseIds));
+  }
+
+  async getSplitsForExpenses(expenseIds: string[]) {
+    if (expenseIds.length === 0) return [];
+    return this.db
+      .select({
+        expenseId: expenseSplitTable.expenseId,
+        memberId: expenseSplitTable.memberId,
+        displayName: groupMemberTable.displayName,
+        amount: expenseSplitTable.amount,
+        extraAmount: expenseSplitTable.extraAmount,
+      })
+      .from(expenseSplitTable)
+      .innerJoin(groupMemberTable, eq(expenseSplitTable.memberId, groupMemberTable.id))
+      .where(inArray(expenseSplitTable.expenseId, expenseIds));
+  }
+
   async getPayerNamesForExpense(expenseId: string) {
     const payers = await this.db
       .select({ displayName: groupMemberTable.displayName })
@@ -160,7 +197,7 @@ export class ExpenseRepository implements IExpenseRepository {
         expenseCount: sql<number>`count(*)::int`,
       })
       .from(expenseTable)
-      .where(eq(expenseTable.groupId, groupId));
+      .where(and(eq(expenseTable.groupId, groupId), isNull(expenseTable.deletedAt)));
     return {
       totalExpenses: stats?.totalExpenses ?? 0,
       expenseCount: stats?.expenseCount ?? 0,
@@ -168,7 +205,9 @@ export class ExpenseRepository implements IExpenseRepository {
   }
 
   async delete(expenseId: string) {
-    // Cascade deletes expense_payer and expense_split rows (FK onDelete: "cascade")
-    await this.db.delete(expenseTable).where(eq(expenseTable.id, expenseId));
+    await this.db
+      .update(expenseTable)
+      .set({ deletedAt: new Date() })
+      .where(eq(expenseTable.id, expenseId));
   }
 }

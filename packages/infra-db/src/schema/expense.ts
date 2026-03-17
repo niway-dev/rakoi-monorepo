@@ -26,6 +26,7 @@ export const expenseTable = createTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [
     index("expense_groupId_idx").on(table.groupId),

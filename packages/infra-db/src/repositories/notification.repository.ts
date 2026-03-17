@@ -73,11 +73,11 @@ export class NotificationRepository implements INotificationRepository {
     return result?.count ?? 0;
   }
 
-  async markAsRead(notificationId: string) {
+  async markAsRead(notificationId: string, userId: string) {
     await this.db
       .update(notificationTable)
       .set({ isRead: true })
-      .where(eq(notificationTable.id, notificationId));
+      .where(and(eq(notificationTable.id, notificationId), eq(notificationTable.userId, userId)));
   }
 
   async markAllAsRead(userId: string) {
