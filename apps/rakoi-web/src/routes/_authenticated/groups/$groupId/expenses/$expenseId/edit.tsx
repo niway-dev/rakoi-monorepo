@@ -68,8 +68,9 @@ function EditExpensePage() {
       groupId: string;
       description: string;
       amount: number;
+      splitType: string;
       payers: { memberId: string; amount: number }[];
-      splits?: { memberId: string; amount: number }[];
+      splits: { memberId: string; amount: number; extraAmount?: number }[];
     }) => {
       const result = await updateExpense({ data });
       if (result.error) throw new Error(result.error.message);
@@ -127,8 +128,13 @@ function EditExpensePage() {
   const initialValues = {
     description: expense.description,
     amount: expense.amount,
+    splitType: expense.splitType,
     payers: expense.paidBy.map((p) => ({ memberId: p.memberId, amount: p.amount })),
-    splits: expense.splits.map((s) => ({ memberId: s.memberId, amount: s.amount })),
+    splits: expense.splits.map((s) => ({
+      memberId: s.memberId,
+      amount: s.amount,
+      extraAmount: s.extraAmount,
+    })),
   };
 
   const handleSubmit = (data: ExpenseFormData) => {
