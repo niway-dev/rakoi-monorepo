@@ -17,6 +17,7 @@ export const expenseTable = createTable(
     amount: integer("amount").notNull(),
     currencyCode: text("currency_code").notNull().default("PEN"),
     imageUrl: text("image_url"),
+    splitType: text("split_type").notNull().default("even"),
     createdById: text("created_by_id")
       .notNull()
       .references(() => userTable.id),
@@ -66,6 +67,7 @@ export const expenseSplitTable = createTable(
       .notNull()
       .references(() => groupMemberTable.id),
     amount: integer("amount").notNull(),
+    extraAmount: integer("extra_amount").notNull().default(0),
   },
   (table) => [
     index("expenseSplit_expenseId_idx").on(table.expenseId),
