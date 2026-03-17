@@ -41,9 +41,10 @@ The split type is stored in the database so the edit form can restore the correc
 | `apps/rakoi-web/src/server-functions/create-expense.ts`      | Accepts `splitType`, validates with `isValidSplitType()`                           |
 | `apps/rakoi-web/src/server-functions/update-expense.ts`      | Accepts `splitType`, validates extras, passes to repo                              |
 | `apps/rakoi-web/src/server-functions/get-group-balances.ts`  | Returns `splitType` and `extraAmount` per expense                                  |
-| `apps/rakoi-web/src/components/expense-form.tsx`             | Full 3-tab split UI with live calculations                                         |
-| `apps/rakoi-web/src/routes/.../expenses/new.tsx`             | Wires `splitType` + `extraAmount` to create server function                        |
-| `apps/rakoi-web/src/routes/.../expenses/$expenseId/edit.tsx` | Passes `splitType` + `extraAmount` in `initialValues`                              |
+| `apps/rakoi-web/src/components/expense-form.tsx`             | Full 3-tab split UI with live calculations, `onAddMember` callback                 |
+| `apps/rakoi-web/src/components/members-drawer.tsx`           | Shared MembersDrawer — add offline/friend, invite link, WhatsApp                   |
+| `apps/rakoi-web/src/routes/.../expenses/new.tsx`             | Wires `splitType` + `extraAmount`, renders MembersDrawer on add                    |
+| `apps/rakoi-web/src/routes/.../expenses/$expenseId/edit.tsx` | Passes `splitType` + `extraAmount` in `initialValues`, renders MembersDrawer       |
 
 ### Domain Model
 
@@ -59,15 +60,19 @@ The split type is stored in the database so the edit form can restore the correc
 
 The `split_type` column defaults to `"even"` for backward compatibility with existing expenses.
 
+**"Splitting alone?" CTA:** When the group has fewer than 2 members, a gradient card appears in the split section with two buttons: "Add from friends" (disabled placeholder for future friend picker) and "Add by name" (opens the MembersDrawer inline). The "+" Add button in the "Who paid?" section also opens the same drawer. The MembersDrawer was extracted from the group detail page into a shared component so it can be reused on expense pages without duplicating code.
+
 ## Decisions
 
-| Decision                                | Why                                                                                   | Alternatives Considered                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Store `split_type` in DB                | Edit form needs to restore the correct mode; deriving from split amounts is ambiguous | Derive from split pattern (can't distinguish "amounts" from "extras" without extraAmount) |
-| Model B for extras (subtract from pool) | Intuitive: "everyone shares equally, but X had something extra"                       | Model A (add extras on top of total — changes the total, confusing)                       |
-| Domain-level split functions            | Reusable across web and future mobile; testable without DB                            | Inline in server functions (not reusable)                                                 |
-| ±1 centavo tolerance                    | Integer division can lose a centavo; strict equality would reject valid splits        | Exact match (rejects valid splits due to rounding)                                        |
-| `extraAmount` stored per split row      | Needed to restore extras mode in edit form                                            | Derive from split amounts (lossy, can't distinguish modes)                                |
+| Decision                                | Why                                                                                           | Alternatives Considered                                                                   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Store `split_type` in DB                | Edit form needs to restore the correct mode; deriving from split amounts is ambiguous         | Derive from split pattern (can't distinguish "amounts" from "extras" without extraAmount) |
+| Model B for extras (subtract from pool) | Intuitive: "everyone shares equally, but X had something extra"                               | Model A (add extras on top of total — changes the total, confusing)                       |
+| Domain-level split functions            | Reusable across web and future mobile; testable without DB                                    | Inline in server functions (not reusable)                                                 |
+| ±1 centavo tolerance                    | Integer division can lose a centavo; strict equality would reject valid splits                | Exact match (rejects valid splits due to rounding)                                        |
+| `extraAmount` stored per split row      | Needed to restore extras mode in edit form                                                    | Derive from split amounts (lossy, can't distinguish modes)                                |
+| MembersDrawer as shared component       | Reused on group detail, new expense, and edit expense pages — avoids 430 lines of duplication | Keep inline per page (duplicated logic), navigate away to group page (breaks form flow)   |
+| `onAddMember` callback prop             | Expense form doesn't own drawer state; parent page controls open/close                        | Pass groupId to form and let form own drawer (too much coupling)                          |
 
 ## Gotchas & Warnings
 
