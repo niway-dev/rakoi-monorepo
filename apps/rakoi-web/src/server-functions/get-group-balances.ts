@@ -14,9 +14,10 @@ export type ExpenseRow = {
   id: string;
   description: string;
   amount: number;
+  splitType: string;
   createdAt: Date;
   paidBy: { memberId: string; displayName: string; amount: number }[];
-  splits: { memberId: string; displayName: string; amount: number }[];
+  splits: { memberId: string; displayName: string; amount: number; extraAmount: number }[];
 };
 
 export type MemberBreakdown = {
