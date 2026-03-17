@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { ArrowLeft, Trash2 } from "lucide-react";
@@ -12,6 +13,7 @@ import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { updateExpense } from "@/server-functions/update-expense";
 import { deleteExpense } from "@/server-functions/delete-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
+import { MembersDrawer } from "@/components/members-drawer";
 import { captureException } from "@/lib/analytics";
 
 const balancesQueryOptions = (groupId: string) =>
@@ -38,6 +40,7 @@ function EditExpensePage() {
   const { groupId, expenseId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [showMembers, setShowMembers] = useState(false);
   const { data: groupResponse, isPending: isGroupLoading } = useGroupDetail(groupId);
   const { data: balancesResponse, isPending: isBalancesLoading } = useQuery(
     balancesQueryOptions(groupId),
@@ -179,7 +182,24 @@ function EditExpensePage() {
         submitLabel="Update Expense"
         initialValues={initialValues}
         onSubmit={handleSubmit}
+        onAddMember={() => setShowMembers(true)}
       />
+
+      {showMembers && (
+        <MembersDrawer
+          members={members}
+          currencyCode={group.currencyCode}
+          currentMemberId={currentMemberId}
+          inviteCode={group.inviteCode}
+          inviteMaxUses={group.inviteMaxUses}
+          inviteUseCount={group.inviteUseCount}
+          inviteExpiresAt={group.inviteExpiresAt}
+          groupId={group.id}
+          groupName={group.name}
+          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+          onClose={() => setShowMembers(false)}
+        />
+      )}
     </div>
   );
 }

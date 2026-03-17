@@ -34,6 +34,7 @@ type ExpenseFormProps = {
   submitLabel: string;
   initialValues?: InitialValues;
   onSubmit: (data: ExpenseFormData) => void;
+  onAddMember?: () => void;
 };
 
 const SPLIT_MODES: { key: SplitType; label: string; desc: string }[] = [
@@ -76,6 +77,7 @@ export function ExpenseForm({
   submitLabel,
   initialValues,
   onSubmit,
+  onAddMember,
 }: ExpenseFormProps) {
   // --- Amount & description ---
   const [amountStr, setAmountStr] = useState(() =>
@@ -390,12 +392,17 @@ export function ExpenseForm({
               );
             })}
             {members.length < 4 && (
-              <div className="flex-shrink-0 w-16 flex flex-col items-center gap-1.5 p-3 rounded-xl border border-dashed border-border">
+              <button
+                type="button"
+                onClick={onAddMember}
+                disabled={!onAddMember}
+                className="flex-shrink-0 w-16 flex flex-col items-center gap-1.5 p-3 rounded-xl border border-dashed border-border hover:border-accent/30 hover:bg-accent/5 transition-colors cursor-pointer disabled:cursor-default disabled:hover:border-border disabled:hover:bg-transparent"
+              >
                 <div className="flex size-9 items-center justify-center rounded-lg bg-surface-raised text-fg-muted text-sm">
                   +
                 </div>
                 <span className="text-xs text-fg-muted">Add</span>
-              </div>
+              </button>
             )}
           </div>
           {/* Multi-payer amounts */}
@@ -723,6 +730,43 @@ export function ExpenseForm({
                   </p>
                 </div>
               )}
+            </div>
+          )}
+          {/* ─── SPLITTING ALONE CTA ─── */}
+          {members.length < 2 && (
+            <div className="mt-4 rounded-xl bg-gradient-to-br from-accent/10 to-gold-400/10 border border-dashed border-accent/20 p-4">
+              <div className="flex items-center gap-2.5 mb-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 border border-accent/20 text-accent text-base">
+                  +
+                </div>
+                <div>
+                  <div className="text-sm font-semibold">Splitting alone?</div>
+                  <div className="text-xs text-fg-secondary">
+                    Add members to split expenses fairly
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 text-xs text-accent border-accent/20 bg-accent/10 hover:bg-accent/15"
+                  disabled
+                >
+                  Add from friends
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 text-xs text-gold-400 border-gold-400/20 bg-gold-400/10 hover:bg-gold-400/15"
+                  onClick={onAddMember}
+                  disabled={!onAddMember}
+                >
+                  Add by name
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
