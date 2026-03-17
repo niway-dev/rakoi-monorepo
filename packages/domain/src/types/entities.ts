@@ -29,6 +29,7 @@ export type Expense = {
   description: string;
   amount: number;
   currencyCode: string;
+  splitType: string;
   imageUrl: string | null;
   createdById: string;
   createdAt: Date;

@@ -31,3 +31,13 @@ export {
   isValidNotificationType,
   type NotificationType,
 } from "./notification-type";
+export {
+  SPLIT_TYPES,
+  SPLIT_TYPE_VALUES,
+  isValidSplitType,
+  splitEvenly,
+  splitWithExtras,
+  validateSplitAmounts,
+  validateExtras,
+  type SplitType,
+} from "./split-type";
