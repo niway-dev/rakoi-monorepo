@@ -34,8 +34,9 @@ function AddExpensePage() {
       groupId: string;
       description: string;
       amount: number;
+      splitType: string;
       payers: { memberId: string; amount: number }[];
-      splits?: { memberId: string; amount: number }[];
+      splits: { memberId: string; amount: number; extraAmount?: number }[];
     }) => {
       const result = await createExpense({ data });
       if (result.error) throw new Error(result.error.message);
@@ -43,9 +44,9 @@ function AddExpensePage() {
     },
     onSuccess: (_data, variables) => {
       track("expense_created", {
-        splitMode: variables.splits ? "custom" : "equal",
+        splitMode: variables.splitType,
         payerCount: variables.payers.length,
-        splitMemberCount: variables.splits?.length,
+        splitMemberCount: variables.splits.length,
       });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
