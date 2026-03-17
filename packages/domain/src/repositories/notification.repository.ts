@@ -21,4 +21,14 @@ export interface INotificationRepository {
   getUnreadCount(userId: string): Promise<number>;
   markAsRead(notificationId: string): Promise<void>;
   markAllAsRead(userId: string): Promise<void>;
+  findRecentUnreadByType(
+    userIds: string[],
+    type: string,
+    withinMinutes: number,
+  ): Promise<Notification[]>;
+  findRecentByType(userIds: string[], type: string, withinMinutes: number): Promise<Notification[]>;
+  update(
+    notificationId: string,
+    data: { title?: string; body?: string; data?: string },
+  ): Promise<void>;
 }

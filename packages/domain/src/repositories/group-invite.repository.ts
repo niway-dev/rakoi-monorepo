@@ -6,4 +6,8 @@ export interface IGroupInviteRepository {
   findActiveByCode(code: string): Promise<GroupInvite | null>;
   incrementUseCount(inviteId: string): Promise<void>;
   deactivate(inviteId: string): Promise<void>;
+  updateSettings(
+    inviteId: string,
+    settings: { maxUses?: number | null; expiresAt?: Date | null },
+  ): Promise<void>;
 }
