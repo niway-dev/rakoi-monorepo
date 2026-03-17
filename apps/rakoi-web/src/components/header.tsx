@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import UserMenu from "./user-menu";
+import { NotificationBell } from "./notification-bell";
 import type { AuthSession } from "@/lib/auth/types";
 
 interface HeaderProps {
@@ -23,6 +24,7 @@ export default function Header({ isAuthenticated, userName, userEmail }: HeaderP
         </Link>
 
         <div className="flex items-center gap-2">
+          {isAuthenticated && <NotificationBell />}
           <UserMenu userName={userName} userEmail={userEmail} isAuthenticated={isAuthenticated} />
         </div>
       </div>

@@ -27,8 +27,6 @@ function AddExpensePage() {
   const { groupId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
   const { data: response, isPending: isLoading } = useGroupDetail(groupId);
 
   const createExpenseMutation = useMutation({
@@ -36,8 +34,8 @@ function AddExpensePage() {
       groupId: string;
       description: string;
       amount: number;
-      payers: { userId: string; amount: number }[];
-      splits?: { userId: string; amount: number }[];
+      payers: { memberId: string; amount: number }[];
+      splits?: { memberId: string; amount: number }[];
     }) => {
       const result = await createExpense({ data });
       if (result.error) throw new Error(result.error.message);
@@ -69,8 +67,10 @@ function AddExpensePage() {
     );
   }
 
-  const { group, members } = response.data;
+  const { group, members, currentMemberId } = response.data;
   const currencySymbol = formatSymbol(group.currencyCode);
+
+  const formMembers = members.map((m) => ({ memberId: m.id, displayName: m.displayName }));
 
   const handleSubmit = (data: ExpenseFormData) => {
     createExpenseMutation.mutate({
@@ -91,9 +91,9 @@ function AddExpensePage() {
       </div>
 
       <ExpenseForm
-        members={members}
+        members={formMembers}
         currencySymbol={currencySymbol}
-        currentUserId={currentUserId}
+        currentMemberId={currentMemberId}
         isPending={createExpenseMutation.isPending}
         submitLabel="Save Expense"
         onSubmit={handleSubmit}

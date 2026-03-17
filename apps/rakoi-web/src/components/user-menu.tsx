@@ -57,6 +57,18 @@ export default function UserMenu({ userName, userEmail, isAuthenticated }: UserM
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem>{userEmail}</DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <Link to="/friends" className="no-underline">
+            <DropdownMenuItem>Friends</DropdownMenuItem>
+          </Link>
+          <Link to="/collections" className="no-underline">
+            <DropdownMenuItem>Collections</DropdownMenuItem>
+          </Link>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
           <DropdownMenuItem variant="destructive" onClick={() => signOut.mutate()}>
             Sign Out
           </DropdownMenuItem>
