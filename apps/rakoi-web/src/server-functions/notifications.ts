@@ -42,7 +42,7 @@ export const markNotificationAsRead = createServerFn({ method: "POST" })
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const notificationRepo = new NotificationRepository(db);
-    await notificationRepo.markAsRead(ctx.data.notificationId);
+    await notificationRepo.markAsRead(ctx.data.notificationId, session.user.id);
 
     return { data: { success: true }, error: null };
   });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, Input, Label, Textarea, Checkbox } from "@rakoi/web-ui";
 import {
@@ -141,6 +141,23 @@ export function ExpenseForm({
     }
     return {};
   });
+
+  // --- Sync new members into even split when members list grows ---
+  const prevMemberCount = useRef(members.length);
+  useEffect(() => {
+    if (members.length > prevMemberCount.current && splitMode === SPLIT_TYPES.EVEN) {
+      const currentIds = new Set(selectedSplitMembers);
+      const newMembers = members.filter((m) => !currentIds.has(m.memberId));
+      if (newMembers.length > 0) {
+        setSelectedSplitMembers((prev) => {
+          const next = new Set(prev);
+          for (const m of newMembers) next.add(m.memberId);
+          return next;
+        });
+      }
+    }
+    prevMemberCount.current = members.length;
+  }, [members.length]);
 
   // --- Derived values ---
   const amountCentimos = Math.round(Number.parseFloat(amountStr || "0") * 100);

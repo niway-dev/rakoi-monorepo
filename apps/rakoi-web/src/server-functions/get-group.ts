@@ -98,17 +98,22 @@ export const getGroup = createServerFn({ method: "GET" })
       balance: memberBalances[member.memberId]?.balance ?? 0,
     }));
 
-    // Recent expenses (last 10)
+    // Recent expenses (last 10) — batch payer fetch to avoid N+1
     const recentExpensesRaw = await expenseRepo.findByGroupId(groupId, { limit: 10 });
+    const recentExpenseIds = recentExpensesRaw.map((e) => e.id);
+    const allPayers = await expenseRepo.getPayersForExpenses(recentExpenseIds);
 
-    const recentExpenses: RecentExpense[] = [];
-    for (const expense of recentExpensesRaw) {
-      const payers = await expenseRepo.getPayersForExpense(expense.id);
-      recentExpenses.push({
-        ...expense,
-        paidBy: payers.map((p) => ({ memberId: p.memberId, displayName: p.displayName })),
-      });
+    const payersByExpense = new Map<string, RecentExpense["paidBy"]>();
+    for (const p of allPayers) {
+      const list = payersByExpense.get(p.expenseId) ?? [];
+      list.push({ memberId: p.memberId, displayName: p.displayName });
+      payersByExpense.set(p.expenseId, list);
     }
+
+    const recentExpenses: RecentExpense[] = recentExpensesRaw.map((expense) => ({
+      ...expense,
+      paidBy: payersByExpense.get(expense.id) ?? [],
+    }));
 
     const detail: GroupDetail = {
       id: group.id,

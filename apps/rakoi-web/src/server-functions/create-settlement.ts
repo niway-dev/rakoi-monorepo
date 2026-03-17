@@ -39,6 +39,14 @@ export const createSettlement = createServerFn({ method: "POST" })
       return { data: null, error: { message: "Not a member of this group" } };
     }
 
+    // Verify caller is a party to the settlement
+    if (membership.id !== fromMemberId && membership.id !== toMemberId) {
+      return {
+        data: null,
+        error: { message: "You can only create settlements you are a party to" },
+      };
+    }
+
     const settlement = await settlementRepo.create({
       groupId,
       fromMemberId,
