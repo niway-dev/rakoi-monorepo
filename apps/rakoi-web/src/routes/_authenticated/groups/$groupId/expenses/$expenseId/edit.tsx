@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
@@ -10,6 +10,7 @@ import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { updateExpense } from "@/server-functions/update-expense";
+import { deleteExpense } from "@/server-functions/delete-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
 import { captureException } from "@/lib/analytics";
 
@@ -41,6 +42,25 @@ function EditExpensePage() {
   const { data: balancesResponse, isPending: isBalancesLoading } = useQuery(
     balancesQueryOptions(groupId),
   );
+
+  const deleteExpenseMutation = useMutation({
+    mutationFn: async () => {
+      const result = await deleteExpense({ data: { expenseId, groupId } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+      queryClient.invalidateQueries({ queryKey: groupKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["group-balances"] });
+      toast.success("Expense deleted");
+      navigate({ to: "/groups/$groupId", params: { groupId } });
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "delete_expense", groupId, expenseId });
+      toast.error(err.message || "Failed to delete expense");
+    },
+  });
 
   const updateExpenseMutation = useMutation({
     mutationFn: async (data: {
@@ -121,13 +141,28 @@ function EditExpensePage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <div className="flex items-center gap-2 mb-6">
-        <Link to="/groups/$groupId/balances" params={{ groupId }}>
-          <Button variant="ghost" size="icon-sm">
-            <ArrowLeft />
-          </Button>
-        </Link>
-        <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-2">
+          <Link to="/groups/$groupId/balances" params={{ groupId }}>
+            <Button variant="ghost" size="icon-sm">
+              <ArrowLeft />
+            </Button>
+          </Link>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
+        </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => {
+            if (window.confirm("Delete this expense? This cannot be undone.")) {
+              deleteExpenseMutation.mutate();
+            }
+          }}
+          disabled={deleteExpenseMutation.isPending}
+        >
+          <Trash2 />
+          {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
+        </Button>
       </div>
 
       <ExpenseForm

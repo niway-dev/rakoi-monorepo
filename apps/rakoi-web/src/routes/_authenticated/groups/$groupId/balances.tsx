@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@rakoi/web-ui";
-import { ArrowLeft, ArrowRight, Info, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info, Pencil, Bell } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
@@ -27,6 +27,7 @@ import {
   type SimplifiedDebt,
 } from "@/server-functions/get-group-balances";
 import { createSettlement } from "@/server-functions/create-settlement";
+import { sendReminder } from "@/server-functions/collections";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
@@ -447,6 +448,29 @@ function DebtCard({
   currentMemberId: string | undefined;
 }) {
   const queryClient = useQueryClient();
+  const isCreditor = debt.toMemberId === currentMemberId;
+
+  const remindMutation = useMutation({
+    mutationFn: async () => {
+      const result = await sendReminder({
+        data: {
+          groupId,
+          debtorMemberId: debt.fromMemberId,
+          amount: debt.amount,
+        },
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      toast.success("Reminder sent");
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "send_reminder", groupId });
+      toast.error(err.message || "Failed to send reminder");
+    },
+  });
+
   const settleMutation = useMutation({
     mutationFn: async () => {
       const result = await createSettlement({
@@ -494,6 +518,17 @@ function DebtCard({
           <span className="font-display font-bold text-base text-gold-400">
             {formatAmount(debt.amount, currencyCode)}
           </span>
+          {isCreditor && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => remindMutation.mutate()}
+              disabled={remindMutation.isPending}
+              title="Send reminder"
+            >
+              <Bell className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <Button
             variant="positive"
             size="sm"
