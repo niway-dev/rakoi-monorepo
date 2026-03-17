@@ -1,9 +1,9 @@
 import type { MemberBalance } from "../types/entities";
 
 export interface IBalanceRepository {
-  getUserBalance(groupId: string, userId: string): Promise<MemberBalance>;
-  getMemberBalances(
+  getMemberBalance(groupId: string, memberId: string): Promise<MemberBalance>;
+  getAllMemberBalances(
     groupId: string,
-    memberUserIds: string[],
+    memberIds: string[],
   ): Promise<Record<string, MemberBalance>>;
 }
