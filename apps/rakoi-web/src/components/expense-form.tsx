@@ -43,7 +43,7 @@ const SPLIT_MODES: { key: SplitType; label: string; desc: string }[] = [
   { key: SPLIT_TYPES.EXTRAS, label: "Shared + extras", desc: "Even base + personal extras" },
 ];
 
-function detectSplitType(initialValues: InitialValues, memberCount: number): SplitType {
+function detectSplitType(initialValues: InitialValues): SplitType {
   if (
     initialValues.splitType &&
     Object.values(SPLIT_TYPES).includes(initialValues.splitType as SplitType)
@@ -101,14 +101,14 @@ export function ExpenseForm({
 
   // --- Split mode ---
   const [splitMode, setSplitMode] = useState<SplitType>(() => {
-    if (initialValues) return detectSplitType(initialValues, members.length);
+    if (initialValues) return detectSplitType(initialValues);
     return SPLIT_TYPES.EVEN;
   });
 
   // --- Even mode state ---
   const [selectedSplitMembers, setSelectedSplitMembers] = useState<Set<string>>(() => {
     if (initialValues) {
-      const detected = detectSplitType(initialValues, members.length);
+      const detected = detectSplitType(initialValues);
       if (detected === SPLIT_TYPES.EVEN) {
         if (initialValues.splits.length > 0 && initialValues.splits.length < members.length) {
           return new Set(initialValues.splits.map((s) => s.memberId));
@@ -122,7 +122,7 @@ export function ExpenseForm({
 
   // --- Amounts mode state ---
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>(() => {
-    if (initialValues && detectSplitType(initialValues, members.length) === SPLIT_TYPES.AMOUNTS) {
+    if (initialValues && detectSplitType(initialValues) === SPLIT_TYPES.AMOUNTS) {
       return Object.fromEntries(
         initialValues.splits.map((s) => [s.memberId, (s.amount / 100).toFixed(2)]),
       );
@@ -132,7 +132,7 @@ export function ExpenseForm({
 
   // --- Extras mode state ---
   const [extras, setExtras] = useState<Record<string, string>>(() => {
-    if (initialValues && detectSplitType(initialValues, members.length) === SPLIT_TYPES.EXTRAS) {
+    if (initialValues && detectSplitType(initialValues) === SPLIT_TYPES.EXTRAS) {
       return Object.fromEntries(
         initialValues.splits
           .filter((s) => (s.extraAmount ?? 0) > 0)
