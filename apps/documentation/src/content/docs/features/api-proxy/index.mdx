@@ -25,11 +25,11 @@ description: Proxy infrastructure connecting rakoi-web to rakoi-api via Cloudfla
 
 ## Shared Decisions
 
-| Decision                                                                    | Why                                                                                                                                     |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Cloudflare Service Bindings for production, fetch fallback for dev          | Service bindings provide zero-latency inter-worker calls in production; fetch fallback keeps local dev simple without binding emulation |
-| rakoi-web proxies to rakoi-api rather than direct DB access from API routes | Single source of truth for API logic; mobile and web share the same backend                                                             |
-| oRPC with contract-first approach                                           | Type-safe API contracts shared between router and consumers; auto-generates OpenAPI spec                                                |
+| Decision                                                                    | Why                                                                                                                                                            |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Service Bindings for both production and local dev               | Service bindings provide zero-latency inter-worker calls; Miniflare wires them locally when both workers run with `wrangler dev` — no HTTP fallback URL needed |
+| rakoi-web proxies to rakoi-api rather than direct DB access from API routes | Single source of truth for API logic; mobile and web share the same backend                                                                                    |
+| oRPC with contract-first approach                                           | Type-safe API contracts shared between router and consumers; auto-generates OpenAPI spec                                                                       |
 
 ## Shared Gotchas
 

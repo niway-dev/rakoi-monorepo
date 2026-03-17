@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-16 (application layer use case migration)
+Last Updated: 2026-03-16 (proxy VITE_SERVER_URL elimination)
 
 ---
 
@@ -20,24 +20,25 @@ Last Updated: 2026-03-16 (application layer use case migration)
 | `features/analytics/posthog-integration.mdx`  | PostHog event tracking, error boundaries, `rakoi-web:` prefix                           | 2026-02-21   |
 | `features/api-proxy/env-validation.mdx`       | App-specific Zod env schemas with URL validation                                        | 2026-02-27   |
 | `features/api-proxy/groups-module.mdx`        | oRPC contract + router for group balances and settlements                               | 2026-02-27   |
-| `features/api-proxy/proxy-infrastructure.mdx` | Service binding proxy handlers, rakoi-web → rakoi-api                                   | 2026-02-27   |
+| `features/api-proxy/proxy-infrastructure.mdx` | Service binding proxy handlers, rakoi-web → rakoi-api; VITE_SERVER_URL removed          | 2026-03-16   |
 | `features/api-proxy/package-naming.mdx`       | `@monorepo-template/*` → `@rakoi/*` migration                                           | 2026-02-27   |
 
 ---
 
 ## Recent Decisions
 
-1. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive a `repos: { fooRepo, barRepo }` object, not individual positional params. Easier to extend and explicit at the call site. See `packages/application/src/expenses/create-expense.ts`.
-2. **Transport vs. business logic split** (2026-03-16) — Auth session check, DB client creation, repo instantiation, and input boundary validation stay in server functions. Only business logic (membership checks, domain rules, computation) moves to use case.
-3. **Avatar shape circular, not rounded-md** (2026-03-16) — Avatar component uses `rounded-full`. Prior inline initial-spans were `rounded-md` — those are gone. If a rounded-md avatar is needed, pass `className="rounded-md"` at the usage site.
-4. **CSS hover tooltip for PaidByAvatar** (2026-03-16) — No Tooltip component in web-ui. Used `group/paid-by-avatar` + absolute-positioned span. Add a Tooltip component if hover pattern is needed in 2+ more places.
-5. **AvatarFallback as photo placeholder** (2026-03-16) — Initials via `AvatarFallback` are the placeholder until photo upload lands. Drop-in compatible: add `AvatarImage` src; Fallback renders only when image fails.
-6. **⚠️ TWO BRAND COLORS** (2026-03-15) — The design system has Cyan AND Gold. Any UI refactor must handle both. Cyan = navigation/UI/inline amounts. Gold = totals/accumulated value/settlements. Never collapse them into one.
-7. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
-8. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
-9. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
-10. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
-11. **Font amounts always use `font-display`** (2026-03-16) — All money amounts (inline and large) use Space Grotesk Variable (`font-display font-bold` min). Inter Variable is body/UI only. Fonts are self-hosted via `@fontsource-variable/*` npm packages — no Google Fonts.
+1. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`; start rakoi-api first with `wrangler dev` so Miniflare wires the binding. `http://internal` is the dummy host for proxy URL construction (CF ignores host, routes by binding name).
+2. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive a `repos: { fooRepo, barRepo }` object, not individual positional params. Easier to extend and explicit at the call site. See `packages/application/src/expenses/create-expense.ts`.
+3. **Transport vs. business logic split** (2026-03-16) — Auth session check, DB client creation, repo instantiation, and input boundary validation stay in server functions. Only business logic (membership checks, domain rules, computation) moves to use case.
+4. **Avatar shape circular, not rounded-md** (2026-03-16) — Avatar component uses `rounded-full`. Prior inline initial-spans were `rounded-md` — those are gone. If a rounded-md avatar is needed, pass `className="rounded-md"` at the usage site.
+5. **CSS hover tooltip for PaidByAvatar** (2026-03-16) — No Tooltip component in web-ui. Used `group/paid-by-avatar` + absolute-positioned span. Add a Tooltip component if hover pattern is needed in 2+ more places.
+6. **AvatarFallback as photo placeholder** (2026-03-16) — Initials via `AvatarFallback` are the placeholder until photo upload lands. Drop-in compatible: add `AvatarImage` src; Fallback renders only when image fails.
+7. **⚠️ TWO BRAND COLORS** (2026-03-15) — The design system has Cyan AND Gold. Any UI refactor must handle both. Cyan = navigation/UI/inline amounts. Gold = totals/accumulated value/settlements. Never collapse them into one.
+8. **OKLch for all color tokens** (2026-03-15) — Project rule: never write raw hex in CSS. Convert all values to `oklch(L C H)` format before writing to `styles.css`. Alpha variants use `oklch(L C H / alpha%)`.
+9. **Cyan accent independent from semantic colors** (2026-03-15) — `#22D3EE` = `oklch(0.80 0.13 212)` chosen because it doesn't collide with green (positive/owed) or red (negative/owes), which are fixed semantic colors in a financial UI.
+10. **Compat aliases for shadcn token names** (2026-03-15) — Old token names (`--color-background`, `--color-primary`, etc.) kept as aliases in `@theme inline` to avoid breaking third-party or unconverted code during migration.
+11. **Tailwind v4 `@theme inline` — no tailwind.config.js** (2026-03-15) — All tokens defined in CSS; Tailwind auto-generates utilities from `--color-{name}`. No config file needed.
+12. **Font amounts always use `font-display`** (2026-03-16) — All money amounts (inline and large) use Space Grotesk Variable (`font-display font-bold` min). Inter Variable is body/UI only. Fonts are self-hosted via `@fontsource-variable/*` npm packages — no Google Fonts.
 
 ---
 
@@ -74,5 +75,8 @@ Last Updated: 2026-03-16 (application layer use case migration)
 - ⚠️ Avatar overlap (`-space-x-1` + `ring-2 ring-background`) is applied at usage site, not inside Avatar — keeps the component generic.
 - ⚠️ `routeTree.gen.ts` is auto-generated by TanStack Router — never edit manually.
 - ⚠️ `cloudflare:workers` must use dynamic `await import()` with try/catch in rakoi-web — top-level import crashes in local dev.
+- ⚠️ **Better Auth `INVALID_ORIGIN` is CSRF, not browser CORS** — browser sets `Origin` header, proxy forwards it, Better Auth validates it server-side. Fix: add web app origin to `trustedOrigins` via `CORS_ORIGIN`. Applies even with Service Bindings.
+- ⚠️ **Service Binding local dev order** — start rakoi-api first with `wrangler dev`, then rakoi-web. If reversed, `env.API_SERVICE` is undefined and all proxy calls fail silently.
+- ⚠️ `new Request(relativeUrl)` throws — always pass an absolute URL to `apiFetch`. Use `getRequestUrl().origin + path` in server functions, or `http://internal` as dummy host.
 - ⚠️ **Fontsource install location**: `bun add --filter @rakoi/web-ui <package>` fails with 404 (tries npm registry). Must `cd packages/web-ui && bun add <package>` directly.
 - ⚠️ Real SVG logo (`logo.svg`) and favicon (`favicon.svg`) are in `apps/rakoi-web/public/`. The old CSS gradient "R" placeholder is gone. Do not revert to inline gradient boxes.
