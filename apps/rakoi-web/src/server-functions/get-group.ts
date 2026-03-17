@@ -16,6 +16,9 @@ export type GroupDetail = {
   description: string | null;
   currencyCode: string;
   inviteCode: string | null;
+  inviteMaxUses: number | null;
+  inviteUseCount: number;
+  inviteExpiresAt: Date | null;
   totalExpenses: number;
   expenseCount: number;
   memberCount: number;
@@ -29,6 +32,7 @@ export type GroupMember = {
   email: string | null;
   role: string;
   isOffline: boolean;
+  inviteToken: string | null;
   balance: number;
 };
 
@@ -90,6 +94,7 @@ export const getGroup = createServerFn({ method: "GET" })
       email: member.email,
       role: member.role,
       isOffline: member.isOffline,
+      inviteToken: member.inviteToken,
       balance: memberBalances[member.memberId]?.balance ?? 0,
     }));
 
@@ -111,6 +116,9 @@ export const getGroup = createServerFn({ method: "GET" })
       description: group.description,
       currencyCode: group.currencyCode,
       inviteCode: invite?.code ?? null,
+      inviteMaxUses: invite?.maxUses ?? null,
+      inviteUseCount: invite?.useCount ?? 0,
+      inviteExpiresAt: invite?.expiresAt ?? null,
       totalExpenses: stats.totalExpenses,
       expenseCount: stats.expenseCount,
       memberCount,

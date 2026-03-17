@@ -112,6 +112,24 @@ export const sendReminder = createServerFn({ method: "POST" })
       return { data: null, error: { message: "Cannot send reminder to offline member" } };
     }
 
+    // Rate limit: max 1 reminder per debtor per group per 24 hours
+    const recentReminders = await notificationRepo.findRecentByType(
+      [debtor.userId],
+      NOTIFICATION_TYPES.SETTLEMENT_REQUEST,
+      24 * 60, // 24 hours in minutes
+    );
+    const alreadySent = recentReminders.some((n) => {
+      try {
+        const parsed = JSON.parse(n.data ?? "{}");
+        return parsed.group_id === groupId;
+      } catch {
+        return false;
+      }
+    });
+    if (alreadySent) {
+      return { data: null, error: { message: "Reminder already sent in the last 24 hours" } };
+    }
+
     const displayAmount = (amount / 100).toFixed(2);
 
     await notificationRepo.create({

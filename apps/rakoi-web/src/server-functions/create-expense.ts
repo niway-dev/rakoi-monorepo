@@ -65,31 +65,72 @@ export const createExpense = createServerFn({ method: "POST" })
       return { data: null, error: { message: result.error.message } };
     }
 
-    // Notify registered members (except the creator)
+    // Notify registered members (except the creator) with batching
     const memberRepo = new GroupMemberRepository(db);
     const groupRepo = new GroupRepository(db);
     const notificationRepo = new NotificationRepository(db);
     const activeMembers = await memberRepo.getActiveMembers(ctx.data.groupId);
     const group = await groupRepo.findById(ctx.data.groupId);
+    const groupName = group?.name ?? "a group";
     const amount = (ctx.data.amount / 100).toFixed(2);
 
-    const notifications = activeMembers
+    const recipientUserIds = activeMembers
       .filter((m) => m.userId && m.userId !== session.user.id && !m.isOffline)
-      .map((m) => ({
-        userId: m.userId!,
-        type: NOTIFICATION_TYPES.EXPENSE_ADDED,
-        title: `New expense: ${ctx.data.description} S/${amount}`,
-        body: `${session.user.name} added an expense in ${group?.name ?? "a group"}`,
-        data: JSON.stringify({
-          group_id: ctx.data.groupId,
-          expense_id: result.data!.id,
-          amount: ctx.data.amount,
-          description: ctx.data.description,
-        }),
-      }));
+      .map((m) => m.userId!);
 
-    if (notifications.length > 0) {
-      await notificationRepo.createMany(notifications);
+    if (recipientUserIds.length > 0) {
+      // Check for recent unread EXPENSE_ADDED notifications for the same group (5 min window)
+      const recentNotifications = await notificationRepo.findRecentUnreadByType(
+        recipientUserIds,
+        NOTIFICATION_TYPES.EXPENSE_ADDED,
+        5,
+      );
+
+      // Build map: userId → existing notification for this group
+      const existingByUser = new Map<string, { id: string; count: number }>();
+      for (const n of recentNotifications) {
+        try {
+          const parsed = JSON.parse(n.data ?? "{}");
+          if (parsed.group_id === ctx.data.groupId) {
+            existingByUser.set(n.userId, {
+              id: n.id,
+              count: parsed.count ?? 1,
+            });
+          }
+        } catch {
+          // ignore malformed data
+        }
+      }
+
+      // Update existing batched notifications
+      for (const [, existing] of existingByUser) {
+        const newCount = existing.count + 1;
+        await notificationRepo.update(existing.id, {
+          title: `${newCount} new expenses in ${groupName}`,
+          body: `${session.user.name} added expenses in ${groupName}`,
+          data: JSON.stringify({ group_id: ctx.data.groupId, count: newCount }),
+        });
+      }
+
+      // Create new notifications for users without a recent one
+      const newRecipients = recipientUserIds.filter((uid) => !existingByUser.has(uid));
+      if (newRecipients.length > 0) {
+        await notificationRepo.createMany(
+          newRecipients.map((uid) => ({
+            userId: uid,
+            type: NOTIFICATION_TYPES.EXPENSE_ADDED,
+            title: `New expense: ${ctx.data.description} S/${amount}`,
+            body: `${session.user.name} added an expense in ${groupName}`,
+            data: JSON.stringify({
+              group_id: ctx.data.groupId,
+              expense_id: result.data!.id,
+              amount: ctx.data.amount,
+              description: ctx.data.description,
+              count: 1,
+            }),
+          })),
+        );
+      }
     }
 
     return { data: result.data, error: null };
