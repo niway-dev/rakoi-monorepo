@@ -1,4 +1,4 @@
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, and, inArray, gte } from "drizzle-orm";
 import type { INotificationRepository } from "@rakoi/domain/repositories";
 import { notificationTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -85,5 +85,43 @@ export class NotificationRepository implements INotificationRepository {
       .update(notificationTable)
       .set({ isRead: true })
       .where(eq(notificationTable.userId, userId));
+  }
+
+  async findRecentUnreadByType(userIds: string[], type: string, withinMinutes: number) {
+    if (userIds.length === 0) return [];
+    const cutoff = new Date(Date.now() - withinMinutes * 60 * 1000);
+    return this.db
+      .select()
+      .from(notificationTable)
+      .where(
+        and(
+          inArray(notificationTable.userId, userIds),
+          eq(notificationTable.type, type),
+          eq(notificationTable.isRead, false),
+          gte(notificationTable.createdAt, cutoff),
+        ),
+      );
+  }
+
+  async findRecentByType(userIds: string[], type: string, withinMinutes: number) {
+    if (userIds.length === 0) return [];
+    const cutoff = new Date(Date.now() - withinMinutes * 60 * 1000);
+    return this.db
+      .select()
+      .from(notificationTable)
+      .where(
+        and(
+          inArray(notificationTable.userId, userIds),
+          eq(notificationTable.type, type),
+          gte(notificationTable.createdAt, cutoff),
+        ),
+      );
+  }
+
+  async update(notificationId: string, data: { title?: string; body?: string; data?: string }) {
+    await this.db
+      .update(notificationTable)
+      .set(data)
+      .where(eq(notificationTable.id, notificationId));
   }
 }

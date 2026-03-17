@@ -159,4 +159,9 @@ export class ExpenseRepository implements IExpenseRepository {
       expenseCount: stats?.expenseCount ?? 0,
     };
   }
+
+  async delete(expenseId: string) {
+    // Cascade deletes expense_payer and expense_split rows (FK onDelete: "cascade")
+    await this.db.delete(expenseTable).where(eq(expenseTable.id, expenseId));
+  }
 }

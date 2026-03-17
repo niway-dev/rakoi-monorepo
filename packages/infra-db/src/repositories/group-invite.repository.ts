@@ -45,4 +45,11 @@ export class GroupInviteRepository implements IGroupInviteRepository {
       .set({ deactivatedAt: new Date() })
       .where(eq(groupInviteTable.id, inviteId));
   }
+
+  async updateSettings(
+    inviteId: string,
+    settings: { maxUses?: number | null; expiresAt?: Date | null },
+  ) {
+    await this.db.update(groupInviteTable).set(settings).where(eq(groupInviteTable.id, inviteId));
+  }
 }

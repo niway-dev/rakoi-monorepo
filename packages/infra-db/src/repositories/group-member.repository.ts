@@ -39,6 +39,7 @@ export class GroupMemberRepository implements IGroupMemberRepository {
         email: userTable.email,
         role: groupMemberTable.role,
         isOffline: groupMemberTable.isOffline,
+        inviteToken: groupMemberTable.inviteToken,
       })
       .from(groupMemberTable)
       .leftJoin(userTable, eq(groupMemberTable.userId, userTable.id))
