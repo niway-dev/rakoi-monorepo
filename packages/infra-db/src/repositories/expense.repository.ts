@@ -11,10 +11,11 @@ export class ExpenseRepository implements IExpenseRepository {
     description: string;
     amount: number;
     currencyCode: string;
+    splitType: string;
     imageUrl: string | null;
     createdById: string;
     payers: { memberId: string; amount: number }[];
-    splits: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
   }) {
     const [expense] = await this.db
       .insert(expenseTable)
@@ -23,6 +24,7 @@ export class ExpenseRepository implements IExpenseRepository {
         description: data.description,
         amount: data.amount,
         currencyCode: data.currencyCode,
+        splitType: data.splitType,
         imageUrl: data.imageUrl,
         createdById: data.createdById,
       })
@@ -43,6 +45,7 @@ export class ExpenseRepository implements IExpenseRepository {
         expenseId: expense.id,
         memberId: s.memberId,
         amount: s.amount,
+        extraAmount: s.extraAmount ?? 0,
       })),
     );
 
@@ -53,12 +56,13 @@ export class ExpenseRepository implements IExpenseRepository {
     expenseId: string;
     description: string;
     amount: number;
+    splitType: string;
     payers: { memberId: string; amount: number }[];
-    splits: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
   }) {
     const [updatedExpense] = await this.db
       .update(expenseTable)
-      .set({ description: data.description, amount: data.amount })
+      .set({ description: data.description, amount: data.amount, splitType: data.splitType })
       .where(eq(expenseTable.id, data.expenseId))
       .returning();
 
@@ -77,6 +81,7 @@ export class ExpenseRepository implements IExpenseRepository {
         expenseId: data.expenseId,
         memberId: s.memberId,
         amount: s.amount,
+        extraAmount: s.extraAmount ?? 0,
       })),
     );
 
@@ -100,6 +105,7 @@ export class ExpenseRepository implements IExpenseRepository {
         description: expenseTable.description,
         amount: expenseTable.amount,
         currencyCode: expenseTable.currencyCode,
+        splitType: expenseTable.splitType,
         createdAt: expenseTable.createdAt,
       })
       .from(expenseTable)
@@ -131,6 +137,7 @@ export class ExpenseRepository implements IExpenseRepository {
         memberId: expenseSplitTable.memberId,
         displayName: groupMemberTable.displayName,
         amount: expenseSplitTable.amount,
+        extraAmount: expenseSplitTable.extraAmount,
       })
       .from(expenseSplitTable)
       .innerJoin(groupMemberTable, eq(expenseSplitTable.memberId, groupMemberTable.id))
