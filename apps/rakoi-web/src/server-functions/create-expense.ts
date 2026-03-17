@@ -4,7 +4,9 @@ import {
   GroupRepository,
   GroupMemberRepository,
   ExpenseRepository,
+  NotificationRepository,
 } from "@rakoi/infra-db/repositories";
+import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 import { createExpense as createExpenseUseCase } from "@rakoi/application/expenses";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
@@ -13,8 +15,8 @@ type CreateExpenseInput = {
   groupId: string;
   description: string;
   amount: number; // in smallest unit (centimos)
-  payers: { userId: string; amount: number }[];
-  splits?: { userId: string; amount: number }[];
+  payers: { memberId: string; amount: number }[];
+  splits?: { memberId: string; amount: number }[];
   imageUrl?: string;
 };
 
@@ -61,6 +63,33 @@ export const createExpense = createServerFn({ method: "POST" })
 
     if (result.error) {
       return { data: null, error: { message: result.error.message } };
+    }
+
+    // Notify registered members (except the creator)
+    const memberRepo = new GroupMemberRepository(db);
+    const groupRepo = new GroupRepository(db);
+    const notificationRepo = new NotificationRepository(db);
+    const activeMembers = await memberRepo.getActiveMembers(ctx.data.groupId);
+    const group = await groupRepo.findById(ctx.data.groupId);
+    const amount = (ctx.data.amount / 100).toFixed(2);
+
+    const notifications = activeMembers
+      .filter((m) => m.userId && m.userId !== session.user.id && !m.isOffline)
+      .map((m) => ({
+        userId: m.userId!,
+        type: NOTIFICATION_TYPES.EXPENSE_ADDED,
+        title: `New expense: ${ctx.data.description} S/${amount}`,
+        body: `${session.user.name} added an expense in ${group?.name ?? "a group"}`,
+        data: JSON.stringify({
+          group_id: ctx.data.groupId,
+          expense_id: result.data!.id,
+          amount: ctx.data.amount,
+          description: ctx.data.description,
+        }),
+      }));
+
+    if (notifications.length > 0) {
+      await notificationRepo.createMany(notifications);
     }
 
     return { data: result.data, error: null };

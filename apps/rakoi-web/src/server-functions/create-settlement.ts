@@ -6,16 +6,18 @@ import { env } from "@/env/server";
 
 type CreateSettlementInput = {
   groupId: string;
-  fromUserId: string;
-  toUserId: string;
+  fromMemberId: string;
+  toMemberId: string;
   amount: number;
+  status?: string;
+  method?: string;
 };
 
 export const createSettlement = createServerFn({ method: "POST" })
   .inputValidator((input: CreateSettlementInput) => {
     if (!input.groupId) throw new Error("Group ID is required");
-    if (!input.fromUserId || !input.toUserId) throw new Error("Both users are required");
-    if (input.fromUserId === input.toUserId) throw new Error("Cannot settle with yourself");
+    if (!input.fromMemberId || !input.toMemberId) throw new Error("Both members are required");
+    if (input.fromMemberId === input.toMemberId) throw new Error("Cannot settle with yourself");
     if (!input.amount || input.amount <= 0) throw new Error("Amount must be greater than 0");
     return input;
   })
@@ -30,7 +32,7 @@ export const createSettlement = createServerFn({ method: "POST" })
     const memberRepo = new GroupMemberRepository(db);
     const settlementRepo = new SettlementRepository(db);
 
-    const { groupId, fromUserId, toUserId, amount } = ctx.data;
+    const { groupId, fromMemberId, toMemberId, amount, status, method } = ctx.data;
 
     const membership = await memberRepo.verifyActiveMembership(groupId, userId);
     if (!membership) {
@@ -39,9 +41,11 @@ export const createSettlement = createServerFn({ method: "POST" })
 
     const settlement = await settlementRepo.create({
       groupId,
-      fromUserId,
-      toUserId,
+      fromMemberId,
+      toMemberId,
       amount,
+      status,
+      method,
     });
 
     return { data: settlement, error: null };
