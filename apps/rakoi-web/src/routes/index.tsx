@@ -112,6 +112,36 @@ function HomePage() {
         </div>
       </div>
 
+      {/* Brand Story Section */}
+      <div className="container mx-auto px-4 py-12">
+        <div className="max-w-2xl mx-auto text-center space-y-6">
+          <p className="text-xs uppercase tracking-widest text-fg-muted font-medium">The name</p>
+          <h2 className="font-display font-bold text-2xl text-fg tracking-tight">
+            Rakoi is more than a name
+          </h2>
+          <p className="text-sm text-fg-secondary leading-relaxed max-w-lg mx-auto">
+            From Quechua: three words that define exactly what we do.
+          </p>
+          <div className="grid grid-cols-3 gap-4 pt-2">
+            <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
+              <p className="font-display font-extrabold text-2xl text-accent">RA</p>
+              <p className="text-xs font-medium text-fg">rakiy</p>
+              <p className="text-xs text-fg-secondary">to split</p>
+            </div>
+            <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
+              <p className="font-display font-extrabold text-2xl text-accent">KO</p>
+              <p className="text-xs font-medium text-fg">qori</p>
+              <p className="text-xs text-fg-secondary">gold / money</p>
+            </div>
+            <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
+              <p className="font-display font-extrabold text-2xl text-accent">I</p>
+              <p className="text-xs font-medium text-fg">ayni</p>
+              <p className="text-xs text-fg-secondary">reciprocity</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Features Section */}
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-5xl mx-auto">
