@@ -53,6 +53,29 @@ const shareSummaryQueryOptions = (slug: string) =>
 export const Route = createFileRoute("/s/$slug")({
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(shareSummaryQueryOptions(params.slug)),
+  head: ({ loaderData }) => {
+    const data = (loaderData as { data?: ShareSummaryData } | undefined)?.data;
+    if (!data) {
+      return { meta: [{ title: "Rakoi — Summary not found" }] };
+    }
+    const info = CURRENCY_INFO[data.currency as Currency];
+    const total = info
+      ? `${info.symbol}${(data.total_expenses / 100).toFixed(info.decimalPlaces)}`
+      : `${data.total_expenses}`;
+    const description = `${data.members.length} members · Total: ${total} · ${data.settlements.length} settlement${data.settlements.length !== 1 ? "s" : ""} pending`;
+
+    return {
+      meta: [
+        { title: `${data.group_name} — Rakoi` },
+        { name: "description", content: description },
+        { property: "og:title", content: `${data.group_name} — Expense Summary` },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:image", content: "/logo.svg" },
+        { property: "og:site_name", content: "Rakoi" },
+      ],
+    };
+  },
   component: ShareSummaryPage,
   pendingComponent: LoadingSkeleton,
   pendingMs: 0,

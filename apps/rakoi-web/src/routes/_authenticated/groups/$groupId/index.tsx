@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Share2,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,6 +22,8 @@ import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detai
 import type { GroupMember } from "@/server-functions/get-group";
 import { addOfflineMember } from "@/server-functions/add-offline-member";
 import { addRegisteredMember } from "@/server-functions/add-registered-member";
+import { regenerateInviteToken } from "@/server-functions/regenerate-invite-token";
+import { updateInviteSettings, regenerateInviteCode } from "@/server-functions/manage-invite";
 import { listFriends } from "@/server-functions/friends";
 import { generateShareSummary } from "@/server-functions/share-summary";
 import { captureException } from "@/lib/analytics";
@@ -269,8 +272,12 @@ function GroupDetailPage() {
           currencyCode={group.currencyCode}
           currentMemberId={currentMemberId}
           inviteCode={group.inviteCode}
+          inviteMaxUses={group.inviteMaxUses}
+          inviteUseCount={group.inviteUseCount}
+          inviteExpiresAt={group.inviteExpiresAt}
           groupId={group.id}
           groupName={group.name}
+          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
           onClose={() => setShowMembers(false)}
         />
       )}
@@ -324,22 +331,31 @@ function MembersDrawer({
   currencyCode,
   currentMemberId,
   inviteCode,
+  inviteMaxUses,
+  inviteUseCount,
+  inviteExpiresAt,
   groupId,
   groupName,
+  isAdmin,
   onClose,
 }: {
   members: GroupMember[];
   currencyCode: string;
   currentMemberId: string | undefined;
   inviteCode: string | null;
+  inviteMaxUses: number | null;
+  inviteUseCount: number;
+  inviteExpiresAt: Date | null;
   groupId: string;
   groupName: string;
+  isAdmin?: boolean;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [offlineName, setOfflineName] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [isAddingFriend, setIsAddingFriend] = useState<string | null>(null);
+  const [showInviteSettings, setShowInviteSettings] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: friendsResponse } = useQuery({
@@ -410,12 +426,29 @@ function MembersDrawer({
   };
 
   const handleWhatsAppInvite = (member: GroupMember) => {
-    if (!member.isOffline) return;
+    if (!member.isOffline || !member.inviteToken) return;
     const claimUrl =
-      typeof window !== "undefined" ? `${window.location.origin}/claim/${member.id}` : "";
+      typeof window !== "undefined" ? `${window.location.origin}/claim/${member.inviteToken}` : "";
     const message = `Hey ${member.displayName}! 👋\nTe agregué a *${groupName}* en Rakoi 🦙\n\nAbre tu link personal para ver el detalle:\n${claimUrl}`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank");
+  };
+
+  const handleRegenerateToken = async (member: GroupMember) => {
+    try {
+      const result = await regenerateInviteToken({
+        data: { memberId: member.id, groupId },
+      });
+      if (result.error) {
+        toast.error(result.error.message);
+      } else {
+        toast.success(`New invite link generated for ${member.displayName}`);
+        queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+      }
+    } catch (err) {
+      captureException(err, { source: "regenerate_invite_token" });
+      toast.error("Failed to regenerate invite link");
+    }
   };
 
   return (
@@ -462,14 +495,24 @@ function MembersDrawer({
               </div>
               <div className="flex items-center gap-2">
                 {member.isOffline && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => handleWhatsAppInvite(member)}
-                    title="Invite via WhatsApp"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                  </Button>
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => handleRegenerateToken(member)}
+                      title="Regenerate invite link"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => handleWhatsAppInvite(member)}
+                      title="Invite via WhatsApp"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                    </Button>
+                  </>
                 )}
                 <MemberBalance balance={member.balance} currencyCode={currencyCode} />
               </div>
@@ -538,7 +581,19 @@ function MembersDrawer({
             <hr className="my-4 border-border" />
 
             <div>
-              <p className="text-xs font-medium text-fg-secondary mb-2">Invite Link</p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-medium text-fg-secondary">Invite Link</p>
+                {isAdmin && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setShowInviteSettings(!showInviteSettings)}
+                    title="Invite settings"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
                   {inviteUrl}
@@ -547,6 +602,36 @@ function MembersDrawer({
                   {copied ? <Check className="text-positive" /> : <Copy />}
                 </Button>
               </div>
+
+              {/* Invite metadata */}
+              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[10px] text-fg-muted">
+                <span>
+                  Used: {inviteUseCount}
+                  {inviteMaxUses ? `/${inviteMaxUses}` : ""}
+                </span>
+                {inviteExpiresAt && (
+                  <span>
+                    Expires:{" "}
+                    {new Date(inviteExpiresAt).toLocaleDateString("es-PE", {
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {/* Invite Settings */}
+              {showInviteSettings && isAdmin && (
+                <InviteSettings
+                  groupId={groupId}
+                  currentMaxUses={inviteMaxUses}
+                  currentExpiresAt={inviteExpiresAt}
+                  onDone={() => {
+                    setShowInviteSettings(false);
+                    queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+                  }}
+                />
+              )}
             </div>
           </>
         )}
@@ -568,6 +653,106 @@ function MemberBalance({ balance, currencyCode }: { balance: number; currencyCod
     <span className="text-xs text-negative font-display font-bold">
       {formatAmount(balance, currencyCode)}
     </span>
+  );
+}
+
+function InviteSettings({
+  groupId,
+  currentMaxUses,
+  currentExpiresAt,
+  onDone,
+}: {
+  groupId: string;
+  currentMaxUses: number | null;
+  currentExpiresAt: Date | null;
+  onDone: () => void;
+}) {
+  const [maxUses, setMaxUses] = useState(currentMaxUses?.toString() ?? "");
+  const [expiresInDays, setExpiresInDays] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const result = await updateInviteSettings({
+        data: {
+          groupId,
+          maxUses: maxUses ? Number.parseInt(maxUses, 10) : null,
+          expiresInDays: expiresInDays ? Number.parseInt(expiresInDays, 10) : null,
+        },
+      });
+      if (result.error) {
+        toast.error(result.error.message);
+      } else {
+        toast.success("Invite settings updated");
+        onDone();
+      }
+    } catch (err) {
+      captureException(err, { source: "update_invite_settings" });
+      toast.error("Failed to update settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRegenerate = async () => {
+    setRegenerating(true);
+    try {
+      const result = await regenerateInviteCode({ data: { groupId } });
+      if (result.error) {
+        toast.error(result.error.message);
+      } else {
+        toast.success("New invite code generated");
+        onDone();
+      }
+    } catch (err) {
+      captureException(err, { source: "regenerate_invite_code" });
+      toast.error("Failed to regenerate code");
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 p-3 bg-surface-raised border border-border rounded-lg space-y-3">
+      <div>
+        <label className="text-[10px] uppercase tracking-wider text-fg-muted font-bold">
+          Max uses (empty = unlimited)
+        </label>
+        <input
+          type="number"
+          min="1"
+          value={maxUses}
+          onChange={(e) => setMaxUses(e.target.value)}
+          placeholder="Unlimited"
+          className="w-full mt-1 text-xs bg-surface border border-border px-3 py-1.5 rounded-md text-fg placeholder:text-fg-muted outline-none focus:border-accent"
+        />
+      </div>
+      <div>
+        <label className="text-[10px] uppercase tracking-wider text-fg-muted font-bold">
+          Expires in days (empty = never)
+        </label>
+        <input
+          type="number"
+          min="1"
+          value={expiresInDays}
+          onChange={(e) => setExpiresInDays(e.target.value)}
+          placeholder={currentExpiresAt ? "Update expiration" : "Never"}
+          className="w-full mt-1 text-xs bg-surface border border-border px-3 py-1.5 rounded-md text-fg placeholder:text-fg-muted outline-none focus:border-accent"
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button variant="secondary" size="sm" onClick={handleSave} disabled={saving}>
+          {saving ? <Loader2 className="animate-spin" /> : null}
+          Save
+        </Button>
+        <Button variant="outline" size="sm" onClick={handleRegenerate} disabled={regenerating}>
+          {regenerating ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+          New code
+        </Button>
+      </div>
+    </div>
   );
 }
 
