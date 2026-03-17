@@ -16,33 +16,36 @@ const expenseRowSchema = z.object({
   description: z.string(),
   amount: z.number(),
   createdAt: z.date(),
-  paidBy: z.array(z.object({ userId: z.string(), name: z.string(), amount: z.number() })),
-  splits: z.array(z.object({ userId: z.string(), name: z.string(), amount: z.number() })),
+  paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
+  splits: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
 });
 
 const memberBreakdownSchema = z.object({
-  userId: z.string(),
-  name: z.string(),
+  memberId: z.string(),
+  displayName: z.string(),
+  isOffline: z.boolean(),
   totalPaid: z.number(),
   totalOwed: z.number(),
   balance: z.number(),
 });
 
 const simplifiedDebtSchema = z.object({
-  fromUserId: z.string(),
+  fromMemberId: z.string(),
   fromName: z.string(),
-  toUserId: z.string(),
+  toMemberId: z.string(),
   toName: z.string(),
   amount: z.number(),
 });
 
 const settlementRowSchema = z.object({
   id: z.string(),
-  fromUserId: z.string(),
+  fromMemberId: z.string(),
   fromName: z.string(),
-  toUserId: z.string(),
+  toMemberId: z.string(),
   toName: z.string(),
   amount: z.number(),
+  status: z.string(),
+  method: z.string().nullable(),
   createdAt: z.date(),
 });
 
@@ -60,18 +63,23 @@ const balancesDataSchema = z.object({
 const settlementSchema = z.object({
   id: z.string(),
   groupId: z.string(),
-  fromUserId: z.string(),
-  toUserId: z.string(),
+  fromMemberId: z.string(),
+  toMemberId: z.string(),
   amount: z.number(),
+  status: z.string(),
+  method: z.string().nullable(),
   note: z.string().nullable(),
   createdAt: z.date(),
+  updatedAt: z.date(),
 });
 
 const createSettlementInputSchema = z.object({
   groupId: z.string().min(1),
-  fromUserId: z.string().min(1),
-  toUserId: z.string().min(1),
+  fromMemberId: z.string().min(1),
+  toMemberId: z.string().min(1),
   amount: z.number().int().positive(),
+  status: z.string().optional(),
+  method: z.string().optional(),
 });
 
 // --- Contract ---
