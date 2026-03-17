@@ -42,10 +42,12 @@ jobs:
             DATABASE_URL
             BETTER_AUTH_SECRET
             BETTER_AUTH_URL
+            CORS_ORIGIN
         env:
           ENVIRONMENT: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
           BETTER_AUTH_URL: ${{ vars.BETTER_AUTH_URL }}
 
       - name: Build rakoi-web app
