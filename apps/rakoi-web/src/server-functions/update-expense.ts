@@ -9,8 +9,8 @@ type UpdateExpenseInput = {
   groupId: string;
   description: string;
   amount: number; // in smallest unit (centimos)
-  payers: { userId: string; amount: number }[];
-  splits?: { userId: string; amount: number }[];
+  payers: { memberId: string; amount: number }[];
+  splits?: { memberId: string; amount: number }[];
 };
 
 export const updateExpense = createServerFn({ method: "POST" })
@@ -68,15 +68,15 @@ export const updateExpense = createServerFn({ method: "POST" })
 
     // Validate custom splits reference active members
     if (splits) {
-      const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
-      const invalidUsers = splits.filter((s) => !activeMemberIds.has(s.userId));
-      if (invalidUsers.length > 0) {
+      const activeMemberIds = new Set(activeMembers.map((m) => m.memberId));
+      const invalidMembers = splits.filter((s) => !activeMemberIds.has(s.memberId));
+      if (invalidMembers.length > 0) {
         return { data: null, error: { message: "Split includes non-active members" } };
       }
     }
 
     // Compute equal splits if none provided
-    let resolvedSplits: { userId: string; amount: number }[];
+    let resolvedSplits: { memberId: string; amount: number }[];
     if (splits) {
       resolvedSplits = splits;
     } else {
@@ -84,7 +84,7 @@ export const updateExpense = createServerFn({ method: "POST" })
       const baseShare = Math.floor(amount / memberCount);
       const remainder = amount - baseShare * memberCount;
       resolvedSplits = activeMembers.map((member, index) => ({
-        userId: member.userId,
+        memberId: member.memberId,
         amount: baseShare + (index < remainder ? 1 : 0),
       }));
     }
