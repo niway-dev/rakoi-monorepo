@@ -9,8 +9,8 @@ export type CreateExpenseInput = {
   groupId: string;
   description: string;
   amount: number;
-  payers: { userId: string; amount: number }[];
-  splits?: { userId: string; amount: number }[];
+  payers: { memberId: string; amount: number }[];
+  splits?: { memberId: string; amount: number }[];
   imageUrl?: string;
 };
 
@@ -50,16 +50,16 @@ export async function createExpense(
     };
   }
 
-  const activeMemberIds = new Set(activeMembers.map((m) => m.userId));
+  const activeMemberIds = new Set(activeMembers.map((m) => m.memberId));
 
-  if (payers.some((p) => !activeMemberIds.has(p.userId))) {
+  if (payers.some((p) => !activeMemberIds.has(p.memberId))) {
     return {
       data: null,
       error: { code: "INVALID_PAYERS", message: "Payers include non-active members" },
     };
   }
 
-  if (splits?.some((s) => !activeMemberIds.has(s.userId))) {
+  if (splits?.some((s) => !activeMemberIds.has(s.memberId))) {
     return {
       data: null,
       error: { code: "INVALID_SPLITS", message: "Split includes non-active members" },
@@ -67,7 +67,7 @@ export async function createExpense(
   }
 
   // Compute equal splits if none provided, distributing remainder cents to first N members
-  let resolvedSplits: { userId: string; amount: number }[];
+  let resolvedSplits: { memberId: string; amount: number }[];
   if (splits) {
     resolvedSplits = splits;
   } else {
@@ -75,7 +75,7 @@ export async function createExpense(
     const baseShare = Math.floor(amount / memberCount);
     const remainder = amount - baseShare * memberCount;
     resolvedSplits = activeMembers.map((member, index) => ({
-      userId: member.userId,
+      memberId: member.memberId,
       amount: baseShare + (index < remainder ? 1 : 0),
     }));
   }
