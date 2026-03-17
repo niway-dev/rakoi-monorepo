@@ -234,7 +234,8 @@ export function ExpenseForm({
                 setDescription(e.target.value)
               }
               maxLength={500}
-              rows={2}
+              rows={3}
+              className="resize-y min-h-[4.5rem]"
             />
           </div>
 
