@@ -1,0 +1,238 @@
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  Card,
+  CardContent,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@rakoi/web-ui";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { ArrowRight, Eye } from "lucide-react";
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import type { Currency } from "@rakoi/domain/constants";
+import { getShareSummary } from "@/server-functions/share-summary";
+
+interface ShareMember {
+  member_id: string;
+  display_name: string;
+  is_offline: boolean;
+  total_paid: number;
+  total_owed: number;
+  balance: number;
+}
+
+interface ShareSettlement {
+  from_member_id: string;
+  from_name: string;
+  to_member_id: string;
+  to_name: string;
+  amount: number;
+}
+
+interface ShareSummaryData {
+  group_name: string;
+  currency: string;
+  total_expenses: number;
+  members: ShareMember[];
+  settlements: ShareSettlement[];
+  generated_at: string;
+  created_at: string;
+  view_count: number;
+}
+
+const shareSummaryQueryOptions = (slug: string) =>
+  queryOptions({
+    queryKey: ["share-summary", slug],
+    queryFn: () => getShareSummary({ data: { slug } }),
+  });
+
+export const Route = createFileRoute("/s/$slug")({
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(shareSummaryQueryOptions(params.slug)),
+  component: ShareSummaryPage,
+  pendingComponent: LoadingSkeleton,
+  pendingMs: 0,
+});
+
+function formatAmount(amount: number, currencyCode: string): string {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return `${amount}`;
+  const value = (amount / 100).toFixed(info.decimalPlaces);
+  return `${info.symbol}${value}`;
+}
+
+function formatDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString("es-PE", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function ShareSummaryPage() {
+  const { slug } = Route.useParams();
+  const { data: response, isPending } = useQuery(shareSummaryQueryOptions(slug));
+
+  if (isPending) return <LoadingSkeleton />;
+
+  if (!response?.data) {
+    return (
+      <div className="container mx-auto px-4 py-12 max-w-2xl">
+        <Card>
+          <CardContent className="p-8 text-center">
+            <p className="text-negative font-medium">Summary not found</p>
+            <p className="text-fg-muted text-xs mt-2">
+              This share link may have expired or does not exist.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const data = response.data as ShareSummaryData;
+
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-2xl">
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="font-display font-bold text-2xl text-fg tracking-tight">
+          {data.group_name}
+        </h1>
+        <p className="text-xs text-fg-muted mt-1">Shared expense summary</p>
+      </div>
+
+      {/* Total Expenses */}
+      <Card className="mb-6">
+        <CardContent className="p-5">
+          <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-2">
+            Total Expenses
+          </p>
+          <p className="font-display font-bold text-3xl text-gold-400 tracking-tight">
+            {formatAmount(data.total_expenses, data.currency)}
+          </p>
+          <p className="text-xs text-fg-muted mt-1">
+            {data.members.length} member{data.members.length !== 1 ? "s" : ""}
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Member Breakdown */}
+      <section className="mb-6">
+        <h2 className="font-display font-bold text-base text-fg mb-3">Member Breakdown</h2>
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Member</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
+                <TableHead className="text-right">Owed</TableHead>
+                <TableHead className="text-right">Balance</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.members.map((member) => (
+                <TableRow key={member.member_id}>
+                  <TableCell className="text-fg font-medium">{member.display_name}</TableCell>
+                  <TableCell className="text-right text-fg-secondary">
+                    {formatAmount(member.total_paid, data.currency)}
+                  </TableCell>
+                  <TableCell className="text-right text-fg-secondary">
+                    {formatAmount(member.total_owed, data.currency)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <BalanceText balance={member.balance} currencyCode={data.currency} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      </section>
+
+      {/* Simplified Settlements */}
+      <section className="mb-6">
+        <h2 className="font-display font-bold text-base text-fg mb-3">Settlements Needed</h2>
+        {data.settlements.length === 0 ? (
+          <Card>
+            <CardContent className="p-8 text-center">
+              <p className="text-fg-secondary text-xs">All settled!</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {data.settlements.map((settlement, i) => (
+              <Card key={`settlement-${i}`}>
+                <CardContent className="p-4 flex items-center gap-2">
+                  <span className="size-7 rounded-md bg-negative-muted border border-negative-border flex items-center justify-center text-negative text-xs font-bold shrink-0">
+                    {settlement.from_name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="text-xs font-medium text-fg">{settlement.from_name}</span>
+                  <ArrowRight className="size-3.5 text-accent shrink-0" />
+                  <span className="size-7 rounded-md bg-positive-muted border border-positive-border flex items-center justify-center text-positive text-xs font-bold shrink-0">
+                    {settlement.to_name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="text-xs font-medium text-fg">{settlement.to_name}</span>
+                  <span className="ml-auto font-display font-bold text-base text-gold-400 shrink-0">
+                    {formatAmount(settlement.amount, data.currency)}
+                  </span>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between text-xs text-fg-muted pt-4 border-t border-border">
+        <p>Generated on {formatDate(data.generated_at)}</p>
+        <div className="flex items-center gap-1">
+          <Eye className="size-3.5" />
+          <span>
+            {data.view_count} view{data.view_count !== 1 ? "s" : ""}
+          </span>
+        </div>
+      </div>
+
+      {/* Rakoi branding */}
+      <div className="text-center mt-8">
+        <p className="text-xs text-fg-muted">
+          Powered by <span className="font-display font-bold text-accent">Rakoi</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function BalanceText({ balance, currencyCode }: { balance: number; currencyCode: string }) {
+  if (balance === 0) return <span className="text-fg-muted">Settled</span>;
+  if (balance > 0) {
+    return (
+      <span className="text-positive font-display font-bold">
+        +{formatAmount(balance, currencyCode)}
+      </span>
+    );
+  }
+  return (
+    <span className="text-negative font-display font-bold">
+      {formatAmount(balance, currencyCode)}
+    </span>
+  );
+}
+
+function LoadingSkeleton() {
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-2xl space-y-4">
+      <Skeleton className="h-10 w-2/3" />
+      <Skeleton className="h-32" />
+      <Skeleton className="h-48" />
+      <Skeleton className="h-32" />
+    </div>
+  );
+}

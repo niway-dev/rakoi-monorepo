@@ -1,12 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import { ArrowLeft, Plus, BarChart3, Users, Copy, Check } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  BarChart3,
+  Users,
+  Copy,
+  Check,
+  UserPlus,
+  MessageCircle,
+  Share2,
+  Loader2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import type { GroupMember } from "@/server-functions/get-group";
+import { addOfflineMember } from "@/server-functions/add-offline-member";
+import { addRegisteredMember } from "@/server-functions/add-registered-member";
+import { listFriends } from "@/server-functions/friends";
+import { generateShareSummary } from "@/server-functions/share-summary";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
@@ -33,10 +49,48 @@ function formatDate(date: Date): string {
 
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const [showMembers, setShowMembers] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const shareMutation = useMutation({
+    mutationFn: async () => {
+      const result = await generateShareSummary({ data: { groupId } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: (data) => {
+      if (data?.slug) {
+        const url = `${window.location.origin}/s/${data.slug}`;
+        setShareUrl(url);
+      }
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "generate_share_summary", groupId });
+      toast.error(err.message || "Failed to generate share link");
+    },
+  });
+
+  const handleCopyShareLink = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      toast.success("Link copied!");
+      setTimeout(() => setShareCopied(false), 2000);
+    } catch (err) {
+      captureException(err, { source: "share_copy_link" });
+      toast.error("Failed to copy link");
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!shareUrl || !response?.data) return;
+    const message = `*${response.data.group.name} — Rakoi*\nShare link: ${shareUrl}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank");
+  };
 
   if (isPending) return <LoadingSkeleton />;
   if (error || !response?.data) {
@@ -51,7 +105,7 @@ function GroupDetailPage() {
     );
   }
 
-  const { group, members, recentExpenses } = response.data;
+  const { group, members, recentExpenses, currentMemberId } = response.data;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -119,7 +173,48 @@ function GroupDetailPage() {
             View Balances
           </Button>
         </Link>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setShareUrl(null);
+            setShareCopied(false);
+            shareMutation.mutate();
+          }}
+          disabled={shareMutation.isPending}
+        >
+          {shareMutation.isPending ? <Loader2 className="animate-spin" /> : <Share2 />}
+          Share
+        </Button>
       </div>
+
+      {/* Share Options */}
+      {shareUrl && (
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-3">
+              Share Summary
+            </p>
+            <div className="flex items-center gap-2 mb-3">
+              <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
+                {shareUrl}
+              </code>
+              <Button variant="outline" size="icon-sm" onClick={handleCopyShareLink}>
+                {shareCopied ? <Check className="text-positive" /> : <Copy />}
+              </Button>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={handleCopyShareLink}>
+                <Copy />
+                Copy link
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleWhatsAppShare}>
+                <MessageCircle />
+                WhatsApp
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recent Expenses */}
       <div className="mb-8">
@@ -149,9 +244,9 @@ function GroupDetailPage() {
                       <div className="flex items-center -space-x-1">
                         {expense.paidBy.map((p) => (
                           <PaidByAvatar
-                            key={p.userId}
-                            name={p.name}
-                            isCurrentUser={p.userId === currentUserId}
+                            key={p.memberId}
+                            name={p.displayName}
+                            isCurrentUser={p.memberId === currentMemberId}
                           />
                         ))}
                       </div>
@@ -172,8 +267,10 @@ function GroupDetailPage() {
         <MembersDrawer
           members={members}
           currencyCode={group.currencyCode}
-          currentUserId={currentUserId}
+          currentMemberId={currentMemberId}
           inviteCode={group.inviteCode}
+          groupId={group.id}
+          groupName={group.name}
           onClose={() => setShowMembers(false)}
         />
       )}
@@ -225,20 +322,41 @@ function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCo
 function MembersDrawer({
   members,
   currencyCode,
-  currentUserId,
+  currentMemberId,
   inviteCode,
+  groupId,
+  groupName,
   onClose,
 }: {
   members: GroupMember[];
   currencyCode: string;
-  currentUserId: string | undefined;
-  inviteCode: string;
+  currentMemberId: string | undefined;
+  inviteCode: string | null;
+  groupId: string;
+  groupName: string;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [offlineName, setOfflineName] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+  const [isAddingFriend, setIsAddingFriend] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const { data: friendsResponse } = useQuery({
+    queryKey: ["friends-list"],
+    queryFn: () => listFriends({}),
+  });
+
+  // Friends not already in the group
+  const existingUserIds = new Set(members.map((m) => m.userId).filter(Boolean));
+  const availableFriends = (friendsResponse?.data ?? []).filter(
+    (f) => !existingUserIds.has(f.userId),
+  );
 
   const inviteUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/join/${inviteCode}` : "";
+    typeof window !== "undefined" && inviteCode
+      ? `${window.location.origin}/join/${inviteCode}`
+      : "";
 
   const handleCopyLink = async () => {
     try {
@@ -249,6 +367,55 @@ function MembersDrawer({
       captureException(err, { source: "clipboard_copy" });
       toast.error("Failed to copy link");
     }
+  };
+
+  const handleAddOffline = async () => {
+    if (!offlineName.trim()) return;
+    setIsAdding(true);
+    try {
+      const result = await addOfflineMember({ data: { groupId, displayName: offlineName.trim() } });
+      if (result.error) {
+        toast.error(result.error.message);
+      } else {
+        toast.success(`Added ${offlineName.trim()}`);
+        setOfflineName("");
+        queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+      }
+    } catch (err) {
+      captureException(err, { source: "add_offline_member" });
+      toast.error("Failed to add member");
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  const handleAddFriend = async (friend: { userId: string; name: string }) => {
+    setIsAddingFriend(friend.userId);
+    try {
+      const result = await addRegisteredMember({
+        data: { groupId, userId: friend.userId, displayName: friend.name },
+      });
+      if (result.error) {
+        toast.error(result.error.message);
+      } else {
+        toast.success(`Added ${friend.name}`);
+        queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+      }
+    } catch (err) {
+      captureException(err, { source: "add_registered_member" });
+      toast.error("Failed to add member");
+    } finally {
+      setIsAddingFriend(null);
+    }
+  };
+
+  const handleWhatsAppInvite = (member: GroupMember) => {
+    if (!member.isOffline) return;
+    const claimUrl =
+      typeof window !== "undefined" ? `${window.location.origin}/claim/${member.id}` : "";
+    const message = `Hey ${member.displayName}! 👋\nTe agregué a *${groupName}* en Rakoi 🦙\n\nAbre tu link personal para ver el detalle:\n${claimUrl}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank");
   };
 
   return (
@@ -266,40 +433,123 @@ function MembersDrawer({
             <div key={member.id} className="flex items-center justify-between py-3">
               <div className="flex items-center gap-2">
                 <Avatar size="sm">
-                  <AvatarFallback className="bg-accent-muted text-accent font-bold">
-                    {member.name?.charAt(0)?.toUpperCase() ?? "?"}
+                  <AvatarFallback
+                    className={
+                      member.isOffline
+                        ? "bg-gold-muted text-gold-400 font-bold"
+                        : "bg-accent-muted text-accent font-bold"
+                    }
+                  >
+                    {member.displayName?.charAt(0)?.toUpperCase() ?? "?"}
                   </AvatarFallback>
                 </Avatar>
                 <div>
                   <p className="text-xs font-medium text-fg flex items-center gap-1.5">
-                    {member.userId === currentUserId ? "You" : member.name}
+                    {member.id === currentMemberId ? "You" : member.displayName}
                     {member.role === "admin" && (
                       <Badge variant="accent" className="text-[10px]">
                         admin
                       </Badge>
                     )}
+                    {member.isOffline && (
+                      <Badge className="text-[10px] bg-gold-muted text-gold-400 border-gold-border">
+                        offline
+                      </Badge>
+                    )}
                   </p>
-                  <p className="text-xs text-fg-muted">{member.email}</p>
+                  {member.email && <p className="text-xs text-fg-muted">{member.email}</p>}
                 </div>
               </div>
-              <MemberBalance balance={member.balance} currencyCode={currencyCode} />
+              <div className="flex items-center gap-2">
+                {member.isOffline && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => handleWhatsAppInvite(member)}
+                    title="Invite via WhatsApp"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+                <MemberBalance balance={member.balance} currencyCode={currencyCode} />
+              </div>
             </div>
           ))}
         </div>
 
-        <hr className="my-5 border-border" />
+        {/* Add friend to group */}
+        {availableFriends.length > 0 && (
+          <>
+            <hr className="my-4 border-border" />
+            <div>
+              <p className="text-xs font-medium text-fg-secondary mb-2">Add friend</p>
+              <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                {availableFriends.map((friend) => (
+                  <div key={friend.userId} className="flex items-center justify-between py-1.5">
+                    <div className="flex items-center gap-2">
+                      <Avatar size="sm">
+                        <AvatarFallback className="bg-accent-muted text-accent font-bold">
+                          {friend.name?.charAt(0)?.toUpperCase() ?? "?"}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-xs text-fg">{friend.name}</span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => handleAddFriend(friend)}
+                      disabled={isAddingFriend === friend.userId}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
+        {/* Add offline member */}
+        <hr className="my-4 border-border" />
         <div>
-          <p className="text-xs font-medium text-fg-secondary mb-2">Invite Link</p>
+          <p className="text-xs font-medium text-fg-secondary mb-2">Add offline member</p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
-              {inviteUrl}
-            </code>
-            <Button variant="outline" size="icon-sm" onClick={handleCopyLink}>
-              {copied ? <Check className="text-positive" /> : <Copy />}
+            <input
+              type="text"
+              placeholder="Name"
+              value={offlineName}
+              onChange={(e) => setOfflineName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleAddOffline()}
+              className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg text-fg placeholder:text-fg-muted outline-none focus:border-accent"
+            />
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={handleAddOffline}
+              disabled={!offlineName.trim() || isAdding}
+            >
+              <UserPlus className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
+
+        {inviteUrl && (
+          <>
+            <hr className="my-4 border-border" />
+
+            <div>
+              <p className="text-xs font-medium text-fg-secondary mb-2">Invite Link</p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
+                  {inviteUrl}
+                </code>
+                <Button variant="outline" size="icon-sm" onClick={handleCopyLink}>
+                  {copied ? <Check className="text-positive" /> : <Copy />}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

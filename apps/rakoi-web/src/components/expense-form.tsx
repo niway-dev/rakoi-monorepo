@@ -5,21 +5,21 @@ import { Button, Card, CardContent, Input, Label, Textarea, Checkbox } from "@ra
 export type ExpenseFormData = {
   description: string;
   amount: number;
-  payers: { userId: string; amount: number }[];
-  splits?: { userId: string; amount: number }[];
+  payers: { memberId: string; amount: number }[];
+  splits?: { memberId: string; amount: number }[];
 };
 
 type InitialValues = {
   description: string;
   amount: number;
-  payers: { userId: string; amount: number }[];
-  splits: { userId: string; amount: number }[];
+  payers: { memberId: string; amount: number }[];
+  splits: { memberId: string; amount: number }[];
 };
 
 type ExpenseFormProps = {
-  members: { userId: string; name: string }[];
+  members: { memberId: string; displayName: string }[];
   currencySymbol: string;
-  currentUserId: string | undefined;
+  currentMemberId: string | undefined;
   isPending: boolean;
   submitLabel: string;
   initialValues?: InitialValues;
@@ -27,7 +27,7 @@ type ExpenseFormProps = {
 };
 
 function detectSplitMode(
-  splits: { userId: string; amount: number }[],
+  splits: { memberId: string; amount: number }[],
   memberCount: number,
 ): "equal-all" | "equal-select" | "custom" {
   if (splits.length === 0) return "equal-all";
@@ -40,7 +40,7 @@ function detectSplitMode(
 export function ExpenseForm({
   members,
   currencySymbol,
-  currentUserId,
+  currentMemberId,
   isPending,
   submitLabel,
   initialValues,
@@ -52,14 +52,14 @@ export function ExpenseForm({
   const [description, setDescription] = useState(() => initialValues?.description ?? "");
   const [selectedPayers, setSelectedPayers] = useState<Set<string>>(() => {
     if (initialValues) {
-      return new Set(initialValues.payers.map((p) => p.userId));
+      return new Set(initialValues.payers.map((p) => p.memberId));
     }
-    return currentUserId ? new Set([currentUserId]) : new Set();
+    return currentMemberId ? new Set([currentMemberId]) : new Set();
   });
   const [payerAmounts, setPayerAmounts] = useState<Record<string, string>>(() => {
     if (initialValues && initialValues.payers.length > 1) {
       return Object.fromEntries(
-        initialValues.payers.map((p) => [p.userId, (p.amount / 100).toFixed(2)]),
+        initialValues.payers.map((p) => [p.memberId, (p.amount / 100).toFixed(2)]),
       );
     }
     return {};
@@ -73,15 +73,15 @@ export function ExpenseForm({
   const [selectedSplitMembers, setSelectedSplitMembers] = useState<Set<string>>(() => {
     if (initialValues) {
       const detected = detectSplitMode(initialValues.splits, members.length);
-      if (detected === "equal-all") return new Set(members.map((m) => m.userId));
-      return new Set(initialValues.splits.map((s) => s.userId));
+      if (detected === "equal-all") return new Set(members.map((m) => m.memberId));
+      return new Set(initialValues.splits.map((s) => s.memberId));
     }
-    return new Set(members.map((m) => m.userId));
+    return new Set(members.map((m) => m.memberId));
   });
   const [customSplitAmounts, setCustomSplitAmounts] = useState<Record<string, string>>(() => {
     if (initialValues && detectSplitMode(initialValues.splits, members.length) === "custom") {
       return Object.fromEntries(
-        initialValues.splits.map((s) => [s.userId, (s.amount / 100).toFixed(2)]),
+        initialValues.splits.map((s) => [s.memberId, (s.amount / 100).toFixed(2)]),
       );
     }
     return {};
@@ -90,28 +90,28 @@ export function ExpenseForm({
   const amountCentimos = Math.round(Number.parseFloat(amountStr || "0") * 100);
   const isMultiPayer = selectedPayers.size > 1;
 
-  const togglePayer = (userId: string) => {
+  const togglePayer = (memberId: string) => {
     const next = new Set(selectedPayers);
-    if (next.has(userId)) {
-      if (next.size > 1) next.delete(userId);
+    if (next.has(memberId)) {
+      if (next.size > 1) next.delete(memberId);
     } else {
-      next.add(userId);
+      next.add(memberId);
     }
     setSelectedPayers(next);
   };
 
-  const toggleSplitMember = (userId: string) => {
+  const toggleSplitMember = (memberId: string) => {
     const next = new Set(selectedSplitMembers);
-    if (next.has(userId)) {
-      if (next.size > 1) next.delete(userId);
+    if (next.has(memberId)) {
+      if (next.size > 1) next.delete(memberId);
     } else {
-      next.add(userId);
+      next.add(memberId);
     }
     setSelectedSplitMembers(next);
   };
 
   const resetSplitMembers = () => {
-    setSelectedSplitMembers(new Set(members.map((m) => m.userId)));
+    setSelectedSplitMembers(new Set(members.map((m) => m.memberId)));
   };
 
   const splitPreviewCount =
@@ -129,7 +129,7 @@ export function ExpenseForm({
   const customSplitTotal =
     splitMode === "custom"
       ? members.reduce((sum, m) => {
-          const val = customSplitAmounts[m.userId];
+          const val = customSplitAmounts[m.memberId];
           return sum + (val ? Math.round(Number.parseFloat(val) * 100) : 0);
         }, 0)
       : 0;
@@ -138,12 +138,12 @@ export function ExpenseForm({
     e.preventDefault();
     if (!description.trim() || amountCentimos <= 0) return;
 
-    let payers: { userId: string; amount: number }[];
+    let payers: { memberId: string; amount: number }[];
 
     if (isMultiPayer) {
-      payers = Array.from(selectedPayers).map((userId) => ({
-        userId,
-        amount: Math.round(Number.parseFloat(payerAmounts[userId] || "0") * 100),
+      payers = Array.from(selectedPayers).map((memberId) => ({
+        memberId,
+        amount: Math.round(Number.parseFloat(payerAmounts[memberId] || "0") * 100),
       }));
       const total = payers.reduce((s, p) => s + p.amount, 0);
       if (total !== amountCentimos) {
@@ -152,10 +152,10 @@ export function ExpenseForm({
       }
     } else {
       const payerId = Array.from(selectedPayers)[0]!;
-      payers = [{ userId: payerId, amount: amountCentimos }];
+      payers = [{ memberId: payerId, amount: amountCentimos }];
     }
 
-    let splits: { userId: string; amount: number }[] | undefined;
+    let splits: { memberId: string; amount: number }[] | undefined;
 
     if (splitMode === "equal-select") {
       const selected = Array.from(selectedSplitMembers);
@@ -167,18 +167,18 @@ export function ExpenseForm({
       const base = Math.floor(amountCentimos / count);
       const rem = amountCentimos - base * count;
       splits = selected.map((uid, i) => ({
-        userId: uid,
+        memberId: uid,
         amount: base + (i < rem ? 1 : 0),
       }));
     } else if (splitMode === "custom") {
       splits = members
         .filter((m) => {
-          const val = customSplitAmounts[m.userId];
+          const val = customSplitAmounts[m.memberId];
           return val && Number.parseFloat(val) > 0;
         })
         .map((m) => ({
-          userId: m.userId,
-          amount: Math.round(Number.parseFloat(customSplitAmounts[m.userId] || "0") * 100),
+          memberId: m.memberId,
+          amount: Math.round(Number.parseFloat(customSplitAmounts[m.memberId] || "0") * 100),
         }));
       if (splits.length === 0) {
         toast.error("Enter amounts for at least one member");
@@ -254,16 +254,18 @@ export function ExpenseForm({
           <Label>Who paid?</Label>
           <div className="space-y-3">
             {members.map((member) => {
-              const isSelected = selectedPayers.has(member.userId);
-              const displayName =
-                member.userId === currentUserId ? `You (${member.name})` : member.name;
+              const isSelected = selectedPayers.has(member.memberId);
+              const label =
+                member.memberId === currentMemberId
+                  ? `You (${member.displayName})`
+                  : member.displayName;
               return (
-                <div key={member.userId} className="flex items-center gap-3">
+                <div key={member.memberId} className="flex items-center gap-3">
                   <Checkbox
                     checked={isSelected}
-                    onCheckedChange={() => togglePayer(member.userId)}
+                    onCheckedChange={() => togglePayer(member.memberId)}
                   />
-                  <span className="flex-1">{displayName}</span>
+                  <span className="flex-1">{label}</span>
                   {isMultiPayer && isSelected && (
                     <div className="flex items-center gap-1 w-32">
                       <span className="text-sm text-fg-secondary">{currencySymbol}</span>
@@ -272,11 +274,11 @@ export function ExpenseForm({
                         step="0.01"
                         min="0"
                         placeholder="0.00"
-                        value={payerAmounts[member.userId] || ""}
+                        value={payerAmounts[member.memberId] || ""}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                           setPayerAmounts((prev) => ({
                             ...prev,
-                            [member.userId]: e.target.value,
+                            [member.memberId]: e.target.value,
                           }))
                         }
                         className="h-8 text-sm"
@@ -345,20 +347,22 @@ export function ExpenseForm({
                 </button>
               </div>
               {members.map((member) => {
-                const isSelected = selectedSplitMembers.has(member.userId);
-                const displayName =
-                  member.userId === currentUserId ? `You (${member.name})` : member.name;
+                const isSelected = selectedSplitMembers.has(member.memberId);
+                const label =
+                  member.memberId === currentMemberId
+                    ? `You (${member.displayName})`
+                    : member.displayName;
                 const perPerson =
                   amountCentimos > 0 && selectedSplitMembers.size > 0
                     ? amountCentimos / 100 / selectedSplitMembers.size
                     : 0;
                 return (
-                  <div key={member.userId} className="flex items-center gap-3">
+                  <div key={member.memberId} className="flex items-center gap-3">
                     <Checkbox
                       checked={isSelected}
-                      onCheckedChange={() => toggleSplitMember(member.userId)}
+                      onCheckedChange={() => toggleSplitMember(member.memberId)}
                     />
-                    <span className="flex-1">{displayName}</span>
+                    <span className="flex-1">{label}</span>
                     {isSelected && amountCentimos > 0 && (
                       <span className="text-sm text-fg-secondary">
                         {currencySymbol}
@@ -377,11 +381,13 @@ export function ExpenseForm({
             <div className="space-y-3">
               <p className="text-sm text-fg-secondary">Enter amount per member</p>
               {members.map((member) => {
-                const displayName =
-                  member.userId === currentUserId ? `You (${member.name})` : member.name;
+                const label =
+                  member.memberId === currentMemberId
+                    ? `You (${member.displayName})`
+                    : member.displayName;
                 return (
-                  <div key={member.userId} className="flex items-center gap-3">
-                    <span className="flex-1">{displayName}</span>
+                  <div key={member.memberId} className="flex items-center gap-3">
+                    <span className="flex-1">{label}</span>
                     <div className="flex items-center gap-1 w-32">
                       <span className="text-sm text-fg-secondary">{currencySymbol}</span>
                       <Input
@@ -389,11 +395,11 @@ export function ExpenseForm({
                         step="0.01"
                         min="0"
                         placeholder="0.00"
-                        value={customSplitAmounts[member.userId] || ""}
+                        value={customSplitAmounts[member.memberId] || ""}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                           setCustomSplitAmounts((prev) => ({
                             ...prev,
-                            [member.userId]: e.target.value,
+                            [member.memberId]: e.target.value,
                           }))
                         }
                         className="h-8 text-sm"

@@ -37,8 +37,6 @@ function EditExpensePage() {
   const { groupId, expenseId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const context = Route.useRouteContext();
-  const currentUserId = context.session?.user?.id;
   const { data: groupResponse, isPending: isGroupLoading } = useGroupDetail(groupId);
   const { data: balancesResponse, isPending: isBalancesLoading } = useQuery(
     balancesQueryOptions(groupId),
@@ -50,8 +48,8 @@ function EditExpensePage() {
       groupId: string;
       description: string;
       amount: number;
-      payers: { userId: string; amount: number }[];
-      splits?: { userId: string; amount: number }[];
+      payers: { memberId: string; amount: number }[];
+      splits?: { memberId: string; amount: number }[];
     }) => {
       const result = await updateExpense({ data });
       if (result.error) throw new Error(result.error.message);
@@ -79,8 +77,9 @@ function EditExpensePage() {
     );
   }
 
-  const { group, members } = groupResponse.data;
+  const { group, members, currentMemberId } = groupResponse.data;
   const currencySymbol = formatSymbol(group.currencyCode);
+  const formMembers = members.map((m) => ({ memberId: m.id, displayName: m.displayName }));
   const expense = balancesResponse.data.expenses.find((e) => e.id === expenseId);
 
   if (!expense) {
@@ -108,8 +107,8 @@ function EditExpensePage() {
   const initialValues = {
     description: expense.description,
     amount: expense.amount,
-    payers: expense.paidBy.map((p) => ({ userId: p.userId, amount: p.amount })),
-    splits: expense.splits.map((s) => ({ userId: s.userId, amount: s.amount })),
+    payers: expense.paidBy.map((p) => ({ memberId: p.memberId, amount: p.amount })),
+    splits: expense.splits.map((s) => ({ memberId: s.memberId, amount: s.amount })),
   };
 
   const handleSubmit = (data: ExpenseFormData) => {
@@ -132,9 +131,9 @@ function EditExpensePage() {
       </div>
 
       <ExpenseForm
-        members={members}
+        members={formMembers}
         currencySymbol={currencySymbol}
-        currentUserId={currentUserId}
+        currentMemberId={currentMemberId}
         isPending={updateExpenseMutation.isPending}
         submitLabel="Update Expense"
         initialValues={initialValues}
