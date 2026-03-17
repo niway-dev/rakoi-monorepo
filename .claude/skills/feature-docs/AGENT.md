@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-17 (social & sharing phase 4 polish + delete expense)
+Last Updated: 2026-03-17 (balance details table fix + expense form textarea)
 
 ---
 
@@ -111,4 +111,5 @@ Last Updated: 2026-03-17 (social & sharing phase 4 polish + delete expense)
 - ⚠️ **WhatsApp invite must use `inviteToken`, not `member.id`** — was a bug, fixed in Phase 4.
 - ⚠️ **Expense delete is hard delete** — FK cascade removes payer/split rows. No soft delete for expenses.
 - ⚠️ **Reminder rate limiting checks ALL notifications** (read + unread) via `findRecentByType` — not just unread ones.
+- ⚠️ **Balance details table uses `table-fixed`** — all non-flex columns need explicit widths (w-18, w-22.5, w-25). Description column takes remaining space with `truncate`.
 - ⚠️ **OG meta tags use TanStack Router `head()` with `loaderData`** — the head function receives route loader data for dynamic values.

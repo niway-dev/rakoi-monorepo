@@ -46,10 +46,12 @@ The complete financial overview of a group. Shows every expense in a table, brea
 │  └─────────────────────────────────────────────────────────┘   │
 ```
 
+The table uses `table-fixed` layout with explicit column widths. The Description column takes remaining space and truncates long text with ellipsis. A native `title` tooltip shows the full description on hover. The existing Info dialog also displays the complete text.
+
 Columns:
 
 - **Date** - formatted date of the expense
-- **Description** - expense description
+- **Description** - expense description, truncated with ellipsis if long (hover for full text)
 - **Amount** - formatted amount (e.g., "S/85.00")
 - **Paid by** - name(s) of who paid. If multi-payer, show all names
 - **Divided by** - split type label, clickable to open Split Detail Dialog (see below)
@@ -67,8 +69,9 @@ The "Divided by" column derives the split type from each expense's `splits` arra
 
 #### Split Detail Dialog
 
-Clicking the "Divided by" label (rendered as a dotted-underline link) opens a Dialog showing:
+Clicking the "Divided by" label (rendered as an accent badge) opens a Dialog showing:
 
+- **Header** — the expense description (no amount, to avoid duplication with the Total row)
 - **Split type** — the detected type label
 - **Amount per member** — each member's name and their split amount
 - **Total** — shows `splitTotal / expenseTotal` to match the form's preview format
