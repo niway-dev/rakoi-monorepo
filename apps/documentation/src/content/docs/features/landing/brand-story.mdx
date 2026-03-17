@@ -1,0 +1,73 @@
+---
+title: Brand Story
+description: Quechua etymology section on the landing page explaining the name "Rakoi"
+---
+
+# Brand Story
+
+## Status
+
+| Field          | Value                 |
+| -------------- | --------------------- |
+| Status         | ✅ Complete           |
+| Completed      | 2026-03-16            |
+| Author         | Claude + Cristian     |
+| Parent Feature | [Landing Page](index) |
+| Related Issues | N/A                   |
+
+## What It Does
+
+A three-card section on the public landing page that explains the meaning behind the name "Rakoi" using its Quechua roots. Each card highlights one syllable (RA, KO, I) with its source word and English meaning. The section positions Rakoi as intentionally named, not arbitrary.
+
+## Implementation
+
+### Files Changed
+
+| Path                                  | Purpose                                                  |
+| ------------------------------------- | -------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/index.tsx` | Brand story section added between hero and features grid |
+
+### Domain Model
+
+N/A — pure marketing copy, no domain entities.
+
+### Key Logic
+
+Three cards rendered inline in the landing page component. Card order must match the brand name spelling: RA → KO → I (spells RAKOI). The accent color (`text-accent`) highlights the syllable letter; the Quechua source word and English meaning appear below in smaller type.
+
+The three roots:
+
+- **RA** from _rakiy_ — to split / divide
+- **KO** from _qori_ — gold / money
+- **I** from _ayni_ — reciprocity
+
+## Decisions
+
+| Decision                          | Why                                                                                    | Alternatives Considered                    |
+| --------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------ |
+| English copy (not Spanish)        | Product targets international users; Spanish felt inconsistent with the rest of the UI | Spanish only (rejected — inconsistent UX)  |
+| Card order RA → KO → I            | Must spell RAKOI, not RAIKO — order matters                                            | RA → I → KO (rejected — spells RAIKO)      |
+| Inline cards over prose paragraph | Each root is visually distinct; cards make the structure scannable                     | Paragraph with bold roots (less impactful) |
+
+## Gotchas & Warnings
+
+- ⚠️ Card order is **RA → KO → I**, not RA → I → KO. Swapping KO and I spells RAIKO — a real bug that shipped briefly and was corrected.
+- ⚠️ The section title reads "The name" (English). Do not revert to "El nombre" (Spanish).
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Manual testing
+bun run dev --filter rakoi-web
+# Visit http://localhost:3000/
+# Verify: three cards read RA / KO / I in that order
+# Verify: all copy is in English
+```
+
+## Related
+
+- [Landing Page](index) — parent context
