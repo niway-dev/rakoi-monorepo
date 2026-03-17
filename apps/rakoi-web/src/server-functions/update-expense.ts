@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
-import { GroupMemberRepository, ExpenseRepository } from "@rakoi/infra-db/repositories";
+import {
+  GroupRepository,
+  GroupMemberRepository,
+  ExpenseRepository,
+  NotificationRepository,
+} from "@rakoi/infra-db/repositories";
+import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -96,6 +102,31 @@ export const updateExpense = createServerFn({ method: "POST" })
       payers,
       splits: resolvedSplits,
     });
+
+    // Notify registered members (except the editor)
+    const groupRepo = new GroupRepository(db);
+    const notificationRepo = new NotificationRepository(db);
+    const group = await groupRepo.findById(groupId);
+    const displayAmount = (amount / 100).toFixed(2);
+
+    const notifications = activeMembers
+      .filter((m) => m.userId && m.userId !== session.user.id && !m.isOffline)
+      .map((m) => ({
+        userId: m.userId!,
+        type: NOTIFICATION_TYPES.EXPENSE_UPDATED,
+        title: `Expense updated: ${description.trim()} S/${displayAmount}`,
+        body: `${session.user.name} edited an expense in ${group?.name ?? "a group"}`,
+        data: JSON.stringify({
+          group_id: groupId,
+          expense_id: expenseId,
+          amount,
+          description: description.trim(),
+        }),
+      }));
+
+    if (notifications.length > 0) {
+      await notificationRepo.createMany(notifications);
+    }
 
     return { data: updatedExpense, error: null };
   });
