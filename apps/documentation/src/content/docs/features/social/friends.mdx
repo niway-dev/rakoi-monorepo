@@ -1,0 +1,75 @@
+---
+title: Friends
+description: Friend request system with search, accept/reject, and friend picker for group management
+---
+
+# Friends
+
+## Status
+
+| Field          | Value                     |
+| -------------- | ------------------------- |
+| Status         | ✅ Complete               |
+| Completed      | 2026-03-16                |
+| Author         | Claude + cristian         |
+| Parent Feature | [Social & Sharing](index) |
+| Related Issues | N/A                       |
+
+## What It Does
+
+Users can search for other Rakoi users by name or email, send friend requests, and accept or reject incoming requests. Accepted friends appear in a friend picker when adding members to groups, enabling one-tap addition of registered users.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                 | Purpose                                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/friendship.ts`                         | Friendship table with bidirectional unique constraint                                                      |
+| `packages/domain/src/constants/friendship-status.ts`                 | FRIENDSHIP_STATUSES: pending, accepted, blocked                                                            |
+| `packages/domain/src/repositories/friendship.repository.ts`          | IFriendshipRepository interface                                                                            |
+| `packages/infra-db/src/repositories/friendship.repository.ts`        | Implementation with bidirectional queries and user search                                                  |
+| `apps/rakoi-web/src/server-functions/friends.ts`                     | listFriends, listPendingRequests, sendFriendRequest, acceptFriendRequest, rejectFriendRequest, searchUsers |
+| `apps/rakoi-web/src/routes/_authenticated/friends/index.tsx`         | Friends page with tabs: list, search, requests                                                             |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Friend picker section in members drawer                                                                    |
+| `apps/rakoi-web/src/server-functions/add-registered-member.ts`       | Add registered friend to group with notification                                                           |
+
+### Domain Model
+
+Friendship entity: `requesterId`, `addresseeId`, `status` (pending/accepted/blocked). Bidirectional — friendship(A,B) and friendship(B,A) are checked together. Only the addressee can accept.
+
+### Key Logic
+
+The `findBetweenUsers` method checks both directions (A→B and B→A) to prevent duplicate friendships. The `getAcceptedFriends` query uses a CASE expression to join the "other" user regardless of which side initiated. The friend picker in the members drawer filters out friends already in the group by comparing `userId` sets.
+
+## Decisions
+
+| Decision                              | Why                                                                                   | Alternatives Considered                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| searchUsers in FriendshipRepository   | Server functions can't import drizzle-orm directly — keeps query logic in infra layer | Inline query in server function (TS error), separate UserRepository (over-engineering for one method) |
+| Reject deletes the record             | No value in keeping rejected requests — simplifies re-requesting later                | Soft delete with status (adds complexity, no user benefit)                                            |
+| Block prevents all future interaction | Safety feature — blocked users can't re-request or be found in search                 | No block feature (leaves users vulnerable to harassment)                                              |
+
+## Gotchas & Warnings
+
+- ⚠️ The friendship unique constraint is on `(requester_id, addressee_id)` — but the app must also check the reverse direction before creating, since `(B, A)` is a different row from `(A, B)`.
+- ⚠️ `sendFriendRequest` creates a notification for the addressee automatically.
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Search for a user by email → send friend request → verify notification
+# 2. Accept from the other user → verify both see each other in friends list
+# 3. Open group → members drawer → verify friend appears in "Add friend" section
+# 4. Add friend to group → verify they appear in member list with notification
+```
+
+## Related
+
+- [Notifications](notifications) — friend_request and friend_accepted notifications
+- [Offline Members](offline-members) — offline members use name input, registered friends use picker

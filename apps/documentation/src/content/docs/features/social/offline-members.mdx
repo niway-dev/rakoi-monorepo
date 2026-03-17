@@ -1,0 +1,84 @@
+---
+title: Offline Members
+description: Members without accounts that can be added by name and later claim their account via personal invite link
+---
+
+# Offline Members
+
+## Status
+
+| Field          | Value                     |
+| -------------- | ------------------------- |
+| Status         | ✅ Complete               |
+| Completed      | 2026-03-16                |
+| Author         | Claude + cristian         |
+| Parent Feature | [Social & Sharing](index) |
+| Related Issues | N/A                       |
+
+## What It Does
+
+Allows group admins to add members by name even if they don't have a Rakoi account. These "offline members" participate in expenses and splits using their `group_member.id` (memberId) as the business identity. When the person registers, they claim their offline member via a personal invite link, linking their user account without any data migration.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                 | Purpose                                                                                              |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/group.ts`                              | group_member table: userId nullable, added displayName, isOffline, inviteToken, claimedAt, invitedBy |
+| `packages/infra-db/src/schema/expense.ts`                            | expense_payer + expense_split: userId → memberId FK to group_member                                  |
+| `packages/infra-db/src/schema/settlement.ts`                         | fromUserId/toUserId → fromMemberId/toMemberId + status + method                                      |
+| `packages/infra-db/src/schema/group-invite.ts`                       | New table replacing invite_code column on groups                                                     |
+| `packages/domain/src/types/entities.ts`                              | Updated GroupMember, Settlement, new GroupInvite type                                                |
+| `packages/domain/src/constants/settlement-status.ts`                 | SETTLEMENT_STATUSES constant                                                                         |
+| `packages/domain/src/constants/settlement-method.ts`                 | SETTLEMENT_METHODS constant                                                                          |
+| `packages/infra-db/src/repositories/group-member.repository.ts`      | addOfflineMember, findByInviteToken, claimMember, regenerateInviteToken                              |
+| `apps/rakoi-web/src/server-functions/add-offline-member.ts`          | Server function for adding offline members                                                           |
+| `apps/rakoi-web/src/server-functions/claim-member.ts`                | getClaimPreview + claimMember server functions                                                       |
+| `apps/rakoi-web/src/routes/_authenticated/claim/$token.tsx`          | Claim page with auto-link flow                                                                       |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Members drawer: offline badge, add offline input, WhatsApp invite                                    |
+
+### Domain Model
+
+GroupMember entity gained nullable `userId`, `displayName` (required), `isOffline` flag, `inviteToken` (unique per offline member), `claimedAt` timestamp, and `invitedBy` FK. Settlement gained `status` (pending/confirmed_by_creditor/confirmed_by_debtor/confirmed) and `method` (yape/cash/transfer/other).
+
+### Key Logic
+
+All expense_payer, expense_split, and settlement records reference `memberId` (group_member.id) instead of `userId`. When an offline member claims, only their group_member row changes (userId set, isOffline false, claimedAt set, inviteToken nulled) — all expense/settlement references stay intact via the unchanged memberId. The `generateInviteCode()` function generates the invite token. The claim page (`/claim/$token`) shows group info and auto-links on confirmation.
+
+## Decisions
+
+| Decision                                     | Why                                                                                      | Alternatives Considered                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| memberId as canonical identity               | No data migration on claim — expenses/settlements keep referencing the same member       | Nullable userId with fallback lookup (fragile), separate offline_member table (complex) |
+| onDelete: "set null" for group_member.userId | Preserves expense history if a user deletes their account                                | cascade (loses all financial data), restrict (blocks user deletion)                     |
+| inviteToken from generateInviteCode()        | 8-char alphanumeric, same generator as group invite codes — simple and unique            | UUID (too long for WhatsApp links), short numeric (collision risk)                      |
+| Settlement status lifecycle                  | Users need to track what's pending vs confirmed — the balance calculation stays the same | No status (current behavior, no UX for payment tracking)                                |
+
+## Gotchas & Warnings
+
+- ⚠️ The `(group_id, user_id)` unique index allows multiple NULLs — PostgreSQL treats NULL ≠ NULL. This is correct for offline members.
+- ⚠️ `expense.createdById` still references `user.id` (auth identity of who created it) — not memberId. Only payers/splits use memberId.
+- ⚠️ `getGroupIdsForUser()` returns `{ groupId, memberId }[]` now, not `string[]` — needed for balance lookups that require memberId.
+- ⚠️ WhatsApp invite URLs use the offline member's `inviteToken`, not their `memberId`. The claim flow looks up by token.
+
+## Dependencies
+
+None — uses existing `generateInviteCode()` from `@rakoi/domain/constants`.
+
+## Testing
+
+```bash
+# Type check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Manual testing
+# 1. Create group → add offline member by name → verify offline badge
+# 2. Copy claim link → open in incognito → register → verify claim
+# 3. Add expense with offline member as payer/split → verify balances
+```
+
+## Related
+
+- [Friends](friends) — registered friends can be added to groups directly
+- [Collections](collections) — offline members appear in debt dashboard with WhatsApp remind option

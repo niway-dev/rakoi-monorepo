@@ -1,0 +1,51 @@
+---
+title: Member ID Migration
+description: Why expense_payer, expense_split, and settlement reference group_member.id (memberId) instead of user.id
+---
+
+# Member ID Migration
+
+## Status
+
+| Field     | Value             |
+| --------- | ----------------- |
+| Status    | ✅ Complete       |
+| Completed | 2026-03-16        |
+| Author    | Claude + cristian |
+
+## What Changed
+
+All financial reference tables now use `memberId` (FK to `group_member.id`) instead of `userId` (FK to `user.id`):
+
+| Table           | Before                                 | After                                              |
+| --------------- | -------------------------------------- | -------------------------------------------------- |
+| `expense_payer` | `user_id` FK → user                    | `member_id` FK → group_member                      |
+| `expense_split` | `user_id` FK → user                    | `member_id` FK → group_member                      |
+| `settlement`    | `from_user_id`, `to_user_id` FK → user | `from_member_id`, `to_member_id` FK → group_member |
+
+The `group_member` table itself was modified: `user_id` became nullable (NULL = offline member), and new fields were added: `display_name`, `is_offline`, `invite_token`, `claimed_at`, `invited_by`.
+
+## Why
+
+The core requirement was offline members — people without Rakoi accounts who still participate in expenses. Since they have no `user_id`, financial tables can't reference users directly. Using `group_member.id` as the canonical business identity solves this:
+
+1. Offline members get a `group_member` row with `user_id = NULL`
+2. All expenses/settlements reference this member row
+3. When the person registers and claims, only `group_member.user_id` changes — the `group_member.id` stays the same
+4. No data migration needed on claim — all financial references remain valid
+
+## Cascade Behavior
+
+The `group_member.user_id` FK was changed from `onDelete: "cascade"` to `onDelete: "set null"`. This means if a user deletes their account, their group memberships survive (with `user_id = NULL`), preserving all expense and settlement history.
+
+## Impact on Balance Computation
+
+The balance formula is unchanged: `totalPaid - totalOwed - totalSent + totalReceived`. Only the key changed from `userId` to `memberId`:
+
+- `IBalanceRepository.getMemberBalance(groupId, memberId)` — was `getUserBalance(groupId, userId)`
+- `IBalanceRepository.getAllMemberBalances(groupId, memberIds[])` — was `getMemberBalances(groupId, userIds[])`
+- `IGroupMemberRepository.getGroupIdsForUser()` now returns `{ groupId, memberId }[]` — needed because balance lookups require the memberId, not the userId
+
+## Auth Tables
+
+Better Auth tables (`user`, `session`, `account`, `verification`) were NOT modified. The `expense.created_by_id` still references `user.id` — it identifies who created the expense (auth identity), not who's involved financially (business identity).
