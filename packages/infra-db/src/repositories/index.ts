@@ -1,5 +1,9 @@
 export { GroupRepository } from "./group.repository";
 export { GroupMemberRepository } from "./group-member.repository";
+export { GroupInviteRepository } from "./group-invite.repository";
 export { ExpenseRepository } from "./expense.repository";
 export { SettlementRepository } from "./settlement.repository";
 export { BalanceRepository } from "./balance.repository";
+export { FriendshipRepository } from "./friendship.repository";
+export { NotificationRepository } from "./notification.repository";
+export { ShareSummaryRepository } from "./share-summary.repository";
