@@ -118,23 +118,25 @@ function BalancesPage() {
             </CardContent>
           </Card>
         ) : (
-          <Card>
-            <Table>
+          <Card className="overflow-hidden">
+            <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-18">Date</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Paid by</TableHead>
-                  <TableHead>Split</TableHead>
-                  <TableHead />
+                  <TableHead className="w-22.5 text-right">Amount</TableHead>
+                  <TableHead className="w-25">Paid by</TableHead>
+                  <TableHead className="w-25">Split</TableHead>
+                  <TableHead className="w-18" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {expenses.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell className="text-fg-muted">{formatDate(expense.createdAt)}</TableCell>
-                    <TableCell className="text-fg">{expense.description}</TableCell>
+                    <TableCell className="text-fg truncate" title={expense.description}>
+                      {expense.description}
+                    </TableCell>
                     <TableCell className="text-right font-display font-bold text-accent">
                       {formatAmount(expense.amount, currencyCode)}
                     </TableCell>
@@ -392,9 +394,7 @@ function SplitDetailDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Split details</DialogTitle>
-          <p className="text-fg-secondary">
-            {expense.description} &middot; {formatAmount(expense.amount, currencyCode)}
-          </p>
+          <p className="text-fg-secondary text-sm">{expense.description}</p>
         </DialogHeader>
 
         <div className="space-y-4">
