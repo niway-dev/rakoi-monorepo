@@ -28,7 +28,6 @@ export function createProxyHandler(options: ProxyOptions): (request: Request) =>
       }
 
       const response = await fetchFn(proxiedRequest);
-      console.log("response =>", response);
       const responseHeaders = new Headers(response.headers);
 
       const setCookies = response.headers.getSetCookie?.() ?? [];
