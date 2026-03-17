@@ -8,15 +8,15 @@ export interface IExpenseRepository {
     currencyCode: string;
     imageUrl: string | null;
     createdById: string;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number }[];
   }): Promise<Expense>;
   update(data: {
     expenseId: string;
     description: string;
     amount: number;
-    payers: { userId: string; amount: number }[];
-    splits: { userId: string; amount: number }[];
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number }[];
   }): Promise<Expense>;
   findByIdAndGroup(expenseId: string, groupId: string): Promise<Expense | null>;
   findByGroupId(
@@ -33,10 +33,10 @@ export interface IExpenseRepository {
   >;
   getPayersForExpense(
     expenseId: string,
-  ): Promise<{ userId: string; name: string; amount: number }[]>;
+  ): Promise<{ memberId: string; displayName: string; amount: number }[]>;
   getSplitsForExpense(
     expenseId: string,
-  ): Promise<{ userId: string; name: string; amount: number }[]>;
+  ): Promise<{ memberId: string; displayName: string; amount: number }[]>;
   getPayerNamesForExpense(expenseId: string): Promise<string[]>;
   getStats(groupId: string): Promise<{ totalExpenses: number; expenseCount: number }>;
 }
