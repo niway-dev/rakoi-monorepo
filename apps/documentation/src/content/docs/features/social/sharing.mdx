@@ -1,0 +1,74 @@
+---
+title: Sharing
+description: Public shareable group summaries with snapshots and WhatsApp integration
+---
+
+# Sharing
+
+## Status
+
+| Field          | Value                     |
+| -------------- | ------------------------- |
+| Status         | ✅ Complete               |
+| Completed      | 2026-03-16                |
+| Author         | Claude + cristian         |
+| Parent Feature | [Social & Sharing](index) |
+| Related Issues | N/A                       |
+
+## What It Does
+
+Group members can generate a shareable link that shows a read-only snapshot of the group's current balances and settlements. The link is public (no auth required) and can be shared via clipboard or WhatsApp. The snapshot is frozen at generation time — new expenses don't update old summaries.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                 | Purpose                                                                |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/share-summary.ts`                      | share_summary table with slug, snapshot JSON, viewCount, deactivatedAt |
+| `packages/domain/src/repositories/share-summary.repository.ts`       | IShareSummaryRepository interface                                      |
+| `packages/infra-db/src/repositories/share-summary.repository.ts`     | Implementation with slug lookup and view count increment               |
+| `apps/rakoi-web/src/server-functions/share-summary.ts`               | generateShareSummary (creates snapshot), getShareSummary (public read) |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Share button + share options (copy link, WhatsApp)                     |
+| `apps/rakoi-web/src/routes/s/$slug.tsx`                              | Public summary page (no auth)                                          |
+
+### Domain Model
+
+ShareSummary entity: `slug` (URL-friendly identifier), `snapshot` (JSON string with member balances and simplified settlements at generation time), `viewCount`, `deactivatedAt` (nullable timestamp for soft deactivation). Snapshot includes `group_name`, `currency`, `total_expenses`, `members[]`, `settlements[]`, `generated_at`.
+
+### Key Logic
+
+The `generateShareSummary` server function takes a snapshot of all active member balances and computes simplified settlements at that moment. The slug is generated from the group name + a random code. The `/s/$slug` route is a public page that calls `getShareSummary` (no auth check), increments the view count, and displays the frozen snapshot. The share button on the group page generates the summary, then shows copy-link and WhatsApp options.
+
+## Decisions
+
+| Decision                           | Why                                                                       | Alternatives Considered                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Snapshot frozen at generation time | WhatsApp messages show what was owed when shared — predictable and simple | Live data (link shows current state — confusing if shared days ago)     |
+| slug from group name + random code | Human-readable URLs like `/s/salida-piscina-abc123`                       | UUID (ugly), sequential ID (guessable)                                  |
+| Public route (no auth)             | Recipients who don't have Rakoi accounts can still see the summary        | Auth-gated with preview (adds friction, defeats the purpose of sharing) |
+| deactivatedAt instead of is_active | Project convention for soft deactivation — nullable timestamp             | Boolean is_active (against project rules)                               |
+
+## Gotchas & Warnings
+
+- ⚠️ The `/s/$slug` route is NOT under `_authenticated` — it's a public route at `apps/rakoi-web/src/routes/s/$slug.tsx`.
+- ⚠️ Snapshot amounts are in centimos (integers). The public page must format them: `48740 → S/487.40`.
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Open group → click Share → verify summary generates
+# 2. Copy link → open in incognito (no auth) → verify summary displays
+# 3. WhatsApp button → verify pre-formatted message opens
+# 4. Add new expense → re-open old share link → verify snapshot unchanged
+```
+
+## Related
+
+- [Collections](collections) — WhatsApp remind uses similar message templates
+- [Offline Members](offline-members) — offline members appear in share snapshots

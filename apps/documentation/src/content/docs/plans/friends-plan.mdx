@@ -1,0 +1,957 @@
+---
+title: "Friends Plan — Social, Offline Members, Sharing & Notifications"
+description: "Implementation plan for friends system, offline members, shareable summaries, collection dashboard, and notifications — adapted to current codebase"
+---
+
+# Rakoi — Social & Sharing Implementation Plan
+
+> Adapted to current codebase state. Flow is from the spec; implementation details reflect what actually exists.
+
+---
+
+## Overview
+
+Rakoi currently requires all group members to have accounts. This plan eliminates that dependency so the flow works from day 1.
+
+### Target flow
+
+```
+Create group → Add members (registered or offline) → Add expenses with splits
+→ Share summary via WhatsApp/link → Collect or mark paid → (friend registers → claims their account)
+```
+
+### Features
+
+1. **Friends system** — Friend list for quick member selection when creating groups
+2. **Offline members** — Members by name without accounts, with later claim
+3. **Shareable summaries** — Public links and WhatsApp previews
+4. **Collection dashboard** — Pending collections panel with actions
+5. **Notifications** — In-app notification system for group events
+
+---
+
+## 0. Current state (what exists today)
+
+### Auth tables (Better Auth — DO NOT MODIFY)
+
+```
+user                         ← Better Auth owns this
+├── id              TEXT PK
+├── name            TEXT NOT NULL
+├── email           TEXT NOT NULL UNIQUE
+├── email_verified  BOOLEAN
+├── image           TEXT NULLABLE
+├── created_at, updated_at
+
+session, account, verification  ← Better Auth owns these too
+```
+
+**Rule:** Auth tables stay clean for Better Auth. Business tables (group_member, friendship, etc.) act as pivot tables that reference `user.id` via FK.
+
+### Current business tables
+
+```
+group
+├── id              TEXT PK (UUID)
+├── name            TEXT NOT NULL
+├── description     TEXT NULLABLE
+├── currency_code   TEXT NOT NULL DEFAULT 'PEN'
+├── invite_code     TEXT NOT NULL UNIQUE       ← simple 8-char code on group
+├── created_by_id   TEXT FK → user.id CASCADE
+├── created_at, updated_at
+
+group_member
+├── id              TEXT PK (UUID)
+├── group_id        TEXT FK → group.id CASCADE
+├── user_id         TEXT FK → user.id CASCADE  ← NOT NULL today
+├── role            TEXT NOT NULL DEFAULT 'member'  ('admin' | 'member')
+├── nickname        TEXT NULLABLE
+├── joined_at       TIMESTAMP DEFAULT now()
+├── left_at         TIMESTAMP NULLABLE         ← soft delete (null = active)
+├── UNIQUE(group_id, user_id)
+
+expense
+├── id, group_id, description, amount (integer), currency_code
+├── image_url NULLABLE, created_by_id FK → user.id
+├── created_at, updated_at
+
+expense_payer
+├── id, expense_id FK → expense.id CASCADE
+├── user_id FK → user.id    ← references user directly (WILL CHANGE)
+├── amount INTEGER
+├── UNIQUE(expense_id, user_id)
+
+expense_split
+├── id, expense_id FK → expense.id CASCADE
+├── user_id FK → user.id    ← references user directly (WILL CHANGE)
+├── amount INTEGER
+├── UNIQUE(expense_id, user_id)
+
+settlement
+├── id, group_id FK → group.id CASCADE
+├── from_user_id FK → user.id   ← references user directly (WILL CHANGE)
+├── to_user_id FK → user.id     ← references user directly (WILL CHANGE)
+├── amount INTEGER, note TEXT NULLABLE
+├── created_at                   ← no status field today
+```
+
+### Current domain types & constants
+
+- `GROUP_ROLES`: `{ ADMIN: "admin", MEMBER: "member" }` — no "owner" role
+- `GroupMember.userId`: `string` (not nullable)
+- `Settlement`: no `status` or `method` fields
+- `MemberBalance`: computed from `totalPaid - totalOwed - totalSent + totalReceived`
+- `generateInviteCode()`: 8-char code from `A-Z (no I,O) + 2-9`
+
+### Current repo interfaces
+
+- `IGroupMemberRepository`: all methods assume `userId` is required
+- `IExpenseRepository`: `create()` / `update()` use `userId` for payers/splits
+- `IBalanceRepository`: `getUserBalance()` / `getMemberBalances()` keyed by `userId`
+- `ISettlementRepository`: `create()` / `findByGroupId()` use `fromUserId` / `toUserId`
+
+### Current routes
+
+```
+/                                    ← public landing
+/auth/login, /auth/signup           ← auth
+/groups                              ← groups dashboard
+/groups/$groupId                     ← group detail
+/groups/$groupId/balances            ← balances page
+/groups/$groupId/expenses/new        ← create expense
+/groups/$groupId/expenses/$id/edit   ← edit expense
+/join/$inviteCode                    ← join group preview
+```
+
+### Current server functions (9 total)
+
+`createGroup`, `listGroups`, `getGroup`, `getGroupByInviteCode`, `joinGroup`,
+`createExpense`, `updateExpense`, `getGroupBalances`, `createSettlement`
+
+### Current application layer use cases (2 total)
+
+`createGroupUseCase`, `createExpenseUseCase`
+
+---
+
+## 1. Database schema changes
+
+### Key decision: `member_id` everywhere
+
+All expense/settlement references change from `user_id` → `member_id` (FK → group_member.id). This means:
+
+- `group_member.id` is the canonical business identity within a group
+- When an offline member claims, their `group_member.id` stays the same — only `user_id` gets assigned
+- No data migration needed for expenses/settlements after claim
+- Auth tables stay untouched
+
+### 1.1 Table: `group_member` (MODIFIED)
+
+Changes from current:
+
+- `user_id` becomes **NULLABLE** (null = offline member)
+- Add `display_name` NOT NULL (visible name in group)
+- Add `is_offline` BOOLEAN NOT NULL DEFAULT false
+- Add `invite_token` TEXT UNIQUE NULLABLE (personal claim link per offline member)
+- Add `claimed_at` TIMESTAMP NULLABLE
+- Add `invited_by` TEXT FK → user.id NULLABLE
+- Keep `left_at` for soft delete (project convention — NOT status field)
+- Keep `nickname` as optional override
+- Unique constraint on `(group_id, user_id)` becomes conditional: WHERE user_id IS NOT NULL
+
+```typescript
+// Drizzle schema changes
+groupMemberTable = createTable("group_member", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  groupId: text("group_id").notNull().references(() => groupTable.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => userTable.id, { onDelete: "set null" }),  // ← NOW NULLABLE, set null on user delete
+  displayName: text("display_name").notNull(),     // ← NEW: visible name
+  role: text("role").notNull().default("member"),   // 'admin' | 'member' (NO 'owner')
+  nickname: text("nickname"),                       // optional override
+  isOffline: boolean("is_offline").notNull().default(false),  // ← NEW
+  inviteToken: text("invite_token"),                // ← NEW: personal claim link
+  invitedBy: text("invited_by").references(() => userTable.id),  // ← NEW
+  claimedAt: timestamp("claimed_at"),               // ← NEW: when offline member was claimed
+  joinedAt: timestamp("joined_at").defaultNow().notNull(),
+  leftAt: timestamp("left_at"),                     // soft delete (project convention)
+}, (table) => [
+  // Conditional unique: a real user can only be in a group once
+  // NOTE: Drizzle may not support WHERE on unique index — may need raw SQL migration
+  uniqueIndex("groupMember_groupId_userId_idx").on(table.groupId, table.userId),
+  uniqueIndex("groupMember_inviteToken_idx").on(table.inviteToken),
+  index("groupMember_groupId_idx").on(table.groupId),
+  index("groupMember_userId_idx").on(table.userId),
+]);
+```
+
+**Migration notes:**
+
+- Existing rows: set `display_name = user.name` (join with user table), `is_offline = false`
+- `onDelete` changes from `cascade` to `set null` — when a user is deleted, their memberships survive (preserving expense history)
+
+### 1.2 Table: `expense_payer` (MODIFIED)
+
+Change `user_id` → `member_id`:
+
+```typescript
+expensePayerTable = createTable("expense_payer", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  expenseId: text("expense_id").notNull().references(() => expenseTable.id, { onDelete: "cascade" }),
+  memberId: text("member_id").notNull().references(() => groupMemberTable.id),  // ← CHANGED from user_id
+  amount: integer("amount").notNull(),
+}, (table) => [
+  index("expensePayer_expenseId_idx").on(table.expenseId),
+  uniqueIndex("expensePayer_expenseId_memberId_idx").on(table.expenseId, table.memberId),
+]);
+```
+
+**Migration:** Update existing rows: `member_id = (SELECT gm.id FROM group_member gm WHERE gm.user_id = expense_payer.user_id AND gm.group_id = expense.group_id)`
+
+### 1.3 Table: `expense_split` (MODIFIED)
+
+Same change as expense_payer:
+
+```typescript
+expenseSplitTable = createTable("expense_split", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  expenseId: text("expense_id").notNull().references(() => expenseTable.id, { onDelete: "cascade" }),
+  memberId: text("member_id").notNull().references(() => groupMemberTable.id),  // ← CHANGED from user_id
+  amount: integer("amount").notNull(),
+}, (table) => [
+  index("expenseSplit_expenseId_idx").on(table.expenseId),
+  uniqueIndex("expenseSplit_expenseId_memberId_idx").on(table.expenseId, table.memberId),
+]);
+```
+
+### 1.4 Table: `settlement` (MODIFIED)
+
+Change user refs → member refs, add `status` and `method`:
+
+```typescript
+settlementTable = createTable("settlement", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  groupId: text("group_id").notNull().references(() => groupTable.id, { onDelete: "cascade" }),
+  fromMemberId: text("from_member_id").notNull().references(() => groupMemberTable.id),  // ← CHANGED
+  toMemberId: text("to_member_id").notNull().references(() => groupMemberTable.id),      // ← CHANGED
+  amount: integer("amount").notNull(),
+  status: text("status").notNull().default("pending"),  // ← NEW: 'pending' | 'confirmed_by_creditor' | 'confirmed_by_debtor' | 'confirmed'
+  method: text("method"),  // ← NEW: 'yape' | 'cash' | 'transfer' | 'other' | null
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),  // ← NEW
+}, (table) => [
+  index("settlement_groupId_idx").on(table.groupId),
+  index("settlement_fromMemberId_idx").on(table.fromMemberId),
+  index("settlement_toMemberId_idx").on(table.toMemberId),
+]);
+```
+
+**Migration:** Same member_id lookup as expense_payer. Existing settlements get `status = 'confirmed'`.
+
+### 1.5 Table: `group_invite` (NEW)
+
+Replaces the `invite_code` column on the group table. One active invite per group, with usage tracking.
+
+```typescript
+groupInviteTable = createTable("group_invite", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  groupId: text("group_id").notNull().references(() => groupTable.id, { onDelete: "cascade" }),
+  code: text("code").notNull(),  // 8-char code from generateInviteCode()
+  createdBy: text("created_by").notNull().references(() => userTable.id),
+  maxUses: integer("max_uses"),      // null = unlimited
+  useCount: integer("use_count").notNull().default(0),
+  expiresAt: timestamp("expires_at"),  // null = no expiration
+  deactivatedAt: timestamp("deactivated_at"),  // ← project convention (not is_active boolean)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("groupInvite_code_idx").on(table.code),
+  index("groupInvite_groupId_idx").on(table.groupId),
+]);
+```
+
+**Migration:**
+
+- For each existing group: create a `group_invite` row with `code = group.invite_code`
+- After migration: remove `invite_code` column from group table
+- Update `generateInviteCode()` — already in `packages/domain/src/constants/invite-code.ts`
+
+### 1.6 Table: `friendship` (NEW)
+
+Bidirectional friend relationship between registered users.
+
+```typescript
+friendshipTable = createTable("friendship", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  requesterId: text("requester_id").notNull().references(() => userTable.id, { onDelete: "cascade" }),
+  addresseeId: text("addressee_id").notNull().references(() => userTable.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),  // 'pending' | 'accepted' | 'blocked'
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+  uniqueIndex("friendship_requester_addressee_idx").on(table.requesterId, table.addresseeId),
+  index("friendship_requesterId_status_idx").on(table.requesterId, table.status),
+  index("friendship_addresseeId_status_idx").on(table.addresseeId, table.status),
+]);
+```
+
+**Business rules:**
+
+- A user cannot send a request to themselves
+- If friendship(A→B) exists, cannot create friendship(B→A) — check both directions
+- Only addressee can change status to 'accepted'
+- 'blocked' prevents all future interaction
+
+### 1.7 Table: `notification` (NEW)
+
+```typescript
+notificationTable = createTable("notification", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").notNull().references(() => userTable.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),   // notification type constant
+  title: text("title").notNull(),
+  body: text("body"),
+  data: text("data"),  // JSON string (SQLite/D1 compatible — no native JSONB)
+  isRead: boolean("is_read").notNull().default(false),  // read status, not soft delete
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("notification_userId_isRead_idx").on(table.userId, table.isRead),
+]);
+```
+
+**Note:** `isRead` is fine as boolean — it's read status, not a soft delete pattern.
+
+**Notification types** (add as domain constant `NOTIFICATION_TYPES`):
+
+| Type                 | Trigger                                |
+| -------------------- | -------------------------------------- |
+| `friend_request`     | Someone sends you a friend request     |
+| `friend_accepted`    | Your request was accepted              |
+| `group_added`        | You were added to a group              |
+| `expense_added`      | New expense in your group              |
+| `expense_updated`    | An expense you're in was edited        |
+| `settlement_request` | Someone requests payment from you      |
+| `settlement_paid`    | Someone marked a payment as paid       |
+| `member_joined`      | A new member joined the group          |
+| `member_claimed`     | An offline member linked their account |
+
+### 1.8 Table: `share_summary` (NEW)
+
+```typescript
+shareSummaryTable = createTable("share_summary", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  groupId: text("group_id").notNull().references(() => groupTable.id, { onDelete: "cascade" }),
+  createdBy: text("created_by").notNull().references(() => userTable.id),
+  slug: text("slug").notNull(),
+  snapshot: text("snapshot").notNull(),  // JSON string (snapshot of balances at generation time)
+  viewCount: integer("view_count").notNull().default(0),
+  expiresAt: timestamp("expires_at"),
+  deactivatedAt: timestamp("deactivated_at"),  // ← project convention (not is_active boolean)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("shareSummary_slug_idx").on(table.slug),
+  index("shareSummary_groupId_idx").on(table.groupId),
+]);
+```
+
+---
+
+## 2. Domain layer changes
+
+### 2.1 New constants (packages/domain/src/constants/)
+
+```typescript
+// friendship-status.ts
+export const FRIENDSHIP_STATUSES = {
+  PENDING: "pending",
+  ACCEPTED: "accepted",
+  BLOCKED: "blocked",
+} as const;
+
+// notification-type.ts
+export const NOTIFICATION_TYPES = {
+  FRIEND_REQUEST: "friend_request",
+  FRIEND_ACCEPTED: "friend_accepted",
+  GROUP_ADDED: "group_added",
+  EXPENSE_ADDED: "expense_added",
+  EXPENSE_UPDATED: "expense_updated",
+  SETTLEMENT_REQUEST: "settlement_request",
+  SETTLEMENT_PAID: "settlement_paid",
+  MEMBER_JOINED: "member_joined",
+  MEMBER_CLAIMED: "member_claimed",
+} as const;
+
+// settlement-status.ts
+export const SETTLEMENT_STATUSES = {
+  PENDING: "pending",
+  CONFIRMED_BY_CREDITOR: "confirmed_by_creditor",
+  CONFIRMED_BY_DEBTOR: "confirmed_by_debtor",
+  CONFIRMED: "confirmed",
+} as const;
+
+// settlement-method.ts
+export const SETTLEMENT_METHODS = {
+  YAPE: "yape",
+  CASH: "cash",
+  TRANSFER: "transfer",
+  OTHER: "other",
+} as const;
+```
+
+### 2.2 Updated entity types (packages/domain/src/types/entities.ts)
+
+```typescript
+// UPDATED
+export type GroupMember = {
+  id: string;
+  groupId: string;
+  userId: string | null;        // ← NOW NULLABLE (null = offline)
+  displayName: string;          // ← NEW
+  role: string;                 // 'admin' | 'member'
+  nickname: string | null;
+  isOffline: boolean;           // ← NEW
+  inviteToken: string | null;   // ← NEW
+  invitedBy: string | null;     // ← NEW
+  claimedAt: Date | null;       // ← NEW
+  joinedAt: Date;
+  leftAt: Date | null;
+};
+
+// UPDATED
+export type Settlement = {
+  id: string;
+  groupId: string;
+  fromMemberId: string;         // ← CHANGED from fromUserId
+  toMemberId: string;           // ← CHANGED from toUserId
+  amount: number;
+  status: string;               // ← NEW
+  method: string | null;        // ← NEW
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;              // ← NEW
+};
+
+// NEW
+export type Friendship = {
+  id: string;
+  requesterId: string;
+  addresseeId: string;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+// NEW
+export type Notification = {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  body: string | null;
+  data: string | null;  // JSON string
+  isRead: boolean;
+  createdAt: Date;
+};
+
+// NEW
+export type ShareSummary = {
+  id: string;
+  groupId: string;
+  createdBy: string;
+  slug: string;
+  snapshot: string;  // JSON string
+  viewCount: number;
+  expiresAt: Date | null;
+  deactivatedAt: Date | null;
+  createdAt: Date;
+};
+
+// NEW
+export type GroupInvite = {
+  id: string;
+  groupId: string;
+  code: string;
+  createdBy: string;
+  maxUses: number | null;
+  useCount: number;
+  expiresAt: Date | null;
+  deactivatedAt: Date | null;
+  createdAt: Date;
+};
+```
+
+### 2.3 Updated MemberBalance
+
+Balance computation stays the same formula, but keys change from `userId` to `memberId`:
+
+```typescript
+// Before
+type Balance = { userId: string; amount: number }
+
+// After
+type Balance = { memberId: string; amount: number }
+```
+
+When an offline member claims, their `group_member.id` (memberId) doesn't change — only `user_id` gets assigned. No balance recalculation needed.
+
+---
+
+## 3. Repository & server function changes
+
+### 3.1 IGroupMemberRepository updates
+
+```typescript
+interface IGroupMemberRepository {
+  // EXISTING (signature changes)
+  verifyActiveMembership(groupId: string, userId: string): Promise<GroupMember | null>;  // checks leftAt IS NULL AND userId match
+  getActiveMembers(groupId: string): Promise<{ memberId: string; userId: string | null; displayName: string; isOffline: boolean }[]>;  // ← returns all members including offline
+  getActiveMembersWithUserInfo(groupId: string): Promise<{
+    memberId: string;
+    userId: string | null;
+    displayName: string;
+    email: string | null;  // null for offline
+    role: string;
+    isOffline: boolean;
+  }[]>;
+  getActiveMemberCount(groupId: string): Promise<number>;  // includes offline
+  findByGroupAndUser(groupId: string, userId: string): Promise<GroupMember | null>;
+  addMember(groupId: string, userId: string, role: string): Promise<GroupMember>;  // registered member
+  rejoin(membershipId: string): Promise<void>;
+  getGroupIdsForUser(userId: string): Promise<string[]>;
+
+  // NEW
+  addOfflineMember(groupId: string, displayName: string, invitedBy: string): Promise<GroupMember>;
+  findByInviteToken(token: string): Promise<GroupMember | null>;
+  claimMember(memberId: string, userId: string): Promise<void>;  // sets user_id, is_offline=false, claimed_at, invite_token=null
+  regenerateInviteToken(memberId: string): Promise<string>;  // returns new token
+}
+```
+
+### 3.2 IExpenseRepository updates
+
+All methods that return/accept `userId` for payers/splits change to `memberId`:
+
+```typescript
+// create() input changes
+create(data: {
+  groupId: string;
+  description: string;
+  amount: number;
+  currencyCode: string;
+  createdById: string;  // still userId — who created it (auth identity)
+  payers: { memberId: string; amount: number }[];   // ← CHANGED
+  splits: { memberId: string; amount: number }[];   // ← CHANGED
+}): Promise<Expense>;
+
+// getPayersForExpense returns memberId
+getPayersForExpense(expenseId: string): Promise<{ memberId: string; displayName: string; amount: number }[]>;
+
+// getSplitsForExpense returns memberId
+getSplitsForExpense(expenseId: string): Promise<{ memberId: string; displayName: string; amount: number }[]>;
+```
+
+### 3.3 IBalanceRepository updates
+
+```typescript
+interface IBalanceRepository {
+  getMemberBalance(groupId: string, memberId: string): Promise<MemberBalance>;  // ← was getUserBalance with userId
+  getAllMemberBalances(groupId: string): Promise<Record<string, MemberBalance>>;  // ← keyed by memberId
+}
+```
+
+### 3.4 ISettlementRepository updates
+
+```typescript
+interface ISettlementRepository {
+  create(data: { groupId: string; fromMemberId: string; toMemberId: string; amount: number; status?: string; method?: string }): Promise<Settlement>;
+  findByGroupId(groupId: string): Promise<Settlement[]>;
+  updateStatus(settlementId: string, status: string): Promise<void>;  // ← NEW
+}
+```
+
+### 3.5 New repository interfaces
+
+```typescript
+// IFriendshipRepository
+interface IFriendshipRepository {
+  create(requesterId: string, addresseeId: string): Promise<Friendship>;
+  findBetweenUsers(userA: string, userB: string): Promise<Friendship | null>;
+  findByIdAndUser(friendshipId: string, userId: string): Promise<Friendship | null>;
+  updateStatus(friendshipId: string, status: string): Promise<void>;
+  delete(friendshipId: string): Promise<void>;
+  getAcceptedFriends(userId: string): Promise<{ userId: string; name: string; email: string; image: string | null }[]>;
+  getPendingReceived(userId: string): Promise<{ friendship: Friendship; requesterName: string; requesterEmail: string }[]>;
+  getPendingSent(userId: string): Promise<{ friendship: Friendship; addresseeName: string }[]>;
+  searchUsers(query: string, excludeUserId: string): Promise<{ userId: string; name: string; email: string }[]>;
+}
+
+// INotificationRepository
+interface INotificationRepository {
+  create(data: { userId: string; type: string; title: string; body?: string; data?: string }): Promise<Notification>;
+  createMany(notifications: { userId: string; type: string; title: string; body?: string; data?: string }[]): Promise<void>;
+  findByUser(userId: string, opts?: { limit?: number; offset?: number }): Promise<Notification[]>;
+  getUnreadCount(userId: string): Promise<number>;
+  markAsRead(notificationId: string): Promise<void>;
+  markAllAsRead(userId: string): Promise<void>;
+}
+
+// IGroupInviteRepository
+interface IGroupInviteRepository {
+  create(data: { groupId: string; code: string; createdBy: string }): Promise<GroupInvite>;
+  findActiveByGroupId(groupId: string): Promise<GroupInvite | null>;
+  findActiveByCode(code: string): Promise<GroupInvite | null>;
+  incrementUseCount(inviteId: string): Promise<void>;
+  deactivate(inviteId: string): Promise<void>;
+}
+
+// IShareSummaryRepository
+interface IShareSummaryRepository {
+  create(data: { groupId: string; createdBy: string; slug: string; snapshot: string }): Promise<ShareSummary>;
+  findBySlug(slug: string): Promise<ShareSummary | null>;
+  incrementViewCount(summaryId: string): Promise<void>;
+}
+```
+
+### 3.6 Server function changes needed
+
+All existing server functions must migrate from `userId` to `memberId` for expense/settlement operations:
+
+| Server function        | Change                                                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `createExpense`        | Payers/splits use `memberId` instead of `userId`. Split computation uses member list.                                                     |
+| `updateExpense`        | Same as createExpense                                                                                                                     |
+| `getGroupBalances`     | Balance computation, simplified debts, settlement history — all keyed by `memberId`. Display names come from `group_member.display_name`. |
+| `createSettlement`     | Uses `fromMemberId` / `toMemberId`. Adds `status` and `method` params.                                                                    |
+| `getGroup`             | Returns members with `isOffline`, `displayName`, `inviteToken` fields                                                                     |
+| `listGroups`           | Member count includes offline members                                                                                                     |
+| `joinGroup`            | Now uses `group_invite` table instead of `group.invite_code`                                                                              |
+| `getGroupByInviteCode` | Now queries `group_invite` table                                                                                                          |
+| `createGroup`          | Creates `group_invite` row instead of setting `invite_code` on group. Sets creator's `display_name` from their user name.                 |
+
+---
+
+## 4. Business flows
+
+### 4.1 Add friend
+
+```
+Actor: User A (requester)
+Precondition: User B exists and no friendship exists
+
+1. A searches for B by email or name
+2. System verifies no friendship(A,B) or friendship(B,A) exists
+3. System creates friendship with status = 'pending'
+4. System creates notification for B (type: 'friend_request')
+5. B sees notification
+6. B accepts → status = 'accepted' → notification for A (type: 'friend_accepted')
+   B rejects → record deleted
+   B blocks → status = 'blocked'
+```
+
+### 4.2 Create group with mixed members
+
+```
+Actor: User A (creator)
+
+1. A creates group (name, currency)
+2. A is added as group_member:
+   - user_id = A.id, display_name = A.name, is_offline = false, role = 'admin'
+   NOTE: role is 'admin' (not 'owner' — project uses admin/member only)
+3. System creates group_invite (code from generateInviteCode())
+4. A adds members:
+
+   a) Registered friend (has account):
+      - Selects from friend list (accepted friendships)
+      - System creates group_member with user_id = friend.id,
+        display_name = friend.name, is_offline = false
+      - System creates notification for friend (type: 'group_added')
+      - Friend sees group in their "My Groups" immediately
+
+   b) Person without account (offline):
+      - A types name: "Osito"
+      - System creates group_member with user_id = NULL,
+        display_name = "Osito", is_offline = true,
+        invite_token = generateInviteCode(), invited_by = A.id
+      - No notification (no user_id)
+```
+
+### 4.3 Add expense with offline members
+
+No algorithm change. The split computation already works with member IDs (group_member.id):
+
+```typescript
+// Use case receives memberId[] instead of userId[]
+const resolvedSplits = activeMembers.map((member, index) => ({
+  memberId: member.id,  // ← was member.userId
+  amount: baseShare + (index < remainder ? 1 : 0),
+}));
+```
+
+All members (registered + offline) appear in "Who paid?" and "Split between" selectors, identified by `displayName`.
+
+### 4.4 Claim flow
+
+**Two link types — different purposes:**
+
+| Link                 | URL                              | Purpose                                 | Who receives it     |
+| -------------------- | -------------------------------- | --------------------------------------- | ------------------- |
+| **Personal (claim)** | `rakoi.app/claim/{invite_token}` | Link specific offline member to account | One specific person |
+| **Group (join)**     | `rakoi.app/join/{code}`          | Join as NEW member                      | Anyone              |
+
+**Primary flow — Personal claim link (1 per offline member):**
+
+```
+1. Owner opens member list in group
+2. Owner taps "Invite via WhatsApp" next to Osito (offline)
+3. System opens WhatsApp with pre-formatted message including
+   rakoi.app/claim/{invite_token}
+4. Osito opens link
+5. If no account → signup flow → auto claim
+   If has account → login → auto claim
+6. System updates group_member:
+   - user_id = Osito.id
+   - is_offline = false
+   - claimed_at = now()
+   - invite_token = NULL (invalidated)
+7. No data migration: expenses reference member_id which stays the same
+8. Notification to group admins (type: 'member_claimed')
+9. Osito sees group with full expense history
+```
+
+**Secondary flow — Group join link (new members only):**
+
+```
+1. Owner shares group link: rakoi.app/join/{code}
+2. Person opens link → sees group info (name, # members, currency)
+3. Registers/logs in
+4. System creates NEW group_member (user_id = new user, is_offline = false)
+5. Notification to group admins (type: 'member_joined')
+```
+
+The group join link does NOT show offline members for claiming. It only creates new memberships.
+
+### 4.5 Share summary
+
+```
+1. User opens group → "Share" button
+2. System generates share_summary:
+   - Takes snapshot of current balances/settlements
+   - Generates unique slug
+   - Returns URL: rakoi.app/s/{slug}
+3. User chooses how to share:
+   a) Copy link → clipboard
+   b) WhatsApp → opens with pre-formatted message
+```
+
+Snapshot is frozen at generation time. New expenses don't update old summaries.
+
+### 4.6 Collection / Payment reminders
+
+```
+1. User opens "Pending collections" (cross-group dashboard)
+2. Sees list of people who owe them with amounts
+3. Actions per debtor:
+   a) "Remind" (registered member) → creates notification (type: 'settlement_request')
+   b) "Remind via WhatsApp" (offline or registered) → opens wa.me with message
+   c) "Mark as paid" → creates settlement with status 'confirmed_by_creditor', method selected
+```
+
+### 4.7 Settlement lifecycle
+
+```
+     Expense calculated (simplified debts)
+  ──────────────────────► Pending
+                            │
+               ┌────────────┼────────────┐
+               │            │            │
+          Creditor      Debtor       Both
+          confirms      confirms     confirm
+               │            │            │
+               ▼            ▼            ▼
+        confirmed_     confirmed_    confirmed
+        by_creditor    by_debtor
+               │            │
+               └─────┬──────┘
+                     │ Other party confirms
+                     ▼
+                 confirmed
+```
+
+The balance calculation doesn't change — it still uses the formula `totalPaid - totalOwed - totalSent + totalReceived`. The status is for UX only (shows users what's pending vs confirmed).
+
+---
+
+## 5. Permissions
+
+| Action                     | Who can                                     |
+| -------------------------- | ------------------------------------------- |
+| Create group               | Any registered user                         |
+| Add registered member      | Admin of the group                          |
+| Add offline member         | Admin of the group                          |
+| Add expense                | Any active registered member                |
+| Edit expense               | Creator, or admin                           |
+| Delete expense             | Creator, or admin                           |
+| Mark payment (creditor)    | The member who is owed                      |
+| Mark payment (debtor)      | The member who owes                         |
+| Share summary              | Any active member                           |
+| Generate/renew invite link | Admin                                       |
+| Claim offline member       | Any registered user with valid invite_token |
+| Send reminder              | The member who is owed                      |
+| Delete group               | Admin who created it (createdById)          |
+
+---
+
+## 6. New routes
+
+| Route               | Type                       | Description                                          |
+| ------------------- | -------------------------- | ---------------------------------------------------- |
+| `/friends`          | Authenticated              | Friend list + search + pending requests              |
+| `/friends/add`      | Authenticated              | Search users by email/name                           |
+| `/friends/requests` | Authenticated              | Received friend requests                             |
+| `/claim/$token`     | Public (redirects to auth) | Personal claim — auto-link account to offline member |
+| `/s/$slug`          | Public                     | Read-only share summary page                         |
+| `/notifications`    | Authenticated              | Notification list                                    |
+| `/collections`      | Authenticated              | Cross-group pending collections dashboard            |
+
+**Modified routes:**
+
+- `/join/$inviteCode` — Now queries `group_invite` table (not `group.invite_code`)
+- `/groups/$groupId` — Shows offline badge, invite WhatsApp button per offline member
+- `/groups/$groupId/expenses/new` — Member picker includes offline members
+- `/groups/$groupId/balances` — Adds "Remind" and "Mark as paid" buttons on debts
+
+---
+
+## 7. New components
+
+| Component          | Where used                      | Description                                  |
+| ------------------ | ------------------------------- | -------------------------------------------- |
+| `MemberAvatar`     | All member lists                | Avatar with online/offline indicator         |
+| `OfflineBadge`     | Member list, expense rows       | Pill "Offline" in gold-muted bg              |
+| `ShareButton`      | Group detail                    | Opens share options                          |
+| `NotificationBell` | Header (navbar)                 | Icon with unread count badge                 |
+| `NotificationList` | Notifications page              | Grouped by date                              |
+| `CollectionCard`   | Collections dashboard           | Debtor, amount, actions                      |
+| `FriendPicker`     | Add member flow                 | Friend list + text input for offline names   |
+| `ClaimPage`        | /claim/$token                   | Auto-claim: shows group info + confirms link |
+| `WhatsAppButton`   | Share, collections, member list | Opens wa.me with pre-formatted text          |
+
+---
+
+## 8. WhatsApp message templates
+
+**Group summary (public share):**
+
+```
+*{group_name} — Rakoi* 🦙
+Total: S/{total}
+
+{per settlement:}
+{from_name} debe *S/{amount}* a {to_name}
+
+Ve el detalle completo:
+rakoi.app/s/{slug}
+```
+
+**Personal invite to offline member (claim link):**
+
+```
+Hey {name}! 👋
+Te agregué a *{group_name}* en Rakoi 🦙
+Debes *S/{amount}*
+
+Abre tu link personal para ver el detalle:
+rakoi.app/claim/{invite_token}
+```
+
+**Payment reminder to offline member:**
+
+```
+Hey {name}! 👋
+Me debes *S/{amount}* de *{group_name}*.
+
+Puedes pagarme por Yape o ver el detalle aquí:
+rakoi.app/claim/{invite_token}
+```
+
+**Payment reminder to registered member:**
+
+```
+Hey {name}! 👋
+Me debes *S/{amount}* de *{group_name}*.
+
+Puedes pagarme por Yape o abrirlo en Rakoi 🦙
+```
+
+**Group invite (for new people, not offline):**
+
+```
+Te invité al grupo *{group_name}* en Rakoi 🦙
+Únete para dividir gastos:
+rakoi.app/join/{code}
+```
+
+---
+
+## 9. Notification rules (anti-spam)
+
+- Don't notify the creator of an expense about their own expense
+- Don't notify settlement_paid if the same user marked it
+- Don't send reminder if one was sent in the last 24 hours for same debtor + group
+- Don't notify offline members (no user_id)
+- Batch: if 5 expenses added in sequence, send one notification "5 new expenses in Viaje Cusco"
+
+---
+
+## 10. Implementation phases
+
+### Phase 1 — Core (offline members work end-to-end)
+
+**Schema:**
+
+1. Modify `group_member` table: add `display_name`, `is_offline`, `invite_token`, `claimed_at`, `invited_by`; make `user_id` nullable
+2. Migrate `expense_payer.user_id` → `expense_payer.member_id`
+3. Migrate `expense_split.user_id` → `expense_split.member_id`
+4. Migrate `settlement.from_user_id/to_user_id` → `settlement.from_member_id/to_member_id`
+5. Add `status` and `method` to settlement table
+6. Create `group_invite` table; migrate `group.invite_code` data; remove column
+
+**Domain:** 7. Update `GroupMember`, `Settlement` entity types 8. Add `SETTLEMENT_STATUSES`, `SETTLEMENT_METHODS` constants
+
+**Repositories:** 9. Update `GroupMemberRepository` — nullable userId, addOfflineMember(), claimMember() 10. Update `ExpenseRepository` — memberId instead of userId 11. Update `BalanceRepository` — memberId instead of userId 12. Update `SettlementRepository` — memberId, status, method 13. Create `GroupInviteRepository`
+
+**Server functions:** 14. Update all 9 server functions to use memberId 15. New: `addOfflineMember`, `claimMember`
+
+**UI:** 16. Member picker includes offline name input 17. Expense form shows all members (registered + offline) in payer/split selectors 18. `/claim/$token` route — auto-claim page 19. Member list shows offline badge + "Invite via WhatsApp" button 20. Update `/join/$inviteCode` to use `group_invite` table
+
+### Phase 2 — Social (friends system + notifications)
+
+**Schema:** 21. Create `friendship` table 22. Create `notification` table
+
+**Domain:** 23. Add `Friendship`, `Notification` entity types 24. Add `FRIENDSHIP_STATUSES`, `NOTIFICATION_TYPES` constants 25. Create `IFriendshipRepository`, `INotificationRepository` interfaces
+
+**Repositories:** 26. Implement `FriendshipRepository` 27. Implement `NotificationRepository`
+
+**Server functions:** 28. Friends: `sendFriendRequest`, `acceptFriendRequest`, `rejectFriendRequest`, `blockFriend`, `listFriends`, `searchUsers` 29. Notifications: `getNotifications`, `getUnreadCount`, `markAsRead`, `markAllAsRead` 30. Update `createExpense` to create notifications for registered members 31. Update `joinGroup` / `claimMember` to create notifications
+
+**UI:** 32. `/friends` route — friend list, search, pending requests 33. Friend picker in "Add member" flow (select friends + type offline names) 34. `NotificationBell` in header with unread count 35. `/notifications` route — notification list
+
+### Phase 3 — Sharing (closes the loop)
+
+**Schema:** 36. Create `share_summary` table
+
+**Domain:** 37. Add `ShareSummary` entity type 38. Create `IShareSummaryRepository` interface
+
+**Repositories:** 39. Implement `ShareSummaryRepository`
+
+**Server functions:** 40. `generateShareSummary` — snapshots current balances, creates slug 41. `getShareSummary` — public, no auth required 42. `generateWhatsAppMessage` — templates for each context 43. `getCollections` — cross-group pending debts 44. `sendReminder` — in-app notification 45. `markAsPaid` — creates settlement with status
+
+**UI:** 46. Share button on group detail → share sheet (copy link, WhatsApp) 47. `/s/$slug` route — public read-only summary page 48. `/collections` route — pending collections dashboard with remind + mark paid 49. "Remind" and "Mark as paid" buttons on balance details page
+
+### Phase 4 — Polish
+
+50. Notification batching/grouping
+51. Push notifications (web + mobile)
+52. Screenshot generation for summaries
+53. Rate limiting on reminders (24h per debtor per group)
+54. Re-generate invite_token UI (admin re-invites offline member)
+55. Invite link expiration and usage limits UI
