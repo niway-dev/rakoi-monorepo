@@ -11,20 +11,21 @@
     "directory": "dist/client",
     "binding": "ASSETS",
   },
+  "preview_urls": true,
   "services": [
     {
       "binding": "API_SERVICE",
       "service": "rakoi-api",
     },
   ],
-  "routes": [
-    {
-      "pattern": "rakoi.app/*",
-      "zone_name": "rakoi.app",
-    },
-    {
-      "pattern": "www.rakoi.app/*",
-      "zone_name": "rakoi.app",
-    },
-  ],
+  // "routes": [
+  //   {
+  //     "pattern": "rakoi.app/*",
+  //     "zone_name": "rakoi.app",
+  //   },
+  //   {
+  //     "pattern": "www.rakoi.app/*",
+  //     "zone_name": "rakoi.app",
+  //   },
+  // ],
 }
