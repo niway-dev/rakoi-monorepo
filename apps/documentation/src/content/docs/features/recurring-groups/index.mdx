@@ -1,0 +1,33 @@
+---
+title: Recurring Groups
+description: Automated expense generation on fixed schedules with billing periods, debt accumulation, and pay-all shortcuts
+---
+
+# Recurring Groups
+
+## Architecture Overview
+
+- Domain: `packages/domain/src/constants/group-type.ts`, `recurring-frequency.ts`, `billing-period-status.ts`; `types/entities.ts` (Group, BillingPeriod); `repositories/group.repository.ts`, `billing-period.repository.ts`
+- Infrastructure: `packages/infra-db/src/schema/group.ts` (recurring fields), `billing-period.ts`, `category.ts`; `repositories/group.repository.ts`, `billing-period.repository.ts`
+- Web: `apps/rakoi-web/src/server-functions/configure-recurring-group.ts`, `generate-billing-period.ts`, `pay-all-settlements.ts`
+
+## Sub-Features
+
+| Feature                            | Status | Date       | Summary                                                                    |
+| ---------------------------------- | ------ | ---------- | -------------------------------------------------------------------------- |
+| [Billing Periods](billing-periods) | 🚧     | 2026-03-18 | Auto-expense generation, settlement creation per cycle, pay-all/pay-latest |
+
+## Shared Decisions
+
+| Decision                                                        | Why                                                                                                          |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Recurring config lives on the group table, not a separate table | One-to-one relationship — a group IS or ISN'T recurring. Separate table adds join complexity with no benefit |
+| Billing day capped at 28                                        | Avoids edge cases with months of different lengths (Feb 29, 30, 31)                                          |
+| Each billing period creates independent settlements             | Allows partial payment per period. Debts accumulate naturally without special aggregation logic              |
+
+## Shared Gotchas
+
+- ⚠️ All `recurring_*` fields on group are nullable — only populated when `type = 'recurring'`. Always null-check before accessing.
+- ⚠️ `generateBillingPeriod` creates expense + payer + splits + settlements in sequence, not a transaction. If it fails midway, partial data exists.
+- ⚠️ `getActiveMembers` does NOT return `role` — use `verifyActiveMembership` for admin checks in recurring group config.
+- ⚠️ Cron job infrastructure not yet implemented — `generateBillingPeriod` must be triggered manually or via future Cloudflare Cron Trigger.
