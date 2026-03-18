@@ -19,6 +19,7 @@ export type {
   Expense,
   Settlement,
   Payment,
+  RecurringConfig,
   BillingPeriod,
   MemberBalance,
   GroupInvite,

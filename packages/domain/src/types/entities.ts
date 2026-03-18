@@ -91,6 +91,23 @@ export type Payment = {
   deletedAt: Date | null;
 };
 
+export type RecurringConfig = {
+  id: string;
+  groupId: string;
+  name: string;
+  amount: number;
+  frequency: string;
+  billingDay: number;
+  splitMode: string;
+  customSplits: string | null;
+  payerId: string;
+  memberIds: string | null;
+  startDate: Date;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type BillingPeriod = {
   id: string;
   groupId: string;
