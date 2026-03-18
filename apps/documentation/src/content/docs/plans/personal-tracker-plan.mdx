@@ -1,0 +1,172 @@
+---
+title: "Phase 4 — Personal Money Tracker"
+description: "Unified personal financial dashboard aggregating solo purchases, income, group expenses, and settlement payments into a single timeline."
+status: draft
+series: roadmap-2026
+phase: 4
+depends_on: group-privacy-plan
+---
+
+# Phase 4 — Personal Money Tracker
+
+> Unified personal financial dashboard across all money sources.
+> Part of the [Feature Roadmap](./feature-roadmap). Depends on [Phase 3 — Group Privacy Modes](./group-privacy-plan).
+
+---
+
+## Overview
+
+Every user gets a personal financial dashboard that aggregates all their money movements — solo purchases, income, group expenses, settlement payments — into a single timeline and balance view.
+
+### What This Enables
+
+- "How much did I spend this month?" -> includes personal expenses AND group shares
+- "What's my net balance?" -> income minus expenses minus outstanding group debts
+- "Show me my trip to Cusco costs" -> personal purchases (flights, hotel) PLUS group expenses (restaurants, entries) tagged to the same trip
+- "How much do I owe across all groups?" -> settlements dashboard, already exists, now integrated with personal view
+
+---
+
+## Personal Transaction Model
+
+A `transaction` is the universal record for any money movement:
+
+| Field           | Description                                                                  |
+| --------------- | ---------------------------------------------------------------------------- |
+| `type`          | `income`, `expense`, `transfer`                                              |
+| `amount`        | Always positive integer (centimos)                                           |
+| `category_id`   | Optional category (food, transport, entertainment, etc.)                     |
+| `description`   | Free text                                                                    |
+| `date`          | When it happened                                                             |
+| `source`        | Where this record came from: `manual`, `group_expense`, `settlement_payment` |
+| `source_ref_id` | If from a group: the expense or payment ID that generated it                 |
+
+### Bridge between group and personal
+
+When a group expense is confirmed and settlements are calculated, each member's share is automatically inserted as a personal `expense` transaction with `source: "group_expense"` and a reference to the original expense:
+
+- Personal "February spending" view includes your S/13.33 YouTube share
+- Trip spending includes your share of group dinners
+- Deleting the group expense soft-deletes the linked personal transactions
+
+Settlement payments also bridge: when you pay a settlement, a `transfer` transaction is created (money out). When someone pays you, an incoming `transfer` is created.
+
+---
+
+## Categories
+
+Pre-built category set with user ability to add custom ones:
+
+```
+Default categories:
+  Income:  salary, freelance, refund, gift, other_income
+  Expense: food, transport, housing, entertainment, health,
+           shopping, education, subscriptions, travel, other_expense
+  Transfer: settlement_payment, settlement_received, personal_transfer
+```
+
+Categories are shared across personal and group contexts. A group expense tagged "food" creates a personal transaction also tagged "food".
+
+---
+
+## Tags for Cross-Context Grouping
+
+Tags allow users to track spending across personal and group boundaries:
+
+- Tag a group "salida a playa 2" AND personal transactions (gas, sunscreen) with `playa-mar-2026`
+- Query: "Show me everything tagged `playa-mar-2026`" -> returns group shares + personal costs
+- Same for trips: tag everything related to "Japan 2026" across solo and group spending
+
+Tags are stored as a JSON array of strings on both `transactions` and `expenses`.
+
+---
+
+## Wallets / Accounts (Future)
+
+Eventually, users may want to track which account money comes from:
+
+- "Yape" wallet, "BCP checking", "Cash"
+- Transfer between wallets (ATM withdrawal = transfer from BCP to Cash)
+
+**Not in scope for Phase 4 MVP** but the schema accommodates it. The `transactions` table has an optional `wallet_id` field.
+
+---
+
+## Schema
+
+All tables use `rakoi_` prefix via `tableCreator` utility. Follow existing Drizzle patterns.
+
+### Transactions table (new: `packages/infra-db/src/schema/transaction.ts`)
+
+| Column            | Type                                   | Description                                     |
+| ----------------- | -------------------------------------- | ----------------------------------------------- |
+| `id`              | text PK                                | `crypto.randomUUID()`                           |
+| `user_id`         | text FK -> `rakoi_user` (cascade)      |                                                 |
+| `type`            | text                                   | `income`, `expense`, `transfer`                 |
+| `amount`          | integer                                | Positive, in centimos                           |
+| `description`     | text (nullable)                        |                                                 |
+| `date`            | timestamp                              | When it happened                                |
+| `category_id`     | text FK -> `rakoi_category` (nullable) |                                                 |
+| `source`          | text (default `'manual'`)              | `manual`, `group_expense`, `settlement_payment` |
+| `source_ref_id`   | text (nullable)                        | Expense or payment ID                           |
+| `source_group_id` | text FK -> `rakoi_group` (nullable)    |                                                 |
+| `wallet_id`       | text FK -> `rakoi_wallet` (nullable)   | Future                                          |
+| `tags`            | text (nullable)                        | JSON array of strings                           |
+| `created_at`      | timestamp                              | `.defaultNow().notNull()`                       |
+| `updated_at`      | timestamp                              | `.$onUpdate(() => new Date()).notNull()`        |
+| `deleted_at`      | timestamp (nullable)                   | Soft delete                                     |
+
+**Indexes:** `user_id`, `category_id`, `source`, `date`, `(user_id, type)` composite
+
+### Categories table (new: `packages/infra-db/src/schema/category.ts`)
+
+| Column       | Type                               | Description                              |
+| ------------ | ---------------------------------- | ---------------------------------------- |
+| `id`         | text PK                            | `crypto.randomUUID()`                    |
+| `user_id`    | text FK -> `rakoi_user` (nullable) | NULL = system default, set = user custom |
+| `name`       | text                               |                                          |
+| `type`       | text                               | `income`, `expense`, `transfer`          |
+| `icon`       | text (nullable)                    |                                          |
+| `color`      | text (nullable)                    |                                          |
+| `sort_order` | integer (default 0)                |                                          |
+| `created_at` | timestamp                          | `.defaultNow().notNull()`                |
+| `updated_at` | timestamp                          | `.$onUpdate(() => new Date()).notNull()` |
+| `deleted_at` | timestamp (nullable)               | Soft delete                              |
+
+**Note:** Categories table could be created earlier (Phase 1 prep) so group expenses can start using categories before personal tracker exists. Add `category_id` FK to `rakoi_expense` table.
+
+### Wallets table (future, not Phase 4 MVP: `packages/infra-db/src/schema/wallet.ts`)
+
+| Column       | Type                              | Description                              |
+| ------------ | --------------------------------- | ---------------------------------------- |
+| `id`         | text PK                           | `crypto.randomUUID()`                    |
+| `user_id`    | text FK -> `rakoi_user` (cascade) |                                          |
+| `name`       | text                              | "Yape", "BCP", "Cash"                    |
+| `type`       | text                              | `cash`, `bank`, `digital_wallet`         |
+| `currency`   | text (default `'PEN'`)            |                                          |
+| `icon`       | text (nullable)                   |                                          |
+| `color`      | text (nullable)                   |                                          |
+| `created_at` | timestamp                         | `.defaultNow().notNull()`                |
+| `updated_at` | timestamp                         | `.$onUpdate(() => new Date()).notNull()` |
+| `deleted_at` | timestamp (nullable)              | Soft delete                              |
+
+### Domain layer additions
+
+New domain types, constants, and repository interfaces needed:
+
+| Type                               | File                                                               |
+| ---------------------------------- | ------------------------------------------------------------------ |
+| `TRANSACTION_TYPES` constant       | `packages/domain/src/constants/transaction-type.ts` (new)          |
+| `TRANSACTION_SOURCES` constant     | `packages/domain/src/constants/transaction-source.ts` (new)        |
+| `Transaction` entity type          | `packages/domain/src/types/entities.ts`                            |
+| `Category` entity type             | `packages/domain/src/types/entities.ts`                            |
+| `ITransactionRepository` interface | `packages/domain/src/repositories/transaction.repository.ts` (new) |
+| `ICategoryRepository` interface    | `packages/domain/src/repositories/category.repository.ts` (new)    |
+
+---
+
+## Open Questions (Phase 4)
+
+1. **Currency support**: Is Rakoi soles-only, or multi-currency? (Current assumption: PEN only, field exists for future expansion)
+2. **Budget features**: Should Phase 4 include budget setting and tracking? (Recommendation: Phase 5)
+3. **Bank import**: Should Rakoi support importing bank/Yape transaction history? (Recommendation: far future — API integrations are complex and bank-specific)
