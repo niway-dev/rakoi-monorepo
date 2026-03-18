@@ -1,0 +1,79 @@
+---
+title: Join Requests
+description: Request-to-join flow from shared summary pages, with auth-aware CTAs and redirect preservation
+---
+
+# Join Requests
+
+## Status
+
+| Field          | Value                     |
+| -------------- | ------------------------- |
+| Status         | 🚧 WIP                    |
+| Completed      | 2026-03-18                |
+| Author         | Claude + cristian         |
+| Parent Feature | [Social & Sharing](index) |
+| Related Issues | N/A                       |
+
+## What It Does
+
+When a non-member visits a shared summary page (`/s/:slug`), they see CTAs prompting them to log in or sign up. After authenticating, they return to the same shared page (redirect preserved) and can request to join the group. The shared page shows different states depending on the visitor's relationship to the group: not logged in, logged in but not a member, pending request, or already a member.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                            | Purpose                                                            |
+| --------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `packages/domain/src/constants/join-request-status.ts`          | JOIN_REQUEST_STATUSES constant: pending, approved, rejected        |
+| `packages/infra-db/src/schema/join-request.ts`                  | join_request table with partial unique index                       |
+| `packages/infra-db/src/repositories/join-request.repository.ts` | JoinRequestRepository: create, findPendingByGroupAndUser           |
+| `apps/rakoi-web/src/server-functions/join-request.ts`           | requestToJoinGroup + getJoinRequestStatus server functions         |
+| `apps/rakoi-web/src/routes/s/$slug.tsx`                         | Auth-aware CTAs: login/signup, ask-to-join, pending, member states |
+| `apps/rakoi-web/src/server-functions/share-summary.ts`          | Added group_id to getShareSummary response                         |
+
+### Domain Model
+
+JoinRequest: `groupId`, `userId`, `message` (optional), `status` (pending/approved/rejected), `resolvedBy` (admin who acted), `resolvedAt`. A partial unique index on `(groupId, userId) WHERE status = 'pending'` ensures only one active request per user per group.
+
+### Key Logic
+
+The shared page accesses auth state from the root route context (`isAuthenticated`, `session`). Four CTA states render conditionally: (1) **Not logged in** — "See details" button opens a dialog, signup CTA card at bottom, all auth links include `?redirect=/s/{slug}` to preserve return path. (2) **Logged in, no relationship** — "Ask to join" button opens a confirmation dialog, CTA card prompts join. (3) **Pending request** — disabled "Request pending" button, gold status card. (4) **Already a member** — "View group" link, green member card. The `getJoinRequestStatus` server function returns one of `"member"`, `"pending"`, or `"none"` by checking membership first, then pending requests.
+
+## Decisions
+
+| Decision                               | Why                                                                                    | Alternatives Considered                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Partial unique index on pending status | Allows users to re-request after rejection while preventing duplicate pending requests | Application-level check only (race condition possible)  |
+| Redirect via `?redirect=` search param | Auth routes already support this pattern — no new infrastructure needed                | localStorage (lost on clear), cookie (extra complexity) |
+| Status check via separate server fn    | Avoids coupling share summary data with user-specific state                            | Embed status in getShareSummary (mixes public/private)  |
+| No message field in MVP                | Simplifies UX — just a one-click request                                               | Textarea for message (added complexity, rarely useful)  |
+
+## Gotchas & Warnings
+
+- ⚠️ The `join_request` table requires `bun run db:push` before this feature works.
+- ⚠️ The `/s/:slug` route is public but accesses `isAuthenticated` from root context — this works because `__root.tsx` always runs `getAuthSession()` in `beforeLoad`.
+- ⚠️ Admin approval/rejection flow is NOT yet implemented — only the request submission side exists. The `resolvedBy` and `resolvedAt` columns are ready for it.
+- ⚠️ `getShareSummary` now returns `group_id` in the public response — this is needed for the join request but means the group UUID is exposed on public pages.
+
+## Dependencies
+
+- New DB table: `join_request` (requires `bun run db:push`)
+
+## Testing
+
+```bash
+# Manual testing
+# 1. Open /s/:slug in incognito → verify login/signup CTAs appear
+# 2. Click "Sign up free" → verify ?redirect=/s/:slug in URL
+# 3. Complete signup → verify redirect back to shared page
+# 4. Verify "Ask to join" button appears (logged in, not a member)
+# 5. Click "Send request" → verify toast + button changes to "Request pending"
+# 6. Reload page → verify pending state persists
+# 7. Log in as a group member → verify "View group" button appears
+```
+
+## Related
+
+- [Sharing](sharing) — the shared page where these CTAs live
+- [Notifications](notifications) — admin notifications for join requests (future)

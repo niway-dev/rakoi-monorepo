@@ -17,22 +17,22 @@ description: In-app notification system with bell badge, auto-triggers on mutati
 
 ## What It Does
 
-Users receive in-app notifications for friend requests, group additions, new expenses, settlement reminders, and member claims. A bell icon in the header shows an unread count badge that polls every 30 seconds. The notifications page lists all notifications with mark-as-read and mark-all-as-read actions.
+Users receive in-app notifications for friend requests, group additions, new expenses, settlement reminders, and member claims. A bell icon in the header shows an unread count badge that polls every 30 seconds. Clicking the bell opens a dropdown showing the last 5 unread notifications with per-item mark-as-read (eye icon). A "See all notifications" link at the bottom navigates to the full notifications page with mark-as-read and mark-all-as-read actions.
 
 ## Implementation
 
 ### Files Changed
 
-| Path                                                               | Purpose                                                                              |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `packages/infra-db/src/schema/notification.ts`                     | Notification table with userId, type, title, body, data (JSON), isRead               |
-| `packages/domain/src/constants/notification-type.ts`               | NOTIFICATION_TYPES: 9 event types                                                    |
-| `packages/domain/src/repositories/notification.repository.ts`      | INotificationRepository interface                                                    |
-| `packages/infra-db/src/repositories/notification.repository.ts`    | Implementation with createMany batch insert                                          |
-| `apps/rakoi-web/src/server-functions/notifications.ts`             | getNotifications, getUnreadCount, markNotificationAsRead, markAllNotificationsAsRead |
-| `apps/rakoi-web/src/components/notification-bell.tsx`              | Bell icon with unread count badge, links to /notifications                           |
-| `apps/rakoi-web/src/components/header.tsx`                         | NotificationBell added to header for authenticated users                             |
-| `apps/rakoi-web/src/routes/_authenticated/notifications/index.tsx` | Notification list page                                                               |
+| Path                                                               | Purpose                                                                                               |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/notification.ts`                     | Notification table with userId, type, title, body, data (JSON), isRead                                |
+| `packages/domain/src/constants/notification-type.ts`               | NOTIFICATION_TYPES: 9 event types                                                                     |
+| `packages/domain/src/repositories/notification.repository.ts`      | INotificationRepository interface                                                                     |
+| `packages/infra-db/src/repositories/notification.repository.ts`    | Implementation with createMany batch insert                                                           |
+| `apps/rakoi-web/src/server-functions/notifications.ts`             | getNotifications, getRecentUnread, getUnreadCount, markNotificationAsRead, markAllNotificationsAsRead |
+| `apps/rakoi-web/src/components/notification-bell.tsx`              | Bell icon with unread count badge, DropdownMenu with last 5 unread + "See all" link                   |
+| `apps/rakoi-web/src/components/header.tsx`                         | NotificationBell added to header for authenticated users                                              |
+| `apps/rakoi-web/src/routes/_authenticated/notifications/index.tsx` | Notification list page                                                                                |
 
 ### Domain Model
 
@@ -44,16 +44,20 @@ Notifications are created as side effects in existing server functions: `createE
 
 **Notification batching:** When multiple expenses are added to the same group within 5 minutes, instead of creating individual notifications per expense, the system updates the existing unread notification in-place. The title changes from "New expense: Lunch S/50.00" to "3 new expenses in Viaje Cusco" with an incremented `count` field in the data JSON. The `findRecentUnreadByType` repo method finds existing notifications within the time window, and `update` modifies the title/body/data.
 
+**Bell dropdown:** The NotificationBell component uses a DropdownMenu (from `@rakoi/web-ui`) instead of navigating to the notifications page. It fetches the last 5 unread notifications via `getRecentUnread` (backed by `findUnreadByUser` repo method with server-side `isRead = false` filtering). Each item shows a title, optional body (1-line clamp), time ago, and an eye icon on hover to mark as read. Empty state shows "No unread notifications". The dropdown always includes a "See all notifications" link at the bottom.
+
 **Reminder rate limiting:** The `sendReminder` server function checks for recent `SETTLEMENT_REQUEST` notifications sent to the same debtor for the same group within the last 24 hours using `findRecentByType` (checks all notifications, not just unread). If a recent reminder exists, it returns an error.
 
 ## Decisions
 
-| Decision                                      | Why                                                                                                          | Alternatives Considered                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `isRead` as boolean, not timestamp            | Read status is not a soft delete — the convention only applies to entity lifecycle (left_at, deactivated_at) | readAt timestamp (unnecessary precision for read/unread toggle)                    |
-| data field as text (JSON string), not JSONB   | D1/SQLite compatibility — the app may run on Cloudflare D1 which doesn't have native JSONB                   | JSONB (PostgreSQL-only)                                                            |
-| 30-second polling for unread count            | Simple, works everywhere, low server load for single count query                                             | WebSocket (complex), Server-Sent Events (infrastructure overhead)                  |
-| Notifications as fire-and-forget side effects | Keep server function response time fast — notification failure shouldn't block the primary action            | Async queue (over-engineering for MVP), transactional with primary action (slower) |
+| Decision                                      | Why                                                                                                            | Alternatives Considered                                                            |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `isRead` as boolean, not timestamp            | Read status is not a soft delete — the convention only applies to entity lifecycle (left_at, deactivated_at)   | readAt timestamp (unnecessary precision for read/unread toggle)                    |
+| data field as text (JSON string), not JSONB   | D1/SQLite compatibility — the app may run on Cloudflare D1 which doesn't have native JSONB                     | JSONB (PostgreSQL-only)                                                            |
+| 30-second polling for unread count            | Simple, works everywhere, low server load for single count query                                               | WebSocket (complex), Server-Sent Events (infrastructure overhead)                  |
+| Notifications as fire-and-forget side effects | Keep server function response time fast — notification failure shouldn't block the primary action              | Async queue (over-engineering for MVP), transactional with primary action (slower) |
+| DropdownMenu for bell, not Popover            | `@base-ui/react` has no Popover component — DropdownMenu provides positioning, animation, and dismiss behavior | Custom popover with useFloating (extra dependency), Dialog (wrong UX pattern)      |
+| Dedicated `getRecentUnread` endpoint          | Dropdown needs only 5 unread items — reusing `getNotifications` with client-side filtering wastes bandwidth    | Filter client-side from existing endpoint (fetches 50 items for 5)                 |
 
 ## Gotchas & Warnings
 
@@ -62,6 +66,8 @@ Notifications are created as side effects in existing server functions: `createE
 - ⚠️ Reminder rate limiting uses `findRecentByType` (no unread filter) — even if the debtor read the reminder, another cannot be sent within 24 hours for the same group.
 - ⚠️ `EXPENSE_UPDATED` notifications are now triggered in `updateExpense` — all registered members except the editor are notified.
 - ⚠️ The notification `data` field is a JSON string — must `JSON.stringify()` when writing, `JSON.parse()` when reading.
+- ⚠️ `@base-ui/react` has no Popover — use DropdownMenu for all popup/dropdown patterns in this project.
+- ⚠️ Bell dropdown items use plain `div` wrappers (not `DropdownMenuItem`) to allow custom layout with the mark-as-read eye button.
 
 ## Dependencies
 
@@ -74,10 +80,13 @@ None.
 # 1. Add expense → verify other group members get notification
 # 2. Check bell icon shows unread count
 # 3. Open /notifications → click notification → verify marked as read
-# 4. "Mark all as read" → verify count resets to 0
+# 4. Click bell → dropdown shows last 5 unread with eye icon
+# 5. Click eye icon → notification disappears from dropdown, count decrements
+# 6. "Mark all as read" on full page → verify count resets to 0
 ```
 
 ## Related
 
 - [Collections](collections) — settlement_request notifications from remind action
 - [Friends](friends) — friend_request and friend_accepted notifications
+- [Join Requests](join-requests) — future: admin notifications when someone requests to join

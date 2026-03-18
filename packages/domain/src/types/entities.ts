@@ -6,6 +6,8 @@ export type Group = {
   createdById: string;
   createdAt: Date;
   updatedAt: Date;
+  type: string;
+  privacyMode: string;
 };
 
 export type GroupMember = {
@@ -39,12 +41,61 @@ export type Expense = {
 export type Settlement = {
   id: string;
   groupId: string;
-  fromMemberId: string;
-  toMemberId: string;
-  amount: number;
+  debtorId: string;
+  creditorId: string;
+  originalAmount: number;
+  remainingAmount: number;
+  overpaymentAmount: number;
   status: string;
-  method: string | null;
+  billingPeriodId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  resolvedAt: Date | null;
+  deletedAt: Date | null;
+};
+
+export type Payment = {
+  id: string;
+  settlementId: string;
+  amount: number;
+  method: string;
+  status: string;
+  submittedBy: string;
   note: string | null;
+  disputeReason: string | null;
+  submittedAt: Date;
+  confirmedAt: Date | null;
+  disputedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+};
+
+export type RecurringConfig = {
+  id: string;
+  groupId: string;
+  name: string;
+  amount: number;
+  frequency: string;
+  billingDay: number;
+  splitMode: string;
+  customSplits: string | null;
+  payerId: string;
+  memberIds: string | null;
+  startDate: Date;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type BillingPeriod = {
+  id: string;
+  groupId: string;
+  periodStart: Date;
+  periodEnd: Date;
+  totalAmount: number;
+  expenseId: string | null;
+  status: string;
   createdAt: Date;
   updatedAt: Date;
 };

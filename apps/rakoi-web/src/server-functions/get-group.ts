@@ -23,6 +23,8 @@ export type GroupDetail = {
   expenseCount: number;
   memberCount: number;
   userBalance: number;
+  type: string;
+  privacyMode: string;
 };
 
 export type GroupMember = {
@@ -128,10 +130,37 @@ export const getGroup = createServerFn({ method: "GET" })
       expenseCount: stats.expenseCount,
       memberCount,
       userBalance: userBalance.balance,
+      type: group.type,
+      privacyMode: group.privacyMode,
     };
 
+    // Privacy filtering: in private mode, non-admins see only their own data
+    const isOwnerOrAdmin = group.createdById === userId || membership.role === "admin";
+    const isPrivate = group.privacyMode === "private";
+
+    let filteredMembers = members;
+    let filteredExpenses = recentExpenses;
+
+    if (isPrivate && !isOwnerOrAdmin) {
+      // Anonymize other members — show "Miembro" instead of real names
+      filteredMembers = members.map((m) =>
+        m.id === membership.id
+          ? m
+          : { ...m, displayName: "Miembro", email: null, inviteToken: null },
+      );
+      // Hide expenses where current user is not involved
+      filteredExpenses = recentExpenses.filter((e) =>
+        e.paidBy.some((p) => p.memberId === membership.id),
+      );
+    }
+
     return {
-      data: { group: detail, members, recentExpenses, currentMemberId: membership.id },
+      data: {
+        group: detail,
+        members: filteredMembers,
+        recentExpenses: filteredExpenses,
+        currentMemberId: membership.id,
+      },
       error: null,
     };
   });

@@ -23,6 +23,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authenticated/join/$inviteCode'
 import { Route as AuthenticatedClaimTokenRouteImport } from './routes/_authenticated/claim/$token'
 import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
+import { Route as AuthenticatedGroupsGroupIdRecurringRouteImport } from './routes/_authenticated/groups/$groupId/recurring'
 import { Route as AuthenticatedGroupsGroupIdBalancesRouteImport } from './routes/_authenticated/groups/$groupId/balances'
 import { Route as AuthenticatedGroupsGroupIdExpensesNewRouteImport } from './routes/_authenticated/groups/$groupId/expenses/new'
 import { Route as AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport } from './routes/_authenticated/groups/$groupId/expenses/$expenseId/edit'
@@ -102,6 +103,12 @@ const AuthenticatedGroupsGroupIdIndexRoute =
     path: '/groups/$groupId/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedGroupsGroupIdRecurringRoute =
+  AuthenticatedGroupsGroupIdRecurringRouteImport.update({
+    id: '/groups/$groupId/recurring',
+    path: '/groups/$groupId/recurring',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedGroupsGroupIdBalancesRoute =
   AuthenticatedGroupsGroupIdBalancesRouteImport.update({
     id: '/groups/$groupId/balances',
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/groups/': typeof AuthenticatedGroupsIndexRoute
   '/notifications/': typeof AuthenticatedNotificationsIndexRoute
   '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
+  '/groups/$groupId/recurring': typeof AuthenticatedGroupsGroupIdRecurringRoute
   '/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
   '/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
@@ -153,6 +161,7 @@ export interface FileRoutesByTo {
   '/groups': typeof AuthenticatedGroupsIndexRoute
   '/notifications': typeof AuthenticatedNotificationsIndexRoute
   '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
+  '/groups/$groupId/recurring': typeof AuthenticatedGroupsGroupIdRecurringRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
   '/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
@@ -173,6 +182,7 @@ export interface FileRoutesById {
   '/_authenticated/groups/': typeof AuthenticatedGroupsIndexRoute
   '/_authenticated/notifications/': typeof AuthenticatedNotificationsIndexRoute
   '/_authenticated/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
+  '/_authenticated/groups/$groupId/recurring': typeof AuthenticatedGroupsGroupIdRecurringRoute
   '/_authenticated/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/_authenticated/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
   '/_authenticated/groups/$groupId/expenses/$expenseId/edit': typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/groups/'
     | '/notifications/'
     | '/groups/$groupId/balances'
+    | '/groups/$groupId/recurring'
     | '/groups/$groupId/'
     | '/groups/$groupId/expenses/new'
     | '/groups/$groupId/expenses/$expenseId/edit'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/groups'
     | '/notifications'
     | '/groups/$groupId/balances'
+    | '/groups/$groupId/recurring'
     | '/groups/$groupId'
     | '/groups/$groupId/expenses/new'
     | '/groups/$groupId/expenses/$expenseId/edit'
@@ -230,6 +242,7 @@ export interface FileRouteTypes {
     | '/_authenticated/groups/'
     | '/_authenticated/notifications/'
     | '/_authenticated/groups/$groupId/balances'
+    | '/_authenticated/groups/$groupId/recurring'
     | '/_authenticated/groups/$groupId/'
     | '/_authenticated/groups/$groupId/expenses/new'
     | '/_authenticated/groups/$groupId/expenses/$expenseId/edit'
@@ -345,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsGroupIdIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/groups/$groupId/recurring': {
+      id: '/_authenticated/groups/$groupId/recurring'
+      path: '/groups/$groupId/recurring'
+      fullPath: '/groups/$groupId/recurring'
+      preLoaderRoute: typeof AuthenticatedGroupsGroupIdRecurringRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/groups/$groupId/balances': {
       id: '/_authenticated/groups/$groupId/balances'
       path: '/groups/$groupId/balances'
@@ -377,6 +397,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedGroupsIndexRoute: typeof AuthenticatedGroupsIndexRoute
   AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
   AuthenticatedGroupsGroupIdBalancesRoute: typeof AuthenticatedGroupsGroupIdBalancesRoute
+  AuthenticatedGroupsGroupIdRecurringRoute: typeof AuthenticatedGroupsGroupIdRecurringRoute
   AuthenticatedGroupsGroupIdIndexRoute: typeof AuthenticatedGroupsGroupIdIndexRoute
   AuthenticatedGroupsGroupIdExpensesNewRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRoute
   AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute: typeof AuthenticatedGroupsGroupIdExpensesExpenseIdEditRoute
@@ -391,6 +412,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,
   AuthenticatedGroupsGroupIdBalancesRoute:
     AuthenticatedGroupsGroupIdBalancesRoute,
+  AuthenticatedGroupsGroupIdRecurringRoute:
+    AuthenticatedGroupsGroupIdRecurringRoute,
   AuthenticatedGroupsGroupIdIndexRoute: AuthenticatedGroupsGroupIdIndexRoute,
   AuthenticatedGroupsGroupIdExpensesNewRoute:
     AuthenticatedGroupsGroupIdExpensesNewRoute,

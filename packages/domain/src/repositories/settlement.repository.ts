@@ -3,22 +3,20 @@ import type { Settlement } from "../types/entities";
 export interface ISettlementRepository {
   create(data: {
     groupId: string;
-    fromMemberId: string;
-    toMemberId: string;
-    amount: number;
+    debtorId: string;
+    creditorId: string;
+    originalAmount: number;
+    remainingAmount: number;
     status?: string;
-    method?: string;
   }): Promise<Settlement>;
-  findByGroupId(groupId: string): Promise<
-    {
-      id: string;
-      fromMemberId: string;
-      toMemberId: string;
-      amount: number;
-      status: string;
-      method: string | null;
-      createdAt: Date;
-    }[]
-  >;
+  findById(settlementId: string): Promise<Settlement | null>;
+  findByGroupId(groupId: string): Promise<Settlement[]>;
   updateStatus(settlementId: string, status: string): Promise<void>;
+  updateRemainingAmount(
+    settlementId: string,
+    remainingAmount: number,
+    status: string,
+    resolvedAt?: Date,
+  ): Promise<void>;
+  softDelete(settlementId: string): Promise<void>;
 }

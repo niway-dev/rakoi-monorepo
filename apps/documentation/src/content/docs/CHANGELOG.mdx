@@ -6,6 +6,10 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-03-18 | [Join Requests](features/social/join-requests) | ✨ Feature | Request-to-join from shared pages, auth-aware CTAs with redirect preservation, join_request table |
+| 2026-03-18 | [Sharing](features/social/sharing) | 💄 UI | Auth-aware CTAs on shared page: login/signup prompts, ask-to-join for logged-in users, member/pending states |
+| 2026-03-18 | [Notifications](features/social/notifications) | 💄 UI | Notification bell dropdown with last 5 unread, per-item mark-as-read, time-ago formatting |
+| 2026-03-18 | N/A | 💄 UI | Group detail actions refactored to 2-column grid layout |
 | 2026-03-16 | [Proxy Infrastructure](features/api-proxy/proxy-infrastructure) | 🔄 Refactor | Eliminated VITE*SERVER_URL — Service Bindings work locally via Miniflare; get-auth-session uses getRequestUrl().origin; Better Auth trustedOrigins includes CORS_ORIGIN |
 | 2026-03-16 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Avatar component in web-ui; UserMenu + MembersDrawer use Avatar+AvatarFallback; paid-by section shows stacked avatars with CSS hover tooltip |
 | 2026-03-16 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Font migration: Space Grotesk Variable (display/amounts) + Inter Variable (body), self-hosted via Fontsource; real SVG logo + favicon replacing gradient placeholder |

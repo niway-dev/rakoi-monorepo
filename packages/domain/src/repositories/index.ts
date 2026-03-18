@@ -7,3 +7,6 @@ export type { IBalanceRepository } from "./balance.repository";
 export type { IFriendshipRepository } from "./friendship.repository";
 export type { INotificationRepository } from "./notification.repository";
 export type { IShareSummaryRepository } from "./share-summary.repository";
+export type { IPaymentRepository } from "./payment.repository";
+export type { IBillingPeriodRepository } from "./billing-period.repository";
+export type { IRecurringConfigRepository } from "./recurring-config.repository";

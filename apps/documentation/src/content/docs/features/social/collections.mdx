@@ -35,22 +35,23 @@ CollectionItem is a computed type (not a DB entity): `groupId`, `groupName`, `cu
 
 ### Key Logic
 
-The `getCollections` server function fetches all groups the user belongs to, then fetches members and balances for all groups in parallel using `Promise.all`. For each group it computes simplified debts and collects only the debts where the user is the creditor. The `sendReminder` creates a `settlement_request` notification for registered debtors, with a 24-hour rate limit per debtor per group (checks all recent notifications, not just unread). The `markAsPaid` verifies the caller is the creditor (`membership.id === toMemberId`) before creating a settlement with `status: confirmed_by_creditor` and the selected payment method, then notifies the debtor. The remind action is also available on the per-group balances page (`/groups/$groupId/balances`) via a bell icon on each debt card where the current user is the creditor.
+The `getCollections` server function fetches all groups the user belongs to, then fetches members and balances for all groups in parallel using `Promise.all`. For each group it computes simplified debts and collects only the debts where the user is the creditor. The `sendReminder` creates a `settlement_request` notification for registered debtors, with a 24-hour rate limit per debtor per group (checks all recent notifications, not just unread). The `markAsPaid` verifies the caller is the creditor (`membership.id === creditorId`) then creates a settlement (debt record) with `status: settled` and `remainingAmount: 0`, plus a corresponding payment record with `status: confirmed` — both created atomically. The debtor is notified via `CREDITOR_MARKED_PAID` notification type. The remind action is also available on the per-group balances page (`/groups/$groupId/balances`) via a bell icon on each debt card where the current user is the creditor.
 
 ## Decisions
 
-| Decision                                | Why                                                                                         | Alternatives Considered                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Computed per-request, not stored        | Debt data changes with every expense/settlement — caching would be stale immediately        | Materialized view (complex, D1 incompatible), background job (over-engineering) |
-| Settlement status confirmed_by_creditor | Only the creditor can mark paid from collections — debtor confirmation is a separate action | Auto-confirm (no accountability), require both parties (blocks settlement)      |
-| Method picker inline (not modal)        | Faster UX — tap "Mark as paid" → pick method → done in 2 taps                               | Modal dialog (extra click), separate page (too heavy)                           |
+| Decision                                           | Why                                                                                                    | Alternatives Considered                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Computed per-request, not stored                   | Debt data changes with every expense/settlement — caching would be stale immediately                   | Materialized view (complex, D1 incompatible), background job (over-engineering)                         |
+| markAsPaid creates settlement + payment atomically | Collections page has no pre-existing settlement to attach to — creates both records in one server call | Require separate settlement creation step (worse UX), use the per-group payment dialog (different page) |
+| Method picker inline (not modal)                   | Faster UX — tap "Mark as paid" → pick method → done in 2 taps                                          | Modal dialog (extra click), separate page (too heavy)                                                   |
 
 ## Gotchas & Warnings
 
 - ⚠️ "Remind" button only shows for registered members (not offline) — offline members have no userId to receive notifications.
 - ⚠️ WhatsApp button works for all members (registered and offline) — it opens the contact picker with a pre-formatted message.
 - ⚠️ The collections query runs the simplified debt algorithm for every group — members and balances are fetched in parallel per group, but may still be slow for users in many groups.
-- ⚠️ **markAsPaid is creditor-only** — the server verifies `membership.id === toMemberId`. The UI only shows the button to creditors, but the server enforces it independently.
+- ⚠️ **markAsPaid is creditor-only** — the server verifies `membership.id === creditorId`. The UI only shows the button to creditors, but the server enforces it independently.
+- ⚠️ **markAsPaid now creates two records** — a settlement (status: settled, remainingAmount: 0) and a payment (status: confirmed). Both are needed for the balance calculation to work correctly. Uses `PAYMENT_METHODS` constant (renamed from `SETTLEMENT_METHODS`, added `plin`).
 - ⚠️ Reminders are rate-limited to 1 per debtor per group per 24 hours — the server returns an error if a recent reminder exists. The check uses `findRecentByType` which checks ALL recent notifications (read + unread).
 - ⚠️ The remind button also appears on the balances page (`DebtCard` component) — only visible when the current user is the creditor.
 
@@ -72,4 +73,5 @@ None.
 
 - [Notifications](notifications) — settlement_request and settlement_paid notification types
 - [Offline Members](offline-members) — offline debtors show WhatsApp button but not Remind
+- [Payment Confirmations](../payments/payment-confirmations) — Full payment lifecycle with debtor-submit, partial payments, disputes
 - [Security Hardening](../../architecture/security-hardening) — creditor-only authorization and parallel query optimization

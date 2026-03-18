@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { Group } from "@rakoi/domain/types";
 import type { IGroupRepository } from "@rakoi/domain/repositories";
 import { groupTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -37,5 +38,9 @@ export class GroupRepository implements IGroupRepository {
       .returning();
     if (!group) throw new Error("Failed to create group");
     return group;
+  }
+
+  async update(groupId: string, data: Partial<Omit<Group, "id" | "createdAt">>) {
+    await this.db.update(groupTable).set(data).where(eq(groupTable.id, groupId));
   }
 }

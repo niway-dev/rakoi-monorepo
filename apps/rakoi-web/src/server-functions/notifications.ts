@@ -20,6 +20,17 @@ export const getNotifications = createServerFn({ method: "GET" })
     return { data: notifications, error: null };
   });
 
+export const getRecentUnread = createServerFn({ method: "GET" }).handler(async () => {
+  const session = await getAuthSession();
+  if (!session) return { data: null, error: { message: "Unauthorized" } };
+
+  const db = createDatabaseClient(env.DATABASE_URL);
+  const notificationRepo = new NotificationRepository(db);
+  const notifications = await notificationRepo.findUnreadByUser(session.user.id, { limit: 5 });
+
+  return { data: notifications, error: null };
+});
+
 export const getUnreadCount = createServerFn({ method: "GET" }).handler(async () => {
   const session = await getAuthSession();
   if (!session) return { data: null, error: { message: "Unauthorized" } };

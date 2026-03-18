@@ -2,18 +2,16 @@ import type { ObjectProperties } from "../types";
 
 export const SETTLEMENT_STATUSES = {
   PENDING: "pending",
-  CONFIRMED_BY_CREDITOR: "confirmed_by_creditor",
-  CONFIRMED_BY_DEBTOR: "confirmed_by_debtor",
-  CONFIRMED: "confirmed",
+  PARTIALLY_PAID: "partially_paid",
+  SETTLED: "settled",
 } as const;
 
 export type SettlementStatus = ObjectProperties<typeof SETTLEMENT_STATUSES>;
 
 export const SETTLEMENT_STATUS_VALUES = [
   SETTLEMENT_STATUSES.PENDING,
-  SETTLEMENT_STATUSES.CONFIRMED_BY_CREDITOR,
-  SETTLEMENT_STATUSES.CONFIRMED_BY_DEBTOR,
-  SETTLEMENT_STATUSES.CONFIRMED,
+  SETTLEMENT_STATUSES.PARTIALLY_PAID,
+  SETTLEMENT_STATUSES.SETTLED,
 ] as const;
 
 export function isValidSettlementStatus(value: string): value is SettlementStatus {

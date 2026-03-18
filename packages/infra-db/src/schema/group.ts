@@ -22,6 +22,8 @@ export const groupTable = createTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    type: text("type").notNull().default("standard"),
+    privacyMode: text("privacy_mode").notNull().default("open"),
   },
   (table) => [index("group_createdById_idx").on(table.createdById)],
 );

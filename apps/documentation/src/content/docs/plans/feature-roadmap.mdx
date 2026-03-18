@@ -1,0 +1,149 @@
+---
+title: "Feature Roadmap — Rakoi Evolution"
+description: "High-level roadmap covering settlement payments, recurring groups, privacy modes, and personal money tracking"
+status: in-progress
+series: roadmap-2026
+---
+
+# Rakoi — Feature Roadmap
+
+> Comprehensive roadmap covering the next 4 phases of Rakoi's evolution.
+> Each phase has its own detailed implementation plan.
+
+---
+
+## Vision
+
+Rakoi started as a group expense splitter. The natural evolution is broader — Rakoi becomes the place where you understand your money in the context of your relationships.
+
+```
+Phase 1: "Newton owes me S/77.20 — did he pay?"        → Payment confirmations
+Phase 2: "Our YouTube split auto-charges every month"   → Recurring groups
+Phase 3: "I run subscription groups with people I know" → Group privacy modes
+Phase 4: "I can see my total financial picture"          → Personal money tracker
+```
+
+Each phase builds on the previous one without breaking existing functionality.
+
+---
+
+## Phase Index
+
+| Phase | Plan                                                  | Status        | Summary                                                            |
+| ----- | ----------------------------------------------------- | ------------- | ------------------------------------------------------------------ |
+| 1     | [Payment Confirmations](./payment-confirmations-plan) | `implemented` | Record and confirm actual money transfers against calculated debts |
+| 2     | [Recurring Groups](./recurring-groups-plan)           | `implemented` | Automate expense generation on fixed schedules                     |
+| 3     | [Group Privacy Modes](./group-privacy-plan)           | `implemented` | Control what each member sees in a group                           |
+| 4     | [Personal Money Tracker](./personal-tracker-plan)     | `draft`       | Unified personal financial dashboard across all sources            |
+
+---
+
+## Current Codebase State
+
+Understanding what exists today, so each phase plan is grounded in reality.
+
+### Database (Neon PostgreSQL + Drizzle ORM)
+
+All tables use `rakoi_` prefix via `tableCreator` utility. Schema files in `packages/infra-db/src/schema/`.
+
+**Existing tables:** `user`, `session`, `account`, `verification` (Better Auth), `group`, `group_member`, `expense`, `expense_payer`, `expense_split`, `settlement`, `friendship`, `notification`, `group_invite`, `share_summary`
+
+**Patterns in use:**
+
+- IDs: `text("id").primaryKey().$defaultFn(() => crypto.randomUUID())`
+- Timestamps: `timestamp("col").defaultNow().notNull()` + `.$onUpdate(() => new Date())`
+- Soft deletes: nullable timestamp (`deleted_at`, `left_at`, `deactivated_at`)
+- Amounts: integer in centimos (100 = S/1.00)
+- Relations: explicit `relations()` with `relationName` for disambiguation
+- Cascades: most FKs use `onDelete: "cascade"`, user->group_member uses `onDelete: "set null"`
+
+### Architecture layers
+
+- **Domain** (`packages/domain/`): Entity types, repository interfaces, constants (`as const` pattern), Zod schemas
+- **Infra** (`packages/infra-db/`): Drizzle schemas, repository implementations (9 repos), database client (Neon serverless)
+- **Web** (`apps/rakoi-web/`): TanStack Start server functions (19 files in `src/server-functions/`), routes, components
+- **No mappers**: DB rows returned as-is from repositories
+
+### Settlement system today
+
+The current settlement is a **flat one-record-per-payment** model. `createSettlement()` creates a record when user clicks "Mark Paid" — effectively recording a completed payment. `BalanceRepository` counts ALL settlement amounts in balance calculations regardless of status. The multi-status constants (`CONFIRMED_BY_CREDITOR`, etc.) exist in domain but are never used in practice.
+
+---
+
+## Schema Design Principles
+
+These principles govern every table and field decision across all phases:
+
+1. **Transactions are the universal primitive.** Whether it's a group expense, a personal purchase, a salary deposit, or a debt payment — they all share a core shape: an amount, a date, a category, and a direction (in/out).
+
+2. **Group data and personal data live in separate tables but share foreign keys.** A group expense creates a personal transaction for each member involved.
+
+3. **Settlements are derived, payments are source-of-truth.** A settlement is a calculated debt — it can be recalculated if an expense is edited or deleted. A payment is a real-world event — immutable once confirmed.
+
+4. **Soft deletes everywhere.** Financial data should never be hard-deleted. Every table that users interact with gets a `deleted_at` nullable timestamp. Follows existing patterns: `deleted_at`, `left_at`, `deactivated_at`.
+
+5. **Amounts are integers in the smallest currency unit.** Store S/77.20 as `7720` (centimos). Already in use across the codebase.
+
+6. **Timestamps are Drizzle `timestamp()` with Date objects.** Consistent with the existing schema patterns. NOT unix milliseconds.
+
+7. **IDs are strings (UUIDs via `crypto.randomUUID()`).** Already in use across all tables.
+
+---
+
+## Preparing for Future Phases During Phase 1
+
+Add these fields to existing tables now (all nullable, no-op until their phase):
+
+**On `groups`:**
+
+- `type` (default `'standard'`) — Phase 2
+- `privacy_mode` (default `'open'`) — Phase 3
+- All `recurring_*` fields — Phase 2
+
+**On `settlements`:**
+
+- `billing_period_id` — Phase 2
+
+**On `expenses`:**
+
+- `is_auto_generated` (default `false`) — Phase 2
+- `billing_period_id` — Phase 2
+- `category_id` — Phase 4
+
+**Create the `categories` table** with system defaults during Phase 1. Even if the personal money tracker doesn't exist yet, group expenses can start using categories.
+
+This way, every future phase is **additive** (new tables + new logic) rather than a schema migration on existing tables.
+
+---
+
+## Entity Relationship Overview (Full)
+
+```
+user ───────────┐
+                │
+                ├──< group_member >──── group
+                │                         │
+                │                         ├──< expense ──< expense_payer
+                │                         │             ──< expense_split
+                │                         ├──< settlement ──< payment      (Phase 1)
+                │                         ├──< billing_period              (Phase 2)
+                │                         ├──< group_invite
+                │                         └──< share_summary
+                │
+                ├──< friendship
+                ├──< notification
+                │
+                ├──< transaction ─────────┘  (Phase 4, linked via source_group_id)
+                ├──< wallet                  (Phase 4, future)
+                └──< category                (Phase 4)
+```
+
+All tables prefixed with `rakoi_` in the actual database.
+
+---
+
+## Open Questions (Cross-Phase)
+
+1. **Currency support**: Is Rakoi soles-only, or multi-currency? (Current assumption: PEN only, field exists for future expansion)
+2. **Member removal with debt**: What happens when a member is removed from a group but has unpaid settlements? (Plan: settlements persist, no new ones generated)
+3. **Group deletion**: What happens to settlements and payments when a group is deleted? (Plan: soft delete everything, data preserved for audit)

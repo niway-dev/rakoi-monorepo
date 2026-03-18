@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   Button,
@@ -7,8 +8,13 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
+  DialogFooter,
   DialogTitle,
   DialogTrigger,
+  DialogClose,
+  DialogDescription,
+  Input,
+  Label,
   Skeleton,
   Table,
   TableBody,
@@ -16,18 +22,37 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Textarea,
 } from "@rakoi/web-ui";
-import { ArrowLeft, ArrowRight, Info, Pencil, Bell } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Info,
+  Pencil,
+  Bell,
+  Check,
+  X,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Layers,
+} from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
+import { CURRENCY_INFO, PAYMENT_METHODS, PAYMENT_STATUSES } from "@rakoi/domain/constants";
+import type { Currency, PaymentMethod } from "@rakoi/domain/constants";
 import {
   getGroupBalances,
   type ExpenseRow,
   type SimplifiedDebt,
+  type SettlementRow,
+  type PaymentRow,
 } from "@/server-functions/get-group-balances";
 import { createSettlement } from "@/server-functions/create-settlement";
+import { createPayment } from "@/server-functions/create-payment";
+import { confirmPayment } from "@/server-functions/confirm-payment";
+import { disputePayment } from "@/server-functions/dispute-payment";
 import { sendReminder } from "@/server-functions/collections";
+import { payAllSettlements } from "@/server-functions/pay-all-settlements";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
@@ -72,6 +97,14 @@ function formatDate(date: Date): string {
   });
 }
 
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  [PAYMENT_METHODS.YAPE]: "Yape",
+  [PAYMENT_METHODS.PLIN]: "Plin",
+  [PAYMENT_METHODS.CASH]: "Cash",
+  [PAYMENT_METHODS.TRANSFER]: "Transfer",
+  [PAYMENT_METHODS.OTHER]: "Other",
+};
+
 function BalancesPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending } = useQuery(balancesQueryOptions(groupId));
@@ -96,6 +129,15 @@ function BalancesPage() {
     settlements,
   } = response.data;
 
+  // Pending payments awaiting current user's confirmation (they are the creditor)
+  const pendingPayments = settlements.flatMap((s) =>
+    s.creditorId === currentMemberId
+      ? s.payments
+          .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
+          .map((p) => ({ ...p, settlement: s }))
+      : [],
+  );
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header */}
@@ -107,6 +149,27 @@ function BalancesPage() {
         </Link>
         <h1 className="font-display font-bold text-xl text-fg tracking-tight">Balance Details</h1>
       </div>
+
+      {/* Pending Actions */}
+      {pendingPayments.length > 0 && (
+        <section className="mb-8">
+          <h2 className="font-display font-bold text-base text-fg mb-3">
+            Pending Confirmations ({pendingPayments.length})
+          </h2>
+          <div className="space-y-3">
+            {pendingPayments.map((p) => (
+              <PendingPaymentCard
+                key={p.id}
+                payment={p}
+                settlement={p.settlement}
+                currencyCode={currencyCode}
+                currentMemberId={currentMemberId}
+                groupId={groupId}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* All Expenses */}
       <section className="mb-8">
@@ -249,43 +312,252 @@ function BalancesPage() {
         )}
       </section>
 
+      {/* Accumulated Debts — pay-all/pay-latest */}
+      <AccumulatedDebtsSection
+        settlements={settlements}
+        currencyCode={currencyCode}
+        groupId={groupId}
+        currentMemberId={currentMemberId}
+      />
+
       {/* Settlement History */}
       {settlements.length > 0 && (
         <section>
           <h2 className="font-display font-bold text-base text-fg mb-3">Settlement History</h2>
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>From</TableHead>
-                  <TableHead>To</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {settlements.map((settlement) => (
-                  <TableRow key={settlement.id}>
-                    <TableCell className="text-fg-muted">
-                      {formatDate(settlement.createdAt)}
-                    </TableCell>
-                    <TableCell className="text-fg">
-                      {settlement.fromMemberId === currentMemberId ? "You" : settlement.fromName}
-                    </TableCell>
-                    <TableCell className="text-fg">
-                      {settlement.toMemberId === currentMemberId ? "You" : settlement.toName}
-                    </TableCell>
-                    <TableCell className="text-right font-display font-bold text-accent">
-                      {formatAmount(settlement.amount, currencyCode)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <div className="space-y-3">
+            {settlements.map((settlement) => (
+              <SettlementCard
+                key={settlement.id}
+                settlement={settlement}
+                currencyCode={currencyCode}
+                currentMemberId={currentMemberId}
+              />
+            ))}
+          </div>
         </section>
       )}
     </div>
+  );
+}
+
+function AccumulatedDebtsSection({
+  settlements,
+  currencyCode,
+  groupId,
+  currentMemberId,
+}: {
+  settlements: SettlementRow[];
+  currencyCode: string;
+  groupId: string;
+  currentMemberId: string | undefined;
+}) {
+  const queryClient = useQueryClient();
+  // Group outstanding settlements by creditor where current user is debtor
+  const outstandingByCreditor = new Map<
+    string,
+    { creditorId: string; creditorName: string; settlements: SettlementRow[]; total: number }
+  >();
+
+  for (const s of settlements) {
+    if (s.debtorId !== currentMemberId) continue;
+    if (s.remainingAmount <= 0) continue;
+
+    const existing = outstandingByCreditor.get(s.creditorId);
+    if (existing) {
+      existing.settlements.push(s);
+      existing.total += s.remainingAmount;
+    } else {
+      outstandingByCreditor.set(s.creditorId, {
+        creditorId: s.creditorId,
+        creditorName: s.creditorName,
+        settlements: [s],
+        total: s.remainingAmount,
+      });
+    }
+  }
+
+  if (outstandingByCreditor.size === 0) return null;
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: balanceKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupKeys.all });
+  };
+
+  return (
+    <section className="mb-8">
+      <h2 className="font-display font-bold text-base text-fg mb-3">
+        <Layers className="inline size-4 mr-1.5 text-fg-muted" />
+        Accumulated Debts
+      </h2>
+      <div className="space-y-3">
+        {Array.from(outstandingByCreditor.values()).map((group) => (
+          <AccumulatedDebtCard
+            key={group.creditorId}
+            group={group}
+            currencyCode={currencyCode}
+            groupId={groupId}
+            invalidateAll={invalidateAll}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function AccumulatedDebtCard({
+  group: debtGroup,
+  currencyCode,
+  groupId,
+  invalidateAll,
+}: {
+  group: {
+    creditorId: string;
+    creditorName: string;
+    settlements: SettlementRow[];
+    total: number;
+  };
+  currencyCode: string;
+  groupId: string;
+  invalidateAll: () => void;
+}) {
+  const [payMethod, setPayMethod] = useState<string>("");
+  const [showPayOptions, setShowPayOptions] = useState(false);
+
+  const payAllMutation = useMutation({
+    mutationFn: async (mode: "all" | "latest") => {
+      if (!payMethod) throw new Error("Select a payment method");
+      const result = await payAllSettlements({
+        data: {
+          groupId,
+          creditorId: debtGroup.creditorId,
+          method: payMethod,
+          mode,
+        },
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: (data, mode) => {
+      track(mode === "all" ? "pay_all_settlements" : "pay_latest_settlement");
+      invalidateAll();
+      toast.success(
+        `${data?.payments} payment${(data?.payments ?? 0) > 1 ? "s" : ""} submitted — awaiting confirmation`,
+      );
+      setShowPayOptions(false);
+      setPayMethod("");
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "pay_all_settlements", groupId });
+      toast.error(err.message || "Failed to submit payments");
+    },
+  });
+
+  const latestSettlement = debtGroup.settlements[0];
+
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-fg">You owe {debtGroup.creditorName}</p>
+            <p className="font-display font-bold text-base text-gold-400">
+              {formatAmount(debtGroup.total, currencyCode)}
+            </p>
+          </div>
+          <span className="text-xs text-fg-muted">
+            {debtGroup.settlements.length} period{debtGroup.settlements.length > 1 ? "s" : ""}
+          </span>
+        </div>
+
+        {/* Per-period breakdown */}
+        <div className="space-y-1">
+          {debtGroup.settlements.map((s) => (
+            <div key={s.id} className="flex items-center justify-between text-xs">
+              <span className="text-fg-muted">
+                {new Date(s.createdAt).toLocaleDateString("es-PE", {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+              <span className="text-fg-secondary">
+                {formatAmount(s.remainingAmount, currencyCode)}
+                {s.status === "partially_paid" && (
+                  <span className="text-fg-muted ml-1">
+                    of {formatAmount(s.originalAmount, currencyCode)}
+                  </span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <hr className="border-border" />
+
+        {!showPayOptions ? (
+          <div className="flex gap-2">
+            <Button variant="positive" size="sm" onClick={() => setShowPayOptions(true)}>
+              Pay All {formatAmount(debtGroup.total, currencyCode)}
+            </Button>
+            {debtGroup.settlements.length > 1 && latestSettlement && (
+              <Button variant="outline" size="sm" onClick={() => setShowPayOptions(true)}>
+                Pay Latest {formatAmount(latestSettlement.remainingAmount, currencyCode)}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs text-fg-secondary mb-1.5">Payment method:</p>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    variant={payMethod === value ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPayMethod(value)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="positive"
+                size="sm"
+                onClick={() => payAllMutation.mutate("all")}
+                disabled={payAllMutation.isPending || !payMethod}
+              >
+                {payAllMutation.isPending
+                  ? "..."
+                  : `Pay All ${formatAmount(debtGroup.total, currencyCode)}`}
+              </Button>
+              {debtGroup.settlements.length > 1 && latestSettlement && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => payAllMutation.mutate("latest")}
+                  disabled={payAllMutation.isPending || !payMethod}
+                >
+                  Pay Latest
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setShowPayOptions(false);
+                  setPayMethod("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -449,6 +721,24 @@ function DebtCard({
 }) {
   const queryClient = useQueryClient();
   const isCreditor = debt.toMemberId === currentMemberId;
+  const isDebtor = debt.fromMemberId === currentMemberId;
+
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<string>("");
+  const [payNote, setPayNote] = useState("");
+
+  const resetForm = () => {
+    setPayAmount("");
+    setPayMethod("");
+    setPayNote("");
+  };
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: balanceKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupKeys.all });
+  };
 
   const remindMutation = useMutation({
     mutationFn: async () => {
@@ -471,34 +761,53 @@ function DebtCard({
     },
   });
 
-  const settleMutation = useMutation({
+  // Step 1: Create settlement, Step 2: Create payment against it
+  const payMutation = useMutation({
     mutationFn: async () => {
-      const result = await createSettlement({
+      const amountCentimos = Math.round(parseFloat(payAmount) * 100);
+      if (isNaN(amountCentimos) || amountCentimos <= 0) throw new Error("Invalid amount");
+      if (!payMethod) throw new Error("Select a payment method");
+
+      // Create the settlement (debt record)
+      const settlementResult = await createSettlement({
         data: {
           groupId,
-          fromMemberId: debt.fromMemberId,
-          toMemberId: debt.toMemberId,
+          debtorId: debt.fromMemberId,
+          creditorId: debt.toMemberId,
           amount: debt.amount,
         },
       });
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
+      if (settlementResult.error) throw new Error(settlementResult.error.message);
+      const settlement = settlementResult.data!;
+
+      // Create the payment against it
+      const paymentResult = await createPayment({
+        data: {
+          settlementId: settlement.id,
+          amount: amountCentimos,
+          method: payMethod,
+          note: payNote || undefined,
+        },
+      });
+      if (paymentResult.error) throw new Error(paymentResult.error.message);
+      return paymentResult.data;
     },
     onSuccess: () => {
-      track("settlement_recorded");
-      queryClient.invalidateQueries({ queryKey: balanceKeys.all });
-      queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
-      queryClient.invalidateQueries({ queryKey: groupKeys.all });
-      toast.success("Settlement recorded");
+      track(isCreditor ? "creditor_marked_paid" : "payment_submitted");
+      invalidateAll();
+      toast.success(isCreditor ? "Marked as paid" : "Payment submitted — awaiting confirmation");
+      setPaymentOpen(false);
+      resetForm();
     },
     onError: (err: Error) => {
-      captureException(err, { source: "create_settlement", groupId });
-      toast.error(err.message || "Failed to record settlement");
+      captureException(err, { source: "create_payment", groupId });
+      toast.error(err.message || "Failed to record payment");
     },
   });
 
   const fromLabel = debt.fromMemberId === currentMemberId ? "You" : debt.fromName;
   const toLabel = debt.toMemberId === currentMemberId ? "You" : debt.toName;
+  const defaultAmount = (debt.amount / 100).toFixed(2);
 
   return (
     <Card>
@@ -529,15 +838,309 @@ function DebtCard({
               <Bell className="h-3.5 w-3.5" />
             </Button>
           )}
-          <Button
-            variant="positive"
-            size="sm"
-            onClick={() => settleMutation.mutate()}
-            disabled={settleMutation.isPending}
+          <Dialog
+            open={paymentOpen}
+            onOpenChange={(open) => {
+              setPaymentOpen(open);
+              if (open) {
+                setPayAmount(defaultAmount);
+              } else {
+                resetForm();
+              }
+            }}
           >
-            {settleMutation.isPending ? "..." : "Mark Paid ✓"}
-          </Button>
+            <DialogTrigger
+              render={
+                <Button variant="positive" size="sm">
+                  {isCreditor ? "Mark Paid" : isDebtor ? "Pay" : "Mark Paid"}
+                </Button>
+              }
+            />
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{isCreditor ? "Mark as Paid" : "Submit Payment"}</DialogTitle>
+                <DialogDescription>
+                  {isCreditor
+                    ? `Confirm that ${fromLabel} paid you`
+                    : `Record your payment to ${toLabel}`}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="pay-amount">Amount</Label>
+                  <Input
+                    id="pay-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={defaultAmount}
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    placeholder={defaultAmount}
+                  />
+                  <p className="text-xs text-fg-muted mt-1">
+                    Max: {formatAmount(debt.amount, currencyCode)}
+                  </p>
+                </div>
+
+                <div>
+                  <Label>Payment Method</Label>
+                  <div className="flex flex-wrap gap-2 mt-1.5">
+                    {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                      <Button
+                        key={value}
+                        variant={payMethod === value ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setPayMethod(value)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="pay-note">Note (optional)</Label>
+                  <Textarea
+                    id="pay-note"
+                    value={payNote}
+                    onChange={(e) => setPayNote(e.target.value)}
+                    placeholder="e.g., Sent via Yape at 3pm"
+                    rows={2}
+                  />
+                </div>
+              </div>
+
+              <DialogFooter>
+                <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+                <Button
+                  variant="positive"
+                  onClick={() => payMutation.mutate()}
+                  disabled={payMutation.isPending || !payMethod || !payAmount}
+                >
+                  {payMutation.isPending
+                    ? "..."
+                    : isCreditor
+                      ? "Confirm Payment"
+                      : "Submit Payment"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PendingPaymentCard({
+  payment,
+  currencyCode,
+  currentMemberId,
+  groupId,
+}: {
+  payment: PaymentRow;
+  settlement: SettlementRow;
+  currencyCode: string;
+  currentMemberId: string | undefined;
+  groupId: string;
+}) {
+  const queryClient = useQueryClient();
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState("");
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: balanceKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupKeys.all });
+  };
+
+  const confirmMutation = useMutation({
+    mutationFn: async () => {
+      const result = await confirmPayment({ data: { paymentId: payment.id } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      track("payment_confirmed");
+      invalidateAll();
+      toast.success("Payment confirmed");
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "confirm_payment", groupId });
+      toast.error(err.message || "Failed to confirm payment");
+    },
+  });
+
+  const disputeMutation = useMutation({
+    mutationFn: async () => {
+      const result = await disputePayment({
+        data: { paymentId: payment.id, reason: disputeReason || undefined },
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      track("payment_disputed");
+      invalidateAll();
+      toast.success("Payment disputed");
+      setDisputeOpen(false);
+      setDisputeReason("");
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "dispute_payment", groupId });
+      toast.error(err.message || "Failed to dispute payment");
+    },
+  });
+
+  const submitterName = payment.submittedBy === currentMemberId ? "You" : payment.submitterName;
+
+  return (
+    <Card className="border-gold-400/30">
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-fg">
+              {submitterName} says they paid{" "}
+              <span className="font-display font-bold text-accent">
+                {formatAmount(payment.amount, currencyCode)}
+              </span>
+            </p>
+            <p className="text-xs text-fg-muted">
+              via {PAYMENT_METHOD_LABELS[payment.method as PaymentMethod] ?? payment.method}
+              {payment.note && ` — "${payment.note}"`}
+            </p>
+            <p className="text-xs text-fg-muted">{formatDate(payment.createdAt)}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="positive"
+              size="sm"
+              onClick={() => confirmMutation.mutate()}
+              disabled={confirmMutation.isPending}
+            >
+              <Check className="size-3.5" />
+              Confirm
+            </Button>
+            <Dialog open={disputeOpen} onOpenChange={setDisputeOpen}>
+              <DialogTrigger render={<Button variant="outline" size="sm" />}>
+                <X className="size-3.5" />
+                Dispute
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Dispute Payment</DialogTitle>
+                  <DialogDescription>
+                    {submitterName} says they paid {formatAmount(payment.amount, currencyCode)}. If
+                    you didn't receive this, dispute it.
+                  </DialogDescription>
+                </DialogHeader>
+                <div>
+                  <Label htmlFor="dispute-reason">Reason (optional)</Label>
+                  <Textarea
+                    id="dispute-reason"
+                    value={disputeReason}
+                    onChange={(e) => setDisputeReason(e.target.value)}
+                    placeholder="e.g., I didn't receive this transfer"
+                    rows={2}
+                  />
+                </div>
+                <DialogFooter>
+                  <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+                  <Button
+                    variant="destructive"
+                    onClick={() => disputeMutation.mutate()}
+                    disabled={disputeMutation.isPending}
+                  >
+                    {disputeMutation.isPending ? "..." : "Dispute Payment"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PaymentStatusIcon({ status }: { status: string }) {
+  switch (status) {
+    case PAYMENT_STATUSES.CONFIRMED:
+      return <CheckCircle2 className="size-3.5 text-positive" />;
+    case PAYMENT_STATUSES.DISPUTED:
+      return <AlertTriangle className="size-3.5 text-negative" />;
+    default:
+      return <Clock className="size-3.5 text-gold-400" />;
+  }
+}
+
+function SettlementCard({
+  settlement,
+  currencyCode,
+  currentMemberId,
+}: {
+  settlement: SettlementRow;
+  currencyCode: string;
+  currentMemberId: string | undefined;
+}) {
+  const debtorName = settlement.debtorId === currentMemberId ? "You" : settlement.debtorName;
+  const creditorName = settlement.creditorId === currentMemberId ? "You" : settlement.creditorName;
+  const paidAmount = settlement.originalAmount - settlement.remainingAmount;
+  const progressPct =
+    settlement.originalAmount > 0 ? (paidAmount / settlement.originalAmount) * 100 : 0;
+
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-fg">
+              {debtorName} <ArrowRight className="inline size-3 text-fg-muted" /> {creditorName}
+            </span>
+          </div>
+          <span className="text-xs font-medium text-fg-muted capitalize">
+            {settlement.status.replace("_", " ")}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-fg-secondary">
+            {formatAmount(settlement.originalAmount, currencyCode)} total
+          </span>
+          {settlement.remainingAmount > 0 && (
+            <span className="text-fg-muted">
+              {formatAmount(settlement.remainingAmount, currencyCode)} remaining
+            </span>
+          )}
+        </div>
+
+        {/* Progress bar */}
+        <div className="h-1.5 bg-bg-secondary rounded-full overflow-hidden">
+          <div
+            className="h-full bg-positive rounded-full transition-all"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {/* Payments list */}
+        {settlement.payments.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            {settlement.payments.map((p) => (
+              <div key={p.id} className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-1.5">
+                  <PaymentStatusIcon status={p.status} />
+                  <span className="text-fg-secondary">{formatAmount(p.amount, currencyCode)}</span>
+                  <span className="text-fg-muted">
+                    {PAYMENT_METHOD_LABELS[p.method as PaymentMethod] ?? p.method}
+                  </span>
+                </div>
+                <span className="text-fg-muted">{formatDate(p.createdAt)}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

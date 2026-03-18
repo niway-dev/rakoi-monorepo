@@ -37,16 +37,31 @@ const simplifiedDebtSchema = z.object({
   amount: z.number(),
 });
 
+const paymentRowSchema = z.object({
+  id: z.string(),
+  amount: z.number(),
+  method: z.string(),
+  status: z.string(),
+  submittedBy: z.string(),
+  submitterName: z.string(),
+  note: z.string().nullable(),
+  disputeReason: z.string().nullable(),
+  confirmedAt: z.date().nullable(),
+  disputedAt: z.date().nullable(),
+  createdAt: z.date(),
+});
+
 const settlementRowSchema = z.object({
   id: z.string(),
-  fromMemberId: z.string(),
-  fromName: z.string(),
-  toMemberId: z.string(),
-  toName: z.string(),
-  amount: z.number(),
+  debtorId: z.string(),
+  debtorName: z.string(),
+  creditorId: z.string(),
+  creditorName: z.string(),
+  originalAmount: z.number(),
+  remainingAmount: z.number(),
   status: z.string(),
-  method: z.string().nullable(),
   createdAt: z.date(),
+  payments: z.array(paymentRowSchema),
 });
 
 const balancesDataSchema = z.object({
@@ -63,23 +78,23 @@ const balancesDataSchema = z.object({
 const settlementSchema = z.object({
   id: z.string(),
   groupId: z.string(),
-  fromMemberId: z.string(),
-  toMemberId: z.string(),
-  amount: z.number(),
+  debtorId: z.string(),
+  creditorId: z.string(),
+  originalAmount: z.number(),
+  remainingAmount: z.number(),
+  overpaymentAmount: z.number(),
   status: z.string(),
-  method: z.string().nullable(),
-  note: z.string().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
+  resolvedAt: z.date().nullable(),
+  deletedAt: z.date().nullable(),
 });
 
 const createSettlementInputSchema = z.object({
   groupId: z.string().min(1),
-  fromMemberId: z.string().min(1),
-  toMemberId: z.string().min(1),
+  debtorId: z.string().min(1),
+  creditorId: z.string().min(1),
   amount: z.number().int().positive(),
-  status: z.string().optional(),
-  method: z.string().optional(),
 });
 
 // --- Contract ---
