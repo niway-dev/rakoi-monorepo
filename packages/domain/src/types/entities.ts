@@ -39,14 +39,33 @@ export type Expense = {
 export type Settlement = {
   id: string;
   groupId: string;
-  fromMemberId: string;
-  toMemberId: string;
-  amount: number;
+  debtorId: string;
+  creditorId: string;
+  originalAmount: number;
+  remainingAmount: number;
+  overpaymentAmount: number;
   status: string;
-  method: string | null;
-  note: string | null;
   createdAt: Date;
   updatedAt: Date;
+  resolvedAt: Date | null;
+  deletedAt: Date | null;
+};
+
+export type Payment = {
+  id: string;
+  settlementId: string;
+  amount: number;
+  method: string;
+  status: string;
+  submittedBy: string;
+  note: string | null;
+  disputeReason: string | null;
+  submittedAt: Date;
+  confirmedAt: Date | null;
+  disputedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
 };
 
 export type MemberBalance = {

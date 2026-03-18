@@ -18,6 +18,7 @@ export type {
   GroupMember,
   Expense,
   Settlement,
+  Payment,
   MemberBalance,
   GroupInvite,
   Friendship,

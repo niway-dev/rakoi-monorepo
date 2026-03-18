@@ -14,11 +14,17 @@ export {
   type SettlementStatus,
 } from "./settlement-status";
 export {
-  SETTLEMENT_METHODS,
-  SETTLEMENT_METHOD_VALUES,
-  isValidSettlementMethod,
-  type SettlementMethod,
-} from "./settlement-method";
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_VALUES,
+  isValidPaymentMethod,
+  type PaymentMethod,
+} from "./payment-method";
+export {
+  PAYMENT_STATUSES,
+  PAYMENT_STATUS_VALUES,
+  isValidPaymentStatus,
+  type PaymentStatus,
+} from "./payment-status";
 export {
   FRIENDSHIP_STATUSES,
   FRIENDSHIP_STATUS_VALUES,
