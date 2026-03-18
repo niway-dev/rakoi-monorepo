@@ -1,0 +1,82 @@
+---
+title: Privacy Modes
+description: Open and private group visibility with query-layer filtering, name anonymization, and share blocking
+---
+
+# Privacy Modes
+
+## Status
+
+| Field          | Value                  |
+| -------------- | ---------------------- |
+| Status         | ✅ Complete            |
+| Completed      | 2026-03-18             |
+| Author         | Claude + Cristian      |
+| Parent Feature | [Group Privacy](index) |
+| Related Issues | N/A                    |
+
+## What It Does
+
+Groups can be set to "open" (default, everyone sees everything) or "private" (members see only their own balances, settlements, and expenses). Admins and the group owner always have full visibility. Private mode anonymizes other members' names to "Miembro" and blocks share summary generation.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                         | Purpose                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------- |
+| `packages/domain/src/constants/privacy-mode.ts`              | `PRIVACY_MODES`: open, private                                  |
+| `apps/rakoi-web/src/server-functions/update-privacy-mode.ts` | Admin-only toggle between open/private                          |
+| `apps/rakoi-web/src/server-functions/get-group.ts`           | Anonymize members, filter expenses in private mode              |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`  | Filter debts, settlements, breakdown, expenses; anonymize names |
+| `apps/rakoi-web/src/server-functions/share-summary.ts`       | Block generation for private groups                             |
+| `apps/rakoi-web/src/routes/.../groups/$groupId/index.tsx`    | Privacy badge + PrivacyToggle component                         |
+
+### Domain Model
+
+No new entities. Uses existing `group.privacy_mode` column (already added as forward-compat field in Phase 1). `PRIVACY_MODES` constant with `open` and `private` values.
+
+### Key Logic
+
+Privacy is enforced at the query layer in server functions. Both `get-group.ts` and `get-group-balances.ts` check `group.privacyMode === "private"` and whether the requesting user is an admin/owner. Non-admin members in private groups get filtered responses: only data where they are a party (debtor, creditor, payer, split participant). Names of non-involved members are replaced with "Miembro". The `PrivacyToggle` component shows current mode with description and a toggle button. Going from private to open triggers a `window.confirm` dialog since it reveals previously hidden data.
+
+## Decisions
+
+| Decision                                  | Why                                                                               | Alternatives Considered                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Query-layer filtering in server functions | No schema changes needed. Same data, different views based on role                | Separate tables for private data (complex), DB-level row security (overkill) |
+| Admins + owner always see everything      | Consistent with existing admin privileges for expenses, members, recurring config | Owner-only full access (too restrictive for multi-admin groups)              |
+| "Miembro" for anonymized names            | App is Spanish-language. Neutral term that doesn't reveal identity                | Show initials (still identifiable), show nothing (breaks UI layout)          |
+| `window.confirm` for private→open         | Revealing data is a significant action. Browser confirm is good enough for MVP    | Custom modal (over-engineering), no confirmation (risky)                     |
+
+## Gotchas & Warnings
+
+- ⚠️ **Every data-returning server function must check privacy** — `get-group.ts`, `get-group-balances.ts`, and `share-summary.ts` all have privacy checks. If a new server function is added that returns group data, it MUST include the same filtering.
+- ⚠️ **`collections.ts` does NOT need privacy filtering** — it's already scoped to the current user's debts.
+- ⚠️ **Share button still shows on private groups** — but the server returns an error. A UI improvement would be to hide/disable the button when `privacyMode === "private"`.
+- ⚠️ **Notifications still use real names** — in private mode, notifications (e.g., payment confirmed) include the real member name. This is intentional since notifications are private to the recipient.
+
+## Dependencies
+
+None.
+
+## Testing
+
+```bash
+# Type-check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Manual testing
+# 1. Create group → verify default is "open"
+# 2. As admin: toggle to "private" → verify badge shows
+# 3. As non-admin member: verify only own data visible on balances page
+# 4. Verify other members show as "Miembro"
+# 5. Try to share → verify error message
+# 6. Toggle back to "open" → verify confirmation dialog appears
+```
+
+## Related
+
+- [Payment Confirmations](../payments/payment-confirmations) — Settlements and payments filtered by privacy mode
+- [Recurring Groups](../recurring-groups/billing-periods) — Recurring config visible to all but privacy filters apply to generated expenses/settlements
+- [Group Privacy Plan](../../plans/group-privacy-plan) — Full specification

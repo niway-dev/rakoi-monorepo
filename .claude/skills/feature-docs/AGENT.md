@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-18 (Recurring groups refactored to multi-config, UI page, accumulated debts)
+Last Updated: 2026-03-18 (Phases 1-3 complete: payment confirmations, recurring groups, privacy modes)
 
 ---
 
@@ -10,6 +10,8 @@ Last Updated: 2026-03-18 (Recurring groups refactored to multi-config, UI page, 
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------ |
 | `features/recurring-groups/index.mdx`           | Recurring Groups parent — billing periods, auto-expenses, pay-all shortcuts              | 2026-03-18   |
 | `features/recurring-groups/billing-periods.mdx` | Billing period generation, auto-expenses, settlements per cycle, pay-all/pay-latest      | 2026-03-18   |
+| `features/privacy/index.mdx`                    | Group Privacy parent — open/private modes                                                | 2026-03-18   |
+| `features/privacy/privacy-modes.mdx`            | Query-layer filtering, name anonymization, share blocking, admin toggle                  | 2026-03-18   |
 | `features/payments/index.mdx`                   | Payments parent — settlement lifecycle, payment confirmations, disputes                  | 2026-03-17   |
 | `features/payments/payment-confirmations.mdx`   | Two-table model, debtor-submit/creditor-confirm, partial payments, disputes              | 2026-03-17   |
 | `features/social/index.mdx`                     | Social & Sharing parent — offline members, friends, notifications, sharing, collections  | 2026-03-16   |
@@ -46,21 +48,21 @@ Last Updated: 2026-03-18 (Recurring groups refactored to multi-config, UI page, 
 
 ## Recent Decisions
 
-1. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
-2. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
-3. **Forward-compat fields added during Phase 1** (2026-03-18) — Group, expense, settlement schemas get nullable fields for Phase 2/3/4 now. Every future phase is additive (new tables + logic) rather than schema migration on existing tables.
-4. **Domain Zod schemas as contracts** (2026-03-18) — Replace oRPC contracts with `packages/domain/src/schemas/` Zod schemas. `z.discriminatedUnion("code", [...])` for typed outputs. Maps to Effect typed errors later. Plan in `domain-schemas-contracts-plan.mdx`.
-5. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
-6. **Settlement created at payment time, not on balance view** (2026-03-17) — `computeSimplifiedDebts` output is ephemeral. Persisting settlements on every view would create stale/orphan records. Instead, a settlement is created when a user initiates a payment.
-7. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
-8. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
-9. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
-10. **Batch queries for expense payers/splits** (2026-03-17) — `getPayersForExpenses(ids)` and `getSplitsForExpenses(ids)` use `IN (...)` clause.
-11. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages.
-12. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top.
-13. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id.
-14. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin".
-15. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership.
+1. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
+2. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
+3. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
+4. **Forward-compat fields added during Phase 1** (2026-03-18) — Group, expense, settlement schemas get nullable fields for Phase 2/3/4 now. Every future phase is additive (new tables + logic) rather than schema migration on existing tables.
+5. **Domain Zod schemas as contracts** (2026-03-18) — Replace oRPC contracts with `packages/domain/src/schemas/` Zod schemas. `z.discriminatedUnion("code", [...])` for typed outputs. Maps to Effect typed errors later. Plan in `domain-schemas-contracts-plan.mdx`.
+6. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
+7. **Settlement created at payment time, not on balance view** (2026-03-17) — `computeSimplifiedDebts` output is ephemeral. Persisting settlements on every view would create stale/orphan records. Instead, a settlement is created when a user initiates a payment.
+8. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
+9. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
+10. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
+11. **Batch queries for expense payers/splits** (2026-03-17) — `getPayersForExpenses(ids)` and `getSplitsForExpenses(ids)` use `IN (...)` clause.
+12. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages.
+13. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top.
+14. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id.
+15. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin".
 16. **deactivated_at timestamps** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
 
 ---
@@ -103,6 +105,7 @@ Last Updated: 2026-03-18 (Recurring groups refactored to multi-config, UI page, 
 - ⚠️ **`getActiveMembers` does NOT return `role`** — use `verifyActiveMembership` for admin permission checks. `getActiveMembersWithUserInfo` returns role but also joins user table.
 - ⚠️ **`ExpenseRepository.create` takes payers+splits inline** — single call creates expense + payer rows + split rows. No separate `createPayer`/`createSplit` methods.
 - ⚠️ **`recurringCustomSplits` is JSON stored as text** — parse with try/catch, fall back to equal split on parse failure.
+- ⚠️ **Privacy filtering in EVERY data server function** — `get-group.ts`, `get-group-balances.ts`, `share-summary.ts` all check `group.privacyMode`. Any new server function returning group data MUST include the same check.
 - ⚠️ **Balance repo joins settlement→payment** — `totalSent`/`totalReceived` now require `INNER JOIN payment ON settlement_id` with `payment.status = 'confirmed'` AND `settlement.deleted_at IS NULL`. Old code summed settlements directly.
 - ⚠️ **Drizzle circular dep avoidance** — `settlementRelations` does NOT have `many(paymentTable)`. Query payments via `PaymentRepository.findBySettlementId()` instead.
 - ⚠️ **markAsPaid creates two records** — settlement (settled, remaining=0) + payment (confirmed). Both needed for balance calculation.
