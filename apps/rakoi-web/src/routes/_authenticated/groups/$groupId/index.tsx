@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Share2,
   Loader2,
+  Repeat,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -167,6 +168,12 @@ function GroupDetailPage() {
           <Button variant="outline">
             <BarChart3 />
             View Balances
+          </Button>
+        </Link>
+        <Link to="/groups/$groupId/recurring" params={{ groupId }}>
+          <Button variant="outline">
+            <Repeat />
+            Recurring
           </Button>
         </Link>
         <Button

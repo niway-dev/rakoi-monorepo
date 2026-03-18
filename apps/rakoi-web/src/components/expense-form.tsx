@@ -597,8 +597,8 @@ export function ExpenseForm({
                   className={`text-sm font-bold font-display ${customValid ? "text-positive" : "text-negative"}`}
                 >
                   {currencySymbol}
-                  {(customTotal / 100).toFixed(2)} / {currencySymbol}
-                  {(amountCentimos / 100).toFixed(2)}
+                  {(customTotal / 100).toFixed(2)}
+                  {!customValid && ` / ${currencySymbol}${(amountCentimos / 100).toFixed(2)}`}
                 </span>
               </div>
             </div>
