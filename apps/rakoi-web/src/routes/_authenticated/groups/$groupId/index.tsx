@@ -16,13 +16,14 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { generateShareSummary } from "@/server-functions/share-summary";
 import { MembersDrawer } from "@/components/members-drawer";
 import { updatePrivacyMode } from "@/server-functions/update-privacy-mode";
+import { getPendingJoinRequests } from "@/server-functions/join-request";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
@@ -53,6 +54,18 @@ function GroupDetailPage() {
   const [showMembers, setShowMembers] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+
+  // Compute isAdmin before early returns so we can use it in the hook
+  const isAdmin = response?.data
+    ? response.data.members.find((m) => m.id === response.data!.currentMemberId)?.role === "admin"
+    : false;
+
+  const { data: pendingResponse } = useQuery({
+    queryKey: ["pending-join-requests", groupId],
+    queryFn: () => getPendingJoinRequests({ data: { groupId } }),
+    enabled: isAdmin,
+  });
+  const pendingCount = pendingResponse?.data?.length ?? 0;
 
   const shareMutation = useMutation({
     mutationFn: async () => {
@@ -129,8 +142,18 @@ function GroupDetailPage() {
             </Badge>
           )}
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={() => setShowMembers(!showMembers)}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setShowMembers(!showMembers)}
+          className="relative"
+        >
           <Users />
+          {pendingCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[16px] h-[16px] px-0.5 rounded-full bg-negative text-white text-[10px] font-bold leading-none">
+              {pendingCount}
+            </span>
+          )}
         </Button>
       </div>
 

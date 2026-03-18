@@ -1,8 +1,29 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Button, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import { Plus, Copy, Check, UserPlus, MessageCircle, Loader2, RefreshCw } from "lucide-react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Button,
+  Badge,
+  Avatar,
+  AvatarFallback,
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@rakoi/web-ui";
+import {
+  Plus,
+  Copy,
+  Check,
+  UserPlus,
+  MessageCircle,
+  Loader2,
+  RefreshCw,
+  UserCheck,
+  X,
+  Link2,
+} from "lucide-react";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import type { GroupMember } from "@/server-functions/get-group";
@@ -11,6 +32,12 @@ import { addRegisteredMember } from "@/server-functions/add-registered-member";
 import { regenerateInviteToken } from "@/server-functions/regenerate-invite-token";
 import { updateInviteSettings, regenerateInviteCode } from "@/server-functions/manage-invite";
 import { listFriends } from "@/server-functions/friends";
+import {
+  getPendingJoinRequests,
+  approveJoinRequest,
+  rejectJoinRequest,
+} from "@/server-functions/join-request";
+import type { PendingJoinRequest } from "@/server-functions/join-request";
 import { captureException } from "@/lib/analytics";
 
 function formatAmount(amount: number, currencyCode: string): string {
@@ -18,6 +45,23 @@ function formatAmount(amount: number, currencyCode: string): string {
   if (!info) return `${amount}`;
   const value = (amount / 100).toFixed(info.decimalPlaces);
   return `${info.symbol}${value}`;
+}
+
+function formatTimeAgo(dateInput: Date | string): string {
+  const now = Date.now();
+  const date = new Date(dateInput).getTime();
+  const diffMs = now - date;
+  const diffSeconds = Math.floor(diffMs / 1000);
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  const diffHours = Math.floor(diffMinutes / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffSeconds < 60) return "just now";
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return "yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(dateInput).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export type MembersDrawerProps = {
@@ -59,11 +103,20 @@ export function MembersDrawer({
     queryFn: () => listFriends({}),
   });
 
+  const { data: pendingResponse } = useQuery({
+    queryKey: ["pending-join-requests", groupId],
+    queryFn: () => getPendingJoinRequests({ data: { groupId } }),
+    enabled: !!isAdmin,
+  });
+  const pendingRequests = (pendingResponse?.data ?? []) as PendingJoinRequest[];
+
   // Friends not already in the group
   const existingUserIds = new Set(members.map((m) => m.userId).filter(Boolean));
   const availableFriends = (friendsResponse?.data ?? []).filter(
     (f) => !existingUserIds.has(f.userId),
   );
+
+  const offlineMembers = members.filter((m) => m.isOffline);
 
   const inviteUrl =
     typeof window !== "undefined" && inviteCode
@@ -157,6 +210,32 @@ export function MembersDrawer({
             &times;
           </Button>
         </div>
+
+        {/* Pending Join Requests (admin only) */}
+        {isAdmin && pendingRequests.length > 0 && (
+          <>
+            <div className="mb-3">
+              <p className="text-xs font-medium text-fg-secondary mb-2 flex items-center gap-1.5">
+                Pending Requests
+                <Badge className="text-[10px] bg-negative/15 text-negative border-negative/30">
+                  {pendingRequests.length}
+                </Badge>
+              </p>
+              <div className="space-y-2">
+                {pendingRequests.map((req) => (
+                  <PendingRequestCard
+                    key={req.id}
+                    request={req}
+                    offlineMembers={offlineMembers}
+                    groupId={groupId}
+                  />
+                ))}
+              </div>
+            </div>
+            <hr className="border-border mb-3" />
+          </>
+        )}
+
         <div className="divide-y divide-border-subtle">
           {members.map((member) => (
             <div key={member.id} className="flex items-center justify-between py-3">
@@ -332,6 +411,182 @@ export function MembersDrawer({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function PendingRequestCard({
+  request,
+  offlineMembers,
+  groupId,
+}: {
+  request: PendingJoinRequest;
+  offlineMembers: GroupMember[];
+  groupId: string;
+}) {
+  const [showApproveOptions, setShowApproveOptions] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<"member" | "admin">("member");
+  const [linkToMemberId, setLinkToMemberId] = useState<string>("");
+  const queryClient = useQueryClient();
+
+  const approveMutation = useMutation({
+    mutationFn: (input: { requestId: string; role: string; linkToMemberId?: string }) =>
+      approveJoinRequest({ data: input }),
+    onSuccess: (response) => {
+      if (response.error) {
+        toast.error(response.error.message);
+        return;
+      }
+      toast.success(`${request.userName ?? "User"} approved`);
+      queryClient.invalidateQueries({ queryKey: ["pending-join-requests", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+    },
+    onError: (error) => {
+      captureException(error, { source: "approve_join_request" });
+      toast.error("Failed to approve request");
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (requestId: string) => rejectJoinRequest({ data: { requestId } }),
+    onSuccess: (response) => {
+      if (response.error) {
+        toast.error(response.error.message);
+        return;
+      }
+      toast.success("Request rejected");
+      queryClient.invalidateQueries({ queryKey: ["pending-join-requests", groupId] });
+    },
+    onError: (error) => {
+      captureException(error, { source: "reject_join_request" });
+      toast.error("Failed to reject request");
+    },
+  });
+
+  const handleApprove = () => {
+    approveMutation.mutate({
+      requestId: request.id,
+      role: selectedRole,
+      linkToMemberId: linkToMemberId || undefined,
+    });
+  };
+
+  const handleReject = () => {
+    rejectMutation.mutate(request.id);
+  };
+
+  return (
+    <div className="p-3 bg-surface-raised border border-border rounded-lg">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 min-w-0">
+          <Avatar size="sm">
+            <AvatarFallback className="bg-accent-muted text-accent font-bold">
+              {request.userName?.charAt(0)?.toUpperCase() ?? "?"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-fg truncate">{request.userName ?? "Unknown"}</p>
+            <p className="text-[10px] text-fg-muted">
+              {request.userEmail ? `${request.userEmail} · ` : ""}
+              {formatTimeAgo(request.createdAt)}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setShowApproveOptions(!showApproveOptions)}
+            title="Approve"
+            className="text-positive hover:text-positive"
+          >
+            <UserCheck className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={handleReject}
+            disabled={rejectMutation.isPending}
+            title="Reject"
+            className="text-negative hover:text-negative"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {request.message && (
+        <p className="text-[11px] text-fg-secondary mt-1.5 italic line-clamp-2">
+          "{request.message}"
+        </p>
+      )}
+
+      {showApproveOptions && (
+        <div className="mt-3 pt-3 border-t border-border space-y-3">
+          {/* Role selection */}
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-fg-muted font-bold mb-1.5">
+              Role
+            </p>
+            <div className="flex gap-1.5">
+              <Button
+                variant={selectedRole === "member" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedRole("member")}
+              >
+                Member
+              </Button>
+              <Button
+                variant={selectedRole === "admin" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedRole("admin")}
+              >
+                Admin
+              </Button>
+            </div>
+          </div>
+
+          {/* Link to offline member */}
+          {offlineMembers.length > 0 && (
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-fg-muted font-bold mb-1.5 flex items-center gap-1">
+                <Link2 className="size-3" />
+                Link to offline member
+              </p>
+              <Select value={linkToMemberId} onValueChange={(v) => setLinkToMemberId(v ?? "")}>
+                <SelectTrigger size="sm" className="w-full">
+                  <SelectValue placeholder="New member (no link)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">New member (no link)</SelectItem>
+                  {offlineMembers.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.displayName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-fg-muted mt-1">
+                Link to transfer their expense history to this account.
+              </p>
+            </div>
+          )}
+
+          <Button
+            size="sm"
+            onClick={handleApprove}
+            disabled={approveMutation.isPending}
+            className="w-full"
+          >
+            {approveMutation.isPending ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <UserCheck className="size-3.5" />
+            )}
+            Approve as {selectedRole}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

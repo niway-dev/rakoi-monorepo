@@ -1,5 +1,5 @@
 import { eq, and } from "drizzle-orm";
-import { joinRequestTable } from "../schema";
+import { joinRequestTable, userTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class JoinRequestRepository {
@@ -24,5 +24,61 @@ export class JoinRequestRepository {
       )
       .limit(1);
     return request ?? null;
+  }
+
+  async findAllPendingByGroup(groupId: string) {
+    return this.db
+      .select({
+        id: joinRequestTable.id,
+        groupId: joinRequestTable.groupId,
+        userId: joinRequestTable.userId,
+        message: joinRequestTable.message,
+        status: joinRequestTable.status,
+        createdAt: joinRequestTable.createdAt,
+        userName: userTable.name,
+        userEmail: userTable.email,
+      })
+      .from(joinRequestTable)
+      .leftJoin(userTable, eq(joinRequestTable.userId, userTable.id))
+      .where(and(eq(joinRequestTable.groupId, groupId), eq(joinRequestTable.status, "pending")))
+      .orderBy(joinRequestTable.createdAt);
+  }
+
+  async findByIdWithUser(requestId: string) {
+    const [request] = await this.db
+      .select({
+        id: joinRequestTable.id,
+        groupId: joinRequestTable.groupId,
+        userId: joinRequestTable.userId,
+        message: joinRequestTable.message,
+        status: joinRequestTable.status,
+        createdAt: joinRequestTable.createdAt,
+        userName: userTable.name,
+        userEmail: userTable.email,
+      })
+      .from(joinRequestTable)
+      .leftJoin(userTable, eq(joinRequestTable.userId, userTable.id))
+      .where(eq(joinRequestTable.id, requestId))
+      .limit(1);
+    return request ?? null;
+  }
+
+  async updateStatus(requestId: string, status: string, resolvedBy: string) {
+    await this.db
+      .update(joinRequestTable)
+      .set({ status, resolvedBy, resolvedAt: new Date() })
+      .where(eq(joinRequestTable.id, requestId));
+  }
+
+  async deleteByGroupAndUser(groupId: string, userId: string) {
+    await this.db
+      .delete(joinRequestTable)
+      .where(
+        and(
+          eq(joinRequestTable.groupId, groupId),
+          eq(joinRequestTable.userId, userId),
+          eq(joinRequestTable.status, "pending"),
+        ),
+      );
   }
 }

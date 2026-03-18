@@ -36,7 +36,11 @@ import { toast } from "sonner";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { getShareSummary } from "@/server-functions/share-summary";
-import { requestToJoinGroup, getJoinRequestStatus } from "@/server-functions/join-request";
+import {
+  requestToJoinGroup,
+  getJoinRequestStatus,
+  cancelJoinRequest,
+} from "@/server-functions/join-request";
 import { captureException } from "@/lib/analytics";
 
 interface ShareMember {
@@ -382,12 +386,7 @@ function JoinGroupButton({ groupId }: { groupId: string }) {
   }
 
   if (status === "pending") {
-    return (
-      <Button variant="outline" size="sm" className="shrink-0" disabled>
-        <Clock className="size-3.5" />
-        Request pending
-      </Button>
-    );
+    return <CancelRequestButton groupId={groupId} />;
   }
 
   return <AskToJoinDialog groupId={groupId} />;
@@ -456,6 +455,45 @@ function AskToJoinDialog({ groupId }: { groupId: string }) {
   );
 }
 
+function CancelRequestButton({ groupId }: { groupId: string }) {
+  const queryClient = useQueryClient();
+
+  const cancelMutation = useMutation({
+    mutationFn: () => cancelJoinRequest({ data: { groupId } }),
+    onSuccess: (response) => {
+      if (response.error) {
+        toast.error(response.error.message);
+        return;
+      }
+      toast.success("Request cancelled");
+      queryClient.invalidateQueries({ queryKey: ["join-request-status", groupId] });
+    },
+    onError: (error) => {
+      captureException(error, { source: "cancel_join_request" });
+      toast.error("Failed to cancel request");
+    },
+  });
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="shrink-0"
+      onClick={() => cancelMutation.mutate()}
+      disabled={cancelMutation.isPending}
+    >
+      {cancelMutation.isPending ? (
+        "Cancelling..."
+      ) : (
+        <>
+          <Clock className="size-3.5" />
+          Cancel request
+        </>
+      )}
+    </Button>
+  );
+}
+
 function JoinGroupCTACard({ groupId, groupName }: { groupId: string; groupName: string }) {
   const { data: statusResponse } = useQuery(joinRequestStatusQueryOptions(groupId));
   const status = statusResponse?.data?.status;
@@ -490,12 +528,13 @@ function JoinGroupCTACard({ groupId, groupName }: { groupId: string; groupName: 
         <CardContent className="p-5">
           <div className="flex items-center gap-3">
             <Clock className="size-5 text-gold-400 shrink-0" />
-            <div>
+            <div className="flex-1">
               <p className="font-display font-bold text-sm text-fg">Request pending</p>
               <p className="text-xs text-fg-secondary mt-0.5">
                 Your request to join "{groupName}" is waiting for admin approval.
               </p>
             </div>
+            <CancelRequestButton groupId={groupId} />
           </div>
         </CardContent>
       </Card>
