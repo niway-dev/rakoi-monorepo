@@ -22,15 +22,22 @@ export const groupTable = createTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
-    // Phase 2 forward-compat
     type: text("type").notNull().default("standard"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringAmount: integer("recurring_amount"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringFrequency: text("recurring_frequency"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringBillingDay: integer("recurring_billing_day"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringSplitMode: text("recurring_split_mode"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringCustomSplits: text("recurring_custom_splits"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringPayerId: text("recurring_payer_id"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringStartDate: timestamp("recurring_start_date"),
+    // @deprecated — remove after migration, moved to recurring_config table
     recurringIsActive: boolean("recurring_is_active"),
     // Phase 3 forward-compat
     privacyMode: text("privacy_mode").notNull().default("open"),

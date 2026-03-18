@@ -9,3 +9,4 @@ export * from "./notification";
 export * from "./share-summary";
 export * from "./category";
 export * from "./billing-period";
+export * from "./recurring-config";
