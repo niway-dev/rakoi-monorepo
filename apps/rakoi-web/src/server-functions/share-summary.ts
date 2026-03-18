@@ -141,6 +141,7 @@ export const getShareSummary = createServerFn({ method: "GET" })
     return {
       data: {
         ...snapshot,
+        group_id: summary.groupId,
         created_at: summary.createdAt,
         view_count: summary.viewCount + 1,
       },
