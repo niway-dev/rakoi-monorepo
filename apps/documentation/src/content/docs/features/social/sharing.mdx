@@ -55,9 +55,13 @@ The `generateShareSummary` server function takes a snapshot of all active member
 - ⚠️ Snapshot amounts are in centimos (integers). The public page must format them: `48740 → S/487.40`.
 - ⚠️ OG meta tags use TanStack Router's `head()` with `loaderData` — the `head` function receives data from the route loader for dynamic title/description. Uses `/logo.svg` as the OG image (no screenshot generation yet).
 
+## Auth-Aware CTAs (2026-03-18)
+
+The shared page now detects whether the visitor is logged in and shows different CTA states. Not-logged-in users see "See details" button (opens dialog) and a signup card. All auth links pass `?redirect=/s/{slug}` so users return after login. Logged-in non-members see "Ask to join group". Pending requesters see a disabled status. Members see "View group" linking to the authenticated group page. The `getShareSummary` response now includes `group_id` to support the join request flow.
+
 ## Dependencies
 
-None.
+- `join_request` DB table (see [Join Requests](join-requests))
 
 ## Testing
 

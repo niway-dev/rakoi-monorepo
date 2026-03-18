@@ -1,71 +1,71 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-18 (Phases 1-3 complete + deprecated columns migrated + data migration guide)
+Last Updated: 2026-03-18 (join requests + shared page CTAs + notification dropdown + group detail grid)
 
 ---
 
 ## Project Map
 
-| Doc Path                                        | Topic                                                                                    | Last Updated |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------ |
-| `features/recurring-groups/index.mdx`           | Recurring Groups parent — billing periods, auto-expenses, pay-all shortcuts              | 2026-03-18   |
-| `features/recurring-groups/billing-periods.mdx` | Billing period generation, auto-expenses, settlements per cycle, pay-all/pay-latest      | 2026-03-18   |
-| `features/privacy/index.mdx`                    | Group Privacy parent — open/private modes                                                | 2026-03-18   |
-| `features/privacy/privacy-modes.mdx`            | Query-layer filtering, name anonymization, share blocking, admin toggle                  | 2026-03-18   |
-| `architecture/data-migration-guide.mdx`         | 5-step safe migration: add columns → migrate data → verify → remove → push               | 2026-03-18   |
-| `plans/migration-deprecated-columns.mdx`        | First migration: settlement columns + group recurring → completed                        | 2026-03-18   |
-| `features/payments/index.mdx`                   | Payments parent — settlement lifecycle, payment confirmations, disputes                  | 2026-03-17   |
-| `features/payments/payment-confirmations.mdx`   | Two-table model, debtor-submit/creditor-confirm, partial payments, disputes              | 2026-03-17   |
-| `features/social/index.mdx`                     | Social & Sharing parent — offline members, friends, notifications, sharing, collections  | 2026-03-16   |
-| `features/social/offline-members.mdx`           | Offline member support — claim flow, regenerate token, invite settings                   | 2026-03-17   |
-| `features/social/friends.mdx`                   | Friendship system — request/accept/reject, search, friend picker                         | 2026-03-16   |
-| `features/social/notifications.mdx`             | In-app notifications — bell badge, batching, rate limiting, EXPENSE_UPDATED trigger      | 2026-03-17   |
-| `features/social/sharing.mdx`                   | Shareable summaries — public /s/:slug, snapshots, WhatsApp, OG meta tags                 | 2026-03-17   |
-| `features/social/collections.mdx`               | Collections dashboard — cross-group debts, remind, mark-as-paid (settlement+payment)     | 2026-03-17   |
-| `architecture/member-id-migration.mdx`          | Why expense/settlement tables reference group_member.id instead of user.id               | 2026-03-16   |
-| `features/landing/index.mdx`                    | Public `/` marketing landing page — header, hero, brand story, features grid             | 2026-03-16   |
-| `features/landing/brand-story.mdx`              | Quechua etymology of "Rakoi" — RA+KO+I cards, card order, English copy decision          | 2026-03-16   |
-| `architecture/frontend/pending-navigation.mdx`  | GlobalPendingIndicator + per-route pendingComponent/pendingMs pattern                    | 2026-03-16   |
-| `frontend/rakoi-design-system.mdx`              | Rakoi Design System — OKLch tokens, Cyan accent, typography, Avatar, component patterns  | 2026-03-16   |
-| `frontend/web-ui-package.mdx`                   | `@rakoi/web-ui` — build, add components, import patterns                                 | 2026-03-15   |
-| `frontend/mobile-app.mdx`                       | Mobile app — imports only from `@rakoi/domain`, not web-ui                               | —            |
-| `frontend/data-loading.mdx`                     | TanStack Router + Query data loading patterns                                            | —            |
-| `architecture/application-layer.mdx`            | Application layer pattern + real Rakoi examples (createGroup, createExpense, repos obj)  | 2026-03-16   |
-| `architecture/domain-layer-contracts.mdx`       | Repository interfaces (10), entity types (10+Payment), invite code in domain             | 2026-03-17   |
-| `architecture/group-expense-repositories.mdx`   | 9 infra-db repository classes, drizzle queries                                           | 2026-03-16   |
-| `features/expenses/edit-expense.mdx`            | Edit expense flow — shared ExpenseForm, pre-filled splits                                | 2026-02-21   |
-| `architecture/security-hardening.mdx`           | Security hardening — auth fixes, soft delete, N+1 batch, transaction, invite enforcement | 2026-03-17   |
-| `features/expenses/delete-expense.mdx`          | Delete expense — soft delete with deleted_at, creator-or-admin permission                | 2026-03-17   |
-| `features/expenses/expense-splitting.mdx`       | Split v2 — even/amounts/extras, MembersDrawer integration, splitting alone CTA           | 2026-03-17   |
-| `components/members-drawer.tsx`                 | Shared MembersDrawer — extracted from group detail, used in expense pages                | 2026-03-17   |
-| `features/expenses/balance-details.mdx`         | Balance details — split type detection, split detail dialog                              | 2026-02-21   |
-| `plans/split-v2-plan.mdx`                       | Split v2 implementation plan — spec + JSX prototype + status checklist                   | 2026-03-17   |
-| `features/analytics/posthog-integration.mdx`    | PostHog event tracking, error boundaries, `rakoi-web:` prefix                            | 2026-02-21   |
-| `features/api-proxy/env-validation.mdx`         | App-specific Zod env schemas with URL validation                                         | 2026-02-27   |
-| `features/api-proxy/groups-module.mdx`          | oRPC contract + router for group balances and settlements                                | 2026-02-27   |
-| `features/api-proxy/proxy-infrastructure.mdx`   | Service binding proxy handlers, rakoi-web → rakoi-api; VITE_SERVER_URL removed           | 2026-03-16   |
-| `features/api-proxy/package-naming.mdx`         | `@monorepo-template/*` → `@rakoi/*` migration                                            | 2026-02-27   |
+| Doc Path                                        | Topic                                                                                                  | Last Updated |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
+| `features/recurring-groups/index.mdx`           | Recurring Groups parent — billing periods, auto-expenses, pay-all shortcuts                            | 2026-03-18   |
+| `features/recurring-groups/billing-periods.mdx` | Billing period generation, auto-expenses, settlements per cycle, pay-all/pay-latest                    | 2026-03-18   |
+| `features/privacy/index.mdx`                    | Group Privacy parent — open/private modes                                                              | 2026-03-18   |
+| `features/privacy/privacy-modes.mdx`            | Query-layer filtering, name anonymization, share blocking, admin toggle                                | 2026-03-18   |
+| `architecture/data-migration-guide.mdx`         | 5-step safe migration: add columns → migrate data → verify → remove → push                             | 2026-03-18   |
+| `plans/migration-deprecated-columns.mdx`        | First migration: settlement columns + group recurring → completed                                      | 2026-03-18   |
+| `features/payments/index.mdx`                   | Payments parent — settlement lifecycle, payment confirmations, disputes                                | 2026-03-17   |
+| `features/payments/payment-confirmations.mdx`   | Two-table model, debtor-submit/creditor-confirm, partial payments, disputes                            | 2026-03-17   |
+| `features/social/index.mdx`                     | Social & Sharing parent — offline members, friends, notifications, sharing, collections, join requests | 2026-03-18   |
+| `features/social/offline-members.mdx`           | Offline member support — claim flow, regenerate token, invite settings                                 | 2026-03-17   |
+| `features/social/friends.mdx`                   | Friendship system — request/accept/reject, search, friend picker                                       | 2026-03-16   |
+| `features/social/notifications.mdx`             | In-app notifications — bell dropdown, batching, rate limiting, mark-as-read                            | 2026-03-18   |
+| `features/social/sharing.mdx`                   | Shareable summaries — public /s/:slug, snapshots, WhatsApp, OG meta, auth-aware CTAs                   | 2026-03-18   |
+| `features/social/join-requests.mdx`             | Request-to-join from shared pages, auth-aware CTAs, redirect preservation, partial unique index        | 2026-03-18   |
+| `features/social/collections.mdx`               | Collections dashboard — cross-group debts, remind, mark-as-paid (settlement+payment)                   | 2026-03-17   |
+| `architecture/member-id-migration.mdx`          | Why expense/settlement tables reference group_member.id instead of user.id                             | 2026-03-16   |
+| `features/landing/index.mdx`                    | Public `/` marketing landing page — header, hero, brand story, features grid                           | 2026-03-16   |
+| `features/landing/brand-story.mdx`              | Quechua etymology of "Rakoi" — RA+KO+I cards, card order, English copy decision                        | 2026-03-16   |
+| `architecture/frontend/pending-navigation.mdx`  | GlobalPendingIndicator + per-route pendingComponent/pendingMs pattern                                  | 2026-03-16   |
+| `frontend/rakoi-design-system.mdx`              | Rakoi Design System — OKLch tokens, Cyan accent, typography, Avatar, component patterns                | 2026-03-16   |
+| `frontend/web-ui-package.mdx`                   | `@rakoi/web-ui` — build, add components, import patterns                                               | 2026-03-15   |
+| `frontend/mobile-app.mdx`                       | Mobile app — imports only from `@rakoi/domain`, not web-ui                                             | —            |
+| `frontend/data-loading.mdx`                     | TanStack Router + Query data loading patterns                                                          | —            |
+| `architecture/application-layer.mdx`            | Application layer pattern + real Rakoi examples (createGroup, createExpense, repos obj)                | 2026-03-16   |
+| `architecture/domain-layer-contracts.mdx`       | Repository interfaces (10), entity types (10+Payment), invite code in domain                           | 2026-03-17   |
+| `architecture/group-expense-repositories.mdx`   | 9 infra-db repository classes, drizzle queries                                                         | 2026-03-16   |
+| `features/expenses/edit-expense.mdx`            | Edit expense flow — shared ExpenseForm, pre-filled splits                                              | 2026-02-21   |
+| `architecture/security-hardening.mdx`           | Security hardening — auth fixes, soft delete, N+1 batch, transaction, invite enforcement               | 2026-03-17   |
+| `features/expenses/delete-expense.mdx`          | Delete expense — soft delete with deleted_at, creator-or-admin permission                              | 2026-03-17   |
+| `features/expenses/expense-splitting.mdx`       | Split v2 — even/amounts/extras, MembersDrawer integration, splitting alone CTA                         | 2026-03-17   |
+| `components/members-drawer.tsx`                 | Shared MembersDrawer — extracted from group detail, used in expense pages                              | 2026-03-17   |
+| `features/expenses/balance-details.mdx`         | Balance details — split type detection, split detail dialog                                            | 2026-02-21   |
+| `plans/split-v2-plan.mdx`                       | Split v2 implementation plan — spec + JSX prototype + status checklist                                 | 2026-03-17   |
+| `features/analytics/posthog-integration.mdx`    | PostHog event tracking, error boundaries, `rakoi-web:` prefix                                          | 2026-02-21   |
+| `features/api-proxy/env-validation.mdx`         | App-specific Zod env schemas with URL validation                                                       | 2026-02-27   |
+| `features/api-proxy/groups-module.mdx`          | oRPC contract + router for group balances and settlements                                              | 2026-02-27   |
+| `features/api-proxy/proxy-infrastructure.mdx`   | Service binding proxy handlers, rakoi-web → rakoi-api; VITE_SERVER_URL removed                         | 2026-03-16   |
+| `features/api-proxy/package-naming.mdx`         | `@monorepo-template/*` → `@rakoi/*` migration                                                          | 2026-02-27   |
 
 ---
 
 ## Recent Decisions
 
-1. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
-2. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
-3. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
-4. **Forward-compat fields added during Phase 1** (2026-03-18) — Group, expense, settlement schemas get nullable fields for Phase 2/3/4 now. Every future phase is additive (new tables + logic) rather than schema migration on existing tables.
-5. **Domain Zod schemas as contracts** (2026-03-18) — Replace oRPC contracts with `packages/domain/src/schemas/` Zod schemas. `z.discriminatedUnion("code", [...])` for typed outputs. Maps to Effect typed errors later. Plan in `domain-schemas-contracts-plan.mdx`.
-6. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
-7. **Settlement created at payment time, not on balance view** (2026-03-17) — `computeSimplifiedDebts` output is ephemeral. Persisting settlements on every view would create stale/orphan records. Instead, a settlement is created when a user initiates a payment.
-8. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
-9. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
-10. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
-11. **Batch queries for expense payers/splits** (2026-03-17) — `getPayersForExpenses(ids)` and `getSplitsForExpenses(ids)` use `IN (...)` clause.
-12. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages.
-13. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top.
-14. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id.
-15. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin".
-16. **deactivated_at timestamps** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
+1. **Partial unique index for join requests** (2026-03-18) — `uniqueIndex ON (groupId, userId) WHERE status = 'pending'` ensures one active request per user per group while allowing re-requests after rejection.
+2. **Auth links preserve redirect via `?redirect=`** (2026-03-18) — Shared page auth CTAs pass current pathname as `search={{ redirect: currentPath }}`. Auth routes already support this pattern — no new infrastructure needed.
+3. **Separate `getJoinRequestStatus` server function** (2026-03-18) — Checks membership first, then pending requests. Returns `"member"`, `"pending"`, or `"none"`. Avoids coupling share summary data with user-specific state.
+4. **DropdownMenu for bell, not Popover** (2026-03-18) — `@base-ui/react` has no Popover component. Use DropdownMenu for all popup/dropdown patterns. Bell fetches last 5 unread via dedicated `getRecentUnread` endpoint with server-side `isRead = false` filtering.
+5. **2-column grid for mobile action buttons** (2026-03-18) — Group detail action buttons changed from horizontal flex (overflows on mobile) to `grid grid-cols-2`. Consistent layout across screen sizes.
+6. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
+7. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
+8. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
+9. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
+10. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
+11. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
+12. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
+13. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages.
+14. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top.
+15. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id.
 
 ---
 
@@ -84,6 +84,7 @@ Last Updated: 2026-03-18 (Phases 1-3 complete + deprecated columns migrated + da
 | `claim`             | Process of linking a registered user account to an offline member placeholder                                                  |
 | `invite_token`      | 8-char code on offline group_member — used in `/claim/:token` URL for personal invite                                          |
 | `group invite`      | Separate group_invite table row with code — used in `/join/:code` URL for new members                                          |
+| `join request`      | A request from a non-member to join a group. Status: `pending`, `approved`, `rejected`. Lives in `join_request` table          |
 | `splitType`         | `expense.split_type` — stored mode: `"even"`, `"amounts"`, or `"extras"`. Used to restore edit form                            |
 | `extraAmount`       | `expense_split.extra_amount` — personal extra in centimos for "extras" mode. 0 for other modes                                 |
 | `Model B`           | Extras model where personal extras are subtracted from the shared pool (not added on top of total)                             |
@@ -125,3 +126,6 @@ Last Updated: 2026-03-18 (Phases 1-3 complete + deprecated columns migrated + da
 - ⚠️ **Settlement creation requires party check** — `createSettlement` verifies caller is `debtorId` or `creditorId`. `markAsPaid` verifies caller is `creditorId` (creditor).
 - ⚠️ **Concurrent payment validation** — `confirmPayment` re-checks `payment.amount <= settlement.remainingAmount` before confirming. Without this, two simultaneous payments could overshoot.
 - ⚠️ **db:push + data migration needed** — Schema includes column renames, new columns, new table. Existing settlements need conversion.
+- ⚠️ **`@base-ui/react` has no Popover** — use `DropdownMenu` for all popup/dropdown patterns. Bell dropdown uses div wrappers (not `DropdownMenuItem`) for custom layout with mark-as-read button.
+- ⚠️ **`join_request` table requires db:push** — New table with partial unique index. Admin approval/rejection flow not yet implemented — only request submission exists.
+- ⚠️ **`getShareSummary` exposes `group_id`** — Needed for join requests from shared pages. The group UUID is visible in the public API response.
