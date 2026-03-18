@@ -11,15 +11,18 @@ import {
   Share2,
   Loader2,
   Repeat,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { generateShareSummary } from "@/server-functions/share-summary";
 import { MembersDrawer } from "@/components/members-drawer";
+import { updatePrivacyMode } from "@/server-functions/update-privacy-mode";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
@@ -119,6 +122,12 @@ function GroupDetailPage() {
             <Users className="mr-1" />
             {group.memberCount}
           </Badge>
+          {group.privacyMode === "private" && (
+            <Badge className="ml-1">
+              <Lock className="mr-1 size-3" />
+              Private
+            </Badge>
+          )}
         </div>
         <Button variant="ghost" size="icon-sm" onClick={() => setShowMembers(!showMembers)}>
           <Users />
@@ -189,6 +198,14 @@ function GroupDetailPage() {
           Share
         </Button>
       </div>
+
+      {/* Privacy Toggle (admin only) */}
+      <PrivacyToggle
+        group={group}
+        members={members}
+        currentMemberId={currentMemberId}
+        groupId={groupId}
+      />
 
       {/* Share Options */}
       {shareUrl && (
@@ -342,5 +359,95 @@ function LoadingSkeleton() {
         <Skeleton className="h-16" />
       </div>
     </div>
+  );
+}
+
+function PrivacyToggle({
+  group,
+  members,
+  currentMemberId,
+  groupId,
+}: {
+  group: any;
+  members: any[];
+  currentMemberId: string | undefined;
+  groupId: string;
+}) {
+  const queryClient = useQueryClient();
+  const currentMember = members.find((m: any) => m.id === currentMemberId);
+  const isAdmin = currentMember?.role === "admin";
+
+  const privacyMutation = useMutation({
+    mutationFn: async () => {
+      const newMode = group.privacyMode === "private" ? "open" : "private";
+      const result = await updatePrivacyMode({
+        data: { groupId, privacyMode: newMode },
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["group-detail"] });
+      toast.success(
+        data?.privacyMode === "private"
+          ? "Group set to private — members see only their own data"
+          : "Group set to open — all data visible to members",
+      );
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "update_privacy_mode", groupId });
+      toast.error(err.message || "Failed to update privacy");
+    },
+  });
+
+  if (!isAdmin) return null;
+
+  const isPrivate = group.privacyMode === "private";
+
+  return (
+    <Card className="mb-6">
+      <CardContent className="p-4 flex items-center justify-between">
+        <div>
+          <p className="text-xs font-medium text-fg">
+            {isPrivate ? (
+              <>
+                <Lock className="inline size-3.5 mr-1 text-fg-muted" />
+                Private Group
+              </>
+            ) : (
+              <>
+                <Unlock className="inline size-3.5 mr-1 text-fg-muted" />
+                Open Group
+              </>
+            )}
+          </p>
+          <p className="text-xs text-fg-muted mt-0.5">
+            {isPrivate
+              ? "Members see only their own balances and settlements"
+              : "All balances and settlements visible to everyone"}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            if (isPrivate) {
+              if (
+                window.confirm(
+                  "This will make all balances and payment history visible to all members. Continue?",
+                )
+              ) {
+                privacyMutation.mutate();
+              }
+            } else {
+              privacyMutation.mutate();
+            }
+          }}
+          disabled={privacyMutation.isPending}
+        >
+          {isPrivate ? "Make Open" : "Make Private"}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

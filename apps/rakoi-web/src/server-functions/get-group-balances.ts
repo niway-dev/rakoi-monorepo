@@ -190,15 +190,56 @@ export const getGroupBalances = createServerFn({ method: "GET" })
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
 
+    // Privacy filtering
+    const isOwnerOrAdmin = group.createdById === userId || membership.role === "admin";
+    const isPrivate = group.privacyMode === "private";
+
+    let filteredDebts = simplifiedDebts;
+    let filteredSettlements = settlementRows;
+    let filteredBreakdown = memberBreakdown;
+    let filteredExpenses = expenses;
+
+    if (isPrivate && !isOwnerOrAdmin) {
+      // Only show debts involving the current member
+      filteredDebts = simplifiedDebts.filter(
+        (d) => d.fromMemberId === membership.id || d.toMemberId === membership.id,
+      );
+      // Only show settlements involving the current member
+      filteredSettlements = settlementRows.filter(
+        (s) => s.debtorId === membership.id || s.creditorId === membership.id,
+      );
+      // Only show own breakdown
+      filteredBreakdown = memberBreakdown.filter((m) => m.memberId === membership.id);
+      // Only show expenses where current user paid or is in splits
+      filteredExpenses = expenses.filter(
+        (e) =>
+          e.paidBy.some((p) => p.memberId === membership.id) ||
+          e.splits.some((s) => s.memberId === membership.id),
+      );
+      // Anonymize names in visible debts/settlements
+      const anonName = (id: string, realName: string) =>
+        id === membership.id ? realName : "Miembro";
+      filteredDebts = filteredDebts.map((d) => ({
+        ...d,
+        fromName: anonName(d.fromMemberId, d.fromName),
+        toName: anonName(d.toMemberId, d.toName),
+      }));
+      filteredSettlements = filteredSettlements.map((s) => ({
+        ...s,
+        debtorName: anonName(s.debtorId, s.debtorName),
+        creditorName: anonName(s.creditorId, s.creditorName),
+      }));
+    }
+
     return {
       data: {
         currentMemberId: membership.id,
         currencyCode: group.currencyCode,
         totalExpenses,
-        expenses,
-        memberBreakdown,
-        simplifiedDebts,
-        settlements: settlementRows,
+        expenses: filteredExpenses,
+        memberBreakdown: filteredBreakdown,
+        simplifiedDebts: filteredDebts,
+        settlements: filteredSettlements,
       },
       error: null,
     };

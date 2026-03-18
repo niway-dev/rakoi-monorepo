@@ -60,3 +60,9 @@ export {
   isValidBillingPeriodStatus,
   type BillingPeriodStatus,
 } from "./billing-period-status";
+export {
+  PRIVACY_MODES,
+  PRIVACY_MODE_VALUES,
+  isValidPrivacyMode,
+  type PrivacyMode,
+} from "./privacy-mode";
