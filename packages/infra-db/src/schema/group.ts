@@ -1,4 +1,4 @@
-import { text, timestamp, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { text, timestamp, boolean, integer, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createTable } from "../utils/table-creator";
 import { userTable } from "./auth";
@@ -22,6 +22,18 @@ export const groupTable = createTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    // Phase 2 forward-compat
+    type: text("type").notNull().default("standard"),
+    recurringAmount: integer("recurring_amount"),
+    recurringFrequency: text("recurring_frequency"),
+    recurringBillingDay: integer("recurring_billing_day"),
+    recurringSplitMode: text("recurring_split_mode"),
+    recurringCustomSplits: text("recurring_custom_splits"),
+    recurringPayerId: text("recurring_payer_id"),
+    recurringStartDate: timestamp("recurring_start_date"),
+    recurringIsActive: boolean("recurring_is_active"),
+    // Phase 3 forward-compat
+    privacyMode: text("privacy_mode").notNull().default("open"),
   },
   (table) => [index("group_createdById_idx").on(table.createdById)],
 );

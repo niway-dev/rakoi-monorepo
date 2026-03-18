@@ -8,3 +8,4 @@ export { FriendshipRepository } from "./friendship.repository";
 export { NotificationRepository } from "./notification.repository";
 export { ShareSummaryRepository } from "./share-summary.repository";
 export { PaymentRepository } from "./payment.repository";
+export { BillingPeriodRepository } from "./billing-period.repository";

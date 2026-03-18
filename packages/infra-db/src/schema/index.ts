@@ -7,3 +7,5 @@ export * from "./payment";
 export * from "./friendship";
 export * from "./notification";
 export * from "./share-summary";
+export * from "./category";
+export * from "./billing-period";
