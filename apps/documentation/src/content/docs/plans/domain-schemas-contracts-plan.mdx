@@ -1,0 +1,149 @@
+---
+title: "Domain Schemas as Contracts"
+description: "Replace oRPC contracts with Zod schemas in packages/domain. Domain owns input/output validation, API becomes a thin HTTP adapter."
+status: in-progress
+series: roadmap-2026
+---
+
+# Domain Schemas as Contracts
+
+> Replace oRPC contracts with domain-level Zod schemas. Remove `@orpc/*` dependencies.
+> Part of the [Feature Roadmap](./feature-roadmap).
+
+---
+
+## Overview
+
+Currently, API contracts live in `apps/rakoi-api/src/contract/` using oRPC (`@orpc/contract` + `@orpc/server` + `@orpc/openapi`). These are app-level — only the API can use them. The web app duplicates the same types as inline TypeScript types in server functions.
+
+This plan moves all input/output schemas into `packages/domain/src/schemas/` as plain Zod schemas. Both the API (Hono routes) and web (server functions) validate against the same schemas. oRPC is removed entirely.
+
+### Why
+
+1. **Domain owns the truth** — entity types, constants, repository interfaces, and now operation schemas all live in `packages/domain/`
+2. **No duplication** — frontend, web server functions, API routes, and mobile all import from `@rakoi/domain/schemas`
+3. **Fewer dependencies** — removes 3 oRPC packages (`@orpc/contract`, `@orpc/server`, `@orpc/openapi`)
+4. **Effect-ready** — `z.discriminatedUnion("code", [...])` maps 1:1 to Effect typed errors later
+5. **Mobile gets types for free** — mobile already imports from `@rakoi/domain`
+
+---
+
+## Schema Convention
+
+### File structure
+
+```
+packages/domain/src/schemas/
+  errors.ts                          — shared error schemas (AUTH_ERROR, NOT_FOUND, etc.)
+  pagination.ts                      — pagination query/meta schemas (existing)
+  index.ts                           — barrel export
+  settlements/
+    index.ts                         — barrel export
+    create-settlement.ts             — input + output + entity schema
+    get-group-balances.ts            — input + output + row schemas
+  payments/
+    index.ts                         — barrel export
+    create-payment.ts                — input + output + entity schema
+    confirm-payment.ts               — input + output
+    dispute-payment.ts               — input + output
+  groups/                            — (future)
+    create-group.ts
+    get-group.ts
+  expenses/                          — (future)
+    create-expense.ts
+    update-expense.ts
+```
+
+One file per operation. Grouped by domain area folder.
+
+### Naming convention
+
+| Item                     | Pattern                      | Example                                               |
+| ------------------------ | ---------------------------- | ----------------------------------------------------- |
+| Input schema             | `{verb}{Entity}InputSchema`  | `createPaymentInputSchema`                            |
+| Output schema            | `{verb}{Entity}OutputSchema` | `createPaymentOutputSchema`                           |
+| Entity schema            | `{entity}Schema`             | `paymentSchema`, `settlementSchema`                   |
+| Row schema (view models) | `{entity}RowSchema`          | `settlementRowSchema`, `paymentRowSchema`             |
+| Input type               | `{Verb}{Entity}Input`        | `CreatePaymentInput`                                  |
+| Output type              | `{Verb}{Entity}Output`       | `CreatePaymentOutput`                                 |
+| Error schema             | `{name}ErrorSchema`          | `authErrorSchema`, `settlementAlreadyPaidErrorSchema` |
+
+Schemas are **camelCase** (they're values). Types are **PascalCase** (derived via `z.infer<>`).
+
+### Output schema pattern
+
+Every output uses `z.discriminatedUnion("code", [...])` with a `code` field as discriminant:
+
+```ts
+// Success variant
+successSchema(paymentSchema)  // → { code: "SUCCESS", data: Payment }
+
+// Shared errors (reusable across operations)
+authErrorSchema               // → { code: "AUTH_ERROR", message: string }
+notFoundErrorSchema           // → { code: "NOT_FOUND", message: string }
+forbiddenErrorSchema          // → { code: "FORBIDDEN", message: string }
+
+// Operation-specific errors (defined in the operation file)
+settlementAlreadyPaidError    // → { code: "SETTLEMENT_ALREADY_PAID", message: string }
+amountExceedsRemainingError   // → { code: "AMOUNT_EXCEEDS_REMAINING", message: string }
+```
+
+### Frontend usage
+
+```ts
+const result = await createPayment({ data: input });
+if (result.code === "SUCCESS") {
+  // result.data is typed as Payment
+} else if (result.code === "AMOUNT_EXCEEDS_REMAINING") {
+  toast.error(result.message);
+}
+```
+
+### Effect migration path
+
+```
+// Today (Zod discriminated union):
+createPaymentOutputSchema = SUCCESS | AUTH_ERROR | NOT_FOUND | AMOUNT_EXCEEDS_REMAINING
+
+// Future (Effect):
+createPayment(): Effect<Payment, AuthError | NotFoundError | AmountExceedsRemainingError>
+```
+
+The `code` discriminant becomes the Effect error `_tag`. Frontend switch stays the same shape.
+
+---
+
+## Current State
+
+### Completed
+
+- [x] Shared error schemas (`packages/domain/src/schemas/errors.ts`)
+- [x] Settlement schemas (`settlements/create-settlement.ts`, `settlements/get-group-balances.ts`)
+- [x] Payment schemas (`payments/create-payment.ts`, `payments/confirm-payment.ts`, `payments/dispute-payment.ts`)
+- [x] Barrel exports wired
+
+### Remaining
+
+- [ ] **Wire schemas into use cases** — application layer use cases validate input with domain schemas and return typed outputs
+- [ ] **Wire schemas into server functions** — web server functions call use cases instead of inlining logic
+- [ ] **Wire schemas into API routes** — replace oRPC routers with plain Hono routes calling use cases
+- [ ] **Remove oRPC** — delete `src/contract/`, remove `@orpc/*` from `package.json`
+- [ ] **Add remaining operation schemas** — groups (createGroup, getGroup, getGroupMembers), expenses (createExpense, updateExpense, deleteExpense), collections (getCollections, sendReminder, markAsPaid), friends, notifications
+- [ ] **Update frontend** — use output type narrowing (`result.code === "SUCCESS"`) instead of `{ data, error }` pattern
+
+---
+
+## Migration Order
+
+1. **Extract use cases** for payment operations (createPayment, confirmPayment, disputePayment) into `packages/application/` using domain schemas for validation
+2. **Update server functions** to call use cases (thin wrappers)
+3. **Update API routes** to call same use cases via plain Hono handlers
+4. **Remove oRPC** once all routes use plain Hono + use cases
+5. **Gradually add schemas** for other operations as they get refactored
+
+---
+
+## Open Questions
+
+1. **Response format transition** — Current API returns `{ data: T | null, error: { message } | null }`. New pattern returns `{ code: "SUCCESS", data: T } | { code: "ERROR_CODE", message: string }`. Do both formats coexist during migration or hard-switch?
+2. **OpenAPI generation** — If we need OpenAPI docs later, use `zod-to-openapi` to generate from domain schemas. Worth setting up now or defer?
