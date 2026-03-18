@@ -1,0 +1,99 @@
+---
+title: Billing Periods
+description: Automated billing period generation with auto-expenses, settlements, and pay-all shortcuts for recurring groups
+---
+
+# Billing Periods
+
+## Status
+
+| Field          | Value                     |
+| -------------- | ------------------------- |
+| Status         | ✅ Complete               |
+| Completed      | 2026-03-18                |
+| Author         | Claude + Cristian         |
+| Parent Feature | [Recurring Groups](index) |
+| Related Issues | N/A                       |
+
+## What It Does
+
+When a recurring group's billing date arrives, the system generates a billing period record, an auto-generated expense, and individual settlements for each member toward the payer. Members can pay individual periods or use "Pay all"/"Pay latest" shortcuts to settle multiple outstanding debts at once.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                | Purpose                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `packages/domain/src/constants/group-type.ts`                       | `GROUP_TYPES`: standard, recurring                                        |
+| `packages/domain/src/constants/recurring-frequency.ts`              | `RECURRING_FREQUENCIES`: weekly, biweekly, monthly, yearly                |
+| `packages/domain/src/constants/billing-period-status.ts`            | `BILLING_PERIOD_STATUSES`: active, closed                                 |
+| `packages/domain/src/types/entities.ts`                             | `RecurringConfig` + `BillingPeriod` entities, `Group` updated             |
+| `packages/domain/src/repositories/recurring-config.repository.ts`   | New `IRecurringConfigRepository` interface                                |
+| `packages/domain/src/repositories/billing-period.repository.ts`     | New `IBillingPeriodRepository` interface                                  |
+| `packages/infra-db/src/schema/recurring-config.ts`                  | New `recurring_config` table (multiple configs per group)                 |
+| `packages/infra-db/src/schema/expense.ts`                           | Added `is_auto_generated`, `billing_period_id`, `category_id`             |
+| `packages/infra-db/src/schema/settlement.ts`                        | Added `billing_period_id`, flagged deprecated columns                     |
+| `packages/infra-db/src/schema/billing-period.ts`                    | New billing period table                                                  |
+| `packages/infra-db/src/schema/category.ts`                          | New category table (Phase 4 forward-compat)                               |
+| `packages/infra-db/src/repositories/group.repository.ts`            | Added `update()` implementation                                           |
+| `packages/infra-db/src/repositories/recurring-config.repository.ts` | New `RecurringConfigRepository` implementation                            |
+| `packages/infra-db/src/repositories/billing-period.repository.ts`   | New `BillingPeriodRepository` implementation                              |
+| `apps/rakoi-web/src/server-functions/configure-recurring-group.ts`  | Create, update, toggle recurring configs (admin only)                     |
+| `apps/rakoi-web/src/server-functions/get-recurring-configs.ts`      | List all recurring configs for a group                                    |
+| `apps/rakoi-web/src/server-functions/generate-billing-period.ts`    | Creates billing period + expense + settlements + notifications per config |
+| `apps/rakoi-web/src/server-functions/pay-all-settlements.ts`        | Pay all/latest outstanding settlements to a creditor                      |
+| `apps/rakoi-web/src/routes/.../recurring.tsx`                       | Config list page with add form, pause/resume, generate now                |
+| `apps/rakoi-web/src/routes/.../balances.tsx`                        | Accumulated debts section with pay-all/pay-latest per creditor            |
+| `apps/rakoi-web/src/routes/.../index.tsx`                           | "Recurring" button in group detail actions                                |
+
+### Domain Model
+
+**RecurringConfig** — One recurring payment within a group. Fields: `name`, `amount`, `frequency`, `billingDay`, `splitMode`, `customSplits` (JSON), `payerId`, `memberIds` (JSON array, null = all), `isActive`.
+
+**BillingPeriod** — One billing cycle for a config. Fields: `groupId`, `periodStart`, `periodEnd`, `totalAmount`, `expenseId` (linked auto-expense), `status` (active/closed).
+
+### Key Logic
+
+`createRecurringConfig` validates admin role, verifies payer is active member, creates a config row, and marks the group as `type: 'recurring'`. `generateBillingPeriod` reads the config by `configId`, determines participating members (from `memberIds` JSON or all active), creates an auto-expense with payers+splits inline, then individual settlements for each non-payer member. `payAllSettlements` finds all outstanding settlements where the caller is debtor and the target is creditor, creates `payment_submitted` payments for each, and sends a single notification to the creditor. The UI page lists all configs as cards with admin actions (pause/resume, generate now, add new).
+
+## Decisions
+
+| Decision                                              | Why                                                                                                           | Alternatives Considered                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Multiple configs per group (`recurring_config` table) | A group can have multiple subscriptions. Per-config member lists allow removing people without losing history | Single config on group table (too limiting)           |
+| `memberIds` JSON on config, null = all members        | MVP simplicity. Explicit member list per config. Junction table can come later                                | Junction table (over-engineering for MVP)             |
+| Group `recurring_*` fields deprecated, not removed    | Already pushed to DB. Flagged `@deprecated`, will be cleaned up after migration                               | Remove immediately (breaks db:push)                   |
+| Pay-all creates individual payments per settlement    | Each payment follows standard Phase 1 lifecycle (submit → confirm). Clean audit trail per period              | Single aggregated payment (loses per-period tracking) |
+
+## Gotchas & Warnings
+
+- ⚠️ **Settlement schema has BOTH old and new columns** — `from_member_id`/`to_member_id`/`amount`/`method`/`note` (deprecated, nullable) coexist with `debtor_id`/`creditor_id`/`original_amount`/`remaining_amount`. Data migration must populate new columns before deploy.
+- ⚠️ **New settlement columns are `.notNull()`** — existing rows in DB don't have them yet. `db:push` will fail unless data migration runs first or columns are temporarily nullable in DB.
+- ⚠️ **No cron job yet** — `generateBillingPeriod` is a server function callable by admins. The automated Cloudflare Cron Trigger that runs it on schedule is not implemented.
+- ⚠️ **`recurringCustomSplits` is JSON stored as text** — parse with try/catch, fall back to equal split on parse failure.
+- ⚠️ **Pay-all sends ONE notification** — not one per payment. The notification `data` field contains an array of `payment_ids`.
+
+## Dependencies
+
+None — uses existing packages only.
+
+## Testing
+
+```bash
+# Type-check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+
+# Manual testing
+# 1. Create group → configure as recurring (admin only)
+# 2. Trigger generateBillingPeriod → verify expense + settlements created
+# 3. As debtor: use payAllSettlements with mode "all" → verify payments created
+# 4. As creditor: confirm payments → verify settlements resolved
+# 5. Trigger another billing period → verify debt accumulates independently
+```
+
+## Related
+
+- [Payment Confirmations](../payments/payment-confirmations) — Phase 1 settlement/payment model that recurring groups build on
+- [Recurring Groups Plan](../../plans/recurring-groups-plan) — Full specification

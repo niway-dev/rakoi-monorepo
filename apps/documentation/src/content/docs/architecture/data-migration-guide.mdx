@@ -1,0 +1,162 @@
+---
+title: Data Migration Guide
+description: Step-by-step process for safe schema migrations using db:push and manual TypeScript migration scripts
+---
+
+# Data Migration Guide
+
+How to rename, move, or remove columns without losing data. Uses `db:push` (not drizzle-kit migrations) with manual TypeScript scripts for data transfer.
+
+## When to Use This
+
+- Renaming a column (e.g., `from_member_id` → `debtor_id`)
+- Moving data between tables (e.g., `settlement.method` → `payment.method`)
+- Removing columns that have been replaced by new ones
+- Any schema change where existing production rows would lose data
+
+## The 5-Step Process
+
+### Step 1: Add new columns (keep old ones)
+
+Add the new columns to the Drizzle schema alongside the old ones. Mark old columns with `// @deprecated` comments. New columns should be **nullable** if the table already has rows (db:push can't add NOT NULL to populated tables).
+
+```ts
+// @deprecated — remove after data migration, replaced by debtorId
+fromMemberId: text("from_member_id"),
+// New column — temporarily nullable for migration
+debtorId: text("debtor_id"),
+```
+
+Run `db:push`. The DB now has both old and new columns.
+
+### Step 2: Write migration script
+
+Create a TypeScript file in `packages/infra-db/src/migrations/manual/` with the naming convention:
+
+```
+{YYYY-MM-DD}-{NNN}-{description}.ts
+```
+
+Example: `2026-03-18-001-settlement-column-migration.ts`
+
+Each file exports two functions:
+
+```ts
+// The migration — copies data from old to new columns
+export async function migrateSettlementColumns(db: DatabaseClient) {
+  // Idempotent: only update rows where new column is empty AND old has data
+  const result = await db.execute(sql`
+    UPDATE rakoi_settlement
+    SET debtor_id = from_member_id
+    WHERE from_member_id IS NOT NULL
+      AND (debtor_id IS NULL OR debtor_id = '')
+  `);
+  return { rowsMigrated: result.rowCount ?? 0 };
+}
+
+// The verification — checks nothing was missed
+export async function verifySettlementMigration(db: DatabaseClient) {
+  const check = await db.execute(sql`
+    SELECT count(*)::int AS count FROM rakoi_settlement
+    WHERE from_member_id IS NOT NULL AND debtor_id IS NULL
+  `);
+  return { unmigrated: check?.rows[0]?.count ?? -1, allClear: count === 0 };
+}
+```
+
+**Rules for migration functions:**
+
+- Always idempotent — `WHERE NOT EXISTS` or null checks so re-runs are safe
+- Never modify old columns — only READ from old, WRITE to new
+- Return counts so the runner can log progress
+- Verification must return 0 unmigrated rows to pass
+
+### Step 3: Write a runner script
+
+Create `{YYYY-MM-DD}-run-all.ts` that imports and executes all migrations for that date:
+
+```ts
+import { createDatabaseClient } from "../../client";
+import { migrateFoo, verifyFoo } from "./2026-03-18-001-foo";
+
+async function main() {
+  const db = createDatabaseClient(process.env.DATABASE_URL!);
+
+  console.log("--- 001: Foo Migration ---");
+  const results = await migrateFoo(db);
+  console.log("  Rows migrated:", results.rowsMigrated);
+
+  const verify = await verifyFoo(db);
+  console.log("  Verification:", verify.allClear ? "PASS" : "FAIL");
+
+  if (!verify.allClear) process.exit(1);
+
+  console.log("\nNext steps:");
+  console.log("  1. Remove deprecated columns from schemas");
+  console.log("  2. Run db:push to drop old columns");
+}
+main().catch((err) => { console.error(err); process.exit(1); });
+```
+
+Run from `packages/infra-db/`:
+
+```bash
+DATABASE_URL="<url>" bun run src/migrations/manual/2026-03-18-run-all.ts
+```
+
+### Step 4: Remove deprecated columns
+
+After verification passes, update:
+
+1. **Drizzle schema** — remove `@deprecated` column definitions
+2. **Domain entity types** — remove deprecated fields from `entities.ts`
+3. **Server functions / types** — remove any references to old field names
+
+Type-check to catch any remaining references:
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+```
+
+### Step 5: db:push (drop old columns)
+
+```bash
+DATABASE_URL="<url>" bun run db:push
+```
+
+Drizzle will warn about data-loss (dropping columns). This is expected — data was already migrated to new columns.
+
+## File Structure
+
+```
+packages/infra-db/src/migrations/
+  manual/
+    2026-03-18-001-settlement-column-migration.ts
+    2026-03-18-002-group-recurring-config-migration.ts
+    2026-03-18-run-all.ts
+    2026-04-10-001-next-migration.ts      (future)
+    2026-04-10-run-all.ts                 (future)
+```
+
+## Gotchas
+
+- **NOT NULL columns on populated tables** — db:push rejects adding NOT NULL columns without defaults to tables with existing rows. Add as nullable first, migrate data, then flip to NOT NULL in a second push.
+- **db:push drops columns immediately** — unlike migration frameworks, there's no "pending" state. Once you push without a column, it's gone. Always migrate data BEFORE removing from schema.
+- **Migration scripts stay in the repo** — they serve as documentation of what happened. New developers running `db:push` on a fresh DB don't need them (fresh schema has the correct columns), but the scripts document the historical transition.
+- **Always create a plan doc** — for each migration, create a `plans/migration-*.mdx` with checkboxes. Update status to `completed` when done. This is the audit trail.
+
+## Checklist Template
+
+Copy this for each new migration:
+
+```markdown
+## Migration: {name}
+- [ ] Step 1: db:push with both old + new columns
+- [ ] Step 2: Run migration script — all verifications pass
+- [ ] Step 3: Remove deprecated columns from schemas + entity types
+- [ ] Step 4: Type-check passes
+- [ ] Step 5: db:push to drop old columns
+- [ ] App tested end-to-end
+- [ ] Plan doc status → completed
+```

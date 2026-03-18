@@ -1,0 +1,131 @@
+---
+title: "Phase 3 — Group Privacy Modes"
+description: "Control what each member sees in a group. Open mode for friend groups, private mode for acquaintance splits."
+status: implemented
+series: roadmap-2026
+phase: 3
+depends_on: recurring-groups-plan
+---
+
+# Phase 3 — Group Privacy Modes
+
+> Control what each member sees in a group.
+> Part of the [Feature Roadmap](./feature-roadmap). Depends on [Phase 2 — Recurring Groups](./recurring-groups-plan).
+
+---
+
+## Overview
+
+Not all groups are friend groups. A subscription split between acquaintances doesn't need full transparency. Privacy modes control what each member can see.
+
+---
+
+## Two Modes
+
+### Open Mode (default)
+
+Full transparency. Every member sees:
+
+- All expenses and who paid
+- All member balances (who owes whom, how much)
+- All settlements and their status
+- Full payment history
+- Member list with names and avatars
+
+Good for: trips, dinners, roommates, friend groups.
+
+### Private Mode
+
+Restricted visibility. Each regular member sees **only**:
+
+- Their own balance (what they owe or are owed)
+- Settlements where they are the debtor or creditor
+- Payment history for their own settlements only
+- Group name, total amount, billing schedule (if recurring)
+- Member count (but not the member list)
+
+They do **not** see:
+
+- Other members' balances or payment statuses
+- Settlements between other members
+- Other members' names (shown as "Miembro" in any visible context)
+
+The **group owner** always has full visibility regardless of mode.
+
+Good for: subscription splits with acquaintances, utility sharing between tenants.
+
+---
+
+## Implementation Approach
+
+Privacy is enforced at the **query layer**, not the data layer. All data lives in the same tables. API queries filter results based on:
+
+1. The group's `privacy_mode`
+2. The requesting user's relationship to the data (owner vs member)
+3. Whether the user is a party in the settlement/payment
+
+**Pseudocode for settlement filtering:**
+
+```
+function getSettlements(groupId, requestingUserId):
+  group = db.groups.get(groupId)
+  settlements = db.settlements.findByGroup(groupId)
+
+  if group.privacy_mode == "open":
+    return settlements
+
+  if group.privacy_mode == "private":
+    if requestingUserId == group.created_by:
+      return settlements   // owner sees all
+    else:
+      return settlements.filter(s =>
+        s.debtor_id == requestingUserId OR
+        s.creditor_id == requestingUserId
+      )
+```
+
+**Anonymization in API responses:** When returning data to non-owner members in private mode, member names are replaced at the API level. The debtor/creditor of the requesting user's settlements show their real names. All other member references are replaced with "Miembro".
+
+---
+
+## Privacy Transitions
+
+- **Open -> Private**: Safe. Hides data. Owner can do it anytime.
+- **Private -> Open**: Reveals data. Requires owner confirmation dialog: "This will make all balances and payment history visible to all members. Continue?"
+- Notifications respect privacy mode. In private mode, notifications never mention other members' names or balances.
+
+---
+
+## Shareable Summaries
+
+Shareable summary links are **disabled** for private groups. The share button is hidden or grayed out with a tooltip: "No disponible para grupos privados."
+
+---
+
+## Schema
+
+### Group table addition (`packages/infra-db/src/schema/group.ts`)
+
+| Column         | Type                    | Description         |
+| -------------- | ----------------------- | ------------------- |
+| `privacy_mode` | text (default `'open'`) | `open` or `private` |
+
+Added as a nullable field during Phase 2 (recurring groups adds `type` and other fields to group table). Phase 3 activates it and adds query-layer filtering.
+
+### Implementation notes
+
+Privacy filtering happens in server functions, not in repositories. Key files to modify:
+
+| Server function         | Change                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| `get-group-balances.ts` | Filter `simplifiedDebts` and `settlements` based on privacy mode + requesting user |
+| `get-group.ts`          | Filter member list (hide names in private mode for non-owners)                     |
+| `collections.ts`        | Already scoped to current user — no change needed                                  |
+| `share-summary.ts`      | Block creation for private groups                                                  |
+
+---
+
+## Open Questions (Phase 3)
+
+1. **Privacy + offline members**: How do offline members work in private groups? (Recommendation: offline members can't see anything until they claim their account, then they see only their data)
+2. **Admin visibility**: Should group admins (not just owners) have full visibility in private mode? (Recommendation: yes, consistent with admin privileges elsewhere)

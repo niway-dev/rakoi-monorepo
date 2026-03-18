@@ -1,0 +1,158 @@
+---
+title: "Phase 2 — Recurring Groups"
+description: "Automate expense generation on fixed schedules. Adds billing periods, auto-generated expenses, debt accumulation, and pay-all shortcuts."
+status: implemented
+series: roadmap-2026
+phase: 2
+depends_on: payment-confirmations-plan
+---
+
+# Phase 2 — Recurring Groups
+
+> Automate expense generation on fixed schedules with billing periods and debt accumulation.
+> Part of the [Feature Roadmap](./feature-roadmap). Depends on [Phase 1 — Payment Confirmations](./payment-confirmations-plan).
+
+---
+
+## Overview
+
+A recurring group automates expense generation on a fixed schedule. The group owner configures it once (amount, frequency, split, who pays the provider) and the system generates expenses and settlements each billing period. Unpaid periods accumulate.
+
+### Use Cases
+
+- **Streaming subscriptions**: YouTube Premium S/40/month split 3 ways
+- **Shared utilities**: Internet S/120/month split between roommates
+- **Shared rent**: S/1,800/month split by custom percentages
+- **Gym membership**: Family plan S/200/month split equally among 4
+
+---
+
+## Recurring Group Configuration
+
+When creating a recurring group, the owner specifies:
+
+| Field                     | Type      | Description                                     |
+| ------------------------- | --------- | ----------------------------------------------- |
+| `recurring_amount`        | integer   | Total amount per period (in centimos)           |
+| `recurring_frequency`     | enum      | `weekly`, `biweekly`, `monthly`, `yearly`       |
+| `recurring_billing_day`   | integer   | Day of period: 1-28 for monthly, 0-6 for weekly |
+| `recurring_split_mode`    | enum      | `equal` or `custom`                             |
+| `recurring_custom_splits` | JSON      | Per-member amounts when `split_mode = custom`   |
+| `recurring_payer_id`      | string    | Who pays the provider and collects from others  |
+| `recurring_start_date`    | timestamp | When the first billing period begins            |
+| `recurring_is_active`     | boolean   | Can be paused by owner                          |
+
+**Billing day capped at 28:** Avoids edge cases with months of different lengths.
+
+---
+
+## Billing Period Generation
+
+On each billing date, a scheduled job:
+
+1. Checks all active recurring groups where `recurring_billing_day === today`
+2. For each group:
+   a. Creates a `billing_periods` record with `period_start` and `period_end`
+   b. Creates an expense automatically (amount, payer, split mode)
+   c. Runs the settlement calculator -> creates settlements for each member toward the payer
+   d. Sends notifications to all members
+
+---
+
+## Debt Accumulation
+
+Previous unpaid settlements remain active. Each new billing period generates fresh settlements independently.
+
+**Example timeline for Newton (YouTube Premium, S/13.33/month):**
+
+```
+Jan 10: Billing period created -> Newton owes Cristian S/13.33
+Jan 25: Newton doesn't pay
+Feb 10: New billing period -> Newton owes Cristian S/13.33 (new settlement)
+         Newton's total debt: S/26.66 (two separate settlements)
+Feb 20: Newton pays S/26.66 using "Pay all"
+         -> System creates two payments, one per settlement
+         -> Both settlements confirmed and settled
+```
+
+---
+
+## "Pay All" and "Pay Latest" Shortcuts
+
+**Pay all:** Creates individual payments for each outstanding settlement, combined into a single user action. Each payment follows the standard Phase 1 flow (submitted -> confirmed).
+
+**Pay latest:** Creates a payment for only the most recent billing period's settlement.
+
+Both shortcuts present a single confirmation screen to the debtor and a single notification to the creditor, but the underlying records are individual per settlement.
+
+---
+
+## Member Changes in Recurring Groups
+
+- **Adding a member**: Takes effect from the **next** billing period. Current period unaffected.
+- **Removing a member**: Takes effect from the **next** billing period. Existing unpaid settlements persist.
+- **Changing amounts or splits**: Takes effect from the next billing period. Historical periods are locked.
+
+---
+
+## Accumulated Debt View (UI)
+
+```
+Newton — YouTube Premium
+├── Feb 2026: S/13.33  (pending)
+├── Jan 2026: S/13.33  (pending)
+└── Total owed: S/26.66
+    [Pay all] [Pay latest]
+```
+
+---
+
+## Schema
+
+All tables use `rakoi_` prefix via `tableCreator` utility. Follow existing Drizzle patterns: `text("id").primaryKey().$defaultFn(() => crypto.randomUUID())`, `timestamp("col").defaultNow()`, `.$onUpdate(() => new Date())`.
+
+### Billing Periods table (new: `packages/infra-db/src/schema/billing-period.ts`)
+
+| Column         | Type                                  | Description                                  |
+| -------------- | ------------------------------------- | -------------------------------------------- |
+| `id`           | text PK                               | `crypto.randomUUID()`                        |
+| `group_id`     | text FK -> `rakoi_group` (cascade)    |                                              |
+| `period_start` | timestamp                             |                                              |
+| `period_end`   | timestamp                             |                                              |
+| `total_amount` | integer                               | In centimos                                  |
+| `expense_id`   | text FK -> `rakoi_expense` (nullable) | Auto-generated expense                       |
+| `status`       | text (default `'active'`)             | `active`, `closed` (all settlements settled) |
+| `created_at`   | timestamp                             | `.defaultNow().notNull()`                    |
+| `updated_at`   | timestamp                             | `.$onUpdate(() => new Date()).notNull()`     |
+
+### Group table additions (`packages/infra-db/src/schema/group.ts`)
+
+Add nullable columns to existing `groupTable`:
+
+| Column                    | Type                                       | Description                               |
+| ------------------------- | ------------------------------------------ | ----------------------------------------- |
+| `type`                    | text (default `'standard'`)                | `standard`, `recurring`                   |
+| `recurring_amount`        | integer (nullable)                         | Total per period in centimos              |
+| `recurring_frequency`     | text (nullable)                            | `weekly`, `biweekly`, `monthly`, `yearly` |
+| `recurring_billing_day`   | integer (nullable)                         | 1-28 for monthly, 0-6 for weekly          |
+| `recurring_split_mode`    | text (nullable)                            | `equal`, `custom`                         |
+| `recurring_custom_splits` | text (nullable)                            | JSON string                               |
+| `recurring_payer_id`      | text FK -> `rakoi_group_member` (nullable) | Who pays the provider                     |
+| `recurring_start_date`    | timestamp (nullable)                       | When billing begins                       |
+| `recurring_is_active`     | boolean (default `true`)                   | Can be paused by owner                    |
+
+### Expense table additions (`packages/infra-db/src/schema/expense.ts`)
+
+| Column              | Type                                         | Description                           |
+| ------------------- | -------------------------------------------- | ------------------------------------- |
+| `is_auto_generated` | boolean (default `false`)                    | True for recurring-generated expenses |
+| `billing_period_id` | text FK -> `rakoi_billing_period` (nullable) | Links to billing period               |
+
+---
+
+## Open Questions (Phase 2)
+
+1. **Auto-reminders**: Should the system auto-send "Your payment is X days overdue" reminders? (Recommendation: yes, configurable — 3, 7, 14 day intervals)
+2. **Late fees**: Should recurring groups support optional late fees? (Recommendation: no — not core value)
+3. **Billing period editing**: Can the owner modify a past billing period? (Recommendation: no — past periods are locked)
+4. **Scheduled job infrastructure**: Cloudflare Cron Triggers or external scheduler? (Decision needed before implementation)

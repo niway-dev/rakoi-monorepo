@@ -6,6 +6,7 @@ import {
   ExpenseRepository,
   SettlementRepository,
   BalanceRepository,
+  PaymentRepository,
 } from "@rakoi/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
@@ -37,16 +38,31 @@ export type SimplifiedDebt = {
   amount: number;
 };
 
+export type PaymentRow = {
+  id: string;
+  amount: number;
+  method: string;
+  status: string;
+  submittedBy: string;
+  submitterName: string;
+  note: string | null;
+  disputeReason: string | null;
+  confirmedAt: Date | null;
+  disputedAt: Date | null;
+  createdAt: Date;
+};
+
 export type SettlementRow = {
   id: string;
-  fromMemberId: string;
-  fromName: string;
-  toMemberId: string;
-  toName: string;
-  amount: number;
+  debtorId: string;
+  debtorName: string;
+  creditorId: string;
+  creditorName: string;
+  originalAmount: number;
+  remainingAmount: number;
   status: string;
-  method: string | null;
   createdAt: Date;
+  payments: PaymentRow[];
 };
 
 export const getGroupBalances = createServerFn({ method: "GET" })
@@ -68,6 +84,7 @@ export const getGroupBalances = createServerFn({ method: "GET" })
     const expenseRepo = new ExpenseRepository(db);
     const settlementRepo = new SettlementRepository(db);
     const balanceRepo = new BalanceRepository(db);
+    const paymentRepo = new PaymentRepository(db);
 
     const membership = await memberRepo.verifyActiveMembership(groupId, userId);
     if (!membership) {
@@ -137,31 +154,92 @@ export const getGroupBalances = createServerFn({ method: "GET" })
     // Simplified debts
     const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
 
-    // Settlement history
-    const settlements = await settlementRepo.findByGroupId(groupId);
-    const settlementRows: SettlementRow[] = settlements.map((s) => ({
-      id: s.id,
-      fromMemberId: s.fromMemberId,
-      fromName: memberNameMap[s.fromMemberId] ?? "Unknown",
-      toMemberId: s.toMemberId,
-      toName: memberNameMap[s.toMemberId] ?? "Unknown",
-      amount: s.amount,
-      status: s.status,
-      method: s.method,
-      createdAt: s.createdAt,
-    }));
+    // Settlements with payments
+    const settlementsRaw = await settlementRepo.findByGroupId(groupId);
+    const nonDeletedSettlements = settlementsRaw.filter((s) => !s.deletedAt);
+
+    const settlementRows: SettlementRow[] = await Promise.all(
+      nonDeletedSettlements.map(async (s) => {
+        const payments = await paymentRepo.findBySettlementId(s.id);
+        return {
+          id: s.id,
+          debtorId: s.debtorId,
+          debtorName: memberNameMap[s.debtorId] ?? "Unknown",
+          creditorId: s.creditorId,
+          creditorName: memberNameMap[s.creditorId] ?? "Unknown",
+          originalAmount: s.originalAmount,
+          remainingAmount: s.remainingAmount,
+          status: s.status,
+          createdAt: s.createdAt,
+          payments: payments.map((p) => ({
+            id: p.id,
+            amount: p.amount,
+            method: p.method,
+            status: p.status,
+            submittedBy: p.submittedBy,
+            submitterName: memberNameMap[p.submittedBy] ?? "Unknown",
+            note: p.note,
+            disputeReason: p.disputeReason,
+            confirmedAt: p.confirmedAt,
+            disputedAt: p.disputedAt,
+            createdAt: p.createdAt,
+          })),
+        };
+      }),
+    );
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
+
+    // Privacy filtering
+    const isOwnerOrAdmin = group.createdById === userId || membership.role === "admin";
+    const isPrivate = group.privacyMode === "private";
+
+    let filteredDebts = simplifiedDebts;
+    let filteredSettlements = settlementRows;
+    let filteredBreakdown = memberBreakdown;
+    let filteredExpenses = expenses;
+
+    if (isPrivate && !isOwnerOrAdmin) {
+      // Only show debts involving the current member
+      filteredDebts = simplifiedDebts.filter(
+        (d) => d.fromMemberId === membership.id || d.toMemberId === membership.id,
+      );
+      // Only show settlements involving the current member
+      filteredSettlements = settlementRows.filter(
+        (s) => s.debtorId === membership.id || s.creditorId === membership.id,
+      );
+      // Only show own breakdown
+      filteredBreakdown = memberBreakdown.filter((m) => m.memberId === membership.id);
+      // Only show expenses where current user paid or is in splits
+      filteredExpenses = expenses.filter(
+        (e) =>
+          e.paidBy.some((p) => p.memberId === membership.id) ||
+          e.splits.some((s) => s.memberId === membership.id),
+      );
+      // Anonymize names in visible debts/settlements
+      const anonName = (id: string, realName: string) =>
+        id === membership.id ? realName : "Miembro";
+      filteredDebts = filteredDebts.map((d) => ({
+        ...d,
+        fromName: anonName(d.fromMemberId, d.fromName),
+        toName: anonName(d.toMemberId, d.toName),
+      }));
+      filteredSettlements = filteredSettlements.map((s) => ({
+        ...s,
+        debtorName: anonName(s.debtorId, s.debtorName),
+        creditorName: anonName(s.creditorId, s.creditorName),
+      }));
+    }
 
     return {
       data: {
         currentMemberId: membership.id,
         currencyCode: group.currencyCode,
         totalExpenses,
-        expenses,
-        memberBreakdown,
-        simplifiedDebts,
-        settlements: settlementRows,
+        expenses: filteredExpenses,
+        memberBreakdown: filteredBreakdown,
+        simplifiedDebts: filteredDebts,
+        settlements: filteredSettlements,
       },
       error: null,
     };

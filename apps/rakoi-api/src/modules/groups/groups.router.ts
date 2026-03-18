@@ -7,6 +7,7 @@ import {
   ExpenseRepository,
   SettlementRepository,
   BalanceRepository,
+  PaymentRepository,
 } from "@rakoi/infra-db/repositories";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
@@ -17,6 +18,7 @@ const memberRepo = new GroupMemberRepository(db);
 const expenseRepo = new ExpenseRepository(db);
 const settlementRepo = new SettlementRepository(db);
 const balanceRepo = new BalanceRepository(db);
+const paymentRepo = new PaymentRepository(db);
 
 const impl = implement(groupsContract).$context<{ headers: Headers }>();
 
@@ -67,18 +69,38 @@ export const groupsRouter = impl.router({
 
     const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
 
-    const settlements = await settlementRepo.findByGroupId(groupId);
-    const settlementRows = settlements.map((s) => ({
-      id: s.id,
-      fromMemberId: s.fromMemberId,
-      fromName: memberNameMap[s.fromMemberId] ?? "Unknown",
-      toMemberId: s.toMemberId,
-      toName: memberNameMap[s.toMemberId] ?? "Unknown",
-      amount: s.amount,
-      status: s.status,
-      method: s.method,
-      createdAt: s.createdAt,
-    }));
+    const settlementsRaw = await settlementRepo.findByGroupId(groupId);
+    const nonDeleted = settlementsRaw.filter((s) => !s.deletedAt);
+
+    const settlementRows = await Promise.all(
+      nonDeleted.map(async (s) => {
+        const payments = await paymentRepo.findBySettlementId(s.id);
+        return {
+          id: s.id,
+          debtorId: s.debtorId,
+          debtorName: memberNameMap[s.debtorId] ?? "Unknown",
+          creditorId: s.creditorId,
+          creditorName: memberNameMap[s.creditorId] ?? "Unknown",
+          originalAmount: s.originalAmount,
+          remainingAmount: s.remainingAmount,
+          status: s.status,
+          createdAt: s.createdAt,
+          payments: payments.map((p) => ({
+            id: p.id,
+            amount: p.amount,
+            method: p.method,
+            status: p.status,
+            submittedBy: p.submittedBy,
+            submitterName: memberNameMap[p.submittedBy] ?? "Unknown",
+            note: p.note,
+            disputeReason: p.disputeReason,
+            confirmedAt: p.confirmedAt,
+            disputedAt: p.disputedAt,
+            createdAt: p.createdAt,
+          })),
+        };
+      }),
+    );
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
 
@@ -98,10 +120,10 @@ export const groupsRouter = impl.router({
   createSettlement: impl.createSettlement
     .use(authMiddleware)
     .handler(async ({ input, context }) => {
-      const { groupId, fromMemberId, toMemberId, amount, status, method } = input;
+      const { groupId, debtorId, creditorId, amount } = input;
       const userId = context.user.id;
 
-      if (fromMemberId === toMemberId) {
+      if (debtorId === creditorId) {
         throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
       }
 
@@ -112,11 +134,10 @@ export const groupsRouter = impl.router({
 
       const settlement = await settlementRepo.create({
         groupId,
-        fromMemberId,
-        toMemberId,
-        amount,
-        status,
-        method,
+        debtorId,
+        creditorId,
+        originalAmount: amount,
+        remainingAmount: amount,
       });
 
       return { data: settlement, error: null };

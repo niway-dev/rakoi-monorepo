@@ -1,0 +1,494 @@
+---
+title: "Phase 1 — Payment Confirmations"
+description: "Record and confirm actual money transfers against calculated debts. Adds payments table, settlement lifecycle, partial payments, and disputes."
+status: implemented
+series: roadmap-2026
+phase: 1
+---
+
+# Phase 1 — Payment Confirmations
+
+> Record and confirm actual money transfers against calculated debts.
+> Part of the [Feature Roadmap](./feature-roadmap).
+
+---
+
+## Overview
+
+Currently, Rakoi calculates "Newton owes Cristian S/77.20" via `computeSimplifiedDebts()` in `get-group-balances.ts`, and the only action is a one-click "Mark Paid" button on `DebtCard` that creates a settlement record. There's no confirmation flow, no partial payments, no dispute mechanism.
+
+This phase reworks the settlement model into a two-table design: **settlements** (calculated debts) + **payments** (actual money transfers).
+
+### Core Concepts
+
+**Settlement**: A calculated debt between two members within a group. Represents "Member A owes Member B this amount." Created when expenses generate debts via the simplified-debts algorithm.
+
+**Payment**: A record of actual money changing hands. Created when someone says "I paid" or "I received payment." Multiple payments can exist against a single settlement (partial payments).
+
+Settlements are **derived** (recalculated when expenses change). Payments are **events** (immutable records of real-world actions).
+
+---
+
+## Current State (What Exists Today)
+
+### Settlement table (`packages/infra-db/src/schema/settlement.ts`)
+
+```
+rakoi_settlement {
+  id            text PK (crypto.randomUUID())
+  group_id      text FK -> rakoi_group (cascade)
+  from_member_id text FK -> rakoi_group_member
+  to_member_id   text FK -> rakoi_group_member
+  amount        integer (centimos)
+  status        text (default "pending")
+  method        text (nullable)
+  note          text (nullable)
+  created_at    timestamp (defaultNow)
+  updated_at    timestamp (.$onUpdate(() => new Date()))
+}
+Indexes: group_id, from_member_id, to_member_id
+```
+
+### Domain constants (`packages/domain/src/constants/`)
+
+- `SETTLEMENT_STATUSES`: `PENDING`, `CONFIRMED_BY_CREDITOR`, `CONFIRMED_BY_DEBTOR`, `CONFIRMED`
+- `SETTLEMENT_METHODS`: `YAPE`, `CASH`, `TRANSFER`, `OTHER`
+
+### Current "settle up" flow
+
+1. User views `/groups/$groupId/balances` (route: `balances.tsx`, ~545 lines)
+2. `getGroupBalances()` server function returns `simplifiedDebts` array via `computeSimplifiedDebts()` (greedy debtor-creditor matching algorithm)
+3. Each debt renders as a `DebtCard` component (inline in `balances.tsx`, lines ~439-544)
+4. DebtCard has two buttons: "Send Reminder" (`sendReminder()` from `collections.ts`) and "Mark Paid" (`createSettlement()` from `create-settlement.ts`)
+5. "Mark Paid" is a **one-click action** — creates a settlement record with `status: "pending"`, no confirmation, no method selection
+6. `BalanceRepository.getAllMemberBalances()` counts ALL settlement amounts in `totalSent`/`totalReceived` (regardless of status)
+
+### Key files that will change
+
+| File                                                                    | What it does today                                                                                                         |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain/src/constants/settlement-status.ts`                    | 4 statuses (pending, confirmed_by_creditor, confirmed_by_debtor, confirmed) — **none are actually used in UI transitions** |
+| `packages/domain/src/constants/settlement-method.ts`                    | YAPE, CASH, TRANSFER, OTHER — **method is never collected in UI**                                                          |
+| `packages/domain/src/types/entities.ts`                                 | `Settlement` type with `fromMemberId`, `toMemberId`, `method`, `note`                                                      |
+| `packages/domain/src/repositories/settlement.repository.ts`             | `create`, `findByGroupId`, `updateStatus`                                                                                  |
+| `packages/infra-db/src/schema/settlement.ts`                            | Drizzle schema, no soft delete, no amount tracking                                                                         |
+| `packages/infra-db/src/repositories/settlement.repository.ts`           | 54 lines, implements domain interface                                                                                      |
+| `packages/infra-db/src/repositories/balance.repository.ts`              | 83 lines, 4 parallel queries, counts ALL settlements                                                                       |
+| `apps/rakoi-web/src/server-functions/create-settlement.ts`              | Creates settlement record, validates membership                                                                            |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`             | 211 lines, `computeSimplifiedDebts()`, returns expenses + balances + settlements                                           |
+| `apps/rakoi-web/src/server-functions/collections.ts`                    | `getCollections()` (debts owed TO user) + `sendReminder()` (rate-limited, creates notification)                            |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx` | ~545 lines, DebtCard component, settlement history table                                                                   |
+
+---
+
+## Breaking Changes from Current Model
+
+| Current                                                 | New                                                         |
+| ------------------------------------------------------- | ----------------------------------------------------------- |
+| `settlement` = one record per payment                   | `settlement` = calculated debt, `payment` = money transfer  |
+| `settlement.status`: 4 statuses (none used in practice) | `settlement.status`: `pending`, `partially_paid`, `settled` |
+| `settlement.method`, `settlement.note`: on settlement   | `payment.method`, `payment.note`: on each payment record    |
+| `settlement.from_member_id` / `to_member_id`            | Rename to `debtor_id` / `creditor_id` for clarity           |
+| No `original_amount` / `remaining_amount`               | Track original debt and remaining after payments            |
+| No soft delete on settlements                           | Add `deleted_at` for expense-deletion scenarios             |
+| `BalanceRepository` counts all settlements              | Must count only **confirmed payments**                      |
+| One-click "Mark Paid"                                   | Two flows: debtor submits, creditor confirms/marks paid     |
+| No partial payment support                              | Multiple payments per settlement                            |
+| No dispute flow                                         | Creditor can dispute submitted payments                     |
+
+### Critical: Balance calculation change
+
+**Current formula** in `BalanceRepository`:
+
+```
+balance = totalPaid - totalOwed - totalSent + totalReceived
+```
+
+Where `totalSent` = sum of ALL `settlement.amount` where `from_member_id = member` and `totalReceived` = sum of ALL `settlement.amount` where `to_member_id = member`.
+
+**New formula** — same shape, but the source changes:
+
+- `totalSent` = sum of **confirmed `payment.amount`** where the member is the debtor
+- `totalReceived` = sum of **confirmed `payment.amount`** where the member is the creditor
+- Settlements with `status = 'pending'` or `partially_paid` do NOT affect balance until payments are confirmed
+
+This means the balance query must join `settlements -> payments` and filter by `payment.status = 'confirmed'`.
+
+### Migration from current data
+
+1. Existing settlements with `status = 'pending'` (the vast majority — this is the only status actually used):
+   - These represent **completed one-click payments** in the current model
+   - Migrate to `status = 'settled'`, set `original_amount = remaining_amount = amount`, then set `remaining_amount = 0`
+   - Create a corresponding `payment` record with `status = 'confirmed'`, `method` from settlement, `note` from settlement
+2. Drop `method` and `note` columns from settlement table after migration
+
+---
+
+## Settlement Lifecycle
+
+```
+                    ┌─────────────────────┐
+                    │      pending        │
+                    │  (no payments yet)  │
+                    └────────┬────────────┘
+                             │
+              payment confirmed (amount < remaining)
+                             │
+                             ▼
+                    ┌─────────────────────┐
+                    │   partially_paid    │◄──── more payments confirmed
+                    │  (remaining > 0)    │
+                    └────────┬────────────┘
+                             │
+              payment confirmed (remaining reaches 0)
+                             │
+                             ▼
+                    ┌─────────────────────┐
+                    │      settled        │
+                    │  (remaining = 0)    │
+                    └─────────────────────┘
+```
+
+**Settlement statuses:**
+
+| Status           | Condition                                | Description                                   |
+| ---------------- | ---------------------------------------- | --------------------------------------------- |
+| `pending`        | `remaining_amount === original_amount`   | No confirmed payments exist                   |
+| `partially_paid` | `0 < remaining_amount < original_amount` | Some payments confirmed, debt not yet cleared |
+| `settled`        | `remaining_amount === 0`                 | Debt fully resolved                           |
+
+---
+
+## Payment Lifecycle
+
+```
+             Flow A: Debtor initiates              Flow B: Creditor initiates
+             ─────────────────────────             ──────────────────────────
+
+             Debtor: "I paid S/77.20               Creditor: "Mark as paid"
+              via Yape"                                      │
+                    │                                        ▼
+                    ▼                               ┌────────────────────┐
+           ┌────────────────────┐                   │ Confirmation dialog│
+           │ payment_submitted  │                   │ "Newton paid you   │
+           │                    │                   │  S/77.20 via Yape?"│
+           │ → notifies creditor│                   └────────┬───────────┘
+           └──────┬─────────────┘                            │
+                  │                                     User confirms
+          ┌───────┴───────┐                                  │
+          ▼               ▼                                  ▼
+   ┌─────────────┐ ┌─────────────┐                  ┌─────────────────┐
+   │  confirmed  │ │  disputed   │                  │    confirmed    │
+   │             │ │             │                  │                 │
+   │→ notifies   │ │→ notifies   │                  │ → notifies      │
+   │  debtor     │ │  debtor     │                  │   debtor        │
+   └──────┬──────┘ └──────┬──────┘                  └────────┬────────┘
+          │               │                                  │
+          │         debtor can submit                        │
+          │         new payment                              │
+          │                                                  │
+          ▼                                                  ▼
+   ┌──────────────────────────────────────────────────────────────┐
+   │              Settlement recalculates remaining_amount        │
+   └──────────────────────────────────────────────────────────────┘
+```
+
+**Payment statuses:**
+
+| Status              | Who can set it                                          | Description                           |
+| ------------------- | ------------------------------------------------------- | ------------------------------------- |
+| `payment_submitted` | Debtor creates payment                                  | Awaiting creditor review              |
+| `confirmed`         | Creditor confirms, or creditor creates payment directly | Money verified received               |
+| `disputed`          | Creditor rejects a submitted payment                    | Creditor says "I didn't receive this" |
+
+---
+
+## Flow A — Debtor Initiates
+
+**Trigger:** Debtor taps "Pay" on a settlement card showing they owe S/77.20.
+
+**Step 1 — Payment form:**
+
+- **Amount**: pre-filled with `remaining_amount`, editable for partial payments. Must be > 0 and < = `remaining_amount`.
+- **Method**: `yape` | `plin` | `cash` | `transfer` | `other`
+- **Note** (optional): free text, e.g., "Te pague a las 3pm al numero que termina en 456"
+
+**Step 2 — Payment created:**
+
+- Record inserted with `status: "payment_submitted"` and `submitted_by: debtor_id`
+- Settlement status does NOT change yet
+
+**Step 3 — Creditor notified:**
+
+- In-app notification via `NotificationRepository.create()` (existing pattern from `collections.ts`)
+- Payment appears in creditor's pending actions with "Confirm" and "Dispute" buttons
+
+**Step 4a — Creditor confirms:**
+
+- Payment `status` -> `confirmed`, `confirmed_at` set
+- Settlement's `remaining_amount` decreases by `payment.amount`
+- If `remaining_amount === 0` -> settlement `status` -> `settled`, `resolved_at` set
+- If `remaining_amount > 0` -> settlement `status` -> `partially_paid`
+
+**Step 4b — Creditor disputes:**
+
+- Payment `status` -> `disputed`, `disputed_at` set
+- Creditor can optionally add a `dispute_reason`
+- Debtor's options: submit a **new** payment or resolve outside the app
+
+---
+
+## Flow B — Creditor Initiates
+
+**Trigger:** Creditor taps "Mark Paid" on a settlement card showing Newton owes them S/77.20.
+
+**Why this is safe:** The creditor is the party forgiving the debt. No fraud incentive.
+
+**Step 1 — Confirmation dialog:**
+
+- Amount is editable (for partial "mark paid")
+- Method selector required
+- This replaces the current one-click "Mark Paid" button on DebtCard
+
+**Step 2 — Payment created as confirmed:**
+
+- Record inserted with `status: "confirmed"`, `submitted_by: creditor_id`, `confirmed_at: now`
+- Settlement recalculates immediately
+
+**Step 3 — Debtor notified:**
+
+- In-app notification: `"{creditorName} marco como pagado tu deuda de S/{amount} en {groupName}"`
+
+---
+
+## Partial Payments
+
+**Example:** Newton owes Cristian S/77.20. Newton only has S/40 right now.
+
+1. Newton submits payment for S/40 via Yape
+2. Cristian confirms the S/40 payment
+3. Settlement updates: `remaining_amount` = 7720 - 4000 = 3720 (S/37.20)
+4. Settlement `status` -> `partially_paid`
+5. Newton later submits S/37.20
+6. Cristian confirms -> `remaining_amount` = 0 -> `status` -> `settled`
+
+**UI for partially paid settlements:**
+
+```
+┌─────────────────────────────────────────┐
+│  Newton -> You                          │
+│                                         │
+│  S/77.20 total                          │
+│  ████████████░░░░░░  S/37.20 remaining  │
+│                                         │
+│  Payments:                              │
+│  ✓ S/40.00  Yape  ·  15 mar            │
+│  ◎ S/37.20  pending                     │
+│                                         │
+│  [ Mark Paid S/37.20 ]                  │
+└─────────────────────────────────────────┘
+```
+
+---
+
+## Disputed Payments
+
+1. Newton submits payment -> `payment_submitted`
+2. Cristian taps "Dispute"
+3. Optional dispute reason dialog
+4. Payment `status` -> `disputed`
+5. Newton receives notification with the reason
+6. Newton's options: submit a **new** payment or resolve outside the app
+
+**Disputed payments do NOT affect the settlement balance.** Only `confirmed` payments reduce `remaining_amount`. The disputed payment stays in history as a `disputed` record — clean audit trail.
+
+---
+
+## Edge Cases
+
+### Expense edited after payments exist
+
+When an expense is modified and `computeSimplifiedDebts()` produces a different settlement amount:
+
+- **New amount lower than confirmed payments total**: Settlement goes to `settled`. Overpayment stored in `overpayment_amount` and flagged to group owner. Resolution is manual for MVP.
+- **New amount higher**: `remaining_amount` increases. `partially_paid` settlements stay `partially_paid` with new remaining.
+
+### Expense deleted after payments exist
+
+Settlement is soft-deleted (`deleted_at` set). Confirmed payments preserved in history. UI shows "This settlement was removed because an expense was deleted."
+
+### Concurrent payments
+
+Second payment's validation checks `remaining_amount` at creation time. If combined total exceeds `remaining_amount`, the second confirmation is blocked: "This settlement has been fully paid since you submitted this payment."
+
+### Member removed from group
+
+Existing settlements persist and follow normal payment flows. No new settlements generated for that member.
+
+---
+
+## Schema
+
+### Settlement table (reworked from `packages/infra-db/src/schema/settlement.ts`)
+
+Uses `rakoi_` table prefix via `tableCreator` utility. Follows existing Drizzle patterns: `text("id").primaryKey().$defaultFn(() => crypto.randomUUID())`, `timestamp("col").defaultNow()`, `.$onUpdate(() => new Date())`.
+
+| Column               | Type                               | Change                           | Description                                           |
+| -------------------- | ---------------------------------- | -------------------------------- | ----------------------------------------------------- |
+| `id`                 | text PK                            | keep                             | `crypto.randomUUID()`                                 |
+| `group_id`           | text FK -> `rakoi_group` (cascade) | keep                             |                                                       |
+| `debtor_id`          | text FK -> `rakoi_group_member`    | **rename** from `from_member_id` | Who owes                                              |
+| `creditor_id`        | text FK -> `rakoi_group_member`    | **rename** from `to_member_id`   | Who is owed                                           |
+| `original_amount`    | integer                            | **new** (was `amount`)           | In centimos, immutable after creation                 |
+| `remaining_amount`   | integer                            | **new**                          | Decreases with confirmed payments                     |
+| `overpayment_amount` | integer (default 0)                | **new**                          | Set if expense edit causes overpayment                |
+| `status`             | text (default `'pending'`)         | **rework** values                | `pending`, `partially_paid`, `settled`                |
+| `billing_period_id`  | text FK (nullable)                 | **new**                          | Phase 2 forward-compat                                |
+| `created_at`         | timestamp                          | keep                             | `.defaultNow().notNull()`                             |
+| `updated_at`         | timestamp                          | keep                             | `.defaultNow().$onUpdate(() => new Date()).notNull()` |
+| `resolved_at`        | timestamp (nullable)               | **new**                          | When status became `settled`                          |
+| `deleted_at`         | timestamp (nullable)               | **new**                          | Soft delete                                           |
+
+**Removed columns:** `method`, `note` (moved to payments table)
+
+**Indexes:** `debtor_id`, `creditor_id`, `group_id` (same pattern, renamed)
+
+**Relations:** Update `settlementRelations` — rename `fromMember`/`toMember` to `debtor`/`creditor`, add `payments: many(paymentTable)`
+
+### Payment table (new: `packages/infra-db/src/schema/payment.ts`)
+
+| Column           | Type                                    | Description                                  |
+| ---------------- | --------------------------------------- | -------------------------------------------- |
+| `id`             | text PK                                 | `crypto.randomUUID()`                        |
+| `settlement_id`  | text FK -> `rakoi_settlement` (cascade) |                                              |
+| `amount`         | integer                                 | In centimos, must be > 0                     |
+| `method`         | text                                    | `yape`, `plin`, `cash`, `transfer`, `other`  |
+| `status`         | text (default `'payment_submitted'`)    | `payment_submitted`, `confirmed`, `disputed` |
+| `submitted_by`   | text FK -> `rakoi_group_member`         | Debtor or creditor who created this record   |
+| `note`           | text (nullable)                         | Optional message from submitter              |
+| `dispute_reason` | text (nullable)                         | Optional reason from creditor on dispute     |
+| `submitted_at`   | timestamp                               | `.defaultNow().notNull()`                    |
+| `confirmed_at`   | timestamp (nullable)                    | Set when creditor confirms                   |
+| `disputed_at`    | timestamp (nullable)                    | Set when creditor disputes                   |
+| `created_at`     | timestamp                               | `.defaultNow().notNull()`                    |
+| `updated_at`     | timestamp                               | `.$onUpdate(() => new Date()).notNull()`     |
+| `deleted_at`     | timestamp (nullable)                    | Soft delete                                  |
+
+**Indexes:** `settlement_id`, `submitted_by`, `status`
+
+**Relations:** `settlement: one(settlementTable)`, `submittedBy: one(groupMemberTable)`
+
+---
+
+## API Operations
+
+### Mutations
+
+| Operation        | Who can call                         | What it does                                                                                        |
+| ---------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `createPayment`  | Debtor or Creditor of the settlement | Creates payment. If `submitted_by === creditor_id`, auto-sets `status: confirmed` and recalculates. |
+| `confirmPayment` | Creditor only                        | `payment_submitted` -> `confirmed`. Recalculates settlement.                                        |
+| `disputePayment` | Creditor only                        | `payment_submitted` -> `disputed`. Does NOT affect settlement balance.                              |
+
+### Queries (changes to existing)
+
+| Query                       | Current file            | What changes                                                              |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------- |
+| `getGroupBalances(groupId)` | `get-group-balances.ts` | Return settlements with payment summaries instead of flat settlement list |
+| `getCollections(userId)`    | `collections.ts`        | Use new settlement model, filter by `remaining_amount > 0`                |
+
+### New queries
+
+| Query                                   | Returns                                                            |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| `getPaymentsBySettlement(settlementId)` | Full payment history for a settlement                              |
+| `getPendingActions(userId)`             | Payments awaiting this user's confirmation (they are the creditor) |
+
+### Validation rules
+
+1. `payment.amount > 0`
+2. `payment.amount <= settlement.remaining_amount`
+3. `payment.submitted_by` must be either `settlement.debtor_id` or `settlement.creditor_id`
+4. Only `payment_submitted` payments can be confirmed or disputed
+5. Only the creditor can confirm or dispute
+6. Settlement must not be `settled` when creating a new payment
+7. Settlement must not be soft-deleted
+
+---
+
+## Notifications
+
+Uses existing `NotificationRepository.create()` / `.createMany()` pattern. Add new types to `NOTIFICATION_TYPES` constant in `packages/domain/src/constants/notification-type.ts`.
+
+| Event               | Recipient | Type constant          | Template (ES)                                            |
+| ------------------- | --------- | ---------------------- | -------------------------------------------------------- |
+| Payment submitted   | Creditor  | `PAYMENT_SUBMITTED`    | `"{debtor} dice que te pago S/{amount} en {group}"`      |
+| Payment confirmed   | Debtor    | `PAYMENT_CONFIRMED`    | `"{creditor} confirmo tu pago de S/{amount}"`            |
+| Payment disputed    | Debtor    | `PAYMENT_DISPUTED`     | `"{creditor} dice que no recibio tu pago de S/{amount}"` |
+| Creditor marks paid | Debtor    | `CREDITOR_MARKED_PAID` | `"{creditor} marco tu deuda de S/{amount} como pagada"`  |
+| Settlement resolved | Both      | `SETTLEMENT_RESOLVED`  | `"La deuda de S/{amount} en {group} esta saldada"`       |
+
+---
+
+## Implementation Steps
+
+> Mapped to actual codebase. Follow MVP-first approach from CLAUDE.md.
+
+### Phase A — Domain layer
+
+| #   | Step                                                                                                                                                                                                             | Files                                                                                 |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 1   | Update `SETTLEMENT_STATUSES`: remove `CONFIRMED_BY_CREDITOR`, `CONFIRMED_BY_DEBTOR`, `CONFIRMED` -> add `PARTIALLY_PAID`, `SETTLED`                                                                              | `packages/domain/src/constants/settlement-status.ts`                                  |
+| 2   | Add `PAYMENT_STATUSES` constant: `PAYMENT_SUBMITTED`, `CONFIRMED`, `DISPUTED`                                                                                                                                    | `packages/domain/src/constants/payment-status.ts` (new)                               |
+| 3   | Add `plin` to `SETTLEMENT_METHODS`, rename file+constant to `PAYMENT_METHODS`                                                                                                                                    | `packages/domain/src/constants/settlement-method.ts` -> `payment-method.ts`           |
+| 4   | Add new notification types: `PAYMENT_SUBMITTED`, `PAYMENT_CONFIRMED`, `PAYMENT_DISPUTED`, `CREDITOR_MARKED_PAID`, `SETTLEMENT_RESOLVED`                                                                          | `packages/domain/src/constants/notification-type.ts`                                  |
+| 5   | Update `Settlement` entity type: add `originalAmount`, `remainingAmount`, `overpaymentAmount`, `resolvedAt`, `deletedAt`; rename `fromMemberId`->`debtorId`, `toMemberId`->`creditorId`; remove `method`, `note` | `packages/domain/src/types/entities.ts`                                               |
+| 6   | Add `Payment` entity type                                                                                                                                                                                        | `packages/domain/src/types/entities.ts`                                               |
+| 7   | Rework `ISettlementRepository` interface: add `findById`, `updateRemainingAmount`, `softDelete`; update `create` signature for new columns                                                                       | `packages/domain/src/repositories/settlement.repository.ts`                           |
+| 8   | Add `IPaymentRepository` interface: `create`, `findBySettlementId`, `findById`, `updateStatus`, `findPendingForCreditor`                                                                                         | `packages/domain/src/repositories/payment.repository.ts` (new)                        |
+| 9   | Update barrel exports                                                                                                                                                                                            | `packages/domain/src/constants/index.ts`, `packages/domain/src/repositories/index.ts` |
+
+### Phase B — Infrastructure layer
+
+| #   | Step                                                                                                                                                                           | Files                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 10  | Rework Drizzle `settlementTable` schema: rename columns, add `original_amount`, `remaining_amount`, `overpayment_amount`, `resolved_at`, `deleted_at`; remove `method`, `note` | `packages/infra-db/src/schema/settlement.ts`                     |
+| 11  | Add Drizzle `paymentTable` schema with `rakoi_` prefix via `tableCreator`                                                                                                      | `packages/infra-db/src/schema/payment.ts` (new)                  |
+| 12  | Export new schema from barrel                                                                                                                                                  | `packages/infra-db/src/schema/index.ts`                          |
+| 13  | Rework `SettlementRepository`: update `create` for new columns, add `findById`, `updateRemainingAmount`, `softDelete`                                                          | `packages/infra-db/src/repositories/settlement.repository.ts`    |
+| 14  | Add `PaymentRepository` implementation                                                                                                                                         | `packages/infra-db/src/repositories/payment.repository.ts` (new) |
+| 15  | **Critical:** Rework `BalanceRepository` — change `totalSent`/`totalReceived` queries to join `settlement -> payment` and filter by `payment.status = 'confirmed'`             | `packages/infra-db/src/repositories/balance.repository.ts`       |
+| 16  | Export new repository from barrel                                                                                                                                              | `packages/infra-db/src/repositories/index.ts`                    |
+| 17  | Run `bun run db:push` to apply schema changes                                                                                                                                  |                                                                  |
+| 18  | Data migration script: convert existing settlements to new format, create payment records                                                                                      | Manual script                                                    |
+
+### Phase C — Server functions
+
+| #   | Step                                                                                                                                                                               | Files                                                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 19  | **Rework** `createSettlement` -> now creates a settlement (debt record) instead of a one-click payment. Or: repurpose to create settlements from `computeSimplifiedDebts()` output | `apps/rakoi-web/src/server-functions/create-settlement.ts`     |
+| 20  | Add `createPayment` server function (handles both debtor submit and creditor mark-paid flows)                                                                                      | `apps/rakoi-web/src/server-functions/create-payment.ts` (new)  |
+| 21  | Add `confirmPayment` server function                                                                                                                                               | `apps/rakoi-web/src/server-functions/confirm-payment.ts` (new) |
+| 22  | Add `disputePayment` server function                                                                                                                                               | `apps/rakoi-web/src/server-functions/dispute-payment.ts` (new) |
+| 23  | Update `getGroupBalances` to return settlements with payment summaries and new status info                                                                                         | `apps/rakoi-web/src/server-functions/get-group-balances.ts`    |
+| 24  | Update `getCollections` to use new settlement model (`remaining_amount > 0` filter)                                                                                                | `apps/rakoi-web/src/server-functions/collections.ts`           |
+
+### Phase D — UI
+
+| #   | Step                                                                                                       | Files                                                                                                     |
+| --- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 25  | Rework `DebtCard` component: replace one-click "Mark Paid" with payment form dialog (amount, method, note) | `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx` (inline component ~lines 439-544) |
+| 26  | Add payment confirmation/dispute UI for creditor (inline in `balances.tsx` or extract to component)        | `balances.tsx` or `apps/rakoi-web/src/components/payment-actions.tsx` (new)                               |
+| 27  | Update settlement history section to show payments per settlement                                          | `balances.tsx`                                                                                            |
+| 28  | Add "Pending Actions" indicator (payments awaiting your confirmation)                                      | `balances.tsx` or notification bell                                                                       |
+| 29  | Update collections page if it has settlement-specific UI                                                   | Route file for collections                                                                                |
+
+---
+
+## Open Questions (Phase 1)
+
+1. **Settlement creation timing**: Should settlements be persisted to DB when `computeSimplifiedDebts()` runs (on every balance view)? Or only when a user initiates a payment? Current simplified debts are ephemeral (computed, not stored). Storing them would enable payment tracking but adds complexity around recalculation.
+2. **Overpayment resolution**: When an expense edit causes payments to exceed the new settlement amount, how is the overpayment resolved? (Current plan: flag it, manual resolution)
+3. **Payment receipt photos**: Should users be able to attach a screenshot of their Yape/Plin transfer? (Recommendation: add in Phase 2)
+4. **Undo confirmed payment**: Should there be a way to reverse a confirmed payment? (Recommendation: no for MVP)
+5. **Column rename strategy**: Rename `from_member_id`/`to_member_id` to `debtor_id`/`creditor_id` via `db:push`? Or use Drizzle column alias? Renaming is cleaner but may need careful migration.

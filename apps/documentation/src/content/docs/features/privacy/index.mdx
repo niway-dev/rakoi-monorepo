@@ -1,0 +1,33 @@
+---
+title: Group Privacy
+description: Open and private visibility modes for groups, controlling what each member can see
+---
+
+# Group Privacy
+
+## Architecture Overview
+
+- Domain: `packages/domain/src/constants/privacy-mode.ts`
+- Infrastructure: `packages/infra-db/src/schema/group.ts` (`privacy_mode` column)
+- Web server functions: `update-privacy-mode.ts`, `get-group.ts`, `get-group-balances.ts`, `share-summary.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` (PrivacyToggle component)
+
+## Sub-Features
+
+| Feature                        | Status | Date       | Summary                                                                   |
+| ------------------------------ | ------ | ---------- | ------------------------------------------------------------------------- |
+| [Privacy Modes](privacy-modes) | ✅     | 2026-03-18 | Open/private visibility with query-layer filtering and name anonymization |
+
+## Shared Decisions
+
+| Decision                                | Why                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Query-layer filtering, not data-layer   | All data lives in same tables. Privacy is enforced in server functions based on mode + requesting user's role |
+| Admins and owners always see everything | Consistent with admin privileges elsewhere. Owner created the group, admin was trusted with the role          |
+| Name anonymization uses "Miembro"       | Spanish-language app convention. Non-involved members shown as "Miembro" in private mode                      |
+
+## Shared Gotchas
+
+- ⚠️ Privacy filtering must be applied in EVERY server function that returns group data — not just `get-group-balances.ts` but also `get-group.ts` and `share-summary.ts`.
+- ⚠️ Sharing is completely blocked for private groups — `generateShareSummary` returns an error.
+- ⚠️ Private → Open transition requires confirmation because it reveals previously hidden data.

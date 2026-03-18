@@ -1,7 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 import type { MemberBalance } from "@rakoi/domain/types";
 import type { IBalanceRepository } from "@rakoi/domain/repositories";
-import { expenseTable, expensePayerTable, expenseSplitTable, settlementTable } from "../schema";
+import {
+  expenseTable,
+  expensePayerTable,
+  expenseSplitTable,
+  settlementTable,
+  paymentTable,
+} from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class BalanceRepository implements IBalanceRepository {
@@ -37,22 +43,30 @@ export class BalanceRepository implements IBalanceRepository {
         .innerJoin(expenseTable, eq(expenseSplitTable.expenseId, expenseTable.id))
         .where(sql`${expenseTable.groupId} = ${groupId} AND ${expenseTable.deletedAt} IS NULL`)
         .groupBy(expenseSplitTable.memberId),
+      // totalSent: sum of confirmed payments where the member is the debtor
       this.db
         .select({
-          memberId: settlementTable.fromMemberId,
-          total: sql<number>`COALESCE(sum(${settlementTable.amount}), 0)::int`,
+          memberId: settlementTable.debtorId,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
         })
-        .from(settlementTable)
-        .where(sql`${settlementTable.groupId} = ${groupId}`)
-        .groupBy(settlementTable.fromMemberId),
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .where(
+          sql`${settlementTable.groupId} = ${groupId} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`,
+        )
+        .groupBy(settlementTable.debtorId),
+      // totalReceived: sum of confirmed payments where the member is the creditor
       this.db
         .select({
-          memberId: settlementTable.toMemberId,
-          total: sql<number>`COALESCE(sum(${settlementTable.amount}), 0)::int`,
+          memberId: settlementTable.creditorId,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
         })
-        .from(settlementTable)
-        .where(sql`${settlementTable.groupId} = ${groupId}`)
-        .groupBy(settlementTable.toMemberId),
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .where(
+          sql`${settlementTable.groupId} = ${groupId} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`,
+        )
+        .groupBy(settlementTable.creditorId),
     ]);
 
     const toMap = (rows: { memberId: string; total: number }[]) =>

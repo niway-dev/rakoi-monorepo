@@ -1,0 +1,202 @@
+---
+title: New Pipeline Dev Plan
+slug: new-pipeline-dev-plan
+status: draft
+---
+
+# Wrangler Multi-Environment Setup for Rakoi
+
+## Overview
+
+Replace multiple separate workers with a single `wrangler.jsonc` using environment blocks (`env.*`). This gives you three deployment targets from one config:
+
+| Environment     | Worker Name         | URL                                       | API Binding     | Purpose             |
+| --------------- | ------------------- | ----------------------------------------- | --------------- | ------------------- |
+| **Production**  | `rakoi-web`         | `rakoi.app`                               | `rakoi-api`     | Live site           |
+| **Development** | `rakoi-web-dev`     | `rakoi-web-dev.<account>.workers.dev`     | `rakoi-api-dev` | Active development  |
+| **Preview**     | `rakoi-web-preview` | `rakoi-web-preview.<account>.workers.dev` | `rakoi-api`     | Prod replica for QA |
+
+---
+
+## 1. Updated `wrangler.jsonc`
+
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rakoi-web",
+  "compatibility_date": "2025-10-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "observability": { "enabled": true },
+
+  // ─── Production (default) ───
+  "workers_dev": false,
+  "assets": {
+    "directory": "dist/client",
+    "binding": "ASSETS"
+  },
+  "services": [
+    { "binding": "API_SERVICE", "service": "rakoi-api" }
+  ],
+  "routes": [
+    { "pattern": "rakoi.app/*", "zone_name": "rakoi.app" },
+    { "pattern": "www.rakoi.app/*", "zone_name": "rakoi.app" }
+  ],
+  "preview_urls": true,
+
+  // ─── Environments ───
+  "env": {
+    "dev": {
+      "name": "rakoi-web-dev",
+      "workers_dev": true,
+      "services": [
+        { "binding": "API_SERVICE", "service": "rakoi-api-dev" }
+      ]
+      // No routes → only accessible via workers.dev URL
+    },
+    "preview": {
+      "name": "rakoi-web-preview",
+      "workers_dev": true,
+      "services": [
+        { "binding": "API_SERVICE", "service": "rakoi-api" }
+      ]
+      // No routes → workers.dev URL, but hits prod API for true replica
+    }
+  }
+}
+```
+
+---
+
+## 2. Package Scripts
+
+```json
+{
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "deploy:dev": "wrangler deploy --env dev",
+    "deploy:preview": "wrangler deploy --env preview"
+  }
+}
+```
+
+---
+
+## 3. Secrets Per Environment
+
+Each environment has its own secret store. Set them individually:
+
+```bash
+# Production
+wrangler secret put SESSION_SECRET
+
+# Development
+wrangler secret put SESSION_SECRET --env dev
+
+# Preview
+wrangler secret put SESSION_SECRET --env preview
+```
+
+---
+
+## 4. Git Branch Strategy
+
+### Option A: `main` as production, `develop` as dev
+
+```
+main ──────────────► deploy (production)
+  └── develop ─────► deploy:dev (development)
+       └── feature/* ──► deploy:preview (PR previews)
+```
+
+### Option B: `main` as develop, tags/releases as production
+
+```
+main ──────────────► deploy:dev (development)
+  └── release/v* ──► deploy (production)
+       └── PR ─────► deploy:preview (preview)
+```
+
+---
+
+## 5. GitHub Actions Pipeline
+
+```yaml
+name: Deploy Rakoi Web
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Deploy Production
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Deploy Development
+        if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+        run: npx wrangler deploy --env dev
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Deploy Preview
+        if: github.event_name == 'pull_request'
+        run: npx wrangler deploy --env preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+```
+
+---
+
+## 6. Environment Variables in App Code
+
+To make your app aware of its environment at runtime, add a variable:
+
+```jsonc
+// In wrangler.jsonc top-level (prod)
+"vars": {
+  "APP_ENV": "production"
+},
+
+"env": {
+  "dev": {
+    // ...
+    "vars": { "APP_ENV": "development" }
+  },
+  "preview": {
+    // ...
+    "vars": { "APP_ENV": "preview" }
+  }
+}
+```
+
+Access it in your worker/server code via `env.APP_ENV`.
+
+---
+
+## Quick Reference
+
+| Command                           | What it does                             |
+| --------------------------------- | ---------------------------------------- |
+| `wrangler deploy`                 | Deploys to `rakoi.app` (production)      |
+| `wrangler deploy --env dev`       | Deploys to `*.workers.dev` with dev API  |
+| `wrangler deploy --env preview`   | Deploys to `*.workers.dev` with prod API |
+| `wrangler secret put X --env dev` | Sets secret for dev environment          |
+| `wrangler tail --env dev`         | Live logs for dev worker                 |
+| `wrangler dev --env dev`          | Local dev against dev config             |

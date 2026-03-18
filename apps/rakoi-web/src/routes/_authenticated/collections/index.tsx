@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { Button, Card, CardContent, Badge, Avatar, AvatarFallback, Skeleton } from "@rakoi/web-ui";
 import { Bell, MessageCircle, CheckCircle, Banknote } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SETTLEMENT_METHODS } from "@rakoi/domain/constants";
-import type { SettlementMethod } from "@rakoi/domain/constants";
+import { PAYMENT_METHODS } from "@rakoi/domain/constants";
+import type { PaymentMethod } from "@rakoi/domain/constants";
 import {
   getCollections,
   sendReminder,
@@ -30,11 +30,12 @@ function formatAmount(amount: number): string {
   return `S/${value}`;
 }
 
-const SETTLEMENT_METHOD_LABELS: Record<SettlementMethod, string> = {
-  [SETTLEMENT_METHODS.YAPE]: "Yape",
-  [SETTLEMENT_METHODS.CASH]: "Cash",
-  [SETTLEMENT_METHODS.TRANSFER]: "Transfer",
-  [SETTLEMENT_METHODS.OTHER]: "Other",
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  [PAYMENT_METHODS.YAPE]: "Yape",
+  [PAYMENT_METHODS.PLIN]: "Plin",
+  [PAYMENT_METHODS.CASH]: "Cash",
+  [PAYMENT_METHODS.TRANSFER]: "Transfer",
+  [PAYMENT_METHODS.OTHER]: "Other",
 };
 
 function CollectionsPage() {
@@ -136,8 +137,8 @@ function CollectionCard({ item }: { item: CollectionItem }) {
       const result = await markAsPaid({
         data: {
           groupId: item.groupId,
-          fromMemberId: item.debtorMemberId,
-          toMemberId: item.creditorMemberId,
+          debtorId: item.debtorMemberId,
+          creditorId: item.creditorMemberId,
           amount: item.amount,
           method,
         },
@@ -214,7 +215,7 @@ function CollectionCard({ item }: { item: CollectionItem }) {
         {showMethodPicker && (
           <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border-subtle">
             <p className="text-xs text-fg-secondary w-full mb-1">Payment method:</p>
-            {Object.entries(SETTLEMENT_METHOD_LABELS).map(([value, label]) => (
+            {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
               <Button
                 key={value}
                 variant="secondary"
