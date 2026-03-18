@@ -19,6 +19,7 @@ export type {
   Expense,
   Settlement,
   Payment,
+  BillingPeriod,
   MemberBalance,
   GroupInvite,
   Friendship,

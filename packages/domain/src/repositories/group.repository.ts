@@ -9,4 +9,5 @@ export interface IGroupRepository {
     currencyCode: string;
     createdById: string;
   }): Promise<Group>;
+  update(groupId: string, data: Partial<Omit<Group, "id" | "createdAt">>): Promise<void>;
 }
