@@ -1,0 +1,103 @@
+---
+title: Payment Confirmations
+description: Two-table settlement/payment model with debtor-submit, creditor-confirm lifecycle, partial payments, and disputes
+---
+
+# Payment Confirmations
+
+## Status
+
+| Field          | Value             |
+| -------------- | ----------------- |
+| Status         | 🚧 WIP            |
+| Completed      | —                 |
+| Author         | Claude + Cristian |
+| Parent Feature | [Payments](index) |
+| Related Issues | N/A               |
+
+## What It Does
+
+Replaces the one-click "Mark Paid" button with a full payment confirmation flow. Debtors submit payments with amount, method, and optional note. Creditors review and confirm or dispute. Creditors can also directly mark debts as paid (auto-confirmed). Supports partial payments with progress tracking.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                    | Purpose                                                                                                    |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `packages/domain/src/constants/settlement-status.ts`                    | Reworked to 3 statuses: `pending`, `partially_paid`, `settled`                                             |
+| `packages/domain/src/constants/payment-status.ts`                       | New: `payment_submitted`, `confirmed`, `disputed`                                                          |
+| `packages/domain/src/constants/payment-method.ts`                       | Replaces `settlement-method.ts`, adds `plin`                                                               |
+| `packages/domain/src/constants/notification-type.ts`                    | 5 new types for payment lifecycle events                                                                   |
+| `packages/domain/src/types/entities.ts`                                 | Reworked `Settlement`, added `Payment` entity                                                              |
+| `packages/domain/src/repositories/settlement.repository.ts`             | Added `findById`, `updateRemainingAmount`, `softDelete`                                                    |
+| `packages/domain/src/repositories/payment.repository.ts`                | New `IPaymentRepository` interface                                                                         |
+| `packages/infra-db/src/schema/settlement.ts`                            | Column renames, added `original_amount`/`remaining_amount`/`overpayment_amount`/`resolved_at`/`deleted_at` |
+| `packages/infra-db/src/schema/payment.ts`                               | New payment table with indexes                                                                             |
+| `packages/infra-db/src/repositories/settlement.repository.ts`           | Implements updated interface                                                                               |
+| `packages/infra-db/src/repositories/payment.repository.ts`              | New: CRUD + `findPendingForCreditor` join query                                                            |
+| `packages/infra-db/src/repositories/balance.repository.ts`              | Critical: `totalSent`/`totalReceived` now join settlement→payment, filter `status = 'confirmed'`           |
+| `apps/rakoi-web/src/server-functions/create-settlement.ts`              | Creates debt records with new field names                                                                  |
+| `apps/rakoi-web/src/server-functions/create-payment.ts`                 | New: handles both debtor-submit and creditor-mark-paid flows                                               |
+| `apps/rakoi-web/src/server-functions/confirm-payment.ts`                | New: creditor confirms submitted payment                                                                   |
+| `apps/rakoi-web/src/server-functions/dispute-payment.ts`                | New: creditor disputes with optional reason                                                                |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`             | Returns settlements with nested payment arrays                                                             |
+| `apps/rakoi-web/src/server-functions/collections.ts`                    | `markAsPaid` creates settlement + auto-confirmed payment                                                   |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx` | DebtCard with payment dialog, PendingPaymentCard, SettlementCard with progress bar                         |
+| `apps/rakoi-api/src/contract/groups.contract.ts`                        | Updated Zod schemas for new model                                                                          |
+| `apps/rakoi-api/src/modules/groups/groups.router.ts`                    | Updated to return settlements with payments                                                                |
+
+### Domain Model
+
+**Settlement** — A calculated debt between two group members. Fields: `debtorId`, `creditorId`, `originalAmount`, `remainingAmount`, `overpaymentAmount`, `status` (pending/partially_paid/settled), `resolvedAt`, `deletedAt`.
+
+**Payment** — An actual money transfer record. Fields: `settlementId`, `amount`, `method`, `status` (payment_submitted/confirmed/disputed), `submittedBy`, `note`, `disputeReason`, `confirmedAt`, `disputedAt`.
+
+### Key Logic
+
+Two flows: **Flow A** (debtor initiates) creates a payment with `payment_submitted` status, notifies the creditor, and waits for confirmation. **Flow B** (creditor initiates) creates a payment with `confirmed` status immediately, recalculates the settlement's `remaining_amount`, and notifies the debtor. When `remaining_amount` reaches 0, the settlement moves to `settled` with `resolved_at` set. The balance repository joins through both tables, summing only confirmed payment amounts — this is the critical change that makes the whole flow work. Settlement creation happens when a user initiates a payment (not when viewing balances).
+
+## Decisions
+
+| Decision                                                        | Why                                                                                                                                          | Alternatives Considered                                                                                                   |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Two-table design (settlement + payment)                         | Settlements are recalculated when expenses change; payments are immutable events. Separating them supports partial payments and audit trails | Single table with status transitions (original model)                                                                     |
+| Settlement created at payment time, not on balance view         | Ephemeral debts from `computeSimplifiedDebts` change with every expense. Persisting on every view would create stale records                 | Persist on every balance view (creates orphan settlements), persist on group create (doesn't account for expense changes) |
+| No `many(paymentTable)` in settlement Drizzle relations         | Avoids circular import between settlement.ts and payment.ts. Payments queried via PaymentRepository instead                                  | Merge both schemas into one file (breaks separation), use lazy imports (fragile)                                          |
+| `PAYMENT_METHODS` replaces `SETTLEMENT_METHODS`                 | Methods describe how payments are made, not settlements. Added `plin` as a common Peruvian payment app                                       | Keep on settlement (semantic mismatch)                                                                                    |
+| markAsPaid in collections creates settlement+payment atomically | The collections page doesn't have a pre-existing settlement to attach a payment to — must create both                                        | Require settlement creation as a separate step (worse UX)                                                                 |
+
+## Gotchas & Warnings
+
+- ⚠️ **Balance calculation is the critical path** — `BalanceRepository` joins `settlement → payment` with `payment.status = 'confirmed'` and `settlement.deleted_at IS NULL`. Forgetting either filter silently miscalculates balances.
+- ⚠️ **Concurrent payment validation** — `createPayment` checks `amount <= settlement.remainingAmount` at creation time. `confirmPayment` re-checks before confirming. Without the re-check, two simultaneous payments could overshoot.
+- ⚠️ **db:push required** — Schema changes include column renames (`from_member_id` → `debtor_id`), new columns, and a new table. Drizzle `db:push` will handle this but may need manual review for the renames.
+- ⚠️ **Data migration needed** — Existing settlements (all `status: 'pending'` in old model, representing completed one-click payments) must be converted to `status: 'settled'` with corresponding confirmed payment records.
+- ⚠️ **`settlement-method.ts` deleted** — Any code importing `SETTLEMENT_METHODS` or `SettlementMethod` must switch to `PAYMENT_METHODS` / `PaymentMethod`.
+
+## Dependencies
+
+None — uses existing packages only.
+
+## Testing
+
+```bash
+# Type-check both apps
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+
+# Manual testing
+# 1. Run db:push to apply schema changes
+# 2. Create group → add expense → view balances
+# 3. As debtor: click Pay → fill form → submit → verify creditor sees pending payment
+# 4. As creditor: confirm payment → verify balance updates
+# 5. As creditor: on new debt, click Mark Paid → verify auto-confirmed
+# 6. Test partial payment: pay less than full amount → verify partially_paid status
+# 7. Test dispute: submit payment as debtor → dispute as creditor → verify debtor notified
+```
+
+## Related
+
+- [Collections](../social/collections) — Cross-group debt dashboard, uses `markAsPaid` which now creates settlement+payment
+- [Domain Layer Contracts](../../architecture/domain-layer-contracts) — Updated with `Payment` entity and `IPaymentRepository`
+- [Payment Confirmations Plan](../../plans/payment-confirmations-plan) — Full specification document

@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-17 (Security hardening — 12 fixes across auth, data safety, performance)
+Last Updated: 2026-03-17 (Payment confirmations — two-table settlement/payment model)
 
 ---
 
@@ -8,12 +8,14 @@ Last Updated: 2026-03-17 (Security hardening — 12 fixes across auth, data safe
 
 | Doc Path                                       | Topic                                                                                    | Last Updated |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------ |
+| `features/payments/index.mdx`                  | Payments parent — settlement lifecycle, payment confirmations, disputes                  | 2026-03-17   |
+| `features/payments/payment-confirmations.mdx`  | Two-table model, debtor-submit/creditor-confirm, partial payments, disputes              | 2026-03-17   |
 | `features/social/index.mdx`                    | Social & Sharing parent — offline members, friends, notifications, sharing, collections  | 2026-03-16   |
 | `features/social/offline-members.mdx`          | Offline member support — claim flow, regenerate token, invite settings                   | 2026-03-17   |
 | `features/social/friends.mdx`                  | Friendship system — request/accept/reject, search, friend picker                         | 2026-03-16   |
 | `features/social/notifications.mdx`            | In-app notifications — bell badge, batching, rate limiting, EXPENSE_UPDATED trigger      | 2026-03-17   |
 | `features/social/sharing.mdx`                  | Shareable summaries — public /s/:slug, snapshots, WhatsApp, OG meta tags                 | 2026-03-17   |
-| `features/social/collections.mdx`              | Collections dashboard — cross-group debts, remind (with rate limit), mark as paid        | 2026-03-17   |
+| `features/social/collections.mdx`              | Collections dashboard — cross-group debts, remind, mark-as-paid (settlement+payment)     | 2026-03-17   |
 | `architecture/member-id-migration.mdx`         | Why expense/settlement tables reference group_member.id instead of user.id               | 2026-03-16   |
 | `features/landing/index.mdx`                   | Public `/` marketing landing page — header, hero, brand story, features grid             | 2026-03-16   |
 | `features/landing/brand-story.mdx`             | Quechua etymology of "Rakoi" — RA+KO+I cards, card order, English copy decision          | 2026-03-16   |
@@ -23,7 +25,7 @@ Last Updated: 2026-03-17 (Security hardening — 12 fixes across auth, data safe
 | `frontend/mobile-app.mdx`                      | Mobile app — imports only from `@rakoi/domain`, not web-ui                               | —            |
 | `frontend/data-loading.mdx`                    | TanStack Router + Query data loading patterns                                            | —            |
 | `architecture/application-layer.mdx`           | Application layer pattern + real Rakoi examples (createGroup, createExpense, repos obj)  | 2026-03-16   |
-| `architecture/domain-layer-contracts.mdx`      | Repository interfaces, entity types, invite code in domain package                       | 2026-03-16   |
+| `architecture/domain-layer-contracts.mdx`      | Repository interfaces (10), entity types (10+Payment), invite code in domain             | 2026-03-17   |
 | `architecture/group-expense-repositories.mdx`  | 9 infra-db repository classes, drizzle queries                                           | 2026-03-16   |
 | `features/expenses/edit-expense.mdx`           | Edit expense flow — shared ExpenseForm, pre-filled splits                                | 2026-02-21   |
 | `architecture/security-hardening.mdx`          | Security hardening — auth fixes, soft delete, N+1 batch, transaction, invite enforcement | 2026-03-17   |
@@ -42,92 +44,67 @@ Last Updated: 2026-03-17 (Security hardening — 12 fixes across auth, data safe
 
 ## Recent Decisions
 
-1. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
-2. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications. Authorization enforced in the WHERE clause, not just server function.
-3. **Batch queries for expense payers/splits** (2026-03-17) — `getPayersForExpenses(ids)` and `getSplitsForExpenses(ids)` use `IN (...)` clause. Eliminates N+1 in getGroupBalances and getGroup.
-4. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages. Parent page owns open/close state via `onAddMember` callback. Drawer invalidates `group-detail` query on add, so member list updates automatically.
-5. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top. `person_total = (total - sum_extras) / N + their_extra`. More intuitive for users.
-6. **Store split_type in DB, don't derive** (2026-03-17) — Edit form needs to restore the correct mode. Deriving from split amounts can't distinguish "amounts" from "extras" mode.
-7. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id. Auth tables untouched. No data migration on offline member claim.
-8. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin". Simpler permission model, GROUP_ROLES constant unchanged.
-9. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership. Prevents identity confusion.
-10. **Settlement lifecycle: pending → confirmed** (2026-03-16) — Status field added to track payment confirmation. Balance calculation unchanged — status is UX only.
-11. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
-12. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at for richer invite management.
-13. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account. Was "cascade".
-14. **Brand card order is RA → KO → I, not RA → I → KO** (2026-03-16) — Spells RAKOI. The wrong order shipped briefly and spells RAIKO.
-15. **`loading-bar` keyframe must live in `index.css`** (2026-03-16) — Tailwind v4 has no `tailwind.config.ts`; custom keyframes must be in global CSS.
-16. **Service Bindings work locally via Miniflare — VITE_SERVER_URL eliminated** (2026-03-16) — Both production and local dev use `env.API_SERVICE`.
-17. **`repos` object pattern for use cases** (2026-03-16) — Use cases receive `repos: { fooRepo, barRepo }`, not positional params.
-18. **Transport vs. business logic split** (2026-03-16) — Auth, DB client, repo instantiation stay in server functions. Only business logic moves to use case.
+1. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
+2. **Settlement created at payment time, not on balance view** (2026-03-17) — `computeSimplifiedDebts` output is ephemeral. Persisting settlements on every view would create stale/orphan records. Instead, a settlement is created when a user initiates a payment.
+3. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
+4. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
+5. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
+6. **Batch queries for expense payers/splits** (2026-03-17) — `getPayersForExpenses(ids)` and `getSplitsForExpenses(ids)` use `IN (...)` clause.
+7. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages.
+8. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top.
+9. **Store split_type in DB, don't derive** (2026-03-17) — Edit form needs to restore the correct mode.
+10. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id.
+11. **Admin/member roles only, no "owner"** (2026-03-16) — Group creator gets "admin".
+12. **Two link types: /claim/:token vs /join/:code** (2026-03-16) — Personal claim link auto-links offline member. Group join link creates new membership.
+13. **deactivated_at timestamps for group_invite and share_summary** (2026-03-16) — Project convention: nullable timestamp, not boolean is_active.
+14. **group_invite table replaces invite_code column** (2026-03-16) — Separate table with max_uses, use_count, expires_at.
+15. **onDelete: "set null" for group_member.userId** (2026-03-16) — Preserves expense history when user deletes account.
 
 ---
 
 ## Domain Vocabulary
 
-| Term             | Meaning                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `memberId`       | `group_member.id` — canonical business identity within a group. Used by expense_payer, expense_split, settlement |
-| `offline member` | GroupMember with `userId = null`, `isOffline = true`. Added by name, claims via invite_token                     |
-| `claim`          | Process of linking a registered user account to an offline member placeholder                                    |
-| `invite_token`   | 8-char code on offline group_member — used in `/claim/:token` URL for personal invite                            |
-| `group invite`   | Separate group_invite table row with code — used in `/join/:code` URL for new members                            |
-| `splitType`      | `expense.split_type` — stored mode: `"even"`, `"amounts"`, or `"extras"`. Used to restore edit form              |
-| `extraAmount`    | `expense_split.extra_amount` — personal extra in centimos for "extras" mode. 0 for other modes                   |
-| `Model B`        | Extras model where personal extras are subtracted from the shared pool (not added on top of total)               |
-| `gold-400`       | Gold `oklch(0.83 0.18 88)` — **totals and settlement amounts** (second brand color, from Kori = oro)             |
-| `gold-muted`     | `oklch(0.83 0.18 88 / 10%)` — gold badge backgrounds                                                             |
-| `gold-border`    | `oklch(0.83 0.18 88 / 18%)` — gold badge borders                                                                 |
-| `accent`         | Cyan `oklch(0.80 0.13 212)` — brand color for CTAs, inline expense amounts, active states                        |
-| `positive`       | Emerald `oklch(0.77 0.15 163)` — "you are owed" / positive balance                                               |
-| `negative`       | Red `oklch(0.71 0.17 22)` — "you owe" / negative balance                                                         |
-| `surface`        | Card/container background `oklch(0.21 0 0)`                                                                      |
-| `surface-raised` | Table headers, badges `oklch(0.24 0 0)`                                                                          |
-| `fg`             | Primary text `oklch(0.94 0 0)`                                                                                   |
-| `fg-secondary`   | Labels, subtitles `oklch(0.60 0 0)`                                                                              |
-| `fg-muted`       | Placeholders, metadata `oklch(0.45 0 0)`                                                                         |
-| `font-display`   | Space Grotesk Variable — used for headings and all money amounts (tabular figures, geometric)                    |
-| `font-body`      | Inter Variable — used for body text, labels, buttons                                                             |
-| `border-subtle`  | Row separator color `oklch(0.23 0 0)` — lighter than `border`                                                    |
+| Term                | Meaning                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `settlement`        | A calculated debt between two group members. Has `debtorId`, `creditorId`, `originalAmount`, `remainingAmount`   |
+| `payment`           | An actual money transfer record against a settlement. Has `amount`, `method`, `status`, `submittedBy`            |
+| `debtorId`          | `settlement.debtor_id` — the group member who owes money (was `from_member_id`)                                  |
+| `creditorId`        | `settlement.creditor_id` — the group member who is owed (was `to_member_id`)                                     |
+| `remaining_amount`  | How much of the settlement's original debt is still unpaid after confirmed payments                              |
+| `payment_submitted` | Payment status: debtor says they paid, awaiting creditor confirmation                                            |
+| `memberId`          | `group_member.id` — canonical business identity within a group. Used by expense_payer, expense_split, settlement |
+| `offline member`    | GroupMember with `userId = null`, `isOffline = true`. Added by name, claims via invite_token                     |
+| `claim`             | Process of linking a registered user account to an offline member placeholder                                    |
+| `invite_token`      | 8-char code on offline group_member — used in `/claim/:token` URL for personal invite                            |
+| `group invite`      | Separate group_invite table row with code — used in `/join/:code` URL for new members                            |
+| `splitType`         | `expense.split_type` — stored mode: `"even"`, `"amounts"`, or `"extras"`. Used to restore edit form              |
+| `extraAmount`       | `expense_split.extra_amount` — personal extra in centimos for "extras" mode. 0 for other modes                   |
+| `Model B`           | Extras model where personal extras are subtracted from the shared pool (not added on top of total)               |
+| `gold-400`          | Gold `oklch(0.83 0.18 88)` — **totals and settlement amounts** (second brand color, from Kori = oro)             |
+| `accent`            | Cyan `oklch(0.80 0.13 212)` — brand color for CTAs, inline expense amounts, active states                        |
+| `positive`          | Emerald `oklch(0.77 0.15 163)` — "you are owed" / positive balance                                               |
+| `negative`          | Red `oklch(0.71 0.17 22)` — "you owe" / negative balance                                                         |
+| `font-display`      | Space Grotesk Variable — used for headings and all money amounts (tabular figures, geometric)                    |
+| `font-body`         | Inter Variable — used for body text, labels, buttons                                                             |
 
 ---
 
 ## Known Gotchas
 
+- ⚠️ **Balance repo joins settlement→payment** — `totalSent`/`totalReceived` now require `INNER JOIN payment ON settlement_id` with `payment.status = 'confirmed'` AND `settlement.deleted_at IS NULL`. Old code summed settlements directly.
+- ⚠️ **Drizzle circular dep avoidance** — `settlementRelations` does NOT have `many(paymentTable)`. Query payments via `PaymentRepository.findBySettlementId()` instead.
+- ⚠️ **markAsPaid creates two records** — settlement (settled, remaining=0) + payment (confirmed). Both needed for balance calculation.
+- ⚠️ **`settlement-method.ts` deleted** — replaced by `payment-method.ts`. Import `PAYMENT_METHODS` / `PaymentMethod` instead.
 - ⚠️ All hex must be converted to OKLch before writing CSS — this is a hard project rule.
 - ⚠️ **TWO BRAND COLORS** — Cyan and Gold both exist. UI refactors must handle both themes.
 - ⚠️ Cyan vs Gold rule: inline expense amounts in lists → `text-accent`. Totals and settlement amounts → `text-gold-400`. Never swap.
-- ⚠️ Gold ≠ positive balance. Gold = total accumulated value. Positive balance = `text-positive` (green).
-- ⚠️ Button `default` uses a CSS gradient (`from-accent to-accent-light`) — cannot be a single token; it's hardcoded in the CVA class string.
-- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` to regenerate `dist/` — "Cannot find module" error otherwise.
-- ⚠️ **tsdown owns `exports`/`publishConfig`** in `packages/*/package.json` — never manually edit those fields.
-- ⚠️ Avatar overlap (`-space-x-1` + `ring-2 ring-background`) is applied at usage site, not inside Avatar.
+- ⚠️ `@rakoi/web-ui` requires `bun run build` in `packages/web-ui/` to regenerate `dist/`.
+- ⚠️ **tsdown owns `exports`/`publishConfig`** in `packages/*/package.json`.
 - ⚠️ `routeTree.gen.ts` is auto-generated by TanStack Router — never edit manually.
 - ⚠️ `cloudflare:workers` must use dynamic `await import()` with try/catch in rakoi-web.
-- ⚠️ **Better Auth `INVALID_ORIGIN` is CSRF, not browser CORS** — add web app origin to `trustedOrigins`.
-- ⚠️ **Service Binding local dev order** — start rakoi-api first with `wrangler dev`, then rakoi-web.
-- ⚠️ `new Request(relativeUrl)` throws — always pass an absolute URL to `apiFetch`.
-- ⚠️ **Fontsource install location**: must `cd packages/web-ui && bun add <package>` directly.
-- ⚠️ Real SVG logo in `apps/rakoi-web/public/`. Do not revert to inline gradient boxes.
-- ⚠️ **Brand card order is RA → KO → I** (spells RAKOI).
-- ⚠️ `loading-bar` keyframe must be in `index.css` (global CSS).
-- ⚠️ `features/expenses/home-page.mdx` documents `/groups` (post-login). `features/landing/` documents `/` (public marketing). Different routes.
 - ⚠️ **Server functions cannot import `drizzle-orm` directly** — keep DB queries in `@rakoi/infra-db/repositories`.
-- ⚠️ **Global `Notification` type collision** — use `NotificationItem` as local type name in frontend.
-- ⚠️ **New routes require dev server restart** for `routeTree.gen.ts` regeneration — no standalone `tsr generate` command.
-- ⚠️ **group_member.userId is now nullable** — `onDelete` is `set null`, not `cascade`.
-- ⚠️ PostgreSQL unique on `(group_id, user_id)` allows multiple NULLs — correct for offline members.
-- ⚠️ **expense.createdById still references user.id** (auth identity) — only payers/splits use memberId.
-- ⚠️ **WhatsApp invite must use `inviteToken`, not `member.id`** — was a bug, fixed in Phase 4.
-- ⚠️ **Expense delete is soft delete** — `deleted_at` timestamp. ALL expense queries AND balance queries must filter `deletedAt IS NULL`. Forgetting the filter silently includes deleted expenses.
-- ⚠️ **neon-http supports `db.transaction()`** — uses Neon's HTTP transaction API for atomic batches. Don't assume HTTP = no transactions.
-- ⚠️ **Batch expense queries return flat arrays** — `getPayersForExpenses`/`getSplitsForExpenses` return rows with `expenseId` field. Caller must group into Maps.
-- ⚠️ **Settlement creation requires party check** — `createSettlement` verifies caller is `fromMemberId` or `toMemberId`. `markAsPaid` verifies caller is `toMemberId` (creditor).
-- ⚠️ **Claim rejects removed members** — both `getClaimPreview` and `claimMember` check `member.leftAt`. Easy to fix one and forget the other.
-- ⚠️ **Invite enforcement at query level** — `findActiveByCode` checks `expiresAt` and `maxUses` in the WHERE clause, not in server function logic.
-- ⚠️ **Reminder rate limiting checks ALL notifications** (read + unread) via `findRecentByType` — not just unread ones.
-- ⚠️ **Balance details table uses `table-fixed`** — all non-flex columns need explicit widths (w-18, w-22.5, w-25). Description column takes remaining space with `truncate`.
-- ⚠️ **OG meta tags use TanStack Router `head()` with `loaderData`** — the head function receives route loader data for dynamic values.
-- ⚠️ **Edit form must pass `splitType` + `extraAmount` in initialValues** — without these, extras mode data is lost on edit.
-- ⚠️ **`splitEvenly` remainder goes to first N members** — member order matters for centavo distribution.
-- ⚠️ **MembersDrawer invalidates `group-detail` query** — expense pages using `useGroupDetail` will auto-refresh their member list when a member is added via the drawer.
+- ⚠️ **Expense delete is soft delete** — ALL expense queries AND balance queries must filter `deletedAt IS NULL`.
+- ⚠️ **Batch expense queries return flat arrays** — caller must group into Maps by `expenseId`.
+- ⚠️ **Settlement creation requires party check** — `createSettlement` verifies caller is `debtorId` or `creditorId`. `markAsPaid` verifies caller is `creditorId` (creditor).
+- ⚠️ **Concurrent payment validation** — `confirmPayment` re-checks `payment.amount <= settlement.remainingAmount` before confirming. Without this, two simultaneous payments could overshoot.
+- ⚠️ **db:push + data migration needed** — Schema includes column renames, new columns, new table. Existing settlements need conversion.

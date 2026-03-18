@@ -1,0 +1,34 @@
+---
+title: Payments
+description: Settlement lifecycle and payment confirmation system for tracking actual money transfers against calculated debts
+---
+
+# Payments
+
+## Architecture Overview
+
+- Domain: `packages/domain/src/constants/payment-status.ts`, `payment-method.ts`, `settlement-status.ts`; `types/entities.ts` (Settlement, Payment); `repositories/settlement.repository.ts`, `payment.repository.ts`
+- Infrastructure: `packages/infra-db/src/schema/settlement.ts`, `payment.ts`; `repositories/settlement.repository.ts`, `payment.repository.ts`, `balance.repository.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx`; `server-functions/create-settlement.ts`, `create-payment.ts`, `confirm-payment.ts`, `dispute-payment.ts`
+- API: `apps/rakoi-api/src/contract/groups.contract.ts`, `modules/groups/groups.router.ts`
+
+## Sub-Features
+
+| Feature                                        | Status | Date       | Summary                                                                                                        |
+| ---------------------------------------------- | ------ | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| [Payment Confirmations](payment-confirmations) | 🚧     | 2026-03-17 | Two-table model (settlements + payments), debtor-submit/creditor-confirm lifecycle, partial payments, disputes |
+
+## Shared Decisions
+
+| Decision                                               | Why                                                                                                                                                       |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settlement = calculated debt, Payment = money transfer | Settlements are derived from expense splits; payments are immutable real-world events. Separating them allows partial payments, disputes, and audit trail |
+| Only confirmed payments affect balance                 | Prevents gaming — a debtor claiming "I paid" shouldn't reduce their debt until the creditor confirms                                                      |
+| Creditor-initiated payments are auto-confirmed         | The creditor is the party forgiving the debt — no fraud incentive, faster UX                                                                              |
+
+## Shared Gotchas
+
+- ⚠️ `BalanceRepository.getAllMemberBalances` now joins `settlement → payment` and filters `payment.status = 'confirmed'`. Old code summed settlements directly — any new balance query must go through this join.
+- ⚠️ Column renames: `from_member_id` → `debtor_id`, `to_member_id` → `creditor_id`. Any raw SQL or direct schema references must use the new names.
+- ⚠️ `method` and `note` moved from settlement to payment table. Settlements no longer carry payment details.
+- ⚠️ `db:push` and data migration required before deploy — existing settlements need conversion to new format with corresponding payment records.

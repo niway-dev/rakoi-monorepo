@@ -23,27 +23,28 @@ Extracts domain-level abstractions from the infrastructure layer into `packages/
 
 ### Files Changed
 
-| Path                                                           | Purpose                                                                  |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `packages/domain/src/repositories/group.repository.ts`         | `IGroupRepository` interface: findById, findByInviteCode, etc.           |
-| `packages/domain/src/repositories/group-member.repository.ts`  | `IGroupMemberRepository` interface: membership queries, join/rejoin      |
-| `packages/domain/src/repositories/expense.repository.ts`       | `IExpenseRepository` interface: CRUD with payers/splits, stats           |
-| `packages/domain/src/repositories/settlement.repository.ts`    | `ISettlementRepository` interface: create, findByGroupId                 |
-| `packages/domain/src/repositories/balance.repository.ts`       | `IBalanceRepository` interface: member balance queries (memberId keys)   |
-| `packages/domain/src/repositories/group-invite.repository.ts`  | `IGroupInviteRepository` interface: create, findActiveByCode, deactivate |
-| `packages/domain/src/repositories/friendship.repository.ts`    | `IFriendshipRepository` interface: bidirectional queries, searchUsers    |
-| `packages/domain/src/repositories/notification.repository.ts`  | `INotificationRepository` interface: create, createMany, findByUser      |
-| `packages/domain/src/repositories/share-summary.repository.ts` | `IShareSummaryRepository` interface: create, findBySlug                  |
-| `packages/domain/src/repositories/index.ts`                    | Barrel export for all 9 interfaces                                       |
-| `packages/domain/src/types/entities.ts`                        | 9 domain entity types + MemberBalance value object                       |
-| `packages/domain/src/types/index.ts`                           | Re-exports entity types                                                  |
-| `packages/domain/src/constants/invite-code.ts`                 | `generateInviteCode()` moved from infra-db                               |
-| `packages/domain/src/constants/index.ts`                       | Re-exports invite code function                                          |
-| `packages/infra-db/src/repositories/*.ts`                      | Updated to implement domain interfaces                                   |
+| Path                                                           | Purpose                                                                                                    |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `packages/domain/src/repositories/group.repository.ts`         | `IGroupRepository` interface: findById, findByInviteCode, etc.                                             |
+| `packages/domain/src/repositories/group-member.repository.ts`  | `IGroupMemberRepository` interface: membership queries, join/rejoin                                        |
+| `packages/domain/src/repositories/expense.repository.ts`       | `IExpenseRepository` interface: CRUD with payers/splits, stats                                             |
+| `packages/domain/src/repositories/settlement.repository.ts`    | `ISettlementRepository` interface: create, findById, findByGroupId, updateRemainingAmount, softDelete      |
+| `packages/domain/src/repositories/payment.repository.ts`       | `IPaymentRepository` interface: create, findById, findBySettlementId, updateStatus, findPendingForCreditor |
+| `packages/domain/src/repositories/balance.repository.ts`       | `IBalanceRepository` interface: member balance queries (memberId keys)                                     |
+| `packages/domain/src/repositories/group-invite.repository.ts`  | `IGroupInviteRepository` interface: create, findActiveByCode, deactivate                                   |
+| `packages/domain/src/repositories/friendship.repository.ts`    | `IFriendshipRepository` interface: bidirectional queries, searchUsers                                      |
+| `packages/domain/src/repositories/notification.repository.ts`  | `INotificationRepository` interface: create, createMany, findByUser                                        |
+| `packages/domain/src/repositories/share-summary.repository.ts` | `IShareSummaryRepository` interface: create, findBySlug                                                    |
+| `packages/domain/src/repositories/index.ts`                    | Barrel export for all 10 interfaces                                                                        |
+| `packages/domain/src/types/entities.ts`                        | 10 domain entity types + MemberBalance value object                                                        |
+| `packages/domain/src/types/index.ts`                           | Re-exports entity types                                                                                    |
+| `packages/domain/src/constants/invite-code.ts`                 | `generateInviteCode()` moved from infra-db                                                                 |
+| `packages/domain/src/constants/index.ts`                       | Re-exports invite code function                                                                            |
+| `packages/infra-db/src/repositories/*.ts`                      | Updated to implement domain interfaces                                                                     |
 
 ### Domain Model
 
-Eleven entity types: `Group`, `GroupMember`, `Expense`, `Settlement`, `MemberBalance`, `GroupInvite`, `Friendship`, `Notification`, `ShareSummary`. These are plain TypeScript types (no classes or methods) representing the domain model without any database or ORM coupling. Four domain constants added: `SETTLEMENT_STATUSES`, `SETTLEMENT_METHODS`, `FRIENDSHIP_STATUSES`, `NOTIFICATION_TYPES`.
+Twelve entity types: `Group`, `GroupMember`, `Expense`, `Settlement`, `Payment`, `MemberBalance`, `GroupInvite`, `Friendship`, `Notification`, `ShareSummary`. These are plain TypeScript types (no classes or methods) representing the domain model without any database or ORM coupling. `Settlement` tracks calculated debts (debtor/creditor, original/remaining amounts, status lifecycle). `Payment` tracks actual money transfers against settlements (amount, method, confirmation status). Domain constants: `SETTLEMENT_STATUSES` (pending/partially_paid/settled), `PAYMENT_STATUSES` (payment_submitted/confirmed/disputed), `PAYMENT_METHODS` (yape/plin/cash/transfer/other), `FRIENDSHIP_STATUSES`, `NOTIFICATION_TYPES` (14 types including 5 payment lifecycle events).
 
 ### Key Logic
 
