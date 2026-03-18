@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-18 (join requests + shared page CTAs + notification dropdown + group detail grid)
+Last Updated: 2026-03-18 (join request admin flow — approve/reject, cancel, notifications, offline member linking)
 
 ---
 
@@ -21,7 +21,7 @@ Last Updated: 2026-03-18 (join requests + shared page CTAs + notification dropdo
 | `features/social/friends.mdx`                   | Friendship system — request/accept/reject, search, friend picker                                       | 2026-03-16   |
 | `features/social/notifications.mdx`             | In-app notifications — bell dropdown, batching, rate limiting, mark-as-read                            | 2026-03-18   |
 | `features/social/sharing.mdx`                   | Shareable summaries — public /s/:slug, snapshots, WhatsApp, OG meta, auth-aware CTAs                   | 2026-03-18   |
-| `features/social/join-requests.mdx`             | Request-to-join from shared pages, auth-aware CTAs, redirect preservation, partial unique index        | 2026-03-18   |
+| `features/social/join-requests.mdx`             | Full join request lifecycle — request, admin approve/reject, cancel, notifications, offline linking    | 2026-03-18   |
 | `features/social/collections.mdx`               | Collections dashboard — cross-group debts, remind, mark-as-paid (settlement+payment)                   | 2026-03-17   |
 | `architecture/member-id-migration.mdx`          | Why expense/settlement tables reference group_member.id instead of user.id                             | 2026-03-16   |
 | `features/landing/index.mdx`                    | Public `/` marketing landing page — header, hero, brand story, features grid                           | 2026-03-16   |
@@ -51,21 +51,21 @@ Last Updated: 2026-03-18 (join requests + shared page CTAs + notification dropdo
 
 ## Recent Decisions
 
-1. **Partial unique index for join requests** (2026-03-18) — `uniqueIndex ON (groupId, userId) WHERE status = 'pending'` ensures one active request per user per group while allowing re-requests after rejection.
-2. **Auth links preserve redirect via `?redirect=`** (2026-03-18) — Shared page auth CTAs pass current pathname as `search={{ redirect: currentPath }}`. Auth routes already support this pattern — no new infrastructure needed.
-3. **Separate `getJoinRequestStatus` server function** (2026-03-18) — Checks membership first, then pending requests. Returns `"member"`, `"pending"`, or `"none"`. Avoids coupling share summary data with user-specific state.
-4. **DropdownMenu for bell, not Popover** (2026-03-18) — `@base-ui/react` has no Popover component. Use DropdownMenu for all popup/dropdown patterns. Bell fetches last 5 unread via dedicated `getRecentUnread` endpoint with server-side `isRead = false` filtering.
-5. **2-column grid for mobile action buttons** (2026-03-18) — Group detail action buttons changed from horizontal flex (overflows on mobile) to `grid grid-cols-2`. Consistent layout across screen sizes.
-6. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
-7. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
-8. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
-9. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
-10. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
-11. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
-12. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
-13. **MembersDrawer extracted as shared component** (2026-03-17) — Reused on group detail, new expense, and edit expense pages.
-14. **Split v2: Model B for extras** (2026-03-17) — Extras are subtracted from the shared pool, not added on top.
-15. **memberId everywhere for expenses/settlements** (2026-03-16) — expense_payer, expense_split, settlement now reference group_member.id.
+1. **Cancel join request = hard delete** (2026-03-18) — Deletes the pending record rather than setting a "cancelled" status. No audit value in MVP; keeps the partial unique index clean for re-requests.
+2. **Approve flow: inline expansion, not dialog** (2026-03-18) — Approve options (role picker + offline member linking) expand inline within the PendingRequestCard in the MembersDrawer. Avoids stacking a dialog on top of the drawer overlay.
+3. **Offline member linking reuses `claimMember`** (2026-03-18) — When an admin approves a join request and links to an offline member, the existing `GroupMemberRepository.claimMember()` method handles all state transitions (userId, isOffline, claimedAt, inviteToken).
+4. **Pending count badge via separate query** (2026-03-18) — Group detail page queries `getPendingJoinRequests` independently (admin-only, `enabled: isAdmin`). Shares query key `["pending-join-requests", groupId]` with MembersDrawer for automatic invalidation.
+5. **Partial unique index for join requests** (2026-03-18) — `uniqueIndex ON (groupId, userId) WHERE status = 'pending'` ensures one active request per user per group while allowing re-requests after rejection.
+6. **Auth links preserve redirect via `?redirect=`** (2026-03-18) — Shared page auth CTAs pass current pathname as `search={{ redirect: currentPath }}`. Auth routes already support this pattern — no new infrastructure needed.
+7. **Separate `getJoinRequestStatus` server function** (2026-03-18) — Checks membership first, then pending requests. Returns `"member"`, `"pending"`, or `"none"`. Avoids coupling share summary data with user-specific state.
+8. **DropdownMenu for bell, not Popover** (2026-03-18) — `@base-ui/react` has no Popover component. Use DropdownMenu for all popup/dropdown patterns. Bell fetches last 5 unread via dedicated `getRecentUnread` endpoint with server-side `isRead = false` filtering.
+9. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
+10. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
+11. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
+12. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
+13. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
+14. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
+15. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
 
 ---
 
@@ -127,5 +127,6 @@ Last Updated: 2026-03-18 (join requests + shared page CTAs + notification dropdo
 - ⚠️ **Concurrent payment validation** — `confirmPayment` re-checks `payment.amount <= settlement.remainingAmount` before confirming. Without this, two simultaneous payments could overshoot.
 - ⚠️ **db:push + data migration needed** — Schema includes column renames, new columns, new table. Existing settlements need conversion.
 - ⚠️ **`@base-ui/react` has no Popover** — use `DropdownMenu` for all popup/dropdown patterns. Bell dropdown uses div wrappers (not `DropdownMenuItem`) for custom layout with mark-as-read button.
-- ⚠️ **`join_request` table requires db:push** — New table with partial unique index. Admin approval/rejection flow not yet implemented — only request submission exists.
+- ⚠️ **`join_request` table requires db:push** — New table with partial unique index. Full lifecycle implemented: request, approve (with role + offline linking), reject, cancel.
+- ⚠️ **`@base-ui/react` Select `onValueChange` passes `string | null`** — not `string`. Wrap setState calls: `(v) => setter(v ?? "")`. Tripped the TS check on first try.
 - ⚠️ **`getShareSummary` exposes `group_id`** — Needed for join requests from shared pages. The group UUID is visible in the public API response.

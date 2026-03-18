@@ -1,6 +1,6 @@
 ---
 title: Join Requests
-description: Request-to-join flow from shared summary pages, with auth-aware CTAs and redirect preservation
+description: Full join request lifecycle — request from shared pages, admin approve/reject in MembersDrawer, cancel, notifications, offline member linking
 ---
 
 # Join Requests
@@ -9,7 +9,7 @@ description: Request-to-join flow from shared summary pages, with auth-aware CTA
 
 | Field          | Value                     |
 | -------------- | ------------------------- |
-| Status         | 🚧 WIP                    |
+| Status         | ✅ Complete               |
 | Completed      | 2026-03-18                |
 | Author         | Claude + cristian         |
 | Parent Feature | [Social & Sharing](index) |
@@ -17,63 +17,87 @@ description: Request-to-join flow from shared summary pages, with auth-aware CTA
 
 ## What It Does
 
-When a non-member visits a shared summary page (`/s/:slug`), they see CTAs prompting them to log in or sign up. After authenticating, they return to the same shared page (redirect preserved) and can request to join the group. The shared page shows different states depending on the visitor's relationship to the group: not logged in, logged in but not a member, pending request, or already a member.
+Non-members visiting a shared summary page (`/s/:slug`) can request to join a group. Admins receive a notification and see pending requests in the MembersDrawer with a red badge on the trigger button. Admins can approve (choosing role and optionally linking to an existing offline member) or reject requests. Requesters are notified of the outcome and can cancel their own pending requests from the shared page.
 
 ## Implementation
 
 ### Files Changed
 
-| Path                                                            | Purpose                                                            |
-| --------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `packages/domain/src/constants/join-request-status.ts`          | JOIN_REQUEST_STATUSES constant: pending, approved, rejected        |
-| `packages/infra-db/src/schema/join-request.ts`                  | join_request table with partial unique index                       |
-| `packages/infra-db/src/repositories/join-request.repository.ts` | JoinRequestRepository: create, findPendingByGroupAndUser           |
-| `apps/rakoi-web/src/server-functions/join-request.ts`           | requestToJoinGroup + getJoinRequestStatus server functions         |
-| `apps/rakoi-web/src/routes/s/$slug.tsx`                         | Auth-aware CTAs: login/signup, ask-to-join, pending, member states |
-| `apps/rakoi-web/src/server-functions/share-summary.ts`          | Added group_id to getShareSummary response                         |
+| Path                                                                 | Purpose                                                                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain/src/constants/notification-type.ts`                 | Three notification types: received, approved, rejected                                                                                            |
+| `packages/domain/src/constants/join-request-status.ts`               | JOIN_REQUEST_STATUSES constant: pending, approved, rejected                                                                                       |
+| `packages/infra-db/src/schema/join-request.ts`                       | join_request table with partial unique index                                                                                                      |
+| `packages/infra-db/src/repositories/join-request.repository.ts`      | Six methods: create, findPendingByGroupAndUser, findAllPendingByGroup, findByIdWithUser, updateStatus, deleteByGroupAndUser                       |
+| `apps/rakoi-web/src/server-functions/join-request.ts`                | Five server functions: requestToJoinGroup, getJoinRequestStatus, getPendingJoinRequests, approveJoinRequest, rejectJoinRequest, cancelJoinRequest |
+| `apps/rakoi-web/src/routes/s/$slug.tsx`                              | Auth-aware CTAs + CancelRequestButton replacing disabled pending state                                                                            |
+| `apps/rakoi-web/src/components/members-drawer.tsx`                   | PendingRequestCard with approve (role picker + offline member linking) and reject                                                                 |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Red badge on Users button showing pending request count                                                                                           |
+| `apps/rakoi-web/src/server-functions/share-summary.ts`               | Added group_id to getShareSummary response                                                                                                        |
 
 ### Domain Model
 
-JoinRequest: `groupId`, `userId`, `message` (optional), `status` (pending/approved/rejected), `resolvedBy` (admin who acted), `resolvedAt`. A partial unique index on `(groupId, userId) WHERE status = 'pending'` ensures only one active request per user per group.
+JoinRequest: `groupId`, `userId`, `message` (optional), `status` (pending/approved/rejected), `resolvedBy` (admin who acted), `resolvedAt`. A partial unique index on `(groupId, userId) WHERE status = 'pending'` ensures only one active request per user per group while allowing re-requests after rejection.
 
 ### Key Logic
 
-The shared page accesses auth state from the root route context (`isAuthenticated`, `session`). Four CTA states render conditionally: (1) **Not logged in** — "See details" button opens a dialog, signup CTA card at bottom, all auth links include `?redirect=/s/{slug}` to preserve return path. (2) **Logged in, no relationship** — "Ask to join" button opens a confirmation dialog, CTA card prompts join. (3) **Pending request** — disabled "Request pending" button, gold status card. (4) **Already a member** — "View group" link, green member card. The `getJoinRequestStatus` server function returns one of `"member"`, `"pending"`, or `"none"` by checking membership first, then pending requests.
+**Requester flow:** The shared page renders four CTA states based on `getJoinRequestStatus`. When pending, a CancelRequestButton hard-deletes the pending record and returns to the "Ask to join" state.
+
+**Admin flow:** `getPendingJoinRequests` returns pending requests with user info (joined from user table). The MembersDrawer shows a "Pending Requests" section at the top (admin-only) with a badge count. Each card has approve/reject actions. Approve expands inline with a role picker (Button toggle: member/admin) and an optional Select dropdown to link to an existing offline member. Linking reuses `claimMember` from GroupMemberRepository. If no link, `addMember` or `rejoin` is called.
+
+**Notifications:** `requestToJoinGroup` notifies group admins with `JOIN_REQUEST_RECEIVED`. Approve/reject sends `JOIN_REQUEST_APPROVED`/`JOIN_REQUEST_REJECTED` to the requester.
 
 ## Decisions
 
-| Decision                               | Why                                                                                    | Alternatives Considered                                 |
-| -------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Partial unique index on pending status | Allows users to re-request after rejection while preventing duplicate pending requests | Application-level check only (race condition possible)  |
-| Redirect via `?redirect=` search param | Auth routes already support this pattern — no new infrastructure needed                | localStorage (lost on clear), cookie (extra complexity) |
-| Status check via separate server fn    | Avoids coupling share summary data with user-specific state                            | Embed status in getShareSummary (mixes public/private)  |
-| No message field in MVP                | Simplifies UX — just a one-click request                                               | Textarea for message (added complexity, rarely useful)  |
+| Decision                               | Why                                                                                   | Alternatives Considered                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Partial unique index on pending status | Allows re-requests after rejection while preventing duplicate pending requests        | Application-level check only (race condition possible)   |
+| Cancel = hard delete                   | No audit value in MVP; cleanest for re-request since partial unique index stays clean | Status change to "cancelled" (adds complexity, no value) |
+| Approve inline expansion, not dialog   | Lighter UX — most approvals are simple member role with no linking                    | Dialog on top of drawer (stacking overlays, heavier)     |
+| Separate pending count query           | Keeps group detail response clean; admin-only query; shared query key with drawer     | Embed count in getGroup response (couples concerns)      |
+| Offline member linking on approve      | Preserves expense history when a known person finally joins                           | Separate manual claim step (extra workflow for admin)    |
+| Redirect via `?redirect=` search param | Auth routes already support this pattern — no new infrastructure needed               | localStorage (lost on clear), cookie (extra complexity)  |
 
 ## Gotchas & Warnings
 
 - ⚠️ The `join_request` table requires `bun run db:push` before this feature works.
-- ⚠️ The `/s/:slug` route is public but accesses `isAuthenticated` from root context — this works because `__root.tsx` always runs `getAuthSession()` in `beforeLoad`.
-- ⚠️ Admin approval/rejection flow is NOT yet implemented — only the request submission side exists. The `resolvedBy` and `resolvedAt` columns are ready for it.
-- ⚠️ `getShareSummary` now returns `group_id` in the public response — this is needed for the join request but means the group UUID is exposed on public pages.
+- ⚠️ `@base-ui/react` Select's `onValueChange` passes `string | null`, not `string` — wrap with `(v) => setter(v ?? "")`.
+- ⚠️ The pending requests `useQuery` hook in group detail must be called before early returns (React hook rules). Compute `isAdmin` from `response?.data` conditionally and use `enabled: isAdmin`.
+- ⚠️ `getShareSummary` exposes `group_id` in the public response — needed for join requests but means group UUID is visible on public pages.
+- ⚠️ Re-request after rejection is allowed by the DB schema but has no UI yet. See `docs/plans/join-request-re-request.mdx` for the deferred upgrade plan.
 
 ## Dependencies
 
-- New DB table: `join_request` (requires `bun run db:push`)
+- DB table: `join_request` (requires `bun run db:push`)
+- Three new notification types in `@rakoi/domain/constants`
 
 ## Testing
 
 ```bash
-# Manual testing
-# 1. Open /s/:slug in incognito → verify login/signup CTAs appear
-# 2. Click "Sign up free" → verify ?redirect=/s/:slug in URL
-# 3. Complete signup → verify redirect back to shared page
-# 4. Verify "Ask to join" button appears (logged in, not a member)
-# 5. Click "Send request" → verify toast + button changes to "Request pending"
-# 6. Reload page → verify pending state persists
-# 7. Log in as a group member → verify "View group" button appears
+# Manual testing — Requester flow
+# 1. Open /s/:slug in incognito → verify login/signup CTAs
+# 2. Sign up → verify redirect back to shared page
+# 3. Click "Ask to join" → verify toast + "Cancel request" button appears
+# 4. Click "Cancel request" → verify returns to "Ask to join" state
+# 5. Request again → verify pending state persists on reload
+
+# Manual testing — Admin flow
+# 6. Log in as group admin → verify red badge on Users icon
+# 7. Open MembersDrawer → verify "Pending Requests" section at top
+# 8. Click approve (green check) → verify role picker + link dropdown appear
+# 9. Select "Member" role, confirm → verify user added, request disappears
+# 10. Test approve with offline member linking → verify claim happens
+# 11. Test reject → verify request disappears, requester notified
+
+# Manual testing — Notifications
+# 12. Request to join → verify admin gets JOIN_REQUEST_RECEIVED notification
+# 13. Admin approves → verify requester gets JOIN_REQUEST_APPROVED notification
+# 14. Admin rejects → verify requester gets JOIN_REQUEST_REJECTED notification
 ```
 
 ## Related
 
-- [Sharing](sharing) — the shared page where these CTAs live
-- [Notifications](notifications) — admin notifications for join requests (future)
+- [Sharing](sharing) — the shared page where requester CTAs live
+- [Notifications](notifications) — notification types for request lifecycle
+- [Offline Members](offline-members) — claim flow reused for approve-with-link
+- `docs/plans/join-request-re-request.mdx` — deferred re-request-after-rejection upgrade
