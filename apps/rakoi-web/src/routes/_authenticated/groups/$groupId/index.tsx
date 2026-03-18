@@ -166,27 +166,28 @@ function GroupDetailPage() {
       </div>
 
       {/* Actions */}
-      <div className="flex gap-2 mb-6">
-        <Link to="/groups/$groupId/expenses/new" params={{ groupId }}>
-          <Button variant="secondary">
+      <div className="grid grid-cols-2 gap-2 mb-6">
+        <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
+          <Button variant="secondary" className="w-full">
             <Plus />
             Add Expense
           </Button>
         </Link>
-        <Link to="/groups/$groupId/balances" params={{ groupId }}>
-          <Button variant="outline">
+        <Link to="/groups/$groupId/balances" params={{ groupId }} className="no-underline">
+          <Button variant="outline" className="w-full">
             <BarChart3 />
             View Balances
           </Button>
         </Link>
-        <Link to="/groups/$groupId/recurring" params={{ groupId }}>
-          <Button variant="outline">
+        <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
+          <Button variant="outline" className="w-full">
             <Repeat />
             Recurring
           </Button>
         </Link>
         <Button
           variant="outline"
+          className="w-full"
           onClick={() => {
             setShareUrl(null);
             setShareCopied(false);
