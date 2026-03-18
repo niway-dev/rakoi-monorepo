@@ -4,10 +4,11 @@ import {
   GroupRepository,
   GroupMemberRepository,
   BalanceRepository,
-  SettlementRepository,
   NotificationRepository,
+  SettlementRepository,
+  PaymentRepository,
 } from "@rakoi/infra-db/repositories";
-import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES, PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -164,12 +165,12 @@ export const markAsPaid = createServerFn({ method: "POST" })
   .inputValidator(
     (input: {
       groupId: string;
-      fromMemberId: string;
-      toMemberId: string;
+      debtorId: string;
+      creditorId: string;
       amount: number;
       method: string;
     }) => {
-      if (!input.groupId || !input.fromMemberId || !input.toMemberId)
+      if (!input.groupId || !input.debtorId || !input.creditorId)
         throw new Error("Missing required fields");
       if (input.amount <= 0) throw new Error("Amount must be positive");
       return input;
@@ -182,37 +183,56 @@ export const markAsPaid = createServerFn({ method: "POST" })
     const db = createDatabaseClient(env.DATABASE_URL);
     const memberRepo = new GroupMemberRepository(db);
     const settlementRepo = new SettlementRepository(db);
+    const paymentRepo = new PaymentRepository(db);
     const notificationRepo = new NotificationRepository(db);
     const groupRepo = new GroupRepository(db);
 
-    const { groupId, fromMemberId, toMemberId, amount, method } = ctx.data;
+    const { groupId, debtorId, creditorId, amount, method } = ctx.data;
 
     const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
     if (!membership) return { data: null, error: { message: "Not a member" } };
 
     // Only the creditor can mark a debt as paid
-    if (membership.id !== toMemberId) {
+    if (membership.id !== creditorId) {
       return { data: null, error: { message: "Only the creditor can mark a payment as received" } };
     }
 
+    // Create settlement + auto-confirmed payment in one flow
     const settlement = await settlementRepo.create({
       groupId,
-      fromMemberId,
-      toMemberId,
-      amount,
-      status: "confirmed_by_creditor",
-      method,
+      debtorId,
+      creditorId,
+      originalAmount: amount,
+      remainingAmount: 0,
+      status: SETTLEMENT_STATUSES.SETTLED,
     });
+
+    await paymentRepo.create({
+      settlementId: settlement.id,
+      amount,
+      method,
+      status: PAYMENT_STATUSES.CONFIRMED,
+      submittedBy: creditorId,
+      confirmedAt: new Date(),
+    });
+
+    // Set resolved_at
+    await settlementRepo.updateRemainingAmount(
+      settlement.id,
+      0,
+      SETTLEMENT_STATUSES.SETTLED,
+      new Date(),
+    );
 
     // Notify debtor if registered
     const activeMembers = await memberRepo.getActiveMembers(groupId);
-    const debtor = activeMembers.find((m) => m.memberId === fromMemberId);
+    const debtor = activeMembers.find((m) => m.memberId === debtorId);
     if (debtor?.userId && !debtor.isOffline) {
       const group = await groupRepo.findById(groupId);
       const displayAmount = (amount / 100).toFixed(2);
       await notificationRepo.create({
         userId: debtor.userId,
-        type: NOTIFICATION_TYPES.SETTLEMENT_PAID,
+        type: NOTIFICATION_TYPES.CREDITOR_MARKED_PAID,
         title: `${session.user.name} marked S/${displayAmount} as paid`,
         body: `Payment marked in ${group?.name ?? "a group"}`,
         data: JSON.stringify({ group_id: groupId, settlement_id: settlement.id }),
