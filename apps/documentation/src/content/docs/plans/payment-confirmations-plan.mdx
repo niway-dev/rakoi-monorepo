@@ -257,7 +257,7 @@ This means the balance query must join `settlements -> payments` and filter by `
 
 **Step 3 — Debtor notified:**
 
-- In-app notification: "{creditorName} marco como pagado tu deuda de S/{amount} en {groupName}"
+- In-app notification: `"{creditorName} marco como pagado tu deuda de S/{amount} en {groupName}"`
 
 ---
 
@@ -420,13 +420,13 @@ Uses `rakoi_` table prefix via `tableCreator` utility. Follows existing Drizzle 
 
 Uses existing `NotificationRepository.create()` / `.createMany()` pattern. Add new types to `NOTIFICATION_TYPES` constant in `packages/domain/src/constants/notification-type.ts`.
 
-| Event               | Recipient | Type constant          | Template (ES)                                          |
-| ------------------- | --------- | ---------------------- | ------------------------------------------------------ |
-| Payment submitted   | Creditor  | `PAYMENT_SUBMITTED`    | "{debtor} dice que te pago S/{amount} en {group}"      |
-| Payment confirmed   | Debtor    | `PAYMENT_CONFIRMED`    | "{creditor} confirmo tu pago de S/{amount}"            |
-| Payment disputed    | Debtor    | `PAYMENT_DISPUTED`     | "{creditor} dice que no recibio tu pago de S/{amount}" |
-| Creditor marks paid | Debtor    | `CREDITOR_MARKED_PAID` | "{creditor} marco tu deuda de S/{amount} como pagada"  |
-| Settlement resolved | Both      | `SETTLEMENT_RESOLVED`  | "La deuda de S/{amount} en {group} esta saldada"       |
+| Event               | Recipient | Type constant          | Template (ES)                                            |
+| ------------------- | --------- | ---------------------- | -------------------------------------------------------- |
+| Payment submitted   | Creditor  | `PAYMENT_SUBMITTED`    | `"{debtor} dice que te pago S/{amount} en {group}"`      |
+| Payment confirmed   | Debtor    | `PAYMENT_CONFIRMED`    | `"{creditor} confirmo tu pago de S/{amount}"`            |
+| Payment disputed    | Debtor    | `PAYMENT_DISPUTED`     | `"{creditor} dice que no recibio tu pago de S/{amount}"` |
+| Creditor marks paid | Debtor    | `CREDITOR_MARKED_PAID` | `"{creditor} marco tu deuda de S/{amount} como pagada"`  |
+| Settlement resolved | Both      | `SETTLEMENT_RESOLVED`  | `"La deuda de S/{amount} en {group} esta saldada"`       |
 
 ---
 
