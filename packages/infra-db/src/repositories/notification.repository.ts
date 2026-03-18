@@ -65,6 +65,20 @@ export class NotificationRepository implements INotificationRepository {
     return query;
   }
 
+  async findUnreadByUser(userId: string, opts?: { limit?: number }) {
+    let query = this.db
+      .select()
+      .from(notificationTable)
+      .where(and(eq(notificationTable.userId, userId), eq(notificationTable.isRead, false)))
+      .orderBy(desc(notificationTable.createdAt));
+
+    if (opts?.limit) {
+      query = query.limit(opts.limit) as typeof query;
+    }
+
+    return query;
+  }
+
   async getUnreadCount(userId: string) {
     const [result] = await this.db
       .select({ count: sql<number>`count(*)::int` })

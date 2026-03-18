@@ -18,6 +18,7 @@ export interface INotificationRepository {
     }[],
   ): Promise<void>;
   findByUser(userId: string, opts?: { limit?: number; offset?: number }): Promise<Notification[]>;
+  findUnreadByUser(userId: string, opts?: { limit?: number }): Promise<Notification[]>;
   getUnreadCount(userId: string): Promise<number>;
   markAsRead(notificationId: string, userId: string): Promise<void>;
   markAllAsRead(userId: string): Promise<void>;
