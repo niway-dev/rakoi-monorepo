@@ -1,0 +1,291 @@
+---
+title: "Migration Plan — Deprecated Columns Cleanup"
+description: "Idempotent migration plan to move data from deprecated columns to new ones, then remove deprecated columns via db:push."
+status: completed
+date: 2026-03-18
+---
+
+# Migration Plan — Deprecated Columns Cleanup
+
+> Migrate data from deprecated columns to new ones across `rakoi_settlement` and `rakoi_group`, then remove the deprecated columns.
+
+---
+
+## Strategy
+
+1. **Step 1: db:push** — Push current schemas (with both old and new columns) to production
+2. **Step 2: Run migration SQL** — Copy data from old columns to new ones (idempotent, safe to re-run)
+3. **Step 3: Update schemas** — Remove deprecated columns from Drizzle schemas + entity types
+4. **Step 4: db:push again** — Drop the old columns from production
+
+All migration logic lives in TypeScript files at `packages/infra-db/src/migrations/manual/`. Idempotent — safe to run multiple times on any database state.
+
+### Migration Scripts
+
+| File                                      | Purpose                                                   |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `001-settlement-column-migration.ts`      | Copy settlement fields + create payment records           |
+| `002-group-recurring-config-migration.ts` | Create recurring_config rows from group fields            |
+| `run-all.ts`                              | Runner: executes all migrations, verifies, prints summary |
+
+### Run command
+
+```bash
+DATABASE_URL="<prod-url>" bun run packages/infra-db/src/migrations/manual/run-all.ts
+```
+
+---
+
+## Affected Tables
+
+### `rakoi_settlement`
+
+| Old Column (deprecated) | New Column                             | Migration                                                 |
+| ----------------------- | -------------------------------------- | --------------------------------------------------------- |
+| `from_member_id`        | `debtor_id`                            | Copy value                                                |
+| `to_member_id`          | `creditor_id`                          | Copy value                                                |
+| `amount`                | `original_amount` + `remaining_amount` | Copy to both (old model = already paid, so remaining = 0) |
+| `method`                | _(moved to `rakoi_payment`)_           | Create payment record per settlement                      |
+| `note`                  | _(moved to `rakoi_payment`)_           | Include in payment record                                 |
+
+### `rakoi_group`
+
+| Old Column (deprecated)   | New Location                           | Migration                             |
+| ------------------------- | -------------------------------------- | ------------------------------------- |
+| `recurring_amount`        | `rakoi_recurring_config.amount`        | Create config row per group with data |
+| `recurring_frequency`     | `rakoi_recurring_config.frequency`     | Same row                              |
+| `recurring_billing_day`   | `rakoi_recurring_config.billing_day`   | Same row                              |
+| `recurring_split_mode`    | `rakoi_recurring_config.split_mode`    | Same row                              |
+| `recurring_custom_splits` | `rakoi_recurring_config.custom_splits` | Same row                              |
+| `recurring_payer_id`      | `rakoi_recurring_config.payer_id`      | Same row                              |
+| `recurring_start_date`    | `rakoi_recurring_config.start_date`    | Same row                              |
+| `recurring_is_active`     | `rakoi_recurring_config.is_active`     | Same row                              |
+
+---
+
+## Step 1: db:push (current schemas)
+
+```bash
+DATABASE_URL="<prod-url>" bun run db:push
+```
+
+This adds all new columns and tables without removing anything. After this, the DB has both old and new columns.
+
+- [ ] Executed successfully
+
+---
+
+## Step 2: Migration SQL
+
+Run this SQL against production. Every statement is idempotent.
+
+### 2A: Migrate `rakoi_settlement` columns
+
+```sql
+-- Migrate from_member_id → debtor_id (only where debtor_id is empty and from_member_id has data)
+UPDATE rakoi_settlement
+SET debtor_id = from_member_id
+WHERE from_member_id IS NOT NULL
+  AND (debtor_id IS NULL OR debtor_id = '');
+
+-- Migrate to_member_id → creditor_id
+UPDATE rakoi_settlement
+SET creditor_id = to_member_id
+WHERE to_member_id IS NOT NULL
+  AND (creditor_id IS NULL OR creditor_id = '');
+
+-- Migrate amount → original_amount + remaining_amount
+-- Old settlements were "completed payments" so remaining = 0, status = settled
+UPDATE rakoi_settlement
+SET
+  original_amount = amount,
+  remaining_amount = 0,
+  overpayment_amount = 0,
+  status = 'settled',
+  resolved_at = created_at
+WHERE amount IS NOT NULL
+  AND (original_amount IS NULL OR original_amount = 0);
+```
+
+- [ ] Executed successfully
+- [ ] Verified: `SELECT count(*) FROM rakoi_settlement WHERE debtor_id IS NULL AND from_member_id IS NOT NULL` returns 0
+
+### 2B: Create payment records for old settlements
+
+Old settlements with `method` data represent completed one-click payments. Create a corresponding `confirmed` payment record for each.
+
+```sql
+-- Create payment records for old settlements that have method data
+-- and don't already have a payment record
+INSERT INTO rakoi_payment (
+  id, settlement_id, amount, method, status,
+  submitted_by, note, submitted_at, confirmed_at,
+  created_at, updated_at
+)
+SELECT
+  gen_random_uuid(),
+  s.id,
+  s.amount,
+  COALESCE(s.method, 'other'),
+  'confirmed',
+  s.from_member_id,
+  s.note,
+  s.created_at,
+  s.created_at,
+  s.created_at,
+  s.created_at
+FROM rakoi_settlement s
+WHERE s.amount IS NOT NULL
+  AND s.from_member_id IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM rakoi_payment p WHERE p.settlement_id = s.id
+  );
+```
+
+- [ ] Executed successfully
+- [ ] Verified: `SELECT count(*) FROM rakoi_settlement s WHERE s.amount IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rakoi_payment p WHERE p.settlement_id = s.id)` returns 0
+
+### 2C: Migrate `rakoi_group` recurring fields to `rakoi_recurring_config`
+
+```sql
+-- Create recurring_config rows for groups that have recurring data
+-- and don't already have a config entry
+INSERT INTO rakoi_recurring_config (
+  id, group_id, name, amount, frequency,
+  billing_day, split_mode, custom_splits,
+  payer_id, start_date, is_active,
+  created_at, updated_at
+)
+SELECT
+  gen_random_uuid(),
+  g.id,
+  g.name || ' (migrated)',
+  g.recurring_amount,
+  g.recurring_frequency,
+  g.recurring_billing_day,
+  COALESCE(g.recurring_split_mode, 'equal'),
+  g.recurring_custom_splits,
+  g.recurring_payer_id,
+  COALESCE(g.recurring_start_date, NOW()),
+  COALESCE(g.recurring_is_active, true),
+  NOW(),
+  NOW()
+FROM rakoi_group g
+WHERE g.recurring_amount IS NOT NULL
+  AND g.recurring_payer_id IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM rakoi_recurring_config rc WHERE rc.group_id = g.id
+  );
+```
+
+- [ ] Executed successfully
+- [ ] Verified: `SELECT count(*) FROM rakoi_group g WHERE g.recurring_amount IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rakoi_recurring_config rc WHERE rc.group_id = g.id)` returns 0
+
+---
+
+## Step 3: Verification queries
+
+Run these before proceeding to step 4. ALL must return 0.
+
+```sql
+-- Settlement: no rows with old data that wasn't migrated
+SELECT count(*) AS unmigrated_debtors
+FROM rakoi_settlement
+WHERE from_member_id IS NOT NULL AND debtor_id IS NULL;
+
+SELECT count(*) AS unmigrated_creditors
+FROM rakoi_settlement
+WHERE to_member_id IS NOT NULL AND creditor_id IS NULL;
+
+SELECT count(*) AS unmigrated_amounts
+FROM rakoi_settlement
+WHERE amount IS NOT NULL AND original_amount IS NULL;
+
+SELECT count(*) AS settlements_without_payments
+FROM rakoi_settlement s
+WHERE s.amount IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM rakoi_payment p WHERE p.settlement_id = s.id);
+
+-- Group: no rows with recurring data that wasn't migrated
+SELECT count(*) AS unmigrated_groups
+FROM rakoi_group g
+WHERE g.recurring_amount IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM rakoi_recurring_config rc WHERE rc.group_id = g.id);
+```
+
+- [ ] All queries return 0
+
+---
+
+## Step 4: Remove deprecated columns from schemas
+
+After verification, update the Drizzle schemas and entity types to remove deprecated columns.
+
+### Files to update
+
+**`packages/infra-db/src/schema/settlement.ts`** — Remove:
+
+- `fromMemberId` (from_member_id)
+- `toMemberId` (to_member_id)
+- `amount`
+- `method`
+- `note`
+
+**`packages/infra-db/src/schema/group.ts`** — Remove:
+
+- `recurringAmount` (recurring_amount)
+- `recurringFrequency` (recurring_frequency)
+- `recurringBillingDay` (recurring_billing_day)
+- `recurringSplitMode` (recurring_split_mode)
+- `recurringCustomSplits` (recurring_custom_splits)
+- `recurringPayerId` (recurring_payer_id)
+- `recurringStartDate` (recurring_start_date)
+- `recurringIsActive` (recurring_is_active)
+
+**`packages/domain/src/types/entities.ts`** — Remove deprecated fields from `Settlement` type
+
+- [ ] Schemas updated
+- [ ] Entity types updated
+- [ ] Type-check passes: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+
+---
+
+## Step 5: db:push (clean schemas)
+
+```bash
+DATABASE_URL="<prod-url>" bun run db:push
+```
+
+Drizzle will detect the removed columns and prompt to DROP them. Confirm — data has been migrated.
+
+- [ ] Executed successfully
+- [ ] Verified app works with clean schemas
+
+---
+
+## Rollback Plan
+
+If something goes wrong between steps:
+
+- **After step 1**: No risk — old columns still exist, old code still works
+- **After step 2**: No risk — migration only ADDS data to new columns, never modifies old ones
+- **After step 4-5**: Old columns are gone. Rollback requires restoring from DB backup. Take a snapshot before step 5.
+
+```bash
+# Neon: create a branch backup before step 5
+# neon branches create --name pre-migration-backup --project-id <id>
+```
+
+---
+
+## Post-Migration Checklist
+
+- [ ] Step 1: db:push with both old + new columns
+- [ ] Step 2A: Settlement column migration
+- [ ] Step 2B: Payment record creation
+- [ ] Step 2C: Group recurring config migration
+- [ ] Step 3: All verification queries return 0
+- [ ] Step 4: Schemas + entity types cleaned up
+- [ ] Step 5: db:push to drop old columns
+- [ ] App tested end-to-end
+- [ ] This document status updated to `completed`

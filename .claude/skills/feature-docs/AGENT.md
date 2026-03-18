@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-18 (Phases 1-3 complete: payment confirmations, recurring groups, privacy modes)
+Last Updated: 2026-03-18 (Phases 1-3 complete + deprecated columns migrated + data migration guide)
 
 ---
 
@@ -12,6 +12,8 @@ Last Updated: 2026-03-18 (Phases 1-3 complete: payment confirmations, recurring 
 | `features/recurring-groups/billing-periods.mdx` | Billing period generation, auto-expenses, settlements per cycle, pay-all/pay-latest      | 2026-03-18   |
 | `features/privacy/index.mdx`                    | Group Privacy parent — open/private modes                                                | 2026-03-18   |
 | `features/privacy/privacy-modes.mdx`            | Query-layer filtering, name anonymization, share blocking, admin toggle                  | 2026-03-18   |
+| `architecture/data-migration-guide.mdx`         | 5-step safe migration: add columns → migrate data → verify → remove → push               | 2026-03-18   |
+| `plans/migration-deprecated-columns.mdx`        | First migration: settlement columns + group recurring → completed                        | 2026-03-18   |
 | `features/payments/index.mdx`                   | Payments parent — settlement lifecycle, payment confirmations, disputes                  | 2026-03-17   |
 | `features/payments/payment-confirmations.mdx`   | Two-table model, debtor-submit/creditor-confirm, partial payments, disputes              | 2026-03-17   |
 | `features/social/index.mdx`                     | Social & Sharing parent — offline members, friends, notifications, sharing, collections  | 2026-03-16   |
