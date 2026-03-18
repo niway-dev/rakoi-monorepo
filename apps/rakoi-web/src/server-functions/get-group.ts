@@ -23,14 +23,7 @@ export type GroupDetail = {
   expenseCount: number;
   memberCount: number;
   userBalance: number;
-  // Recurring group fields
   type: string;
-  recurringAmount: number | null;
-  recurringFrequency: string | null;
-  recurringBillingDay: number | null;
-  recurringSplitMode: string | null;
-  recurringPayerId: string | null;
-  recurringIsActive: boolean | null;
   privacyMode: string;
 };
 
@@ -138,12 +131,6 @@ export const getGroup = createServerFn({ method: "GET" })
       memberCount,
       userBalance: userBalance.balance,
       type: group.type,
-      recurringAmount: group.recurringAmount,
-      recurringFrequency: group.recurringFrequency,
-      recurringBillingDay: group.recurringBillingDay,
-      recurringSplitMode: group.recurringSplitMode,
-      recurringPayerId: group.recurringPayerId,
-      recurringIsActive: group.recurringIsActive,
       privacyMode: group.privacyMode,
     };
 

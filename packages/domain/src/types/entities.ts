@@ -6,17 +6,7 @@ export type Group = {
   createdById: string;
   createdAt: Date;
   updatedAt: Date;
-  // Phase 2 — recurring groups
   type: string;
-  recurringAmount: number | null;
-  recurringFrequency: string | null;
-  recurringBillingDay: number | null;
-  recurringSplitMode: string | null;
-  recurringCustomSplits: string | null;
-  recurringPayerId: string | null;
-  recurringStartDate: Date | null;
-  recurringIsActive: boolean | null;
-  // Phase 3 — privacy
   privacyMode: string;
 };
 
@@ -51,16 +41,6 @@ export type Expense = {
 export type Settlement = {
   id: string;
   groupId: string;
-  // @deprecated — remove after data migration
-  fromMemberId: string | null;
-  // @deprecated — remove after data migration
-  toMemberId: string | null;
-  // @deprecated — remove after data migration
-  amount: number | null;
-  // @deprecated — remove after data migration, moved to payment table
-  method: string | null;
-  // @deprecated — remove after data migration, moved to payment table
-  note: string | null;
   debtorId: string;
   creditorId: string;
   originalAmount: number;

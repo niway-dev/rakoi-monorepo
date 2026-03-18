@@ -12,17 +12,6 @@ export const settlementTable = createTable(
     groupId: text("group_id")
       .notNull()
       .references(() => groupTable.id, { onDelete: "cascade" }),
-    // @deprecated — remove after data migration, replaced by debtorId
-    fromMemberId: text("from_member_id").references(() => groupMemberTable.id),
-    // @deprecated — remove after data migration, replaced by creditorId
-    toMemberId: text("to_member_id").references(() => groupMemberTable.id),
-    // @deprecated — remove after data migration, replaced by originalAmount
-    amount: integer("amount"),
-    // @deprecated — remove after data migration, moved to payment table
-    method: text("method"),
-    // @deprecated — remove after data migration, moved to payment table
-    note: text("note"),
-    // New columns — require data migration before deploy
     debtorId: text("debtor_id")
       .notNull()
       .references(() => groupMemberTable.id),
