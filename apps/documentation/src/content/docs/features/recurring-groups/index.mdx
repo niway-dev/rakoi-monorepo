@@ -7,9 +7,10 @@ description: Automated expense generation on fixed schedules with billing period
 
 ## Architecture Overview
 
-- Domain: `packages/domain/src/constants/group-type.ts`, `recurring-frequency.ts`, `billing-period-status.ts`; `types/entities.ts` (Group, BillingPeriod); `repositories/group.repository.ts`, `billing-period.repository.ts`
-- Infrastructure: `packages/infra-db/src/schema/group.ts` (recurring fields), `billing-period.ts`, `category.ts`; `repositories/group.repository.ts`, `billing-period.repository.ts`
-- Web: `apps/rakoi-web/src/server-functions/configure-recurring-group.ts`, `generate-billing-period.ts`, `pay-all-settlements.ts`
+- Domain: `packages/domain/src/constants/group-type.ts`, `recurring-frequency.ts`, `billing-period-status.ts`; `types/entities.ts` (Group, RecurringConfig, BillingPeriod); `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`
+- Infrastructure: `packages/infra-db/src/schema/recurring-config.ts`, `billing-period.ts`, `category.ts`; `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/recurring.tsx`
+- Web server functions: `configure-recurring-group.ts`, `generate-billing-period.ts`, `pay-all-settlements.ts`, `get-recurring-configs.ts`
 
 ## Sub-Features
 
@@ -19,15 +20,17 @@ description: Automated expense generation on fixed schedules with billing period
 
 ## Shared Decisions
 
-| Decision                                                        | Why                                                                                                          |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Recurring config lives on the group table, not a separate table | One-to-one relationship — a group IS or ISN'T recurring. Separate table adds join complexity with no benefit |
-| Billing day capped at 28                                        | Avoids edge cases with months of different lengths (Feb 29, 30, 31)                                          |
-| Each billing period creates independent settlements             | Allows partial payment per period. Debts accumulate naturally without special aggregation logic              |
+| Decision                                                                 | Why                                                                                                                                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Multiple recurring configs per group (separate `recurring_config` table) | A group can have multiple subscriptions (YouTube + Internet). Also supports per-config member lists — removing a person from one config doesn't affect others or their history |
+| Billing day capped at 28                                                 | Avoids edge cases with months of different lengths (Feb 29, 30, 31)                                                                                                            |
+| Each billing period creates independent settlements                      | Allows partial payment per period. Debts accumulate naturally without special aggregation logic                                                                                |
+| `memberIds` JSON on config, not junction table                           | MVP simplicity. Null = all active members. JSON array = specific members. Junction table can come later if needed                                                              |
 
 ## Shared Gotchas
 
-- ⚠️ All `recurring_*` fields on group are nullable — only populated when `type = 'recurring'`. Always null-check before accessing.
-- ⚠️ `generateBillingPeriod` creates expense + payer + splits + settlements in sequence, not a transaction. If it fails midway, partial data exists.
-- ⚠️ `getActiveMembers` does NOT return `role` — use `verifyActiveMembership` for admin checks in recurring group config.
-- ⚠️ Cron job infrastructure not yet implemented — `generateBillingPeriod` must be triggered manually or via future Cloudflare Cron Trigger.
+- ⚠️ Group `recurring_*` fields are **deprecated** — config now lives in `recurring_config` table. Group fields flagged `@deprecated` in schema, pending removal.
+- ⚠️ `generateBillingPeriod` takes `configId`, not group fields. It reads the config to get amount, frequency, payer, member list.
+- ⚠️ `memberIds` on config is a JSON string (array of member IDs). Parse with try/catch, fall back to all active members on failure.
+- ⚠️ `getActiveMembers` does NOT return `role` — use `verifyActiveMembership` for admin checks.
+- ⚠️ Cron job infrastructure not yet implemented — `generateBillingPeriod` must be triggered manually via "Generate Now" button.
