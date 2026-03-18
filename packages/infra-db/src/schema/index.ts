@@ -3,6 +3,7 @@ export * from "./group";
 export * from "./group-invite";
 export * from "./expense";
 export * from "./settlement";
+export * from "./payment";
 export * from "./friendship";
 export * from "./notification";
 export * from "./share-summary";

@@ -12,26 +12,28 @@ export const settlementTable = createTable(
     groupId: text("group_id")
       .notNull()
       .references(() => groupTable.id, { onDelete: "cascade" }),
-    fromMemberId: text("from_member_id")
+    debtorId: text("debtor_id")
       .notNull()
       .references(() => groupMemberTable.id),
-    toMemberId: text("to_member_id")
+    creditorId: text("creditor_id")
       .notNull()
       .references(() => groupMemberTable.id),
-    amount: integer("amount").notNull(),
+    originalAmount: integer("original_amount").notNull(),
+    remainingAmount: integer("remaining_amount").notNull(),
+    overpaymentAmount: integer("overpayment_amount").notNull().default(0),
     status: text("status").notNull().default("pending"),
-    method: text("method"),
-    note: text("note"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    resolvedAt: timestamp("resolved_at"),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [
     index("settlement_groupId_idx").on(table.groupId),
-    index("settlement_fromMemberId_idx").on(table.fromMemberId),
-    index("settlement_toMemberId_idx").on(table.toMemberId),
+    index("settlement_debtorId_idx").on(table.debtorId),
+    index("settlement_creditorId_idx").on(table.creditorId),
   ],
 );
 
@@ -40,14 +42,14 @@ export const settlementRelations = relations(settlementTable, ({ one }) => ({
     fields: [settlementTable.groupId],
     references: [groupTable.id],
   }),
-  fromMember: one(groupMemberTable, {
-    fields: [settlementTable.fromMemberId],
+  debtor: one(groupMemberTable, {
+    fields: [settlementTable.debtorId],
     references: [groupMemberTable.id],
-    relationName: "settlementFrom",
+    relationName: "settlementDebtor",
   }),
-  toMember: one(groupMemberTable, {
-    fields: [settlementTable.toMemberId],
+  creditor: one(groupMemberTable, {
+    fields: [settlementTable.creditorId],
     references: [groupMemberTable.id],
-    relationName: "settlementTo",
+    relationName: "settlementCreditor",
   }),
 }));

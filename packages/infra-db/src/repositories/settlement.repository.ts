@@ -8,38 +8,38 @@ export class SettlementRepository implements ISettlementRepository {
 
   async create(data: {
     groupId: string;
-    fromMemberId: string;
-    toMemberId: string;
-    amount: number;
+    debtorId: string;
+    creditorId: string;
+    originalAmount: number;
+    remainingAmount: number;
     status?: string;
-    method?: string;
   }) {
     const [settlement] = await this.db
       .insert(settlementTable)
       .values({
         groupId: data.groupId,
-        fromMemberId: data.fromMemberId,
-        toMemberId: data.toMemberId,
-        amount: data.amount,
+        debtorId: data.debtorId,
+        creditorId: data.creditorId,
+        originalAmount: data.originalAmount,
+        remainingAmount: data.remainingAmount,
         status: data.status ?? "pending",
-        method: data.method ?? null,
       })
       .returning();
     if (!settlement) throw new Error("Failed to create settlement");
     return settlement;
   }
 
+  async findById(settlementId: string) {
+    const [settlement] = await this.db
+      .select()
+      .from(settlementTable)
+      .where(eq(settlementTable.id, settlementId));
+    return settlement ?? null;
+  }
+
   async findByGroupId(groupId: string) {
     return this.db
-      .select({
-        id: settlementTable.id,
-        fromMemberId: settlementTable.fromMemberId,
-        toMemberId: settlementTable.toMemberId,
-        amount: settlementTable.amount,
-        status: settlementTable.status,
-        method: settlementTable.method,
-        createdAt: settlementTable.createdAt,
-      })
+      .select()
       .from(settlementTable)
       .where(eq(settlementTable.groupId, groupId))
       .orderBy(desc(settlementTable.createdAt));
@@ -49,6 +49,29 @@ export class SettlementRepository implements ISettlementRepository {
     await this.db
       .update(settlementTable)
       .set({ status })
+      .where(eq(settlementTable.id, settlementId));
+  }
+
+  async updateRemainingAmount(
+    settlementId: string,
+    remainingAmount: number,
+    status: string,
+    resolvedAt?: Date,
+  ) {
+    await this.db
+      .update(settlementTable)
+      .set({
+        remainingAmount,
+        status,
+        ...(resolvedAt ? { resolvedAt } : {}),
+      })
+      .where(eq(settlementTable.id, settlementId));
+  }
+
+  async softDelete(settlementId: string) {
+    await this.db
+      .update(settlementTable)
+      .set({ deletedAt: new Date() })
       .where(eq(settlementTable.id, settlementId));
   }
 }
