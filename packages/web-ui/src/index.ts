@@ -18,6 +18,7 @@ export * from "./components/select";
 export * from "./components/dialog";
 export * from "./components/alert-dialog";
 export * from "./components/avatar";
+export * from "./components/drawer";
 
 // Export utilities
 export * from "./lib/utils";
