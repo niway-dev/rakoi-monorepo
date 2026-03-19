@@ -1,6 +1,6 @@
 # Feature Docs — Agent Memory
 
-Last Updated: 2026-03-18 (balance formula fix, preloaded balances, lazy drawers, Settled column)
+Last Updated: 2026-03-18 (custom Drawer component, sectioned MembersDrawer, skeleton fallbacks)
 
 ---
 
@@ -40,7 +40,8 @@ Last Updated: 2026-03-18 (balance formula fix, preloaded balances, lazy drawers,
 | `features/expenses/expense-splitting.mdx`          | Split v2 — even/amounts/extras, MembersDrawer integration, splitting alone CTA                                    | 2026-03-17   |
 | `components/members-drawer.tsx`                    | Shared MembersDrawer — extracted from group detail, used in expense pages                                         | 2026-03-17   |
 | `features/payments/group-detail-consolidation.mdx` | Consolidated /balances into group detail — balance fix, preloaded balances, Settled column, no Settlement History | 2026-03-18   |
-| `architecture/frontend/settlement-components.mdx`  | Settlement components: lazy-loaded drawers, bottom sheet DetailsDrawer, Settled column in Member Breakdown        | 2026-03-18   |
+| `architecture/frontend/settlement-components.mdx`  | Settlement components: lazy-loaded drawers with skeletons, sectioned MembersDrawer, bottom sheet DetailsDrawer    | 2026-03-18   |
+| `architecture/frontend/custom-drawer.mdx`          | Custom Drawer component in web-ui — replaces vaul, 4 directions, enter/exit animations, no nested dialog issues   | 2026-03-18   |
 | `features/expenses/balance-details.mdx`            | Balance details — split type detection, split detail dialog (🗑️ page deleted, content in drawer)                  | 2026-03-18   |
 | `plans/split-v2-plan.mdx`                          | Split v2 implementation plan — spec + JSX prototype + status checklist                                            | 2026-03-17   |
 | `features/analytics/posthog-integration.mdx`       | PostHog event tracking, error boundaries, `rakoi-web:` prefix                                                     | 2026-02-21   |
@@ -53,26 +54,29 @@ Last Updated: 2026-03-18 (balance formula fix, preloaded balances, lazy drawers,
 
 ## Recent Decisions
 
-1. **Balance formula fixed at repo level** (2026-03-18) — `totalPaid - totalOwed + totalSent - totalReceived`. The old formula had flipped signs (`-totalSent + totalReceived`), causing inflated balances. Removed redundant manual `confirmedPaymentAdjustments` in `get-group-balances.ts` that was compensating for the wrong repo formula.
-2. **Preload balances in route loader** (2026-03-18) — `Promise.all([groupDetail, balances])` in the route loader. Settlements render server-side with no skeleton flash, matching the Recent Expenses pattern. `useQuery` still allows cache invalidation.
-3. **Removed Settlement History section** (2026-03-18) — Enriched settlement cards in "Your Settlements" already show all payment data (history, progress, status, actions). Settlement History was a display-only duplicate.
-4. **Consolidated /balances into group detail page** (2026-03-18) — Deleted the entire balances route. "Details" opens a drawer (All Expenses + Member Breakdown). Settlements, actions, pending confirmations, and accumulated debts all live on the group home page.
-5. **Settlement records as source of truth for enriched amounts** (2026-03-18) — The client-side enrichment uses settlement `originalAmount`/`remainingAmount` from DB rather than computing from simplified debts + confirmed payments. The server-side balance adjustment has edge cases; settlement records are atomically updated on payment confirmation.
-6. **Cancel join request = hard delete** (2026-03-18) — Deletes the pending record rather than setting a "cancelled" status. No audit value in MVP; keeps the partial unique index clean for re-requests.
-7. **Approve flow: inline expansion, not dialog** (2026-03-18) — Approve options (role picker + offline member linking) expand inline within the PendingRequestCard in the MembersDrawer. Avoids stacking a dialog on top of the drawer overlay.
-8. **Offline member linking reuses `claimMember`** (2026-03-18) — When an admin approves a join request and links to an offline member, the existing `GroupMemberRepository.claimMember()` method handles all state transitions (userId, isOffline, claimedAt, inviteToken).
-9. **Pending count badge via separate query** (2026-03-18) — Group detail page queries `getPendingJoinRequests` independently (admin-only, `enabled: isAdmin`). Shares query key `["pending-join-requests", groupId]` with MembersDrawer for automatic invalidation.
-10. **Partial unique index for join requests** (2026-03-18) — `uniqueIndex ON (groupId, userId) WHERE status = 'pending'` ensures one active request per user per group while allowing re-requests after rejection.
-11. **Auth links preserve redirect via `?redirect=`** (2026-03-18) — Shared page auth CTAs pass current pathname as `search={{ redirect: currentPath }}`. Auth routes already support this pattern — no new infrastructure needed.
-12. **Separate `getJoinRequestStatus` server function** (2026-03-18) — Checks membership first, then pending requests. Returns `"member"`, `"pending"`, or `"none"`. Avoids coupling share summary data with user-specific state.
-13. **DropdownMenu for bell, not Popover** (2026-03-18) — `@base-ui/react` has no Popover component. Use DropdownMenu for all popup/dropdown patterns. Bell fetches last 5 unread via dedicated `getRecentUnread` endpoint with server-side `isRead = false` filtering.
-14. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
-15. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
-16. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
-17. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
-18. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
-19. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
-20. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
+1. **Replaced vaul Drawer with custom implementation** (2026-03-18) — vaul's modal focus trap intercepted pointer events and prevented nested Dialog components inside drawers from closing. Custom Drawer uses pure React + Tailwind with enter/exit slide animations, body scroll lock, Escape key support, and no external dependencies. Bundle dropped ~134KB.
+2. **Sectioned MembersDrawer layout** (2026-03-18) — Reorganized from flat list with `<hr>` separators into 4 labeled sections: Members, Add People, Share, Group Settings. Added Recurring Payments link under Group Settings navigating to `/groups/$groupId/recurring`.
+3. **Skeleton fallbacks for lazy drawers** (2026-03-18) — Replaced `<Suspense fallback={null}>` with skeleton components (`DetailsDrawerSkeleton`, `MembersDrawerSkeleton`) that render the drawer shell with slide animation + Skeleton blocks, so the drawer appears to open immediately while the chunk loads.
+4. **Balance formula fixed at repo level** (2026-03-18) — `totalPaid - totalOwed + totalSent - totalReceived`. The old formula had flipped signs (`-totalSent + totalReceived`), causing inflated balances. Removed redundant manual `confirmedPaymentAdjustments` in `get-group-balances.ts` that was compensating for the wrong repo formula.
+5. **Preload balances in route loader** (2026-03-18) — `Promise.all([groupDetail, balances])` in the route loader. Settlements render server-side with no skeleton flash, matching the Recent Expenses pattern. `useQuery` still allows cache invalidation.
+6. **Removed Settlement History section** (2026-03-18) — Enriched settlement cards in "Your Settlements" already show all payment data (history, progress, status, actions). Settlement History was a display-only duplicate.
+7. **Consolidated /balances into group detail page** (2026-03-18) — Deleted the entire balances route. "Details" opens a drawer (All Expenses + Member Breakdown). Settlements, actions, pending confirmations, and accumulated debts all live on the group home page.
+8. **Settlement records as source of truth for enriched amounts** (2026-03-18) — The client-side enrichment uses settlement `originalAmount`/`remainingAmount` from DB rather than computing from simplified debts + confirmed payments. The server-side balance adjustment has edge cases; settlement records are atomically updated on payment confirmation.
+9. **Cancel join request = hard delete** (2026-03-18) — Deletes the pending record rather than setting a "cancelled" status. No audit value in MVP; keeps the partial unique index clean for re-requests.
+10. **Approve flow: inline expansion, not dialog** (2026-03-18) — Approve options (role picker + offline member linking) expand inline within the PendingRequestCard in the MembersDrawer. Avoids stacking a dialog on top of the drawer overlay.
+11. **Offline member linking reuses `claimMember`** (2026-03-18) — When an admin approves a join request and links to an offline member, the existing `GroupMemberRepository.claimMember()` method handles all state transitions (userId, isOffline, claimedAt, inviteToken).
+12. **Pending count badge via separate query** (2026-03-18) — Group detail page queries `getPendingJoinRequests` independently (admin-only, `enabled: isAdmin`). Shares query key `["pending-join-requests", groupId]` with MembersDrawer for automatic invalidation.
+13. **Partial unique index for join requests** (2026-03-18) — `uniqueIndex ON (groupId, userId) WHERE status = 'pending'` ensures one active request per user per group while allowing re-requests after rejection.
+14. **Auth links preserve redirect via `?redirect=`** (2026-03-18) — Shared page auth CTAs pass current pathname as `search={{ redirect: currentPath }}`. Auth routes already support this pattern — no new infrastructure needed.
+15. **Separate `getJoinRequestStatus` server function** (2026-03-18) — Checks membership first, then pending requests. Returns `"member"`, `"pending"`, or `"none"`. Avoids coupling share summary data with user-specific state.
+16. **DropdownMenu for bell, not Popover** (2026-03-18) — `@base-ui/react` has no Popover component. Use DropdownMenu for all popup/dropdown patterns. Bell fetches last 5 unread via dedicated `getRecentUnread` endpoint with server-side `isRead = false` filtering.
+17. **Privacy is query-layer filtering, not data-layer** (2026-03-18) — All data lives in same tables. Server functions check `group.privacyMode` and filter responses. Non-admin members in private groups see only their own data, other names shown as "Miembro".
+18. **Multiple recurring configs per group** (2026-03-18) — Moved from `recurring_*` fields on group to separate `recurring_config` table. Each config has its own name, amount, frequency, payer, and member list. Supports per-config disable without losing history.
+19. **Add new columns, never rename** (2026-03-18) — Old columns (`from_member_id`, `to_member_id`, `amount`, `method`, `note`) kept alongside new ones (`debtor_id`, `creditor_id`, `original_amount`, `remaining_amount`). Flagged `@deprecated` in schema. Data migration populates new columns, old ones removed later.
+20. **Two-table design: settlement + payment** (2026-03-17) — Settlements are recalculated debts; payments are immutable money-transfer events. Enables partial payments, disputes, and audit trails. Balance repo joins both tables filtering `payment.status = 'confirmed'`.
+21. **No circular Drizzle imports** (2026-03-17) — Removed `many(paymentTable)` from `settlementRelations` to avoid circular dependency between `settlement.ts` and `payment.ts`. Payments queried via `PaymentRepository.findBySettlementId` instead.
+22. **Expense delete changed to soft delete** (2026-03-17) — `deleted_at` timestamp on expense table. All expense queries + balance queries filter `deletedAt IS NULL`. Reverses the earlier hard-delete decision after code review.
+23. **markAsRead scoped to userId at DB level** (2026-03-17) — `markAsRead(notificationId, userId)` prevents any user from marking another user's notifications.
 
 ---
 
@@ -112,6 +116,9 @@ Last Updated: 2026-03-18 (balance formula fix, preloaded balances, lazy drawers,
 | `totalSent`         | Sum of confirmed payments where the member is the debtor (money they sent to settle debts). Part of `MemberBalance`                  |
 | `totalReceived`     | Sum of confirmed payments where the member is the creditor (money they collected from debtors). Part of `MemberBalance`              |
 | `netSettled`        | `totalSent - totalReceived` — displayed in the Member Breakdown "Settled" column. Positive = sent, negative = received               |
+| `SectionLabel`      | Uppercase section header in MembersDrawer (e.g., MEMBERS, ADD PEOPLE, SHARE, GROUP SETTINGS) — `text-[11px] font-semibold uppercase` |
+| `DrawerSkeleton`    | Suspense fallback component matching a drawer's shell (overlay + panel + slide animation) filled with `<Skeleton>` blocks            |
+| `ANIMATION_MS`      | 200ms constant in the custom Drawer component — must match CSS exit animation duration for clean unmount                             |
 
 ---
 
@@ -149,3 +156,6 @@ Last Updated: 2026-03-18 (balance formula fix, preloaded balances, lazy drawers,
 - ⚠️ **Balance formula signs** — `totalPaid - totalOwed + totalSent - totalReceived`. `totalSent` reduces debt (positive), `totalReceived` reduces credit (negative). Flipping signs causes inflated balances visible in the "Your Balance" stat card.
 - ⚠️ **Route loader dual query** — Group detail page loads both `groupDetailQueryOptions` and `balancesQueryOptions` via `Promise.all`. Both must succeed before the page renders. A failure in either blocks the entire page.
 - ⚠️ **Lazy drawer imports need `.then()` wrapper** — `React.lazy(() => import(...).then(m => ({ default: m.NamedExport })))` because both drawers use named exports, not default exports.
+- ⚠️ **vaul Drawer removed from web-ui** — Replaced with custom Drawer in `packages/web-ui/src/components/drawer.tsx`. vaul's modal focus trap broke nested Dialog modals inside drawers. Do not re-add vaul.
+- ⚠️ **Drawer exit animation timing** — `ANIMATION_MS` (200ms) in the Drawer component must match the CSS `drawer-*-out` keyframe durations in `styles.css`. Mismatch causes visual glitches (early unmount or delayed disappearance).
+- ⚠️ **Skeleton fallbacks must match drawer shell** — `DetailsDrawerSkeleton` and `MembersDrawerSkeleton` render the same fixed overlay + panel + animation structure as the real drawers. If drawer direction or dimensions change, update skeletons too.
