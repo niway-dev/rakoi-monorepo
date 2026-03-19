@@ -194,7 +194,11 @@ export function SettlementCard({
   });
 
   // Build natural language message
-  const message = isDebtor ? `You need to pay ${creditorName}` : `${debtorName} needs to pay You`;
+  const message = isDebtor
+    ? `You need to pay ${creditorName}`
+    : isCreditor
+      ? `${debtorName} needs to pay You`
+      : `${debtorName} needs to pay ${creditorName}`;
 
   return (
     <Card className={`overflow-hidden ${isDebtor ? "border-negative-border" : ""}`}>
@@ -210,7 +214,7 @@ export function SettlementCard({
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar size="sm">
                 <AvatarFallback
-                  className={`font-bold text-xs ${isDebtor ? "bg-negative-muted text-negative" : "bg-positive-muted text-positive"}`}
+                  className={`font-bold text-xs ${isDebtor ? "bg-negative-muted text-negative" : isCreditor ? "bg-positive-muted text-positive" : "bg-accent-muted text-accent"}`}
                 >
                   {isDebtor ? creditorInitial : debtorInitial}
                 </AvatarFallback>
