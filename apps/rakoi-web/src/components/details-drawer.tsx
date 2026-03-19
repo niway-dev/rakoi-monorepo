@@ -210,9 +210,9 @@ export function DetailsDrawer({
   onClose,
 }: DetailsDrawerProps) {
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-w-sm bg-surface border-l border-border shadow-xl p-5 overflow-y-auto">
+      <div className="relative w-full max-h-[85vh] bg-surface border-t border-border shadow-xl rounded-t-2xl p-5 overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-display font-bold text-base text-fg">Details</h2>
           <Button variant="ghost" size="icon-sm" onClick={onClose}>
@@ -314,26 +314,43 @@ export function DetailsDrawer({
                   <TableHead>Member</TableHead>
                   <TableHead className="text-right">Paid</TableHead>
                   <TableHead className="text-right">Owed</TableHead>
+                  <TableHead className="text-right">Settled</TableHead>
                   <TableHead className="text-right">Balance</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {memberBreakdown.map((member) => (
-                  <TableRow key={member.memberId}>
-                    <TableCell className="text-fg font-medium">
-                      {member.memberId === currentMemberId ? "You" : member.displayName}
-                    </TableCell>
-                    <TableCell className="text-right text-fg-secondary">
-                      {formatAmount(member.totalPaid, currencyCode)}
-                    </TableCell>
-                    <TableCell className="text-right text-fg-secondary">
-                      {formatAmount(member.totalOwed, currencyCode)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <BalanceText balance={member.balance} currencyCode={currencyCode} />
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {memberBreakdown.map((member) => {
+                  const netSettled = member.totalSent - member.totalReceived;
+                  return (
+                    <TableRow key={member.memberId}>
+                      <TableCell className="text-fg font-medium">
+                        {member.memberId === currentMemberId ? "You" : member.displayName}
+                      </TableCell>
+                      <TableCell className="text-right text-fg-secondary">
+                        {formatAmount(member.totalPaid, currencyCode)}
+                      </TableCell>
+                      <TableCell className="text-right text-fg-secondary">
+                        {formatAmount(member.totalOwed, currencyCode)}
+                      </TableCell>
+                      <TableCell className="text-right text-fg-secondary">
+                        {netSettled === 0 ? (
+                          <span className="text-fg-muted">—</span>
+                        ) : netSettled > 0 ? (
+                          <span className="text-positive">
+                            +{formatAmount(netSettled, currencyCode)}
+                          </span>
+                        ) : (
+                          <span className="text-accent">
+                            -{formatAmount(Math.abs(netSettled), currencyCode)}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <BalanceText balance={member.balance} currencyCode={currencyCode} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </Card>

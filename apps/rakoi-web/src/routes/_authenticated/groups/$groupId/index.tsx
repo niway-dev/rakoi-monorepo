@@ -1,15 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import { ArrowLeft, Plus, BarChart3, Users, Repeat, Lock } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
+import { useState, lazy, Suspense } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { CURRENCY_INFO, SETTLEMENT_STATUSES, PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
-import { MembersDrawer } from "@/components/members-drawer";
-import { DetailsDrawer } from "@/components/details-drawer";
 import { SettlementCard } from "@/components/settlement-card";
+
+const MembersDrawer = lazy(() =>
+  import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
+);
+const DetailsDrawer = lazy(() =>
+  import("@/components/details-drawer").then((m) => ({ default: m.DetailsDrawer })),
+);
 import { PendingPaymentCard } from "@/components/pending-payment-card";
 import { AccumulatedDebtsSection } from "@/components/accumulated-debts";
 import { getPendingJoinRequests } from "@/server-functions/join-request";
@@ -22,7 +27,10 @@ const balancesQueryOptions = (groupId: string) =>
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(groupDetailQueryOptions(params.groupId)),
+    Promise.all([
+      context.queryClient.ensureQueryData(groupDetailQueryOptions(params.groupId)),
+      context.queryClient.ensureQueryData(balancesQueryOptions(params.groupId)),
+    ]),
   component: GroupDetailPage,
   pendingComponent: LoadingSkeleton,
   pendingMs: 0,
@@ -45,9 +53,7 @@ function formatDate(date: Date): string {
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending, error } = useGroupDetail(groupId);
-  const { data: balancesResponse, isPending: balancesPending } = useQuery(
-    balancesQueryOptions(groupId),
-  );
+  const { data: balancesResponse } = useQuery(balancesQueryOptions(groupId));
   const [showMembers, setShowMembers] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -190,11 +196,12 @@ function GroupDetailPage() {
         </div>
         <Button
           variant="outline"
-          size="icon-sm"
+          size="sm"
           onClick={() => setShowMembers(!showMembers)}
           className="relative border-accent-border text-accent hover:bg-accent-muted"
         >
-          <Users />
+          <Settings />
+          Settings
           {pendingCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[16px] h-[16px] px-0.5 rounded-full bg-negative text-white text-[10px] font-bold leading-none">
               {pendingCount}
@@ -275,13 +282,7 @@ function GroupDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* Settlements Column */}
         <div>
-          {balancesPending ? (
-            <div className="space-y-2.5">
-              <Skeleton className="h-4 w-32 mb-2.5" />
-              <Skeleton className="h-28" />
-              <Skeleton className="h-28" />
-            </div>
-          ) : yourSettlements.length > 0 || otherSettlements.length > 0 ? (
+          {yourSettlements.length > 0 || otherSettlements.length > 0 ? (
             <section>
               {yourSettlements.length > 0 && (
                 <div className="mb-4">
@@ -389,61 +390,46 @@ function GroupDetailPage() {
       </div>
 
       {/* Accumulated Debts */}
-      {!balancesPending && (
-        <AccumulatedDebtsSection
-          settlements={settlements}
-          currencyCode={group.currencyCode}
-          groupId={groupId}
-          currentMemberId={currentMemberId}
-        />
-      )}
-
-      {/* Settlement History */}
-      {!balancesPending && settlements.length > 0 && (
-        <section className="mb-6">
-          <h2 className="font-display font-bold text-base text-fg mb-2">Settlement History</h2>
-          <div className="space-y-2.5">
-            {settlements.map((settlement) => (
-              <SettlementCard
-                key={`history-${settlement.id}`}
-                settlement={settlement}
-                currencyCode={group.currencyCode}
-                currentMemberId={currentMemberId}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+      <AccumulatedDebtsSection
+        settlements={settlements}
+        currencyCode={group.currencyCode}
+        groupId={groupId}
+        currentMemberId={currentMemberId}
+      />
 
       {/* Details Drawer */}
       {showDetails && (
-        <DetailsDrawer
-          expenses={expenses}
-          memberBreakdown={memberBreakdown}
-          totalExpenses={totalExpenses}
-          currencyCode={group.currencyCode}
-          currentMemberId={currentMemberId}
-          groupId={groupId}
-          onClose={() => setShowDetails(false)}
-        />
+        <Suspense fallback={null}>
+          <DetailsDrawer
+            expenses={expenses}
+            memberBreakdown={memberBreakdown}
+            totalExpenses={totalExpenses}
+            currencyCode={group.currencyCode}
+            currentMemberId={currentMemberId}
+            groupId={groupId}
+            onClose={() => setShowDetails(false)}
+          />
+        </Suspense>
       )}
 
       {/* Members Drawer */}
       {showMembers && (
-        <MembersDrawer
-          members={members}
-          currencyCode={group.currencyCode}
-          currentMemberId={currentMemberId}
-          inviteCode={group.inviteCode}
-          inviteMaxUses={group.inviteMaxUses}
-          inviteUseCount={group.inviteUseCount}
-          inviteExpiresAt={group.inviteExpiresAt}
-          groupId={group.id}
-          groupName={group.name}
-          privacyMode={group.privacyMode as "open" | "private"}
-          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
-          onClose={() => setShowMembers(false)}
-        />
+        <Suspense fallback={null}>
+          <MembersDrawer
+            members={members}
+            currencyCode={group.currencyCode}
+            currentMemberId={currentMemberId}
+            inviteCode={group.inviteCode}
+            inviteMaxUses={group.inviteMaxUses}
+            inviteUseCount={group.inviteUseCount}
+            inviteExpiresAt={group.inviteExpiresAt}
+            groupId={group.id}
+            groupName={group.name}
+            privacyMode={group.privacyMode as "open" | "private"}
+            isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+            onClose={() => setShowMembers(false)}
+          />
+        </Suspense>
       )}
     </div>
   );
