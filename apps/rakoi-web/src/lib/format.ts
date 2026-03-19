@@ -1,0 +1,15 @@
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import type { Currency } from "@rakoi/domain/constants";
+
+/**
+ * Format centimos amount to display string with symbol and thousand separators.
+ * e.g. formatAmount(1000025, "PEN") → "S/10,000.25"
+ */
+export function formatAmount(amount: number, currencyCode: string): string {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return `${amount}`;
+  const value = (amount / 100).toFixed(info.decimalPlaces);
+  const [intPart, decPart] = value.split(".");
+  const formatted = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${info.symbol}${formatted}${decPart !== undefined ? `.${decPart}` : ""}`;
+}

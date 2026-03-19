@@ -17,8 +17,9 @@ import {
   Textarea,
 } from "@rakoi/web-ui";
 import { Check, X } from "lucide-react";
-import { CURRENCY_INFO, PAYMENT_METHODS } from "@rakoi/domain/constants";
-import type { Currency, PaymentMethod } from "@rakoi/domain/constants";
+import { PAYMENT_METHODS } from "@rakoi/domain/constants";
+import type { PaymentMethod } from "@rakoi/domain/constants";
+import { formatAmount } from "@/lib/format";
 import type { SettlementRow, PaymentRow } from "@/server-functions/get-group-balances";
 import { confirmPayment } from "@/server-functions/confirm-payment";
 import { disputePayment } from "@/server-functions/dispute-payment";
@@ -35,13 +36,6 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   [PAYMENT_METHODS.TRANSFER]: "Transfer",
   [PAYMENT_METHODS.OTHER]: "Other",
 };
-
-function formatAmount(amount: number, currencyCode: string): string {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return `${amount}`;
-  const value = (amount / 100).toFixed(info.decimalPlaces);
-  return `${info.symbol}${value}`;
-}
 
 function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString("es-PE", {
