@@ -1,7 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  Skeleton,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+  DialogClose,
+} from "@rakoi/web-ui";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
@@ -159,19 +172,34 @@ function EditExpensePage() {
           </Link>
           <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
         </div>
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => {
-            if (window.confirm("Delete this expense? This cannot be undone.")) {
-              deleteExpenseMutation.mutate();
+        <Dialog>
+          <DialogTrigger
+            render={
+              <Button variant="destructive" size="sm" disabled={deleteExpenseMutation.isPending}>
+                <Trash2 />
+                {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
+              </Button>
             }
-          }}
-          disabled={deleteExpenseMutation.isPending}
-        >
-          <Trash2 />
-          {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
-        </Button>
+          />
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete expense</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete "{expense.description}"? This cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+              <Button
+                variant="destructive"
+                onClick={() => deleteExpenseMutation.mutate()}
+                disabled={deleteExpenseMutation.isPending}
+              >
+                {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <ExpenseForm
