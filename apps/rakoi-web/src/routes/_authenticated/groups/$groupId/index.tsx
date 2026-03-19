@@ -82,8 +82,6 @@ function GroupDetailPage() {
   const expenses = balancesResponse?.data?.expenses ?? [];
   const memberBreakdown = balancesResponse?.data?.memberBreakdown ?? [];
   const totalExpenses = balancesResponse?.data?.totalExpenses ?? 0;
-  const isOpenGroup = group.privacyMode === "open";
-
   // Build a map of settlement records by debtor→creditor for enriching simplified debts
   const settlementMap = new Map<string, typeof settlements>();
   for (const s of settlements) {
@@ -94,7 +92,7 @@ function GroupDetailPage() {
   }
 
   // Enrich simplified debts with matching settlement data (payments, status, progress)
-  const enrichedDebts = simplifiedDebts.map((debt) => {
+  const enrichedFromDebts = simplifiedDebts.map((debt) => {
     const key = `${debt.fromMemberId}→${debt.toMemberId}`;
     const matchingSettlements = settlementMap.get(key) ?? [];
     const payments = matchingSettlements.flatMap((s) => s.payments);
@@ -142,20 +140,34 @@ function GroupDetailPage() {
     };
   });
 
-  // Split into user's and others'
-  const yourSettlements = enrichedDebts.filter(
-    (s) =>
-      (s.debtorId === currentMemberId || s.creditorId === currentMemberId) &&
-      s.status !== SETTLEMENT_STATUSES.SETTLED,
-  );
-  const otherSettlements = isOpenGroup
-    ? enrichedDebts.filter(
-        (s) =>
-          s.debtorId !== currentMemberId &&
-          s.creditorId !== currentMemberId &&
-          s.status !== SETTLEMENT_STATUSES.SETTLED,
-      )
-    : [];
+  // Include fully-settled debts that no longer appear in simplifiedDebts
+  const debtKeys = new Set(simplifiedDebts.map((d) => `${d.fromMemberId}→${d.toMemberId}`));
+  const settledFromRecords = settlements
+    .filter((s) => s.remainingAmount === 0 && !debtKeys.has(`${s.debtorId}→${s.creditorId}`))
+    .map((s) => ({
+      id: s.id,
+      debtorId: s.debtorId,
+      debtorName: s.debtorName,
+      creditorId: s.creditorId,
+      creditorName: s.creditorName,
+      originalAmount: s.originalAmount,
+      remainingAmount: 0,
+      status: SETTLEMENT_STATUSES.SETTLED as string,
+      createdAt: s.createdAt,
+      payments: s.payments,
+    }));
+
+  const enrichedDebts = [...enrichedFromDebts, ...settledFromRecords];
+
+  // All debts in one list — user's first, then others; unsettled before settled
+  const allSettlements = enrichedDebts.sort((a, b) => {
+    const aIsUser = a.debtorId === currentMemberId || a.creditorId === currentMemberId ? 0 : 1;
+    const bIsUser = b.debtorId === currentMemberId || b.creditorId === currentMemberId ? 0 : 1;
+    if (aIsUser !== bIsUser) return aIsUser - bIsUser;
+    const aSettled = a.status === SETTLEMENT_STATUSES.SETTLED ? 1 : 0;
+    const bSettled = b.status === SETTLEMENT_STATUSES.SETTLED ? 1 : 0;
+    return aSettled - bSettled;
+  });
 
   // Pending payments awaiting current user's confirmation
   const pendingPayments = settlements.flatMap((s) =>
@@ -280,53 +292,31 @@ function GroupDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* Settlements Column */}
         <div>
-          {yourSettlements.length > 0 || otherSettlements.length > 0 ? (
+          {allSettlements.length > 0 ? (
             <section>
-              {yourSettlements.length > 0 && (
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowDetails(true)}
-                      className="text-fg-muted"
-                    >
-                      <BarChart3 className="h-3.5 w-3.5 mr-1" />
-                      Details
-                    </Button>
-                  </div>
-                  <div className="space-y-2.5">
-                    {yourSettlements.map((settlement) => (
-                      <SettlementCard
-                        key={settlement.id}
-                        settlement={settlement}
-                        currencyCode={group.currencyCode}
-                        currentMemberId={currentMemberId}
-                        groupId={groupId}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-              {otherSettlements.length > 0 && (
-                <div>
-                  <h2 className="font-display font-bold text-base text-fg mb-2">
-                    Other Settlements
-                  </h2>
-                  <div className="space-y-2.5">
-                    {otherSettlements.map((settlement) => (
-                      <SettlementCard
-                        key={settlement.id}
-                        settlement={settlement}
-                        currencyCode={group.currencyCode}
-                        currentMemberId={currentMemberId}
-                        groupId={groupId}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowDetails(true)}
+                  className="text-fg-muted"
+                >
+                  <BarChart3 className="h-3.5 w-3.5 mr-1" />
+                  Details
+                </Button>
+              </div>
+              <div className="space-y-2.5">
+                {allSettlements.map((settlement) => (
+                  <SettlementCard
+                    key={settlement.id}
+                    settlement={settlement}
+                    currencyCode={group.currencyCode}
+                    currentMemberId={currentMemberId}
+                    groupId={groupId}
+                  />
+                ))}
+              </div>
             </section>
           ) : (
             <div>

@@ -46,18 +46,18 @@ function getSplitType(splits: ExpenseRow["splits"], totalMembers: number): strin
   return "Custom";
 }
 
-function BalanceText({ balance, currencyCode }: { balance: number; currencyCode: string }) {
-  if (balance === 0) return <span className="text-fg-muted">Settled</span>;
+function StatusText({ balance, currencyCode }: { balance: number; currencyCode: string }) {
+  if (balance === 0) return <span className="text-positive">Settled</span>;
   if (balance > 0) {
     return (
-      <span className="text-positive font-display font-bold">
-        +{formatAmount(balance, currencyCode)}
+      <span className="text-accent font-display font-bold">
+        Owed {formatAmount(balance, currencyCode)}
       </span>
     );
   }
   return (
     <span className="text-negative font-display font-bold">
-      {formatAmount(balance, currencyCode)}
+      Owes {formatAmount(Math.abs(balance), currencyCode)}
     </span>
   );
 }
@@ -316,45 +316,41 @@ export function DetailsDrawer({
               <TableHeader>
                 <TableRow>
                   <TableHead>Member</TableHead>
-                  <TableHead className="text-right">Paid</TableHead>
-                  <TableHead className="text-right">Owed</TableHead>
-                  <TableHead className="text-right">Settled</TableHead>
-                  <TableHead className="text-right">Balance</TableHead>
+                  <TableHead className="text-right hidden md:table-cell">Spent for group</TableHead>
+                  <TableHead className="text-right hidden md:table-cell">Fair share</TableHead>
+                  <TableHead className="text-right">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {memberBreakdown.map((member) => {
-                  const netSettled = member.totalSent - member.totalReceived;
-                  return (
+                {[...memberBreakdown]
+                  .sort((a, b) => {
+                    const priority = (bal: number) => (bal < 0 ? 0 : bal > 0 ? 1 : 2);
+                    const diff = priority(a.balance) - priority(b.balance);
+                    if (diff !== 0) return diff;
+                    return Math.abs(b.balance) - Math.abs(a.balance);
+                  })
+                  .map((member) => (
                     <TableRow key={member.memberId}>
-                      <TableCell className="text-fg font-medium">
-                        {member.memberId === currentMemberId ? "You" : member.displayName}
+                      <TableCell>
+                        <span className="text-fg font-medium">
+                          {member.memberId === currentMemberId ? "You" : member.displayName}
+                        </span>
+                        <span className="md:hidden block text-[10px] text-fg-muted mt-0.5">
+                          Spent {formatAmount(member.totalPaid, currencyCode)} · Share{" "}
+                          {formatAmount(member.totalOwed, currencyCode)}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-right text-fg-secondary">
+                      <TableCell className="text-right text-fg-secondary hidden md:table-cell">
                         {formatAmount(member.totalPaid, currencyCode)}
                       </TableCell>
-                      <TableCell className="text-right text-fg-secondary">
+                      <TableCell className="text-right text-fg-secondary hidden md:table-cell">
                         {formatAmount(member.totalOwed, currencyCode)}
                       </TableCell>
-                      <TableCell className="text-right text-fg-secondary">
-                        {netSettled === 0 ? (
-                          <span className="text-fg-muted">—</span>
-                        ) : netSettled > 0 ? (
-                          <span className="text-positive">
-                            +{formatAmount(netSettled, currencyCode)}
-                          </span>
-                        ) : (
-                          <span className="text-accent">
-                            -{formatAmount(Math.abs(netSettled), currencyCode)}
-                          </span>
-                        )}
-                      </TableCell>
                       <TableCell className="text-right">
-                        <BalanceText balance={member.balance} currencyCode={currencyCode} />
+                        <StatusText balance={member.balance} currencyCode={currencyCode} />
                       </TableCell>
                     </TableRow>
-                  );
-                })}
+                  ))}
               </TableBody>
             </Table>
           </Card>
