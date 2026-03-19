@@ -23,6 +23,9 @@ import {
   UserCheck,
   X,
   Link2,
+  Share2,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
@@ -31,6 +34,8 @@ import { addOfflineMember } from "@/server-functions/add-offline-member";
 import { addRegisteredMember } from "@/server-functions/add-registered-member";
 import { regenerateInviteToken } from "@/server-functions/regenerate-invite-token";
 import { updateInviteSettings, regenerateInviteCode } from "@/server-functions/manage-invite";
+import { generateShareSummary, getGroupShareLink } from "@/server-functions/share-summary";
+import { updatePrivacyMode } from "@/server-functions/update-privacy-mode";
 import { listFriends } from "@/server-functions/friends";
 import {
   getPendingJoinRequests,
@@ -74,6 +79,7 @@ export type MembersDrawerProps = {
   inviteExpiresAt: Date | null;
   groupId: string;
   groupName: string;
+  privacyMode: "open" | "private";
   isAdmin?: boolean;
   onClose: () => void;
 };
@@ -88,6 +94,7 @@ export function MembersDrawer({
   inviteExpiresAt,
   groupId,
   groupName,
+  privacyMode,
   isAdmin,
   onClose,
 }: MembersDrawerProps) {
@@ -96,7 +103,76 @@ export function MembersDrawer({
   const [isAdding, setIsAdding] = useState(false);
   const [isAddingFriend, setIsAddingFriend] = useState<string | null>(null);
   const [showInviteSettings, setShowInviteSettings] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const queryClient = useQueryClient();
+
+  // Fetch existing share link from DB
+  const { data: shareLinkResponse } = useQuery({
+    queryKey: ["group-share-link", groupId],
+    queryFn: () => getGroupShareLink({ data: { groupId } }),
+  });
+  const shareSlug = shareLinkResponse?.data?.slug ?? null;
+  const shareUrl = shareSlug ? `${window.location.origin}/s/${shareSlug}` : null;
+
+  const isPrivate = privacyMode === "private";
+
+  const privacyMutation = useMutation({
+    mutationFn: async () => {
+      const newMode = isPrivate ? "open" : "private";
+      const result = await updatePrivacyMode({
+        data: { groupId, privacyMode: newMode },
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["group-detail"] });
+      toast.success(
+        data?.privacyMode === "private"
+          ? "Group set to private — members see only their own data"
+          : "Group set to open — all data visible to members",
+      );
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "update_privacy_mode", groupId });
+      toast.error(err.message || "Failed to update privacy");
+    },
+  });
+
+  const shareMutation = useMutation({
+    mutationFn: async () => {
+      const result = await generateShareSummary({ data: { groupId } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["group-share-link", groupId] });
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "generate_share_summary", groupId });
+      toast.error(err.message || "Failed to generate share link");
+    },
+  });
+
+  const handleCopyShareLink = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      toast.success("Link copied!");
+      setTimeout(() => setShareCopied(false), 2000);
+    } catch (err) {
+      captureException(err, { source: "share_copy_link" });
+      toast.error("Failed to copy link");
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!shareUrl) return;
+    const message = `*${groupName} — Rakoi*\nShare link: ${shareUrl}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank");
+  };
 
   const { data: friendsResponse } = useQuery({
     queryKey: ["friends-list"],
@@ -407,6 +483,109 @@ export function MembersDrawer({
                   }}
                 />
               )}
+            </div>
+          </>
+        )}
+
+        {/* Share Summary */}
+        <hr className="my-4 border-border" />
+        <div>
+          <p className="text-xs font-medium text-fg-secondary mb-2">Share Summary</p>
+          {shareUrl ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
+                  {shareUrl}
+                </code>
+                <Button variant="outline" size="icon-sm" onClick={handleCopyShareLink}>
+                  {shareCopied ? <Check className="text-positive" /> : <Copy />}
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={handleCopyShareLink}>
+                  <Copy className="size-3.5" />
+                  Copy link
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleWhatsAppShare}>
+                  <MessageCircle className="size-3.5" />
+                  WhatsApp
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => shareMutation.mutate()}
+                  disabled={shareMutation.isPending}
+                >
+                  {shareMutation.isPending ? (
+                    <Loader2 className="animate-spin size-3.5" />
+                  ) : (
+                    <RefreshCw className="size-3.5" />
+                  )}
+                  Update
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => shareMutation.mutate()}
+              disabled={shareMutation.isPending}
+            >
+              {shareMutation.isPending ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Share2 className="size-3.5" />
+              )}
+              Generate Share Link
+            </Button>
+          )}
+          <p className="text-[10px] text-fg-muted mt-2">
+            Public link with the group's expense summary.
+          </p>
+        </div>
+
+        {/* Privacy Toggle (admin only) */}
+        {isAdmin && (
+          <>
+            <hr className="my-4 border-border" />
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-fg flex items-center gap-1">
+                  {isPrivate ? (
+                    <Lock className="size-3.5 text-fg-muted" />
+                  ) : (
+                    <Unlock className="size-3.5 text-fg-muted" />
+                  )}
+                  {isPrivate ? "Private Group" : "Open Group"}
+                </p>
+                <p className="text-[10px] text-fg-muted mt-0.5">
+                  {isPrivate
+                    ? "Members see only their own balances"
+                    : "All balances visible to everyone"}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (isPrivate) {
+                    if (
+                      window.confirm(
+                        "This will make all balances and payment history visible to all members. Continue?",
+                      )
+                    ) {
+                      privacyMutation.mutate();
+                    }
+                  } else {
+                    privacyMutation.mutate();
+                  }
+                }}
+                disabled={privacyMutation.isPending}
+              >
+                {isPrivate ? "Make Open" : "Make Private"}
+              </Button>
             </div>
           </>
         )}
