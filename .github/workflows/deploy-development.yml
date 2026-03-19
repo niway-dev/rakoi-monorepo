@@ -18,6 +18,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set deploy message
+        run: echo "DEPLOY_MSG=$(echo '${{ github.actor }} ${GITHUB_SHA::7} ${{ github.event.head_commit.message || github.event.pull_request.title }}' | cut -c1-100)" >> $GITHUB_ENV
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -43,7 +46,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/rakoi-api
-          command: deploy --config wrangler.dev.jsonc --message "${{ github.event.head_commit.message || github.event.pull_request.title }} (${{ github.actor }}, ${{ github.sha }})"
+          command: deploy --config wrangler.dev.jsonc --message "${{ env.DEPLOY_MSG }}"
           secrets: |
             DATABASE_URL
             BETTER_AUTH_SECRET
@@ -70,7 +73,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/rakoi-web
-          command: deploy --config wrangler.dev.jsonc --message "${{ github.event.head_commit.message || github.event.pull_request.title }} (${{ github.actor }}, ${{ github.sha }})"
+          command: deploy --config wrangler.dev.jsonc --message "${{ env.DEPLOY_MSG }}"
           secrets: |
             DATABASE_URL
             VITE_PUBLIC_POSTHOG_KEY
