@@ -12,25 +12,20 @@
     "binding": "ASSETS",
   },
   "preview_urls": true,
-  "env": {
-    "production": {
-      "name": "rakoi-web",
-      "services": [
-        {
-          "binding": "API_SERVICE",
-          "service": "rakoi-api",
-        },
-      ],
-      "routes": [
-        {
-          "pattern": "rakoi.app/*",
-          "zone_name": "rakoi.app",
-        },
-        {
-          "pattern": "www.rakoi.app/*",
-          "zone_name": "rakoi.app",
-        },
-      ],
+  "services": [
+    {
+      "binding": "API_SERVICE",
+      "service": "rakoi-api",
     },
-  },
+  ],
+  "routes": [
+    {
+      "pattern": "rakoi.app/*",
+      "zone_name": "rakoi.app",
+    },
+    {
+      "pattern": "www.rakoi.app/*",
+      "zone_name": "rakoi.app",
+    },
+  ],
 }
