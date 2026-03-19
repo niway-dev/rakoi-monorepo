@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Button,
@@ -15,9 +16,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@rakoi/web-ui";
-import { Pencil, Info } from "lucide-react";
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
+import { Pencil } from "lucide-react";
+import { formatAmount } from "@/lib/format";
 import type { ExpenseRow, MemberBreakdown } from "@/server-functions/get-group-balances";
 
 export type DetailsDrawerProps = {
@@ -29,13 +29,6 @@ export type DetailsDrawerProps = {
   groupId: string;
   onClose: () => void;
 };
-
-function formatAmount(amount: number, currencyCode: string): string {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return `${amount}`;
-  const value = (amount / 100).toFixed(info.decimalPlaces);
-  return `${info.symbol}${value}`;
-}
 
 function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString("es-PE", {
@@ -143,19 +136,20 @@ function ExpenseDetailDialog({
   expense,
   currencyCode,
   currentMemberId,
+  open,
+  onOpenChange,
 }: {
   expense: ExpenseRow;
   currencyCode: string;
   currentMemberId: string | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const resolveName = (memberId: string, displayName: string) =>
     memberId === currentMemberId ? "You" : displayName;
 
   return (
-    <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="icon-sm" />}>
-        <Info className="h-4 w-4" />
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{expense.description}</DialogTitle>
@@ -209,6 +203,8 @@ export function DetailsDrawer({
   groupId,
   onClose,
 }: DetailsDrawerProps) {
+  const [selectedExpense, setSelectedExpense] = useState<ExpenseRow | null>(null);
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
@@ -235,20 +231,27 @@ export function DetailsDrawer({
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-18">Date</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="w-22.5 text-right">Amount</TableHead>
-                    <TableHead className="w-25">Paid by</TableHead>
-                    <TableHead className="w-25">Split</TableHead>
+                    <TableHead className="hidden md:table-cell">Description</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Paid by</TableHead>
+                    <TableHead>Split</TableHead>
                     <TableHead className="w-18" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {expenses.map((expense) => (
-                    <TableRow key={expense.id}>
+                    <TableRow
+                      key={expense.id}
+                      className="cursor-pointer hover:bg-surface-secondary/50"
+                      onClick={() => setSelectedExpense(expense)}
+                    >
                       <TableCell className="text-fg-muted">
                         {formatDate(expense.createdAt)}
                       </TableCell>
-                      <TableCell className="text-fg truncate" title={expense.description}>
+                      <TableCell
+                        className="hidden md:table-cell text-fg truncate"
+                        title={expense.description}
+                      >
                         {expense.description}
                       </TableCell>
                       <TableCell className="text-right font-display font-bold text-accent">
@@ -259,7 +262,7 @@ export function DetailsDrawer({
                           .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
                           .join(", ")}
                       </TableCell>
-                      <TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <SplitDetailDialog
                           expense={expense}
                           currencyCode={currencyCode}
@@ -267,40 +270,41 @@ export function DetailsDrawer({
                           currentMemberId={currentMemberId}
                         />
                       </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Link
-                            to="/groups/$groupId/expenses/$expenseId/edit"
-                            params={{ groupId, expenseId: expense.id }}
-                          >
-                            <Button variant="ghost" size="icon-sm">
-                              <Pencil />
-                            </Button>
-                          </Link>
-                          <ExpenseDetailDialog
-                            expense={expense}
-                            currencyCode={currencyCode}
-                            currentMemberId={currentMemberId}
-                          />
-                        </div>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Link
+                          to="/groups/$groupId/expenses/$expenseId/edit"
+                          params={{ groupId, expenseId: expense.id }}
+                        >
+                          <Button variant="ghost" size="icon-sm">
+                            <Pencil />
+                          </Button>
+                        </Link>
                       </TableCell>
                     </TableRow>
                   ))}
-                  <TableRow>
-                    <TableCell />
-                    <TableCell className="text-fg-muted font-bold text-[11px] uppercase tracking-widest">
-                      Total
-                    </TableCell>
-                    <TableCell className="text-right font-display font-bold text-gold-400">
-                      {formatAmount(totalExpenses, currencyCode)}
-                    </TableCell>
-                    <TableCell />
-                    <TableCell />
-                    <TableCell />
-                  </TableRow>
                 </TableBody>
               </Table>
+              <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+                <span className="text-fg-muted font-bold text-[11px] uppercase tracking-widest">
+                  Total
+                </span>
+                <span className="font-display font-bold text-lg text-gold-400">
+                  {formatAmount(totalExpenses, currencyCode)}
+                </span>
+              </div>
             </Card>
+          )}
+
+          {selectedExpense && (
+            <ExpenseDetailDialog
+              expense={selectedExpense}
+              currencyCode={currencyCode}
+              currentMemberId={currentMemberId}
+              open={!!selectedExpense}
+              onOpenChange={(open) => {
+                if (!open) setSelectedExpense(null);
+              }}
+            />
           )}
         </section>
 

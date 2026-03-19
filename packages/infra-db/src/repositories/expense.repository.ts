@@ -60,35 +60,34 @@ export class ExpenseRepository implements IExpenseRepository {
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
   }) {
-    return this.db.transaction(async (tx) => {
-      const [updatedExpense] = await tx
+    const [updateResult] = await this.db.batch([
+      this.db
         .update(expenseTable)
         .set({ description: data.description, amount: data.amount, splitType: data.splitType })
         .where(eq(expenseTable.id, data.expenseId))
-        .returning();
-
-      await tx.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId));
-      await tx.insert(expensePayerTable).values(
+        .returning(),
+      this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId)),
+      this.db.insert(expensePayerTable).values(
         data.payers.map((p) => ({
           expenseId: data.expenseId,
           memberId: p.memberId,
           amount: p.amount,
         })),
-      );
-
-      await tx.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId));
-      await tx.insert(expenseSplitTable).values(
+      ),
+      this.db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId)),
+      this.db.insert(expenseSplitTable).values(
         data.splits.map((s) => ({
           expenseId: data.expenseId,
           memberId: s.memberId,
           amount: s.amount,
           extraAmount: s.extraAmount ?? 0,
         })),
-      );
+      ),
+    ]);
 
-      if (!updatedExpense) throw new Error("Failed to update expense");
-      return updatedExpense;
-    });
+    const updatedExpense = updateResult[0];
+    if (!updatedExpense) throw new Error("Failed to update expense");
+    return updatedExpense;
   }
 
   async findByIdAndGroup(expenseId: string, groupId: string) {
