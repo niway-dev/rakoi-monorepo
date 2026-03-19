@@ -112,7 +112,8 @@ export function SettlementCard({
   const hasPayments = settlement.payments.length > 0;
   const isCreditor = currentMemberId === settlement.creditorId;
   const isDebtor = currentMemberId === settlement.debtorId;
-  const hasActions = !!groupId && (isCreditor || isDebtor);
+  const isSettled = settlement.status === SETTLEMENT_STATUSES.SETTLED;
+  const hasActions = !!groupId && (isCreditor || isDebtor) && !isSettled;
   const defaultAmount = (settlement.remainingAmount / 100).toFixed(2);
 
   const resetForm = () => {
@@ -194,11 +195,17 @@ export function SettlementCard({
   });
 
   // Build natural language message
-  const message = isDebtor
-    ? `You need to pay ${creditorName}`
-    : isCreditor
-      ? `${debtorName} needs to pay You`
-      : `${debtorName} needs to pay ${creditorName}`;
+  const message = isSettled
+    ? isDebtor
+      ? `You paid ${creditorName}`
+      : isCreditor
+        ? `${debtorName} paid You`
+        : `${debtorName} paid ${creditorName}`
+    : isDebtor
+      ? `You need to pay ${creditorName}`
+      : isCreditor
+        ? `${debtorName} needs to pay You`
+        : `${debtorName} needs to pay ${creditorName}`;
 
   return (
     <Card className={`overflow-hidden ${isDebtor ? "border-negative-border" : ""}`}>
@@ -228,10 +235,16 @@ export function SettlementCard({
 
           {/* Hero amount */}
           <p
-            className={`font-display font-extrabold text-2xl tracking-tight ${isDebtor ? "text-negative" : "text-gold-400"}`}
+            className={`font-display font-extrabold text-2xl tracking-tight ${isSettled ? "text-positive" : isDebtor ? "text-negative" : "text-gold-400"}`}
           >
-            {formatAmount(settlement.remainingAmount, currencyCode)}
+            {formatAmount(
+              isSettled ? settlement.originalAmount : settlement.remainingAmount,
+              currencyCode,
+            )}
           </p>
+
+          {/* Settled: completely paid message */}
+          {isSettled && <p className="text-xs text-positive font-medium">Completely paid</p>}
 
           {/* Progress bar + breakdown for partial payments */}
           {isPartial && (
