@@ -88,7 +88,7 @@ export class BalanceRepository implements IBalanceRepository {
         totalOwed,
         totalSent,
         totalReceived,
-        balance: totalPaid - totalOwed - totalSent + totalReceived,
+        balance: totalPaid - totalOwed + totalSent - totalReceived,
       };
     }
 

@@ -9,14 +9,15 @@ description: Settlement lifecycle and payment confirmation system for tracking a
 
 - Domain: `packages/domain/src/constants/payment-status.ts`, `payment-method.ts`, `settlement-status.ts`; `types/entities.ts` (Settlement, Payment); `repositories/settlement.repository.ts`, `payment.repository.ts`
 - Infrastructure: `packages/infra-db/src/schema/settlement.ts`, `payment.ts`; `repositories/settlement.repository.ts`, `payment.repository.ts`, `balance.repository.ts`
-- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx`; `server-functions/create-settlement.ts`, `create-payment.ts`, `confirm-payment.ts`, `dispute-payment.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx`; `components/settlement-card.tsx`, `details-drawer.tsx`, `pending-payment-card.tsx`, `accumulated-debts.tsx`; `server-functions/create-settlement.ts`, `create-payment.ts`, `confirm-payment.ts`, `dispute-payment.ts`
 - API: `apps/rakoi-api/src/contract/groups.contract.ts`, `modules/groups/groups.router.ts`
 
 ## Sub-Features
 
-| Feature                                        | Status | Date       | Summary                                                                                                        |
-| ---------------------------------------------- | ------ | ---------- | -------------------------------------------------------------------------------------------------------------- |
-| [Payment Confirmations](payment-confirmations) | ✅     | 2026-03-18 | Two-table model (settlements + payments), debtor-submit/creditor-confirm lifecycle, partial payments, disputes |
+| Feature                                                  | Status | Date       | Summary                                                                                                        |
+| -------------------------------------------------------- | ------ | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| [Payment Confirmations](payment-confirmations)           | ✅     | 2026-03-18 | Two-table model (settlements + payments), debtor-submit/creditor-confirm lifecycle, partial payments, disputes |
+| [Group Detail Consolidation](group-detail-consolidation) | ✅     | 2026-03-18 | Consolidated /balances into group detail — drawer for details, inline settlement actions, payment history      |
 
 ## Shared Decisions
 

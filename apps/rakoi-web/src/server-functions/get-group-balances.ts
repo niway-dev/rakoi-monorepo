@@ -27,6 +27,8 @@ export type MemberBreakdown = {
   isOffline: boolean;
   totalPaid: number;
   totalOwed: number;
+  totalSent: number;
+  totalReceived: number;
   balance: number;
 };
 
@@ -147,14 +149,13 @@ export const getGroupBalances = createServerFn({ method: "GET" })
         isOffline: member.isOffline,
         totalPaid: bal.totalPaid,
         totalOwed: bal.totalOwed,
+        totalSent: bal.totalSent,
+        totalReceived: bal.totalReceived,
         balance: bal.balance,
       });
     }
 
-    // Simplified debts
-    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
-
-    // Settlements with payments
+    // Settlements with payments (fetch before simplified debts so we can adjust balances)
     const settlementsRaw = await settlementRepo.findByGroupId(groupId);
     const nonDeletedSettlements = settlementsRaw.filter((s) => !s.deletedAt);
 
@@ -187,6 +188,9 @@ export const getGroupBalances = createServerFn({ method: "GET" })
         };
       }),
     );
+
+    // Simplified debts (balances already account for confirmed payments via BalanceRepository)
+    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
 

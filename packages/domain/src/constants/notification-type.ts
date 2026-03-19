@@ -15,6 +15,9 @@ export const NOTIFICATION_TYPES = {
   PAYMENT_DISPUTED: "payment_disputed",
   CREDITOR_MARKED_PAID: "creditor_marked_paid",
   SETTLEMENT_RESOLVED: "settlement_resolved",
+  JOIN_REQUEST_RECEIVED: "join_request_received",
+  JOIN_REQUEST_APPROVED: "join_request_approved",
+  JOIN_REQUEST_REJECTED: "join_request_rejected",
 } as const;
 
 export type NotificationType = ObjectProperties<typeof NOTIFICATION_TYPES>;
@@ -34,6 +37,9 @@ export const NOTIFICATION_TYPE_VALUES = [
   NOTIFICATION_TYPES.PAYMENT_DISPUTED,
   NOTIFICATION_TYPES.CREDITOR_MARKED_PAID,
   NOTIFICATION_TYPES.SETTLEMENT_RESOLVED,
+  NOTIFICATION_TYPES.JOIN_REQUEST_RECEIVED,
+  NOTIFICATION_TYPES.JOIN_REQUEST_APPROVED,
+  NOTIFICATION_TYPES.JOIN_REQUEST_REJECTED,
 ] as const;
 
 export function isValidNotificationType(value: string): value is NotificationType {

@@ -1,0 +1,64 @@
+---
+title: "Future: Re-request After Rejection"
+status: deferred
+created: 2026-03-18
+---
+
+# Re-request After Rejection
+
+## Current Behavior
+
+When an admin rejects a join request, the record is updated to `status: "rejected"` with `resolvedBy` and `resolvedAt` populated. The partial unique index on `(groupId, userId) WHERE status = 'pending'` means the DB **does** allow the user to submit a new pending request after rejection — the constraint only prevents duplicate pending requests.
+
+However, there is currently **no UI or flow** for re-requesting. The shared page shows no indication that a previous request was rejected.
+
+## Options to Implement
+
+### Option A: Allow Immediate Re-request
+
+- Simplest approach — the DB already supports it
+- After rejection, the shared page would show the "Ask to join" button again
+- Requires: `getJoinRequestStatus` to stop returning `"pending"` for rejected requests (it already doesn't — it only checks pending)
+- Risk: users could spam requests, annoying admins
+
+### Option B: Cooldown Period
+
+- After rejection, block re-requests for N days (e.g., 7 days)
+- In `requestToJoinGroup`, query for recent rejected requests:
+  ```sql
+  SELECT * FROM join_request
+  WHERE group_id = ? AND user_id = ? AND status = 'rejected'
+  AND resolved_at > NOW() - INTERVAL '7 days'
+  ```
+- Show countdown on the shared page: "You can request again in X days"
+- Could be a global setting or per-group setting
+
+### Option C: Admin-Controlled Block
+
+- Add a `blocked` status or `blockedUntil` field
+- Admin can choose "Reject" (allows future re-request) vs "Block" (permanent)
+- Blocked users see "Your request was declined" with no re-request option
+- Admins can unblock from the members drawer
+
+## Recommended Approach
+
+Start with **Option A** (immediate re-request) since it's free — the current code already supports it. The only change needed is:
+
+1. In the shared page's `getJoinRequestStatus`, add a check: if there's a rejected request, return `"rejected"` status
+2. Show a different UI for rejected: "Your previous request was declined. You can try again."
+3. The "Ask to join" button works as normal
+
+If spam becomes a problem, upgrade to **Option B** with a 7-day cooldown.
+
+## UI Considerations
+
+- Show rejection state clearly but not punitively
+- Include the date of rejection for transparency
+- If cooldown: show a countdown or "try again after [date]"
+- Consider adding a reason field for rejections (admin writes why)
+
+## Per-Group Settings (Future)
+
+- `allow_re_request: boolean` — default true
+- `re_request_cooldown_days: number | null` — null = no cooldown
+- These would live on the `group` table or a `group_settings` table
