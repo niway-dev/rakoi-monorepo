@@ -19,14 +19,22 @@ import {
 } from "@rakoi/web-ui";
 import { Plus, LogIn, Users, Wallet } from "lucide-react";
 import { useState } from "react";
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import type { Currency } from "@rakoi/domain/constants";
 import { useGroups, groupsQueryOptions, useCreateGroup, useJoinGroup } from "@/hooks/use-groups";
-import { formatAmount } from "@/lib/format";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/groups/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(groupsQueryOptions()),
   component: GroupsPage,
 });
+
+function formatAmount(amount: number, currencyCode: string): string {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return `${amount}`;
+  const value = (amount / 100).toFixed(info.decimalPlaces);
+  return `${info.symbol}${value}`;
+}
 
 function GroupsPage() {
   const { data: groupsResponse, isPending, error } = useGroups();

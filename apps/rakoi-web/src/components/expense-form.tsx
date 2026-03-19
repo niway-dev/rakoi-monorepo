@@ -38,13 +38,9 @@ type ExpenseFormProps = {
 };
 
 const SPLIT_MODES: { key: SplitType; label: string; desc: string }[] = [
-  { key: SPLIT_TYPES.EVEN, label: "Split evenly", desc: "Everyone pays the same" },
-  { key: SPLIT_TYPES.AMOUNTS, label: "By amount", desc: "You decide how much each person pays" },
-  {
-    key: SPLIT_TYPES.EXTRAS,
-    label: "Shared + extras",
-    desc: "Split the base evenly, then add personal extras",
-  },
+  { key: SPLIT_TYPES.EVEN, label: "Split evenly", desc: "Divide equal among selected" },
+  { key: SPLIT_TYPES.AMOUNTS, label: "By amount", desc: "Set exact amount per person" },
+  { key: SPLIT_TYPES.EXTRAS, label: "Shared + extras", desc: "Even base + personal extras" },
 ];
 
 function detectSplitType(initialValues: InitialValues): SplitType {
@@ -61,22 +57,6 @@ function detectSplitType(initialValues: InitialValues): SplitType {
   const allEqual = splits.every((s) => s.amount === splits[0]!.amount);
   if (allEqual) return SPLIT_TYPES.EVEN;
   return SPLIT_TYPES.AMOUNTS;
-}
-
-function formatAmountDisplay(raw: string): string {
-  if (!raw) return "";
-  const [intPart, decPart] = raw.split(".");
-  const formatted = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return decPart !== undefined ? `${formatted}.${decPart}` : formatted;
-}
-
-function parseAmountInput(value: string): string | null {
-  const stripped = value.replace(/,/g, "");
-  // Allow empty, digits, single dot, up to 2 decimal places
-  if (!/^\d*\.?\d{0,2}$/.test(stripped)) return null;
-  // Max 9 digits (excluding dot)
-  if (stripped.replace(".", "").length > 9) return null;
-  return stripped;
 }
 
 function MemberInitial({ name, className }: { name: string; className?: string }) {
@@ -356,22 +336,20 @@ export function ExpenseForm({
       <Card className="mb-4">
         <CardContent className="p-5 space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="amount" className="text-xs text-fg-muted text-center block">
+            <Label htmlFor="amount" className="text-xs text-fg-muted">
               Amount
             </Label>
-            <div className="flex items-baseline justify-center gap-1">
-              <span className="text-2xl text-fg-muted font-display">{currencySymbol}</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm text-fg-muted">{currencySymbol}</span>
               <Input
                 id="amount"
-                type="text"
-                inputMode="decimal"
-                placeholder="0"
-                value={formatAmountDisplay(amountStr)}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  const parsed = parseAmountInput(e.target.value);
-                  if (parsed !== null) setAmountStr(parsed);
-                }}
-                className="text-5xl font-display font-extrabold border-none bg-transparent p-0 h-auto focus-visible:ring-0 tracking-tight text-center w-full"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                value={amountStr}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAmountStr(e.target.value)}
+                className="text-2xl font-display font-bold border-none bg-transparent p-0 h-auto focus-visible:ring-0"
               />
             </div>
           </div>
@@ -387,8 +365,8 @@ export function ExpenseForm({
                 setDescription(e.target.value)
               }
               maxLength={500}
-              rows={3}
-              className="resize-none min-h-[4.5rem]"
+              rows={2}
+              className="resize-none min-h-[3rem]"
             />
           </div>
         </CardContent>
@@ -551,10 +529,8 @@ export function ExpenseForm({
                         {currencySymbol}
                         {(splitEntry.amount / 100).toFixed(2)}
                       </span>
-                    ) : isSelected ? (
-                      <span className="text-sm text-fg-muted">—</span>
                     ) : (
-                      <span className="text-xs text-fg-muted">Won't pay</span>
+                      <span className="text-xs text-fg-muted italic">excluded</span>
                     )}
                   </button>
                 );
@@ -813,31 +789,28 @@ export function ExpenseForm({
         </CardContent>
       </Card>
 
-      {/* Spacer for fixed bottom bar on mobile */}
-      <div className="h-28 md:hidden" />
+      <Button
+        type="submit"
+        className="w-full"
+        size="lg"
+        disabled={isPending || !description.trim() || amountCentimos <= 0}
+      >
+        {isPending ? "Saving..." : submitLabel}
+      </Button>
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 pt-3 pb-4 md:static md:bg-transparent md:border-0 md:px-0 md:pt-0 md:pb-0">
-        <Button
-          type="submit"
-          className="w-full"
-          size="lg"
-          disabled={isPending || !description.trim() || amountCentimos <= 0}
-        >
-          {isPending ? "Saving..." : submitLabel}
-        </Button>
-        <div className="flex justify-between px-1 pt-2">
-          <span className="text-xs text-fg-muted">
-            {splitMode === SPLIT_TYPES.EVEN
-              ? `Split evenly \u00b7 ${selectedSplitMembers.size} of ${members.length}`
-              : splitMode === SPLIT_TYPES.AMOUNTS
-                ? "By amount \u00b7 manual"
-                : `Shared + extras \u00b7 ${totalExtrasCentimos > 0 ? `${currencySymbol}${(totalExtrasCentimos / 100).toFixed(2)} in extras` : "no extras yet"}`}
-          </span>
-          <span className="text-sm font-bold text-gold-400 font-display">
-            {currencySymbol}
-            {(amountCentimos / 100).toFixed(2)}
-          </span>
-        </div>
+      {/* Status bar */}
+      <div className="flex justify-between px-1 py-3">
+        <span className="text-xs text-fg-muted">
+          {splitMode === SPLIT_TYPES.EVEN
+            ? `Split evenly \u00b7 ${selectedSplitMembers.size} of ${members.length}`
+            : splitMode === SPLIT_TYPES.AMOUNTS
+              ? "By amount \u00b7 manual"
+              : `Shared + extras \u00b7 ${totalExtrasCentimos > 0 ? `${currencySymbol}${(totalExtrasCentimos / 100).toFixed(2)} in extras` : "no extras yet"}`}
+        </span>
+        <span className="text-sm font-bold text-gold-400 font-display">
+          {currencySymbol}
+          {(amountCentimos / 100).toFixed(2)}
+        </span>
       </div>
     </form>
   );

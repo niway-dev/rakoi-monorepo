@@ -19,10 +19,11 @@ import {
   Label,
   Textarea,
 } from "@rakoi/web-ui";
-import { ChevronDown, Bell, MessageCircle } from "lucide-react";
+import { ArrowRight, ChevronDown, Bell } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SETTLEMENT_STATUSES, PAYMENT_METHODS } from "@rakoi/domain/constants";
-import { formatAmount } from "@/lib/format";
+import type { Currency } from "@rakoi/domain/constants";
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { SettlementRow, PaymentRow } from "@/server-functions/get-group-balances";
 import { createSettlement } from "@/server-functions/create-settlement";
 import { createPayment } from "@/server-functions/create-payment";
@@ -30,6 +31,13 @@ import { sendReminder } from "@/server-functions/collections";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
+
+function formatAmount(amount: number, currencyCode: string): string {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return `${amount}`;
+  const value = (amount / 100).toFixed(info.decimalPlaces);
+  return `${info.symbol}${value}`;
+}
 
 function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString("es-PE", {
@@ -193,11 +201,8 @@ export function SettlementCard({
     },
   });
 
-  // Build natural language message
-  const message = isDebtor ? `You need to pay ${creditorName}` : `${debtorName} needs to pay You`;
-
   return (
-    <Card className={`overflow-hidden ${isDebtor ? "border-negative-border" : ""}`}>
+    <Card className="overflow-hidden">
       {/* Main row */}
       <button
         type="button"
@@ -205,42 +210,58 @@ export function SettlementCard({
         className="w-full text-left bg-transparent border-0 p-0 cursor-pointer"
       >
         <CardContent className="p-4 space-y-2.5">
-          {/* Top row: avatar + message + status badge */}
+          {/* Top row: avatars + names + amount + status */}
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <Avatar size="sm">
-                <AvatarFallback
-                  className={`font-bold text-xs ${isDebtor ? "bg-negative-muted text-negative" : "bg-positive-muted text-positive"}`}
-                >
-                  {isDebtor ? creditorInitial : debtorInitial}
+                <AvatarFallback className="bg-negative-muted text-negative font-bold text-xs">
+                  {debtorInitial}
                 </AvatarFallback>
               </Avatar>
-              <span className="text-xs font-medium text-fg">{message}</span>
+              <ArrowRight className="size-3.5 text-fg-muted shrink-0" />
+              <Avatar size="sm">
+                <AvatarFallback className="bg-positive-muted text-positive font-bold text-xs">
+                  {creditorInitial}
+                </AvatarFallback>
+              </Avatar>
+              <div className="ml-1 min-w-0">
+                <span className="text-xs font-medium text-fg">
+                  {debtorName}
+                  <span className="text-fg-muted font-normal"> → </span>
+                  {creditorName}
+                </span>
+                {isPartial && (
+                  <p className="text-[10px] text-fg-muted mt-0.5">
+                    {formatAmount(paidAmount, currencyCode)} of{" "}
+                    {formatAmount(settlement.originalAmount, currencyCode)} paid
+                  </p>
+                )}
+              </div>
             </div>
-            <Badge className={`text-[10px] shrink-0 ml-2 ${statusConfig.className}`}>
-              {statusConfig.label}
-            </Badge>
+            <div className="text-right shrink-0 ml-3">
+              <span className="font-display font-bold text-base text-gold-400">
+                {formatAmount(settlement.remainingAmount, currencyCode)}
+              </span>
+              <div className="mt-1">
+                <Badge className={`text-[10px] ${statusConfig.className}`}>
+                  {statusConfig.label}
+                </Badge>
+              </div>
+            </div>
           </div>
-
-          {/* Hero amount */}
-          <p
-            className={`font-display font-extrabold text-2xl tracking-tight ${isDebtor ? "text-negative" : "text-gold-400"}`}
-          >
-            {formatAmount(settlement.remainingAmount, currencyCode)}
-          </p>
 
           {/* Progress bar + breakdown for partial payments */}
           {isPartial && (
             <>
-              <p className="text-[10px] text-fg-muted">
-                {formatAmount(paidAmount, currencyCode)} of{" "}
-                {formatAmount(settlement.originalAmount, currencyCode)} paid
-              </p>
               <div className="h-1 bg-bg-secondary rounded-full overflow-hidden">
                 <div
                   className="h-full bg-accent rounded-full transition-all"
                   style={{ width: `${progressPct}%` }}
                 />
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-fg-muted">
+                <span>Total debt: {formatAmount(settlement.originalAmount, currencyCode)}</span>
+                <span>Remaining: {formatAmount(settlement.remainingAmount, currencyCode)}</span>
               </div>
             </>
           )}
@@ -259,21 +280,6 @@ export function SettlementCard({
               title="Send reminder"
             >
               <Bell className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {isCreditor && (
-            <Button
-              variant="outline"
-              size="icon-sm"
-              title="Send WhatsApp reminder"
-              onClick={() => {
-                const otherName = isCreditor ? settlement.debtorName : settlement.creditorName;
-                const amount = formatAmount(settlement.remainingAmount, currencyCode);
-                const text = `Hey ${otherName}, you owe ${amount} on Rakoi. Can you pay when you get a chance?`;
-                window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-              }}
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
             </Button>
           )}
           <Dialog
