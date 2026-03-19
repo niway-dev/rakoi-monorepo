@@ -48,8 +48,9 @@ jobs:
             BETTER_AUTH_SECRET
             BETTER_AUTH_URL
             CORS_ORIGIN
+            ENVIRONMENT
         env:
-          ENVIRONMENT: production
+          ENVIRONMENT: ${{ vars.ENVIRONMENT }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
@@ -73,8 +74,9 @@ jobs:
             DATABASE_URL
             VITE_PUBLIC_POSTHOG_KEY
             VITE_PUBLIC_POSTHOG_HOST
+            ENVIRONMENT
         env:
-          ENVIRONMENT: production
+          ENVIRONMENT: ${{ vars.ENVIRONMENT }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           VITE_PUBLIC_POSTHOG_KEY: ${{ vars.VITE_PUBLIC_POSTHOG_KEY }}
           VITE_PUBLIC_POSTHOG_HOST: ${{ vars.VITE_PUBLIC_POSTHOG_HOST }}

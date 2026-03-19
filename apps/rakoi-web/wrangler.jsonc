@@ -28,4 +28,19 @@
       "zone_name": "rakoi.app",
     },
   ],
+
+  // ─── Environments ───
+  "env": {
+    "dev": {
+      "name": "rakoi-web-dev",
+      "workers_dev": true,
+      "services": [
+        {
+          "binding": "API_SERVICE",
+          "service": "rakoi-api-dev",
+        },
+      ],
+      // No routes → only accessible via workers.dev URL
+    },
+  },
 }

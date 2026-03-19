@@ -1,7 +1,7 @@
 ---
 title: New Pipeline Dev Plan
 slug: new-pipeline-dev-plan
-status: draft
+status: in-progress
 ---
 
 # Wrangler Multi-Environment Setup for Rakoi
@@ -99,22 +99,19 @@ wrangler secret put SESSION_SECRET --env preview
 
 ---
 
-## 4. Git Branch Strategy
-
-### Option A: `main` as production, `develop` as dev
+## 4. Git Branch Strategy (Chosen)
 
 ```
-main ──────────────► deploy (production)
-  └── develop ─────► deploy:dev (development)
-       └── feature/* ──► deploy:preview (PR previews)
-```
-
-### Option B: `main` as develop, tags/releases as production
-
-```
-main ──────────────► deploy:dev (development)
-  └── release/v* ──► deploy (production)
-       └── PR ─────► deploy:preview (preview)
+feature/* ──► PR to main ──► pr-validation.yml (lint/build/type-check)
+                    │
+                    ▼
+              main (merge) ──► deploy-development.yml → rakoi-*-dev workers
+                    │
+                    ▼
+              PR to production ──► (future: deploy-preview.yml → rakoi-*-preview workers)
+                    │
+                    ▼
+           production (merge) ──► deploy-production.yml → rakoi.app
 ```
 
 ---
@@ -200,3 +197,121 @@ Access it in your worker/server code via `env.APP_ENV`.
 | `wrangler secret put X --env dev` | Sets secret for dev environment          |
 | `wrangler tail --env dev`         | Live logs for dev worker                 |
 | `wrangler dev --env dev`          | Local dev against dev config             |
+
+---
+
+## Implementation Status
+
+| Phase           | Status     | Description                                                        |
+| --------------- | ---------- | ------------------------------------------------------------------ |
+| Development env | ✅ Done    | `deploy-development.yml` + wrangler `env.dev` blocks               |
+| Production env  | ✅ Done    | `deploy-production.yml` (existing, updated with `ENVIRONMENT` var) |
+| Preview env     | 🔲 Planned | `deploy-preview.yml` on PRs to `production` branch                 |
+
+---
+
+## 7. Preview Environment Plan (TODO)
+
+Deploy a preview environment when a PR is opened against the `production` branch. This gives a prod-like replica for QA before merging to production.
+
+### Trigger
+
+```yaml
+on:
+  pull_request:
+    branches:
+      - production
+```
+
+### Wrangler config needed
+
+Add `env.preview` blocks to both `wrangler.jsonc` files:
+
+```jsonc
+// apps/rakoi-web/wrangler.jsonc
+"env": {
+  "dev": { ... },
+  "preview": {
+    "name": "rakoi-web-preview",
+    "workers_dev": true,
+    "services": [
+      { "binding": "API_SERVICE", "service": "rakoi-api" }
+      // Points to PROD API — true replica
+    ]
+  }
+}
+
+// apps/rakoi-api/wrangler.jsonc
+"env": {
+  "dev": { ... },
+  "preview": {
+    "name": "rakoi-api-preview",
+    "workers_dev": true
+  }
+}
+```
+
+### GitHub environment
+
+Create a `preview` environment on GitHub with:
+
+- Same secrets as production (or a separate preview DB if desired)
+- `ENVIRONMENT=preview` variable
+
+### Workflow: `deploy-preview.yml`
+
+```yaml
+name: Deploy Preview
+
+on:
+  pull_request:
+    branches:
+      - production
+
+jobs:
+  deploy-preview:
+    name: Deploy preview
+    runs-on: ubuntu-latest
+    environment: preview
+    steps:
+      # Same setup as dev/prod (checkout, node, bun, install, build packages)
+      - name: Deploy rakoi-api preview
+        uses: cloudflare/wrangler-action@v3.14.1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/rakoi-api
+          environment: preview
+          secrets: |
+            DATABASE_URL
+            BETTER_AUTH_SECRET
+            BETTER_AUTH_URL
+            CORS_ORIGIN
+            ENVIRONMENT
+        env:
+          # ... secrets/vars from preview environment
+
+      - name: Build rakoi-web app
+        # ... same as dev/prod
+
+      - name: Deploy rakoi-web preview
+        uses: cloudflare/wrangler-action@v3.14.1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/rakoi-web
+          environment: preview
+          secrets: |
+            DATABASE_URL
+            VITE_PUBLIC_POSTHOG_KEY
+            VITE_PUBLIC_POSTHOG_HOST
+            ENVIRONMENT
+        env:
+          # ... secrets/vars from preview environment
+```
+
+### Open decisions
+
+- **Preview DB**: Use prod DB (read-only risk) or a separate preview DB?
+- **PR comment**: Add a step to comment the preview URL on the PR?
+- **Cleanup**: Delete preview workers when PR is closed/merged?

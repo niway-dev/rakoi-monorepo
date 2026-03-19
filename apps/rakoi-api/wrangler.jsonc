@@ -8,4 +8,12 @@
   "observability": {
     "enabled": true,
   },
+
+  // ─── Environments ───
+  "env": {
+    "dev": {
+      "name": "rakoi-api-dev",
+      "workers_dev": true,
+    },
+  },
 }
