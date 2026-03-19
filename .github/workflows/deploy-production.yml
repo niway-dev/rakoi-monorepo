@@ -3,7 +3,7 @@ name: Deploy to Production
 on:
   pull_request:
     branches:
-      - hotfix
+      - production
   push:
     branches:
       - production
@@ -13,15 +13,35 @@ jobs:
     name: Deploy to production
     runs-on: ubuntu-latest
     environment: production
+    if: >-
+      github.event_name == 'push' ||
+      startsWith(github.event.pull_request.head.ref, 'hotfix')
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set deploy message
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message || 'deploy' }}
+          ACTOR: ${{ github.actor }}
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
-          MSG="${{ github.actor }} ${SHORT_SHA} ${{ github.event.head_commit.message }}"
+          SAFE_ACTOR=$(echo "$ACTOR" | tr -cd '[:alnum:]-_')
+
+          # Extract PR number from merge commit and fetch PR title
+          PR_NUMBER=$(echo "$COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
+          if [ -n "$PR_NUMBER" ]; then
+            SUBJECT=$(gh pr view "$PR_NUMBER" --json title -q .title 2>/dev/null | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
+          fi
+
+          # Fallback to commit subject line
+          if [ -z "$SUBJECT" ]; then
+            SUBJECT=$(echo "$COMMIT_MSG" | head -1 | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
+          fi
+
+          MSG="${SAFE_ACTOR} ${SHORT_SHA} ${SUBJECT}"
           echo "DEPLOY_MSG=$(echo "$MSG" | head -c 100)" >> $GITHUB_ENV
 
       - name: Setup Node.js
