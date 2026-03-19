@@ -1,0 +1,61 @@
+---
+title: Shared Format Utility
+description: Centralized formatAmount function with thousand separators replacing 10+ local duplicates
+---
+
+# Shared Format Utility
+
+## Status
+
+| Field     | Value       |
+| --------- | ----------- |
+| Status    | ✅ Complete |
+| Completed | 2026-03-19  |
+| Author    | Cristian    |
+
+## What It Does
+
+A single `formatAmount(centimos, currencyCode)` function in `src/lib/format.ts` replaces 10+ identical local `formatAmount` functions scattered across components and routes. Adds thousand-separator formatting (e.g., `S/1,000.25` instead of `S/1000.25`). All money amounts across the app now display consistently with comma-separated thousands.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                     | Purpose                                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `apps/rakoi-web/src/lib/format.ts`                                       | New shared utility — `formatAmount` with thousand separators           |
+| `apps/rakoi-web/src/components/details-drawer.tsx`                       | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/components/settlement-card.tsx`                      | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/components/accumulated-debts.tsx`                    | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/components/pending-payment-card.tsx`                 | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/components/members-drawer.tsx`                       | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx`     | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/recurring.tsx` | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/routes/_authenticated/groups/index.tsx`              | Replaced local `formatAmount` with shared import                       |
+| `apps/rakoi-web/src/routes/_authenticated/collections/index.tsx`         | Replaced local `formatAmount` (different signature) with shared import |
+| `apps/rakoi-web/src/routes/s/$slug.tsx`                                  | Replaced local `formatAmount` with shared import                       |
+
+### Key Logic
+
+The function takes an amount in centimos and a currency code, looks up the currency info (symbol, decimal places) from the domain constants, formats the integer part with thousand separators using a regex, and returns the full string with symbol prefix.
+
+## Decisions
+
+| Decision                                        | Why                                                           | Alternatives Considered                         |
+| ----------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------- |
+| `src/lib/format.ts` location                    | Follows existing lib pattern (`analytics.ts`, `api-fetch.ts`) | Domain package, hooks folder                    |
+| Regex-based thousand separators                 | Simple, no dependencies, handles all number sizes             | `Intl.NumberFormat` (heavier, locale-dependent) |
+| Keep `CURRENCY_INFO` lookup inside the function | Single responsibility — callers just pass centimos + code     | Separate symbol resolution                      |
+
+## Gotchas & Warnings
+
+- ⚠️ **Collections page had a different signature** — `formatAmount(amount: number)` without currency, hardcoded to `S/`. Updated call sites to pass `"PEN"` explicitly.
+- ⚠️ **The slug page still imports `CURRENCY_INFO` directly** — needed in the route's `head()` meta function for OG tags, separate from the shared `formatAmount`.
+
+## Dependencies
+
+None
+
+## Related
+
+- [Expense Form v2](../../features/expenses/expense-form-v2) — uses `formatAmountDisplay` for input formatting (separate from this utility)

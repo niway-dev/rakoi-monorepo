@@ -13,6 +13,7 @@ import {
   type CollectionItem,
 } from "@/server-functions/collections";
 import { captureException } from "@/lib/analytics";
+import { formatAmount } from "@/lib/format";
 
 const collectionsQueryOptions = () =>
   queryOptions({
@@ -24,11 +25,6 @@ export const Route = createFileRoute("/_authenticated/collections/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(collectionsQueryOptions()),
   component: CollectionsPage,
 });
-
-function formatAmount(amount: number): string {
-  const value = (amount / 100).toFixed(2);
-  return `S/${value}`;
-}
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   [PAYMENT_METHODS.YAPE]: "Yape",
@@ -158,7 +154,7 @@ function CollectionCard({ item }: { item: CollectionItem }) {
   });
 
   const handleWhatsApp = () => {
-    const displayAmount = formatAmount(item.amount);
+    const displayAmount = formatAmount(item.amount, "PEN");
     const message = `Hey ${item.debtorName}! Me debes *${displayAmount}* de *${item.groupName}*.`;
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");
@@ -181,7 +177,7 @@ function CollectionCard({ item }: { item: CollectionItem }) {
             <p className="text-xs text-fg-muted truncate">{item.groupName}</p>
           </div>
           <span className="font-display font-bold text-base text-gold-400 shrink-0">
-            {formatAmount(item.amount)}
+            {formatAmount(item.amount, "PEN")}
           </span>
         </div>
 

@@ -31,9 +31,9 @@ Four settlement-related components were extracted from the monolithic balances p
 
 ### Key Logic
 
-**SettlementCard** accepts a `SettlementRow` (or enriched equivalent) and renders based on the optional `groupId` prop. With `groupId`: shows Mark Paid/Pay dialog (creates settlement + payment), reminder button, and payment history. Without: display-only with expandable history. The payment dialog includes amount input, payment method selector (Yape/Plin/Cash/Transfer/Other), and note field.
+**SettlementCard** uses natural language messaging: "X needs to pay You" (creditor view) or "You need to pay X" (debtor view). The remaining amount is the hero element (text-2xl font-extrabold). A single avatar shows the other party. Debtor cards get a red border accent. Action row includes bell reminder, WhatsApp reminder (opens wa.me with pre-filled message), and Mark Paid/Pay dialog. Without `groupId`: display-only with expandable history.
 
-**DetailsDrawer** slides up from the bottom as a sheet (max 85vh height, rounded top corners). Contains the full expenses table (date, description, amount, paid by, split type badge with detail dialog, edit link) and member breakdown table with five columns: Member, Paid, Owed, Settled (net settlement activity), and Balance. The "Settled" column shows `totalSent - totalReceived` — positive (green) for payments sent, negative (accent) for payments received, dash for no activity.
+**DetailsDrawer** slides up from the bottom as a sheet (max 85vh height, rounded top corners). Expense table hides Description column on mobile (`hidden md:table-cell`). Clicking a row opens a controlled ExpenseDetailDialog (paid by + split breakdown). The edit pencil and split badge use `stopPropagation` to avoid triggering the row click. Total is displayed in a prominent footer bar outside the table. Member breakdown table has five columns: Member, Paid, Owed, Settled, Balance.
 
 **PendingPaymentCard** shows payments with `status: payment_submitted` where the current user is creditor. Provides Confirm (auto-resolves) and Dispute (with optional reason dialog) actions.
 
@@ -65,6 +65,8 @@ Four settlement-related components were extracted from the monolithic balances p
 - ⚠️ **Lazy imports require `.then(m => ({ default: m.Export }))` wrapper** — both drawers use named exports, not default exports. The `React.lazy` API requires a default export
 - ⚠️ **Skeleton fallbacks must match drawer shell** — each skeleton renders the same fixed overlay + sliding panel structure. If the drawer direction or dimensions change, update the matching skeleton too
 - ⚠️ **vaul Drawer removed** — replaced with custom `@rakoi/web-ui` Drawer because vaul's focus trap broke nested Dialog modals. See [Custom Drawer](custom-drawer) for details
+- ⚠️ **Row click + interactive elements** — table rows in DetailsDrawer are clickable (opens detail dialog). Edit pencil and split badge cells must use `onClick stopPropagation` to prevent the row handler from firing
+- ⚠️ **ExpenseDetailDialog is controlled** — uses `open`/`onOpenChange` props with state in the parent DetailsDrawer component. No DialogTrigger — opened by row click via `setSelectedExpense`
 
 ## Dependencies
 
