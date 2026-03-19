@@ -18,6 +18,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set deploy message
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          MSG="${{ github.actor }} ${SHORT_SHA} ${{ github.event.head_commit.message }}"
+          echo "DEPLOY_MSG=$(echo "$MSG" | head -c 100)" >> $GITHUB_ENV
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -43,6 +49,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/rakoi-api
+          command: deploy --env production --message "${{ env.DEPLOY_MSG }}"
           secrets: |
             DATABASE_URL
             BETTER_AUTH_SECRET
@@ -69,6 +76,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/rakoi-web
+          command: deploy --env production --message "${{ env.DEPLOY_MSG }}"
           secrets: |
             DATABASE_URL
             VITE_PUBLIC_POSTHOG_KEY
