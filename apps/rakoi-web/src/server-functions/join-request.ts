@@ -6,7 +6,7 @@ import {
   GroupRepository,
   NotificationRepository,
 } from "@rakoi/infra-db/repositories";
-import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES, isValidGroupRole } from "@rakoi/domain/constants";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -131,6 +131,7 @@ export const approveJoinRequest = createServerFn({ method: "POST" })
   .inputValidator((input: { requestId: string; role: string; linkToMemberId?: string }) => {
     if (!input.requestId) throw new Error("Request ID is required");
     if (!input.role) throw new Error("Role is required");
+    if (!isValidGroupRole(input.role)) throw new Error("Invalid role");
     return input;
   })
   .handler(async (ctx) => {
@@ -167,8 +168,20 @@ export const approveJoinRequest = createServerFn({ method: "POST" })
     }
 
     if (linkToMemberId) {
-      // Link to existing offline member (claim flow)
+      // Verify target member belongs to this group, is offline, and unclaimed
+      const targetMember = await memberRepo.findById(linkToMemberId);
+      if (
+        !targetMember ||
+        targetMember.groupId !== request.groupId ||
+        !targetMember.isOffline ||
+        targetMember.userId !== null ||
+        targetMember.leftAt !== null
+      ) {
+        return { data: null, error: { message: "Invalid offline member to link" } };
+      }
+      // Link to existing offline member (claim flow) and update role
       await memberRepo.claimMember(linkToMemberId, request.userId);
+      await memberRepo.updateRole(linkToMemberId, role);
     } else {
       // Check if previously left and rejoin, or add as new member
       const previousMembership = await memberRepo.findByGroupAndUser(

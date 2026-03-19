@@ -1,4 +1,5 @@
 import { eq, and } from "drizzle-orm";
+import type { JoinRequestStatus } from "@rakoi/domain/constants";
 import { joinRequestTable, userTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
@@ -63,7 +64,7 @@ export class JoinRequestRepository {
     return request ?? null;
   }
 
-  async updateStatus(requestId: string, status: string, resolvedBy: string) {
+  async updateStatus(requestId: string, status: JoinRequestStatus, resolvedBy: string) {
     await this.db
       .update(joinRequestTable)
       .set({ status, resolvedBy, resolvedAt: new Date() })

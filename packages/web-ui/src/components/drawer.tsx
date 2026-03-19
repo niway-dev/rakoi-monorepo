@@ -80,7 +80,7 @@ function Drawer({ open, onOpenChange, direction = "right", children }: DrawerPro
 
 /* ── Overlay ── */
 
-function DrawerOverlay({ className, ...props }: React.ComponentProps<"div">) {
+function DrawerOverlay({ className, onClick, ...props }: React.ComponentProps<"div">) {
   const { onClose, closing } = React.useContext(DrawerContext);
   return (
     <div
@@ -92,7 +92,10 @@ function DrawerOverlay({ className, ...props }: React.ComponentProps<"div">) {
           : "animate-[drawer-fade-in_200ms_ease-out]",
         className,
       )}
-      onClick={onClose}
+      onClick={(e) => {
+        onClose();
+        onClick?.(e);
+      }}
       {...props}
     />
   );
@@ -189,13 +192,16 @@ function DrawerDescription({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-function DrawerClose({ className, ...props }: React.ComponentProps<"button">) {
+function DrawerClose({ className, onClick, ...props }: React.ComponentProps<"button">) {
   const { onClose } = React.useContext(DrawerContext);
   return (
     <button
       data-slot="drawer-close"
       type="button"
-      onClick={onClose}
+      onClick={(e) => {
+        onClose();
+        onClick?.(e);
+      }}
       className={cn(className)}
       {...props}
     />

@@ -127,7 +127,8 @@ export function MembersDrawer({
     queryFn: () => getGroupShareLink({ data: { groupId } }),
   });
   const shareSlug = shareLinkResponse?.data?.slug ?? null;
-  const shareUrl = shareSlug ? `${window.location.origin}/s/${shareSlug}` : null;
+  const shareUrl =
+    shareSlug && typeof window !== "undefined" ? `${window.location.origin}/s/${shareSlug}` : null;
 
   const isPrivate = privacyMode === "private";
 

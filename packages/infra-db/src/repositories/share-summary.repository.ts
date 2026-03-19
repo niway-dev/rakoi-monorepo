@@ -1,4 +1,4 @@
-import { eq, sql, and, isNull, or, gte } from "drizzle-orm";
+import { eq, desc, sql, and, isNull, or, gte } from "drizzle-orm";
 import type { IShareSummaryRepository } from "@rakoi/domain/repositories";
 import { shareSummaryTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -38,7 +38,7 @@ export class ShareSummaryRepository implements IShareSummaryRepository {
           or(isNull(shareSummaryTable.expiresAt), gte(shareSummaryTable.expiresAt, new Date())),
         ),
       )
-      .orderBy(sql`${shareSummaryTable.createdAt} desc`)
+      .orderBy(desc(shareSummaryTable.createdAt))
       .limit(1);
     return summary ?? null;
   }
