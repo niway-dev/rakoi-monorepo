@@ -27,6 +27,8 @@ export type MemberBreakdown = {
   isOffline: boolean;
   totalPaid: number;
   totalOwed: number;
+  totalSent: number;
+  totalReceived: number;
   balance: number;
 };
 
@@ -147,6 +149,8 @@ export const getGroupBalances = createServerFn({ method: "GET" })
         isOffline: member.isOffline,
         totalPaid: bal.totalPaid,
         totalOwed: bal.totalOwed,
+        totalSent: bal.totalSent,
+        totalReceived: bal.totalReceived,
         balance: bal.balance,
       });
     }
@@ -185,28 +189,8 @@ export const getGroupBalances = createServerFn({ method: "GET" })
       }),
     );
 
-    // Sum confirmed payments per member to adjust balances before computing simplified debts
-    // When debtor pays creditor, debtor's effective debt decreases and creditor's effective credit decreases
-    const confirmedPaymentAdjustments = new Map<string, number>();
-    for (const settlement of settlementRows) {
-      for (const payment of settlement.payments) {
-        if (payment.status === "confirmed") {
-          const debtorAdj = confirmedPaymentAdjustments.get(settlement.debtorId) ?? 0;
-          confirmedPaymentAdjustments.set(settlement.debtorId, debtorAdj + payment.amount);
-          const creditorAdj = confirmedPaymentAdjustments.get(settlement.creditorId) ?? 0;
-          confirmedPaymentAdjustments.set(settlement.creditorId, creditorAdj - payment.amount);
-        }
-      }
-    }
-
-    // Adjust member balances by confirmed payments
-    const adjustedBreakdown = memberBreakdown.map((m) => ({
-      ...m,
-      balance: m.balance + (confirmedPaymentAdjustments.get(m.memberId) ?? 0),
-    }));
-
-    // Simplified debts (using adjusted balances that account for confirmed payments)
-    const simplifiedDebts = computeSimplifiedDebts(adjustedBreakdown, memberNameMap);
+    // Simplified debts (balances already account for confirmed payments via BalanceRepository)
+    const simplifiedDebts = computeSimplifiedDebts(memberBreakdown, memberNameMap);
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
 
