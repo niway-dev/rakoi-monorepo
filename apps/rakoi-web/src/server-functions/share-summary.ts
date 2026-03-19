@@ -111,6 +111,13 @@ export const generateShareSummary = createServerFn({ method: "POST" })
       generated_at: new Date().toISOString(),
     });
 
+    // Reuse existing active summary for this group (stable link)
+    const existing = await shareSummaryRepo.findActiveByGroupId(groupId);
+    if (existing) {
+      await shareSummaryRepo.updateSnapshot(existing.id, snapshot);
+      return { data: { slug: existing.slug }, error: null };
+    }
+
     const slug = generateSlug(group.name);
     const summary = await shareSummaryRepo.create({
       groupId,
@@ -120,6 +127,28 @@ export const generateShareSummary = createServerFn({ method: "POST" })
     });
 
     return { data: { slug: summary.slug }, error: null };
+  });
+
+export const getGroupShareLink = createServerFn({ method: "GET" })
+  .inputValidator((input: { groupId: string }) => {
+    if (!input.groupId) throw new Error("Group ID is required");
+    return input;
+  })
+  .handler(async (ctx) => {
+    const session = await getAuthSession();
+    if (!session) return { data: null, error: { message: "Unauthorized" } };
+
+    const db = createDatabaseClient(env.DATABASE_URL);
+    const memberRepo = new GroupMemberRepository(db);
+    const shareSummaryRepo = new ShareSummaryRepository(db);
+
+    const membership = await memberRepo.verifyActiveMembership(ctx.data.groupId, session.user.id);
+    if (!membership) return { data: null, error: { message: "Not a member" } };
+
+    const existing = await shareSummaryRepo.findActiveByGroupId(ctx.data.groupId);
+    if (!existing) return { data: null, error: null };
+
+    return { data: { slug: existing.slug }, error: null };
   });
 
 export const getShareSummary = createServerFn({ method: "GET" })
