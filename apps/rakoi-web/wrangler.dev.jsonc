@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rakoi-web-dev",
+  "compatibility_date": "2025-10-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "observability": {
+    "enabled": true,
+  },
+  "assets": {
+    "directory": "dist/client",
+    "binding": "ASSETS",
+  },
+  "workers_dev": true,
+  "preview_urls": true,
+  "services": [
+    {
+      "binding": "API_SERVICE",
+      "service": "rakoi-api-dev",
+    },
+  ],
+}
