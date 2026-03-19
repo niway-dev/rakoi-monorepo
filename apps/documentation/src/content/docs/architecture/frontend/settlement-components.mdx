@@ -1,0 +1,62 @@
+---
+title: Settlement Components
+description: Extracted settlement-related components — SettlementCard, DetailsDrawer, PendingPaymentCard, AccumulatedDebts
+---
+
+# Settlement Components
+
+## Status
+
+| Field     | Value       |
+| --------- | ----------- |
+| Status    | ✅ Complete |
+| Completed | 2026-03-18  |
+| Author    | Cristian    |
+
+## What It Does
+
+Four settlement-related components were extracted from the monolithic balances page into standalone, reusable files. They are composed on the group detail page to provide a single-page settlement experience.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                     | Purpose                                                                           |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/components/settlement-card.tsx`      | Unified card: avatars, amount, status, progress, payment dialog, history dropdown |
+| `apps/rakoi-web/src/components/details-drawer.tsx`       | Side drawer: All Expenses table + Member Breakdown table                          |
+| `apps/rakoi-web/src/components/pending-payment-card.tsx` | Card for payments awaiting creditor confirmation (confirm/dispute)                |
+| `apps/rakoi-web/src/components/accumulated-debts.tsx`    | Section grouping outstanding debts by creditor with pay-all/pay-latest            |
+
+### Key Logic
+
+**SettlementCard** accepts a `SettlementRow` (or enriched equivalent) and renders in two modes based on the optional `groupId` prop. With `groupId`: shows Mark Paid/Pay dialog (creates settlement + payment), reminder button, and payment history. Without: display-only with expandable history. The payment dialog includes amount input, payment method selector (Yape/Plin/Cash/Transfer/Other), and note field.
+
+**DetailsDrawer** follows the same overlay + side panel pattern as MembersDrawer. Contains the full expenses table (date, description, amount, paid by, split type badge with detail dialog, edit link) and member breakdown table (member, paid, owed, balance with colored text).
+
+**PendingPaymentCard** shows payments with `status: payment_submitted` where the current user is creditor. Provides Confirm (auto-resolves) and Dispute (with optional reason dialog) actions.
+
+**AccumulatedDebtsSection** groups all outstanding settlements where the current user is debtor, grouped by creditor. Each creditor card shows per-period breakdown and offers Pay All or Pay Latest with payment method selection.
+
+## Decisions
+
+| Decision                                        | Why                                                                                                                 | Alternatives Considered       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Components own their own mutations              | Each component manages its own `useMutation` + `useQueryClient` invalidation — no prop drilling of callbacks        | Lift mutations to parent page |
+| Shared `BALANCE_KEYS_ALL` constant              | All components invalidate the same `["group-balances"]` key — defined locally in each file to avoid import coupling | Shared hook or constant file  |
+| DetailsDrawer defines dialog components locally | `SplitDetailDialog` and `ExpenseDetailDialog` are only used inside the drawer — no need to extract further          | Shared component file         |
+
+## Gotchas & Warnings
+
+- ⚠️ **All four components independently invalidate queries** — they each define their own `invalidateAll()` using the same three keys. If query key structure changes, update all four files
+- ⚠️ **SettlementCard `payMutation` creates TWO records** — first a settlement via `createSettlement`, then a payment via `createPayment`. Both must succeed for the flow to work
+- ⚠️ **DetailsDrawer expects `MemberBreakdown` type** — exported from `get-group-balances.ts`, not from domain. If the type moves, the import path changes
+
+## Dependencies
+
+None — all use existing server functions and UI components.
+
+## Related
+
+- [Group Detail Consolidation](../features/payments/group-detail-consolidation) — where these components are composed
+- [Payment Confirmations](../features/payments/payment-confirmations) — the settlement/payment data model
