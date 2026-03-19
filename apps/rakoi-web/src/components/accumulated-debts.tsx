@@ -3,8 +3,9 @@ import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, CardContent } from "@rakoi/web-ui";
 import { Layers } from "lucide-react";
-import { CURRENCY_INFO, PAYMENT_METHODS } from "@rakoi/domain/constants";
-import type { Currency, PaymentMethod } from "@rakoi/domain/constants";
+import { PAYMENT_METHODS } from "@rakoi/domain/constants";
+import type { PaymentMethod } from "@rakoi/domain/constants";
+import { formatAmount } from "@/lib/format";
 import type { SettlementRow } from "@/server-functions/get-group-balances";
 import { payAllSettlements } from "@/server-functions/pay-all-settlements";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
@@ -20,13 +21,6 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   [PAYMENT_METHODS.TRANSFER]: "Transfer",
   [PAYMENT_METHODS.OTHER]: "Other",
 };
-
-function formatAmount(amount: number, currencyCode: string): string {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return `${amount}`;
-  const value = (amount / 100).toFixed(info.decimalPlaces);
-  return `${info.symbol}${value}`;
-}
 
 export function AccumulatedDebtsSection({
   settlements,

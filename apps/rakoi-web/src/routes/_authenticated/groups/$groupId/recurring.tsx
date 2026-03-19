@@ -4,8 +4,9 @@ import { toast } from "sonner";
 import { Button, Card, CardContent, Input, Label, Skeleton } from "@rakoi/web-ui";
 import { ArrowLeft, Play, Pause, Zap, Plus, Repeat } from "lucide-react";
 import { useMutation, useQueryClient, useQuery, queryOptions } from "@tanstack/react-query";
-import { CURRENCY_INFO, RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
-import type { Currency, RecurringFrequency } from "@rakoi/domain/constants";
+import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
+import type { RecurringFrequency } from "@rakoi/domain/constants";
+import { formatAmount } from "@/lib/format";
 import { useGroupDetail, groupDetailQueryOptions, groupDetailKeys } from "@/hooks/use-group-detail";
 import {
   createRecurringConfig,
@@ -34,13 +35,6 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/recurring"
     ]),
   component: RecurringConfigPage,
 });
-
-function formatAmount(amount: number, currencyCode: string): string {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return `${amount}`;
-  const value = (amount / 100).toFixed(info.decimalPlaces);
-  return `${info.symbol}${value}`;
-}
 
 const FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
   [RECURRING_FREQUENCIES.WEEKLY]: "Weekly",

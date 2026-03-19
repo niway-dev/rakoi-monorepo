@@ -35,6 +35,7 @@ import {
 import { toast } from "sonner";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
+import { formatAmount } from "@/lib/format";
 import { getShareSummary } from "@/server-functions/share-summary";
 import {
   requestToJoinGroup,
@@ -114,13 +115,6 @@ export const Route = createFileRoute("/s/$slug")({
   pendingComponent: LoadingSkeleton,
   pendingMs: 0,
 });
-
-function formatAmount(amount: number, currencyCode: string): string {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return `${amount}`;
-  const value = (amount / 100).toFixed(info.decimalPlaces);
-  return `${info.symbol}${value}`;
-}
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("es-PE", {

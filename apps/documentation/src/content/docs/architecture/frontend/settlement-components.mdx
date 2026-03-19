@@ -31,9 +31,9 @@ Four settlement-related components were extracted from the monolithic balances p
 
 ### Key Logic
 
-**SettlementCard** accepts a `SettlementRow` (or enriched equivalent) and renders based on the optional `groupId` prop. With `groupId`: shows Mark Paid/Pay dialog (creates settlement + payment), reminder button, and payment history. Without: display-only with expandable history. The payment dialog includes amount input, payment method selector (Yape/Plin/Cash/Transfer/Other), and note field.
+**SettlementCard** uses natural language messaging with three cases: "You need to pay X" (debtor), "X needs to pay You" (creditor), and "X needs to pay Y" (third-party viewer in open groups). Settled cards switch to past tense: "X paid You". Avatar uses negative styling for debtor, positive for creditor, and neutral accent for third-party cards. For active debts, the remaining amount is the hero element (text-2xl font-extrabold, gold for non-debtor). For settled debts, the original amount is shown in green with "Completely paid" label and no action buttons. Debtor cards get a red border accent. Action row (bell reminder, WhatsApp, Mark Paid/Pay) is hidden when settled. Payment history is still expandable on settled cards.
 
-**DetailsDrawer** slides up from the bottom as a sheet (max 85vh height, rounded top corners). Contains the full expenses table (date, description, amount, paid by, split type badge with detail dialog, edit link) and member breakdown table with five columns: Member, Paid, Owed, Settled (net settlement activity), and Balance. The "Settled" column shows `totalSent - totalReceived` — positive (green) for payments sent, negative (accent) for payments received, dash for no activity.
+**DetailsDrawer** slides up from the bottom as a sheet (max 85vh height, rounded top corners). Expense table hides Description column on mobile (`hidden md:table-cell`). Clicking a row opens a controlled ExpenseDetailDialog (paid by + split breakdown). The edit pencil and split badge use `stopPropagation` to avoid triggering the row click. Total is displayed in a prominent footer bar outside the table. Member breakdown table has four columns: Member, Spent for group, Fair share, Status. Status combines the old Settled+Balance columns into natural language ("Owes S/30" red, "Owed S/30" teal, "Settled" green). Sorted by actionability: Owes → Owed → Settled, largest amounts first. On mobile, Spent/Share columns are hidden and shown as a compact subtitle under the member name.
 
 **PendingPaymentCard** shows payments with `status: payment_submitted` where the current user is creditor. Provides Confirm (auto-resolves) and Dispute (with optional reason dialog) actions.
 
@@ -65,6 +65,9 @@ Four settlement-related components were extracted from the monolithic balances p
 - ⚠️ **Lazy imports require `.then(m => ({ default: m.Export }))` wrapper** — both drawers use named exports, not default exports. The `React.lazy` API requires a default export
 - ⚠️ **Skeleton fallbacks must match drawer shell** — each skeleton renders the same fixed overlay + sliding panel structure. If the drawer direction or dimensions change, update the matching skeleton too
 - ⚠️ **vaul Drawer removed** — replaced with custom `@rakoi/web-ui` Drawer because vaul's focus trap broke nested Dialog modals. See [Custom Drawer](custom-drawer) for details
+- ⚠️ **Row click + interactive elements** — table rows in DetailsDrawer are clickable (opens detail dialog). Edit pencil and split badge cells must use `onClick stopPropagation` to prevent the row handler from firing
+- ⚠️ **ExpenseDetailDialog is controlled** — uses `open`/`onOpenChange` props with state in the parent DetailsDrawer component. No DialogTrigger — opened by row click via `setSelectedExpense`
+- ⚠️ **Settlement card message must handle three cases** — debtor, creditor, and third-party (neither). A two-case ternary (`isDebtor ? ... : "needs to pay You"`) silently shows "You" for third-party viewers in open groups
 
 ## Dependencies
 
