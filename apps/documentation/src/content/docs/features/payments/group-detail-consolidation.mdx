@@ -62,6 +62,9 @@ Same settlement/payment two-table model. No schema changes. The `simplifiedDebts
 | WhatsApp reminder on settlement cards             | Creditors can send a pre-filled WhatsApp message to remind debtors — more direct than in-app notifications                                                   | Only in-app bell reminder                                    |
 | "Details" shortcut on "Who owes who?" header      | Quick access to the Details drawer without scrolling back to the actions row                                                                                 | Only the main Details button                                 |
 | Unified settlement sections                       | "Other Settlements" was confusing as a separate section. All debts now render under "Who owes who?" sorted with user's debts first, then third-party debts   | Keep separate "Your Settlements" and "Other Settlements"     |
+| Show fully-settled debts                          | Settled cards disappeared because simplifiedDebts drops zero-balance pairs. Settlement DB records supplement the list so users see "Completely paid" status  | Keep hiding settled debts                                    |
+| Settled card: past tense + original amount        | "X paid You" with original amount in green and "Completely paid" label. No action buttons. Shows the history of what was resolved, not S/0.00                | Show S/0.00 remaining with active buttons                    |
+| Member Breakdown: 3 story columns + Status        | "Spent for group", "Fair share", "Status" reads as a sentence. Status shows "Owes/Owed/Settled" in natural language. Replaces 5 jargon columns               | Keep Paid/Owed/Settled/Balance columns                       |
 
 ## Gotchas & Warnings
 
@@ -74,6 +77,8 @@ Same settlement/payment two-table model. No schema changes. The `simplifiedDebts
 - ⚠️ **Settlement card red border** — cards where the current user is the debtor get `border-negative-border` to visually signal "you need to act"
 - ⚠️ **WhatsApp button opens `wa.me` in new tab** — pre-filled message includes debtor name and formatted amount. No phone number pre-set — user selects contact in WhatsApp
 - ⚠️ **Settlement card three-way message** — the natural language message has three cases: debtor ("You need to pay X"), creditor ("X needs to pay You"), and third-party ("X needs to pay Y"). The original two-case ternary silently showed "You" for third-party viewers
+- ⚠️ **simplifiedDebts drops fully-paid pairs** — when a debt is fully settled, the balance algorithm returns 0 and excludes that pair. The group detail page supplements with settlement DB records where `remainingAmount === 0` to show settled cards. Uses a `debtKeys` Set to avoid duplicating pairs that exist in both sources
+- ⚠️ **Member Breakdown sort order matters** — sorted by status priority: Owes (red, most actionable) → Owed (teal) → Settled (green). Within each group, sorted by absolute amount descending
 
 ## Dependencies
 
