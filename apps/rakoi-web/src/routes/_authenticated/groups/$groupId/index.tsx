@@ -1,30 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import {
-  ArrowLeft,
-  Plus,
-  BarChart3,
-  Users,
-  Copy,
-  Check,
-  MessageCircle,
-  Share2,
-  Loader2,
-  Repeat,
-  Lock,
-  Unlock,
-} from "lucide-react";
+import { ArrowLeft, Plus, BarChart3, Users, Repeat, Lock } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { CURRENCY_INFO, SETTLEMENT_STATUSES, PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
-import { generateShareSummary } from "@/server-functions/share-summary";
+import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { MembersDrawer } from "@/components/members-drawer";
-import { updatePrivacyMode } from "@/server-functions/update-privacy-mode";
+import { DetailsDrawer } from "@/components/details-drawer";
+import { SettlementCard } from "@/components/settlement-card";
+import { PendingPaymentCard } from "@/components/pending-payment-card";
+import { AccumulatedDebtsSection } from "@/components/accumulated-debts";
 import { getPendingJoinRequests } from "@/server-functions/join-request";
-import { captureException } from "@/lib/analytics";
+
+const balancesQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: ["group-balances", groupId],
+    queryFn: () => getGroupBalances({ data: { groupId } }),
+  });
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
@@ -51,9 +45,11 @@ function formatDate(date: Date): string {
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending, error } = useGroupDetail(groupId);
+  const { data: balancesResponse, isPending: balancesPending } = useQuery(
+    balancesQueryOptions(groupId),
+  );
   const [showMembers, setShowMembers] = useState(false);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
-  const [shareCopied, setShareCopied] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   // Compute isAdmin before early returns so we can use it in the hook
   const isAdmin = response?.data
@@ -66,44 +62,6 @@ function GroupDetailPage() {
     enabled: isAdmin,
   });
   const pendingCount = pendingResponse?.data?.length ?? 0;
-
-  const shareMutation = useMutation({
-    mutationFn: async () => {
-      const result = await generateShareSummary({ data: { groupId } });
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
-    },
-    onSuccess: (data) => {
-      if (data?.slug) {
-        const url = `${window.location.origin}/s/${data.slug}`;
-        setShareUrl(url);
-      }
-    },
-    onError: (err: Error) => {
-      captureException(err, { source: "generate_share_summary", groupId });
-      toast.error(err.message || "Failed to generate share link");
-    },
-  });
-
-  const handleCopyShareLink = async () => {
-    if (!shareUrl) return;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setShareCopied(true);
-      toast.success("Link copied!");
-      setTimeout(() => setShareCopied(false), 2000);
-    } catch (err) {
-      captureException(err, { source: "share_copy_link" });
-      toast.error("Failed to copy link");
-    }
-  };
-
-  const handleWhatsAppShare = () => {
-    if (!shareUrl || !response?.data) return;
-    const message = `*${response.data.group.name} — Rakoi*\nShare link: ${shareUrl}`;
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank");
-  };
 
   if (isPending) return <LoadingSkeleton />;
   if (error || !response?.data) {
@@ -119,6 +77,94 @@ function GroupDetailPage() {
   }
 
   const { group, members, recentExpenses, currentMemberId } = response.data;
+  const simplifiedDebts = balancesResponse?.data?.simplifiedDebts ?? [];
+  const settlements = balancesResponse?.data?.settlements ?? [];
+  const expenses = balancesResponse?.data?.expenses ?? [];
+  const memberBreakdown = balancesResponse?.data?.memberBreakdown ?? [];
+  const totalExpenses = balancesResponse?.data?.totalExpenses ?? 0;
+  const isOpenGroup = group.privacyMode === "open";
+
+  // Build a map of settlement records by debtor→creditor for enriching simplified debts
+  const settlementMap = new Map<string, typeof settlements>();
+  for (const s of settlements) {
+    const key = `${s.debtorId}→${s.creditorId}`;
+    const existing = settlementMap.get(key) ?? [];
+    existing.push(s);
+    settlementMap.set(key, existing);
+  }
+
+  // Enrich simplified debts with matching settlement data (payments, status, progress)
+  const enrichedDebts = simplifiedDebts.map((debt) => {
+    const key = `${debt.fromMemberId}→${debt.toMemberId}`;
+    const matchingSettlements = settlementMap.get(key) ?? [];
+    const payments = matchingSettlements.flatMap((s) => s.payments);
+
+    // Use settlement records as source of truth for paid amounts
+    const totalSettlementOriginal = matchingSettlements.reduce(
+      (sum, s) => sum + s.originalAmount,
+      0,
+    );
+    const totalSettlementRemaining = matchingSettlements.reduce(
+      (sum, s) => sum + s.remainingAmount,
+      0,
+    );
+    const hasSettlements = matchingSettlements.length > 0;
+
+    // Remaining = min of simplified debt and settlement remaining (both should agree, use the lower)
+    const remainingAmount = hasSettlements
+      ? Math.min(debt.amount, totalSettlementRemaining)
+      : debt.amount;
+
+    // Original = the raw expense-based debt (before any payments)
+    // Use settlement originalAmount when available since it was set at creation time
+    const originalAmount = hasSettlements ? totalSettlementOriginal : debt.amount;
+
+    const paidAmount = originalAmount - remainingAmount;
+
+    let status: string = SETTLEMENT_STATUSES.PENDING;
+    if (remainingAmount === 0) {
+      status = SETTLEMENT_STATUSES.SETTLED;
+    } else if (paidAmount > 0) {
+      status = SETTLEMENT_STATUSES.PARTIALLY_PAID;
+    }
+
+    return {
+      id: matchingSettlements[0]?.id ?? `debt-${debt.fromMemberId}-${debt.toMemberId}`,
+      debtorId: debt.fromMemberId,
+      debtorName: debt.fromName,
+      creditorId: debt.toMemberId,
+      creditorName: debt.toName,
+      originalAmount,
+      remainingAmount,
+      status,
+      createdAt: matchingSettlements[0]?.createdAt ?? new Date(),
+      payments,
+    };
+  });
+
+  // Split into user's and others'
+  const yourSettlements = enrichedDebts.filter(
+    (s) =>
+      (s.debtorId === currentMemberId || s.creditorId === currentMemberId) &&
+      s.status !== SETTLEMENT_STATUSES.SETTLED,
+  );
+  const otherSettlements = isOpenGroup
+    ? enrichedDebts.filter(
+        (s) =>
+          s.debtorId !== currentMemberId &&
+          s.creditorId !== currentMemberId &&
+          s.status !== SETTLEMENT_STATUSES.SETTLED,
+      )
+    : [];
+
+  // Pending payments awaiting current user's confirmation
+  const pendingPayments = settlements.flatMap((s) =>
+    s.creditorId === currentMemberId
+      ? s.payments
+          .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
+          .map((p) => ({ ...p, settlement: s }))
+      : [],
+  );
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -143,10 +189,10 @@ function GroupDetailPage() {
           )}
         </div>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon-sm"
           onClick={() => setShowMembers(!showMembers)}
-          className="relative"
+          className="relative border-accent-border text-accent hover:bg-accent-muted"
         >
           <Users />
           {pendingCount > 0 && (
@@ -157,154 +203,230 @@ function GroupDetailPage() {
         </Button>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid gap-3.5 md:grid-cols-[5fr_3fr] mb-6">
-        {/* Total Expenses */}
+      {/* Compact Stat Strip */}
+      <div className="grid grid-cols-2 gap-2.5 mb-4">
         <Card>
-          <CardContent className="p-5">
-            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-2">
+          <CardContent className="px-4 py-4">
+            <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-0.5">
               Total Expenses
             </p>
-            <p className="font-display font-extrabold text-3xl text-gold-400 tracking-tight">
+            <p className="font-display font-extrabold text-2xl text-gold-400 tracking-tight">
               {formatAmount(group.totalExpenses, group.currencyCode)}
             </p>
-            <p className="text-xs text-fg-muted mt-1">
+            <p className="text-[10px] text-fg-muted">
               {group.expenseCount} expense{group.expenseCount !== 1 ? "s" : ""}
             </p>
           </CardContent>
         </Card>
-
-        {/* User Balance */}
         <Card
           className="border-accent-border"
           style={{ boxShadow: "inset 0 0 40px oklch(0.80 0.13 212 / 4%)" }}
         >
-          <CardContent className="p-5">
-            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-2">
+          <CardContent className="px-4 py-4">
+            <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-0.5">
               Your Balance
             </p>
-            <BalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
+            <CompactBalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
           </CardContent>
         </Card>
       </div>
 
       {/* Actions */}
-      <div className="grid grid-cols-2 gap-2 mb-6">
+      <div className="grid grid-cols-3 gap-2 mb-6">
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
           <Button variant="secondary" className="w-full">
             <Plus />
             Add Expense
           </Button>
         </Link>
-        <Link to="/groups/$groupId/balances" params={{ groupId }} className="no-underline">
-          <Button variant="outline" className="w-full">
-            <BarChart3 />
-            View Balances
-          </Button>
-        </Link>
+        <Button variant="outline" className="w-full" onClick={() => setShowDetails(true)}>
+          <BarChart3 />
+          Details
+        </Button>
         <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
           <Button variant="outline" className="w-full">
             <Repeat />
             Recurring
           </Button>
         </Link>
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => {
-            setShareUrl(null);
-            setShareCopied(false);
-            shareMutation.mutate();
-          }}
-          disabled={shareMutation.isPending}
-        >
-          {shareMutation.isPending ? <Loader2 className="animate-spin" /> : <Share2 />}
-          Share
-        </Button>
       </div>
 
-      {/* Privacy Toggle (admin only) */}
-      <PrivacyToggle
-        group={group}
-        members={members}
-        currentMemberId={currentMemberId}
-        groupId={groupId}
-      />
-
-      {/* Share Options */}
-      {shareUrl && (
-        <Card className="mb-6">
-          <CardContent className="p-4">
-            <p className="text-[11px] uppercase tracking-widest text-fg-muted font-bold mb-3">
-              Share Summary
-            </p>
-            <div className="flex items-center gap-2 mb-3">
-              <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary">
-                {shareUrl}
-              </code>
-              <Button variant="outline" size="icon-sm" onClick={handleCopyShareLink}>
-                {shareCopied ? <Check className="text-positive" /> : <Copy />}
-              </Button>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleCopyShareLink}>
-                <Copy />
-                Copy link
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleWhatsAppShare}>
-                <MessageCircle />
-                WhatsApp
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Pending Confirmations */}
+      {pendingPayments.length > 0 && (
+        <section className="mb-6">
+          <h2 className="font-display font-bold text-base text-fg mb-2">
+            Pending Confirmations ({pendingPayments.length})
+          </h2>
+          <div className="space-y-2.5">
+            {pendingPayments.map((p) => (
+              <PendingPaymentCard
+                key={p.id}
+                payment={p}
+                currencyCode={group.currencyCode}
+                currentMemberId={currentMemberId}
+                groupId={groupId}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
-      {/* Recent Expenses */}
-      <div className="mb-8">
-        <h2 className="font-display font-bold text-base text-fg mb-3">Recent Expenses</h2>
-        {recentExpenses.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <p className="text-fg-secondary text-xs">No expenses yet. Add your first one!</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <div className="divide-y divide-border-subtle">
-              {recentExpenses.map((expense) => (
-                <Link
-                  key={expense.id}
-                  to="/groups/$groupId/expenses/$expenseId/edit"
-                  params={{ groupId, expenseId: expense.id }}
-                  className="flex items-center justify-between px-5 py-3.5 hover:bg-surface-hover transition-colors no-underline"
-                >
-                  <div>
-                    <p className="text-xs font-medium text-fg">{expense.description}</p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-xs text-fg-muted">
-                        {formatDate(expense.createdAt)} · Paid by
-                      </span>
-                      <div className="flex items-center -space-x-1">
-                        {expense.paidBy.map((p) => (
-                          <PaidByAvatar
-                            key={p.memberId}
-                            name={p.displayName}
-                            isCurrentUser={p.memberId === currentMemberId}
-                          />
-                        ))}
+      {/* Two-column layout on desktop: Settlements + Recent Expenses */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        {/* Settlements Column */}
+        <div>
+          {balancesPending ? (
+            <div className="space-y-2.5">
+              <Skeleton className="h-4 w-32 mb-2.5" />
+              <Skeleton className="h-28" />
+              <Skeleton className="h-28" />
+            </div>
+          ) : yourSettlements.length > 0 || otherSettlements.length > 0 ? (
+            <section>
+              {yourSettlements.length > 0 && (
+                <div className="mb-4">
+                  <h2 className="font-display font-bold text-base text-fg mb-2">
+                    Your Settlements
+                  </h2>
+                  <div className="space-y-2.5">
+                    {yourSettlements.map((settlement) => (
+                      <SettlementCard
+                        key={settlement.id}
+                        settlement={settlement}
+                        currencyCode={group.currencyCode}
+                        currentMemberId={currentMemberId}
+                        groupId={groupId}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {otherSettlements.length > 0 && (
+                <div>
+                  <h2 className="font-display font-bold text-base text-fg mb-2">
+                    Other Settlements
+                  </h2>
+                  <div className="space-y-2.5">
+                    {otherSettlements.map((settlement) => (
+                      <SettlementCard
+                        key={settlement.id}
+                        settlement={settlement}
+                        currencyCode={group.currencyCode}
+                        currentMemberId={currentMemberId}
+                        groupId={groupId}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : (
+            <div>
+              <h2 className="font-display font-bold text-base text-fg mb-2">Settlements</h2>
+              <Card>
+                <CardContent className="p-8 text-center">
+                  <p className="text-fg-secondary text-xs">
+                    No settlements yet. Add expenses to generate balances.
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </div>
+
+        {/* Recent Expenses Column */}
+        <div>
+          <h2 className="font-display font-bold text-base text-fg mb-2">
+            Recent Expenses
+            {recentExpenses.length > 0 && (
+              <span className="text-fg-muted font-normal text-xs ml-1.5">
+                ({recentExpenses.length})
+              </span>
+            )}
+          </h2>
+          {recentExpenses.length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <p className="text-fg-secondary text-xs">No expenses yet. Add your first one!</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <div className="divide-y divide-border-subtle">
+                {recentExpenses.map((expense) => (
+                  <Link
+                    key={expense.id}
+                    to="/groups/$groupId/expenses/$expenseId/edit"
+                    params={{ groupId, expenseId: expense.id }}
+                    className="flex items-center justify-between px-5 py-3.5 hover:bg-surface-hover transition-colors no-underline"
+                  >
+                    <div>
+                      <p className="text-xs font-medium text-fg">{expense.description}</p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-xs text-fg-muted">
+                          {formatDate(expense.createdAt)} · Paid by
+                        </span>
+                        <div className="flex items-center -space-x-1">
+                          {expense.paidBy.map((p) => (
+                            <PaidByAvatar
+                              key={p.memberId}
+                              name={p.displayName}
+                              isCurrentUser={p.memberId === currentMemberId}
+                            />
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <p className="font-display font-bold text-sm text-accent shrink-0 ml-4">
-                    {formatAmount(expense.amount, expense.currencyCode)}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          </Card>
-        )}
+                    <p className="font-display font-bold text-sm text-accent shrink-0 ml-4">
+                      {formatAmount(expense.amount, expense.currencyCode)}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
       </div>
+
+      {/* Accumulated Debts */}
+      {!balancesPending && (
+        <AccumulatedDebtsSection
+          settlements={settlements}
+          currencyCode={group.currencyCode}
+          groupId={groupId}
+          currentMemberId={currentMemberId}
+        />
+      )}
+
+      {/* Settlement History */}
+      {!balancesPending && settlements.length > 0 && (
+        <section className="mb-6">
+          <h2 className="font-display font-bold text-base text-fg mb-2">Settlement History</h2>
+          <div className="space-y-2.5">
+            {settlements.map((settlement) => (
+              <SettlementCard
+                key={`history-${settlement.id}`}
+                settlement={settlement}
+                currencyCode={group.currencyCode}
+                currentMemberId={currentMemberId}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Details Drawer */}
+      {showDetails && (
+        <DetailsDrawer
+          expenses={expenses}
+          memberBreakdown={memberBreakdown}
+          totalExpenses={totalExpenses}
+          currencyCode={group.currencyCode}
+          currentMemberId={currentMemberId}
+          groupId={groupId}
+          onClose={() => setShowDetails(false)}
+        />
+      )}
 
       {/* Members Drawer */}
       {showMembers && (
@@ -318,6 +440,7 @@ function GroupDetailPage() {
           inviteExpiresAt={group.inviteExpiresAt}
           groupId={group.id}
           groupName={group.name}
+          privacyMode={group.privacyMode as "open" | "private"}
           isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
           onClose={() => setShowMembers(false)}
         />
@@ -325,6 +448,8 @@ function GroupDetailPage() {
     </div>
   );
 }
+
+// --- Shared Small Components ---
 
 function PaidByAvatar({ name, isCurrentUser }: { name: string; isCurrentUser: boolean }) {
   const initial = name?.charAt(0)?.toUpperCase() ?? "?";
@@ -341,7 +466,13 @@ function PaidByAvatar({ name, isCurrentUser }: { name: string; isCurrentUser: bo
   );
 }
 
-function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCode: string }) {
+function CompactBalanceDisplay({
+  balance,
+  currencyCode,
+}: {
+  balance: number;
+  currencyCode: string;
+}) {
   if (balance === 0) {
     return (
       <p className="font-display font-extrabold text-2xl text-fg-muted tracking-tight">Settled</p>
@@ -353,7 +484,7 @@ function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCo
         <p className="font-display font-extrabold text-2xl text-positive tracking-tight">
           +{formatAmount(balance, currencyCode)}
         </p>
-        <p className="text-xs text-positive mt-1">You're owed</p>
+        <p className="text-[10px] text-positive">You're owed</p>
       </div>
     );
   }
@@ -362,7 +493,7 @@ function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCo
       <p className="font-display font-extrabold text-2xl text-negative tracking-tight">
         −{formatAmount(Math.abs(balance), currencyCode)}
       </p>
-      <p className="text-xs text-negative mt-1">You owe</p>
+      <p className="text-[10px] text-negative">You owe</p>
     </div>
   );
 }
@@ -371,107 +502,16 @@ function LoadingSkeleton() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl space-y-4">
       <Skeleton className="h-10 w-1/3" />
-      <div className="grid gap-4 md:grid-cols-3">
-        <Skeleton className="h-32 md:col-span-2" />
-        <Skeleton className="h-32" />
+      <div className="grid grid-cols-2 gap-2.5">
+        <Skeleton className="h-20" />
+        <Skeleton className="h-20" />
       </div>
       <Skeleton className="h-16" />
-      <Skeleton className="h-10 w-1/2" />
-      <div className="space-y-2">
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
+      <div className="space-y-2.5">
+        <Skeleton className="h-24" />
+        <Skeleton className="h-24" />
       </div>
+      <Skeleton className="h-10 w-1/2" />
     </div>
-  );
-}
-
-function PrivacyToggle({
-  group,
-  members,
-  currentMemberId,
-  groupId,
-}: {
-  group: any;
-  members: any[];
-  currentMemberId: string | undefined;
-  groupId: string;
-}) {
-  const queryClient = useQueryClient();
-  const currentMember = members.find((m: any) => m.id === currentMemberId);
-  const isAdmin = currentMember?.role === "admin";
-
-  const privacyMutation = useMutation({
-    mutationFn: async () => {
-      const newMode = group.privacyMode === "private" ? "open" : "private";
-      const result = await updatePrivacyMode({
-        data: { groupId, privacyMode: newMode },
-      });
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["group-detail"] });
-      toast.success(
-        data?.privacyMode === "private"
-          ? "Group set to private — members see only their own data"
-          : "Group set to open — all data visible to members",
-      );
-    },
-    onError: (err: Error) => {
-      captureException(err, { source: "update_privacy_mode", groupId });
-      toast.error(err.message || "Failed to update privacy");
-    },
-  });
-
-  if (!isAdmin) return null;
-
-  const isPrivate = group.privacyMode === "private";
-
-  return (
-    <Card className="mb-6">
-      <CardContent className="p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium text-fg">
-            {isPrivate ? (
-              <>
-                <Lock className="inline size-3.5 mr-1 text-fg-muted" />
-                Private Group
-              </>
-            ) : (
-              <>
-                <Unlock className="inline size-3.5 mr-1 text-fg-muted" />
-                Open Group
-              </>
-            )}
-          </p>
-          <p className="text-xs text-fg-muted mt-0.5">
-            {isPrivate
-              ? "Members see only their own balances and settlements"
-              : "All balances and settlements visible to everyone"}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (isPrivate) {
-              if (
-                window.confirm(
-                  "This will make all balances and payment history visible to all members. Continue?",
-                )
-              ) {
-                privacyMutation.mutate();
-              }
-            } else {
-              privacyMutation.mutate();
-            }
-          }}
-          disabled={privacyMutation.isPending}
-        >
-          {isPrivate ? "Make Open" : "Make Private"}
-        </Button>
-      </CardContent>
-    </Card>
   );
 }

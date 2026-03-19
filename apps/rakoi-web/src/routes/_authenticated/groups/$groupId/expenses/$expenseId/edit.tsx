@@ -84,7 +84,7 @@ function EditExpensePage() {
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
       queryClient.invalidateQueries({ queryKey: ["group-balances"] });
       toast.success("Expense updated");
-      navigate({ to: "/groups/$groupId/balances", params: { groupId } });
+      navigate({ to: "/groups/$groupId", params: { groupId } });
     },
     onError: (err: Error) => {
       captureException(err, { source: "update_expense", groupId, expenseId });
@@ -110,7 +110,7 @@ function EditExpensePage() {
     return (
       <div className="container mx-auto px-4 py-8 max-w-2xl">
         <div className="flex items-center gap-2 mb-6">
-          <Link to="/groups/$groupId/balances" params={{ groupId }}>
+          <Link to="/groups/$groupId" params={{ groupId }}>
             <Button variant="ghost" size="icon-sm">
               <ArrowLeft />
             </Button>
@@ -152,7 +152,7 @@ function EditExpensePage() {
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
-          <Link to="/groups/$groupId/balances" params={{ groupId }}>
+          <Link to="/groups/$groupId" params={{ groupId }}>
             <Button variant="ghost" size="icon-sm">
               <ArrowLeft />
             </Button>
@@ -196,6 +196,7 @@ function EditExpensePage() {
           inviteExpiresAt={group.inviteExpiresAt}
           groupId={group.id}
           groupName={group.name}
+          privacyMode={group.privacyMode as "open" | "private"}
           isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
           onClose={() => setShowMembers(false)}
         />

@@ -24,7 +24,6 @@ import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authe
 import { Route as AuthenticatedClaimTokenRouteImport } from './routes/_authenticated/claim/$token'
 import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
 import { Route as AuthenticatedGroupsGroupIdRecurringRouteImport } from './routes/_authenticated/groups/$groupId/recurring'
-import { Route as AuthenticatedGroupsGroupIdBalancesRouteImport } from './routes/_authenticated/groups/$groupId/balances'
 import { Route as AuthenticatedGroupsGroupIdExpensesNewRouteImport } from './routes/_authenticated/groups/$groupId/expenses/new'
 import { Route as AuthenticatedGroupsGroupIdExpensesExpenseIdEditRouteImport } from './routes/_authenticated/groups/$groupId/expenses/$expenseId/edit'
 
@@ -109,12 +108,6 @@ const AuthenticatedGroupsGroupIdRecurringRoute =
     path: '/groups/$groupId/recurring',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedGroupsGroupIdBalancesRoute =
-  AuthenticatedGroupsGroupIdBalancesRouteImport.update({
-    id: '/groups/$groupId/balances',
-    path: '/groups/$groupId/balances',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedGroupsGroupIdExpensesNewRoute =
   AuthenticatedGroupsGroupIdExpensesNewRouteImport.update({
     id: '/groups/$groupId/expenses/new',
@@ -141,7 +134,6 @@ export interface FileRoutesByFullPath {
   '/friends/': typeof AuthenticatedFriendsIndexRoute
   '/groups/': typeof AuthenticatedGroupsIndexRoute
   '/notifications/': typeof AuthenticatedNotificationsIndexRoute
-  '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/groups/$groupId/recurring': typeof AuthenticatedGroupsGroupIdRecurringRoute
   '/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
@@ -160,7 +152,6 @@ export interface FileRoutesByTo {
   '/friends': typeof AuthenticatedFriendsIndexRoute
   '/groups': typeof AuthenticatedGroupsIndexRoute
   '/notifications': typeof AuthenticatedNotificationsIndexRoute
-  '/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/groups/$groupId/recurring': typeof AuthenticatedGroupsGroupIdRecurringRoute
   '/groups/$groupId': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
@@ -181,7 +172,6 @@ export interface FileRoutesById {
   '/_authenticated/friends/': typeof AuthenticatedFriendsIndexRoute
   '/_authenticated/groups/': typeof AuthenticatedGroupsIndexRoute
   '/_authenticated/notifications/': typeof AuthenticatedNotificationsIndexRoute
-  '/_authenticated/groups/$groupId/balances': typeof AuthenticatedGroupsGroupIdBalancesRoute
   '/_authenticated/groups/$groupId/recurring': typeof AuthenticatedGroupsGroupIdRecurringRoute
   '/_authenticated/groups/$groupId/': typeof AuthenticatedGroupsGroupIdIndexRoute
   '/_authenticated/groups/$groupId/expenses/new': typeof AuthenticatedGroupsGroupIdExpensesNewRoute
@@ -202,7 +192,6 @@ export interface FileRouteTypes {
     | '/friends/'
     | '/groups/'
     | '/notifications/'
-    | '/groups/$groupId/balances'
     | '/groups/$groupId/recurring'
     | '/groups/$groupId/'
     | '/groups/$groupId/expenses/new'
@@ -221,7 +210,6 @@ export interface FileRouteTypes {
     | '/friends'
     | '/groups'
     | '/notifications'
-    | '/groups/$groupId/balances'
     | '/groups/$groupId/recurring'
     | '/groups/$groupId'
     | '/groups/$groupId/expenses/new'
@@ -241,7 +229,6 @@ export interface FileRouteTypes {
     | '/_authenticated/friends/'
     | '/_authenticated/groups/'
     | '/_authenticated/notifications/'
-    | '/_authenticated/groups/$groupId/balances'
     | '/_authenticated/groups/$groupId/recurring'
     | '/_authenticated/groups/$groupId/'
     | '/_authenticated/groups/$groupId/expenses/new'
@@ -365,13 +352,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsGroupIdRecurringRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/groups/$groupId/balances': {
-      id: '/_authenticated/groups/$groupId/balances'
-      path: '/groups/$groupId/balances'
-      fullPath: '/groups/$groupId/balances'
-      preLoaderRoute: typeof AuthenticatedGroupsGroupIdBalancesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/groups/$groupId/expenses/new': {
       id: '/_authenticated/groups/$groupId/expenses/new'
       path: '/groups/$groupId/expenses/new'
@@ -396,7 +376,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedFriendsIndexRoute: typeof AuthenticatedFriendsIndexRoute
   AuthenticatedGroupsIndexRoute: typeof AuthenticatedGroupsIndexRoute
   AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
-  AuthenticatedGroupsGroupIdBalancesRoute: typeof AuthenticatedGroupsGroupIdBalancesRoute
   AuthenticatedGroupsGroupIdRecurringRoute: typeof AuthenticatedGroupsGroupIdRecurringRoute
   AuthenticatedGroupsGroupIdIndexRoute: typeof AuthenticatedGroupsGroupIdIndexRoute
   AuthenticatedGroupsGroupIdExpensesNewRoute: typeof AuthenticatedGroupsGroupIdExpensesNewRoute
@@ -410,8 +389,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedFriendsIndexRoute: AuthenticatedFriendsIndexRoute,
   AuthenticatedGroupsIndexRoute: AuthenticatedGroupsIndexRoute,
   AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,
-  AuthenticatedGroupsGroupIdBalancesRoute:
-    AuthenticatedGroupsGroupIdBalancesRoute,
   AuthenticatedGroupsGroupIdRecurringRoute:
     AuthenticatedGroupsGroupIdRecurringRoute,
   AuthenticatedGroupsGroupIdIndexRoute: AuthenticatedGroupsGroupIdIndexRoute,
