@@ -17,47 +17,52 @@ description: Consolidation of the Balance Details page into the Group Detail pag
 
 ## What It Does
 
-The entire Balance Details page (`/groups/$groupId/balances`) was consolidated into the Group Detail page. Users no longer navigate away to see settlements, make payments, or review expense breakdowns. The "Details" button opens a drawer (All Expenses table + Member Breakdown), while settlements with Mark Paid/Pay actions, Pending Confirmations, Accumulated Debts, and Settlement History live directly on the group home page.
+The entire Balance Details page (`/groups/$groupId/balances`) was consolidated into the Group Detail page. Users no longer navigate away to see settlements, make payments, or review expense breakdowns. The "Details" button opens a bottom sheet drawer (All Expenses table + Member Breakdown with Settled column), while settlements with Mark Paid/Pay actions, Pending Confirmations, and Accumulated Debts live directly on the group home page. Balances data is pre-loaded in the route loader so settlements render server-side with no loading flash.
 
 ## Implementation
 
 ### Files Changed
 
-| Path                                                                    | Purpose                                                                     |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `apps/rakoi-web/src/components/settlement-card.tsx`                     | Unified settlement card — display, actions, payment history dropdown        |
-| `apps/rakoi-web/src/components/details-drawer.tsx`                      | Drawer with All Expenses table + Member Breakdown (replaces /balances)      |
-| `apps/rakoi-web/src/components/pending-payment-card.tsx`                | Extracted pending payment confirmation card with confirm/dispute            |
-| `apps/rakoi-web/src/components/accumulated-debts.tsx`                   | Extracted accumulated debts section with pay-all/pay-latest                 |
-| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx`    | Group detail page — rewired to host all settlement sections                 |
-| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx` | **Deleted** — entire page removed                                           |
-| `apps/rakoi-web/src/server-functions/get-group-balances.ts`             | Balance adjustment for confirmed payments before computing simplified debts |
+| Path                                                                    | Purpose                                                                                  |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/components/settlement-card.tsx`                     | Unified settlement card — display, actions, payment history dropdown                     |
+| `apps/rakoi-web/src/components/details-drawer.tsx`                      | Bottom sheet drawer with All Expenses table + Member Breakdown with Settled column       |
+| `apps/rakoi-web/src/components/pending-payment-card.tsx`                | Extracted pending payment confirmation card with confirm/dispute                         |
+| `apps/rakoi-web/src/components/accumulated-debts.tsx`                   | Extracted accumulated debts section with pay-all/pay-latest                              |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx`    | Group detail page — hosts all settlement sections, preloads balances, lazy-loads drawers |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx` | **Deleted** — entire page removed                                                        |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`             | Returns `totalSent`/`totalReceived` in MemberBreakdown for the Settled column            |
+| `packages/infra-db/src/repositories/balance.repository.ts`              | Fixed balance formula: `totalPaid - totalOwed + totalSent - totalReceived`               |
 
 ### Domain Model
 
-Same settlement/payment two-table model. No schema changes. The `simplifiedDebts` (computed from expense balances) are enriched client-side with settlement records (payment history, progress) to produce the cards displayed on the group detail page.
+Same settlement/payment two-table model. No schema changes. The `simplifiedDebts` (computed from expense balances adjusted for confirmed payments) are enriched client-side with settlement records (payment history, progress) to produce the cards displayed on the group detail page. The balance formula in `BalanceRepository` accounts for confirmed payments at the SQL level — no additional client-side adjustment needed.
 
 ### Key Logic
 
 **Settlement enrichment pattern:** The group detail page fetches both `simplifiedDebts` (computed remaining balances) and `settlements` (DB records with payment history). It builds a map by `debtorId→creditorId`, then enriches each simplified debt with matching settlement data — payments array, original/remaining amounts, and status. Settlement records are the source of truth for amounts (not the simplified debt calculation).
 
-**SettlementCard dual mode:** When `groupId` prop is provided, the card shows Mark Paid/Pay buttons and reminders. Without it, the card is display-only (used in Settlement History). Both modes show the expandable payment history dropdown.
+**Balance formula:** `totalPaid - totalOwed + totalSent - totalReceived`. When a debtor sends a payment, `totalSent` increases (reducing their negative balance). When a creditor receives a payment, `totalReceived` increases (reducing their positive balance). The repo queries confirmed payments via `settlement → payment` join.
 
-**Balance adjustment on server:** Before computing simplified debts, the server sums all confirmed payment amounts per member and adjusts their expense-based balances. This ensures simplified debts reflect actual remaining obligations.
+**Preloaded balances:** The route loader calls `Promise.all([ensureQueryData(groupDetail), ensureQueryData(balances)])`, so both queries resolve server-side before the page renders. The `useQuery` hooks pick up the cached data and allow invalidation after mutations.
 
 ## Decisions
 
-| Decision                                          | Why                                                                                                                                                   | Alternatives Considered                       |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Drawer instead of page for details                | Keeps users on one page, reduces navigation, matches Members drawer pattern                                                                           | Keep separate page, modal                     |
-| Settlement records as source of truth for amounts | The `simplifiedDebts` balance adjustment has edge cases; settlement `originalAmount`/`remainingAmount` are updated atomically on payment confirmation | Rely solely on server-side balance adjustment |
-| SettlementCard groupId prop for action toggle     | Same component for both "Your Settlements" (with actions) and "Settlement History" (display-only)                                                     | Two separate components                       |
-| Extract components before migrating               | Each section (PendingPaymentCard, AccumulatedDebts, SettlementCard) became a standalone component first, then composed on the group detail page       | Inline everything in the page file            |
+| Decision                                          | Why                                                                                                                                                          | Alternatives Considered                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Drawer instead of page for details                | Keeps users on one page, reduces navigation, matches Members drawer pattern                                                                                  | Keep separate page, modal                                    |
+| Settlement records as source of truth for amounts | The `simplifiedDebts` balance adjustment has edge cases; settlement `originalAmount`/`remainingAmount` are updated atomically on payment confirmation        | Rely solely on server-side balance adjustment                |
+| Extract components before migrating               | Each section (PendingPaymentCard, AccumulatedDebts, SettlementCard) became a standalone component first, then composed on the group detail page              | Inline everything in the page file                           |
+| Fix balance at repo level, not client-side        | The `BalanceRepository` already queries confirmed payments — fixing the formula there eliminates the need for redundant manual adjustments                   | Keep manual `confirmedPaymentAdjustments` in server function |
+| Remove Settlement History section                 | Enriched settlement cards in "Your Settlements" already show all payment history, progress bars, and actions — Settlement History was display-only duplicate | Keep as a read-only audit trail                              |
+| Preload balances in route loader                  | Settlements should render server-side like Recent Expenses — no skeleton flash on page load                                                                  | Client-side fetch with skeleton loader                       |
 
 ## Gotchas & Warnings
 
+- ⚠️ **Balance formula signs matter** — `totalSent` is positive (reduces debt), `totalReceived` is positive (reduces credit). The formula is `totalPaid - totalOwed + totalSent - totalReceived`. Getting the signs wrong causes inflated balances (e.g., S/240 instead of S/160)
 - ⚠️ **Enrichment uses `Math.min(debt.amount, totalSettlementRemaining)`** for remaining amount — both sources should agree but the min prevents showing inflated debts if they diverge
 - ⚠️ **Three query keys must be invalidated** after any settlement/payment mutation: `["group-balances"]`, `groupDetailKeys.all`, `groupKeys.all`. Missing any one causes stale data
+- ⚠️ **Route loader loads two queries via `Promise.all`** — both `groupDetailQueryOptions` and `balancesQueryOptions` must succeed before the page renders. A failure in either blocks the entire page
 - ⚠️ **The `/balances` route is deleted** — `routeTree.gen.ts` auto-regenerates on dev server start. Any deep links to `/balances` will 404
 - ⚠️ **Expense edit page navigation changed** — was `/groups/$groupId/balances`, now `/groups/$groupId`
 
@@ -70,14 +75,15 @@ None — all imports are from existing packages.
 ```bash
 # Manual testing
 1. Create a group with 3 members, add an expense
-2. Verify settlements appear with correct amounts
+2. Verify settlements appear with correct amounts (no skeleton flash)
 3. Click "Mark Paid" for a partial amount — verify progress bar, "X of Y paid", remaining
-4. Click "Details" — verify drawer opens with expenses table and member breakdown
-5. Verify Accumulated Debts section shows pay-all/pay-latest for debtor
-6. Verify Settlement History shows all settlement records at page bottom
+4. Click "Details" — verify bottom sheet opens with expenses table and member breakdown
+5. Verify Member Breakdown "Settled" column shows sent/received amounts
+6. Verify "Your Balance" stat card reflects payment adjustments correctly
+7. Verify Accumulated Debts section shows pay-all/pay-latest for debtor
 ```
 
 ## Related
 
 - [Payment Confirmations](payment-confirmations) — the settlement/payment lifecycle this UI surfaces
-- [Balance Details](../expenses/balance-details) — the old page this replaces (now deprecated)
+- [Settlement Components](../../architecture/frontend/settlement-components) — component-level docs for SettlementCard, DetailsDrawer, etc.
