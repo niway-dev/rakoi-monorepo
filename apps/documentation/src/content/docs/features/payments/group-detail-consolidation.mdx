@@ -61,6 +61,7 @@ Same settlement/payment two-table model. No schema changes. The `simplifiedDebts
 | FAB button for add expense                        | Fixed bottom-right button with accent color ensures the primary CTA is always reachable when scrolling through settlements                                   | Only use the inline button                                   |
 | WhatsApp reminder on settlement cards             | Creditors can send a pre-filled WhatsApp message to remind debtors — more direct than in-app notifications                                                   | Only in-app bell reminder                                    |
 | "Details" shortcut on "Who owes who?" header      | Quick access to the Details drawer without scrolling back to the actions row                                                                                 | Only the main Details button                                 |
+| Unified settlement sections                       | "Other Settlements" was confusing as a separate section. All debts now render under "Who owes who?" sorted with user's debts first, then third-party debts   | Keep separate "Your Settlements" and "Other Settlements"     |
 
 ## Gotchas & Warnings
 
@@ -72,6 +73,7 @@ Same settlement/payment two-table model. No schema changes. The `simplifiedDebts
 - ⚠️ **Expense edit page navigation changed** — was `/groups/$groupId/balances`, now `/groups/$groupId`
 - ⚠️ **Settlement card red border** — cards where the current user is the debtor get `border-negative-border` to visually signal "you need to act"
 - ⚠️ **WhatsApp button opens `wa.me` in new tab** — pre-filled message includes debtor name and formatted amount. No phone number pre-set — user selects contact in WhatsApp
+- ⚠️ **Settlement card three-way message** — the natural language message has three cases: debtor ("You need to pay X"), creditor ("X needs to pay You"), and third-party ("X needs to pay Y"). The original two-case ternary silently showed "You" for third-party viewers
 
 ## Dependencies
 

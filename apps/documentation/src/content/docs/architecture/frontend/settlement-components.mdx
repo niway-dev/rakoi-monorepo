@@ -31,7 +31,7 @@ Four settlement-related components were extracted from the monolithic balances p
 
 ### Key Logic
 
-**SettlementCard** uses natural language messaging: "X needs to pay You" (creditor view) or "You need to pay X" (debtor view). The remaining amount is the hero element (text-2xl font-extrabold). A single avatar shows the other party. Debtor cards get a red border accent. Action row includes bell reminder, WhatsApp reminder (opens wa.me with pre-filled message), and Mark Paid/Pay dialog. Without `groupId`: display-only with expandable history.
+**SettlementCard** uses natural language messaging with three cases: "You need to pay X" (debtor), "X needs to pay You" (creditor), and "X needs to pay Y" (third-party viewer in open groups). Avatar uses negative styling for debtor, positive for creditor, and neutral accent for third-party cards. The remaining amount is the hero element (text-2xl font-extrabold, gold for all non-debtor cases). Debtor cards get a red border accent. Action row includes bell reminder, WhatsApp reminder (opens wa.me with pre-filled message), and Mark Paid/Pay dialog. Without `groupId`: display-only with expandable history.
 
 **DetailsDrawer** slides up from the bottom as a sheet (max 85vh height, rounded top corners). Expense table hides Description column on mobile (`hidden md:table-cell`). Clicking a row opens a controlled ExpenseDetailDialog (paid by + split breakdown). The edit pencil and split badge use `stopPropagation` to avoid triggering the row click. Total is displayed in a prominent footer bar outside the table. Member breakdown table has five columns: Member, Paid, Owed, Settled, Balance.
 
@@ -67,6 +67,7 @@ Four settlement-related components were extracted from the monolithic balances p
 - ⚠️ **vaul Drawer removed** — replaced with custom `@rakoi/web-ui` Drawer because vaul's focus trap broke nested Dialog modals. See [Custom Drawer](custom-drawer) for details
 - ⚠️ **Row click + interactive elements** — table rows in DetailsDrawer are clickable (opens detail dialog). Edit pencil and split badge cells must use `onClick stopPropagation` to prevent the row handler from firing
 - ⚠️ **ExpenseDetailDialog is controlled** — uses `open`/`onOpenChange` props with state in the parent DetailsDrawer component. No DialogTrigger — opened by row click via `setSelectedExpense`
+- ⚠️ **Settlement card message must handle three cases** — debtor, creditor, and third-party (neither). A two-case ternary (`isDebtor ? ... : "needs to pay You"`) silently shows "You" for third-party viewers in open groups
 
 ## Dependencies
 
