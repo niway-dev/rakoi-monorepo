@@ -3,11 +3,11 @@ import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } fr
 import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { SETTLEMENT_STATUSES, PAYMENT_STATUSES } from "@rakoi/domain/constants";
+import { CURRENCY_INFO, SETTLEMENT_STATUSES, PAYMENT_STATUSES } from "@rakoi/domain/constants";
+import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { SettlementCard } from "@/components/settlement-card";
-import { formatAmount } from "@/lib/format";
 
 const MembersDrawer = lazy(() =>
   import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
@@ -36,6 +36,13 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   pendingComponent: LoadingSkeleton,
   pendingMs: 0,
 });
+
+function formatAmount(amount: number, currencyCode: string): string {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return `${amount}`;
+  const value = (amount / 100).toFixed(info.decimalPlaces);
+  return `${info.symbol}${value}`;
+}
 
 function formatDate(date: Date): string {
   return new Date(date).toLocaleDateString("es-PE", {
@@ -176,9 +183,7 @@ function GroupDetailPage() {
               <ArrowLeft />
             </Button>
           </Link>
-          <h1 className="font-display font-bold text-xl text-fg tracking-tight">
-            <span className="text-fg-muted font-normal">Group:</span> {group.name}
-          </h1>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">{group.name}</h1>
           <Badge className="ml-1">
             <Users className="mr-1" />
             {group.memberCount}
@@ -211,9 +216,9 @@ function GroupDetailPage() {
         <Card>
           <CardContent className="px-4 py-4">
             <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-0.5">
-              Total spent
+              Total Expenses
             </p>
-            <p className="font-display font-extrabold text-3xl text-gold-400 tracking-tight">
+            <p className="font-display font-extrabold text-2xl text-gold-400 tracking-tight">
               {formatAmount(group.totalExpenses, group.currencyCode)}
             </p>
             <p className="text-[10px] text-fg-muted">
@@ -227,7 +232,7 @@ function GroupDetailPage() {
         >
           <CardContent className="px-4 py-4">
             <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-0.5">
-              Your part
+              Your Balance
             </p>
             <CompactBalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
           </CardContent>
@@ -235,25 +240,23 @@ function GroupDetailPage() {
       </div>
 
       {/* Actions */}
-      <div className="flex flex-col gap-2 mb-6">
+      <div className="grid grid-cols-3 gap-2 mb-6">
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
           <Button variant="secondary" className="w-full">
             <Plus />
-            Add something I paid for
+            Add Expense
           </Button>
         </Link>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" className="w-full" onClick={() => setShowDetails(true)}>
-            <BarChart3 />
-            Details
+        <Button variant="outline" className="w-full" onClick={() => setShowDetails(true)}>
+          <BarChart3 />
+          Details
+        </Button>
+        <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
+          <Button variant="outline" className="w-full">
+            <Repeat />
+            Recurring
           </Button>
-          <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
-            <Button variant="outline" className="w-full">
-              <Repeat />
-              Recurring
-            </Button>
-          </Link>
-        </div>
+        </Link>
       </div>
 
       {/* Pending Confirmations */}
@@ -284,18 +287,9 @@ function GroupDetailPage() {
             <section>
               {yourSettlements.length > 0 && (
                 <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowDetails(true)}
-                      className="text-fg-muted"
-                    >
-                      <BarChart3 className="h-3.5 w-3.5 mr-1" />
-                      Details
-                    </Button>
-                  </div>
+                  <h2 className="font-display font-bold text-base text-fg mb-2">
+                    Your Settlements
+                  </h2>
                   <div className="space-y-2.5">
                     {yourSettlements.map((settlement) => (
                       <SettlementCard
@@ -438,20 +432,6 @@ function GroupDetailPage() {
           />
         </Suspense>
       )}
-
-      {/* FAB — Add Expense */}
-      <Link
-        to="/groups/$groupId/expenses/new"
-        params={{ groupId }}
-        className="fixed bottom-6 right-6 z-40 no-underline"
-      >
-        <Button
-          size="icon"
-          className="h-14 w-14 rounded-full shadow-lg bg-accent text-bg hover:bg-accent/90"
-        >
-          <Plus className="h-6 w-6" />
-        </Button>
-      </Link>
     </div>
   );
 }
@@ -552,13 +532,13 @@ function CompactBalanceDisplay({
 }) {
   if (balance === 0) {
     return (
-      <p className="font-display font-extrabold text-3xl text-fg-muted tracking-tight">Settled</p>
+      <p className="font-display font-extrabold text-2xl text-fg-muted tracking-tight">Settled</p>
     );
   }
   if (balance > 0) {
     return (
       <div>
-        <p className="font-display font-extrabold text-3xl text-positive tracking-tight">
+        <p className="font-display font-extrabold text-2xl text-positive tracking-tight">
           +{formatAmount(balance, currencyCode)}
         </p>
         <p className="text-[10px] text-positive">You're owed</p>
@@ -567,7 +547,7 @@ function CompactBalanceDisplay({
   }
   return (
     <div>
-      <p className="font-display font-extrabold text-3xl text-negative tracking-tight">
+      <p className="font-display font-extrabold text-2xl text-negative tracking-tight">
         −{formatAmount(Math.abs(balance), currencyCode)}
       </p>
       <p className="text-[10px] text-negative">You owe</p>

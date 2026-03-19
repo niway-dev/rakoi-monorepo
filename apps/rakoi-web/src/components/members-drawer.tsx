@@ -30,7 +30,8 @@ import {
   Repeat,
   ChevronRight,
 } from "lucide-react";
-import { formatAmount } from "@/lib/format";
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import type { Currency } from "@rakoi/domain/constants";
 import type { GroupMember } from "@/server-functions/get-group";
 import { addOfflineMember } from "@/server-functions/add-offline-member";
 import { addRegisteredMember } from "@/server-functions/add-registered-member";
@@ -46,6 +47,13 @@ import {
 } from "@/server-functions/join-request";
 import type { PendingJoinRequest } from "@/server-functions/join-request";
 import { captureException } from "@/lib/analytics";
+
+function formatAmount(amount: number, currencyCode: string): string {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return `${amount}`;
+  const value = (amount / 100).toFixed(info.decimalPlaces);
+  return `${info.symbol}${value}`;
+}
 
 function formatTimeAgo(dateInput: Date | string): string {
   const now = Date.now();
