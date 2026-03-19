@@ -13,6 +13,7 @@
   "env": {
     "dev": {
       "name": "rakoi-api-dev",
+      "preview_urls": true,
       "workers_dev": true,
     },
   },
