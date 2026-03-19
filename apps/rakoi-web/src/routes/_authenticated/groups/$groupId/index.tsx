@@ -82,8 +82,6 @@ function GroupDetailPage() {
   const expenses = balancesResponse?.data?.expenses ?? [];
   const memberBreakdown = balancesResponse?.data?.memberBreakdown ?? [];
   const totalExpenses = balancesResponse?.data?.totalExpenses ?? 0;
-  const isOpenGroup = group.privacyMode === "open";
-
   // Build a map of settlement records by debtor→creditor for enriching simplified debts
   const settlementMap = new Map<string, typeof settlements>();
   for (const s of settlements) {
