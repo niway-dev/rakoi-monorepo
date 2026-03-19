@@ -24,22 +24,33 @@ jobs:
       - name: Set deploy message
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT_MSG: ${{ github.event.head_commit.message || 'deploy' }}
+          COMMIT_MSG: ${{ github.event.head_commit.message || '' }}
+          PR_TITLE: ${{ github.event.pull_request.title || '' }}
           ACTOR: ${{ github.actor }}
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
           SAFE_ACTOR=$(echo "$ACTOR" | tr -cd '[:alnum:]-_')
 
-          # Extract PR number from merge commit and fetch PR title
-          PR_NUMBER=$(echo "$COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
-          if [ -n "$PR_NUMBER" ]; then
-            SUBJECT=$(gh pr view "$PR_NUMBER" --json title -q .title 2>/dev/null | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
+          # For pull_request events, use PR title directly
+          if [ -n "$PR_TITLE" ]; then
+            SUBJECT=$(echo "$PR_TITLE" | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
+          fi
+
+          # For push events, extract PR number from merge commit and fetch PR title
+          if [ -z "$SUBJECT" ] && [ -n "$COMMIT_MSG" ]; then
+            PR_NUMBER=$(echo "$COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
+            if [ -n "$PR_NUMBER" ]; then
+              SUBJECT=$(gh pr view "$PR_NUMBER" --json title -q .title 2>/dev/null | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
+            fi
           fi
 
           # Fallback to commit subject line
           if [ -z "$SUBJECT" ]; then
             SUBJECT=$(echo "$COMMIT_MSG" | head -1 | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
           fi
+
+          # Last resort fallback
+          SUBJECT="${SUBJECT:-deploy}"
 
           MSG="[CI] ${SAFE_ACTOR} ${SHORT_SHA} ${SUBJECT}"
           echo "DEPLOY_MSG=$(echo "$MSG" | head -c 100)" >> $GITHUB_ENV
