@@ -6,6 +6,14 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-03-18 | [Custom Drawer](architecture/frontend/custom-drawer) | 🔄 Refactor | Replaced vaul-based Drawer with zero-dependency custom implementation — fixes nested Dialog conflicts, adds enter/exit slide animations, drops ~134KB from bundle |
+| 2026-03-18 | [Settlement Components](architecture/frontend/settlement-components) | 💄 UI | MembersDrawer refactored to sectioned layout (Members, Add People, Share, Group Settings), skeleton fallbacks for lazy-loaded drawers |
+| 2026-03-18 | [Group Detail Consolidation](features/payments/group-detail-consolidation) | 🐛 Fix | Fixed balance formula signs in BalanceRepository, preloaded balances in route loader, added Settled column, removed redundant Settlement History |
+| 2026-03-18 | [Settlement Components](architecture/frontend/settlement-components) | 💄 UI | DetailsDrawer changed to bottom sheet, lazy-loaded both drawers, added Settled column to Member Breakdown |
+| 2026-03-18 | [Group Detail Consolidation](features/payments/group-detail-consolidation) | 🔄 Refactor | Deleted /balances page — Details opens a drawer, settlements + actions + history all on group home page |
+| 2026-03-18 | [Settlement Components](architecture/frontend/settlement-components) | 🔄 Refactor | Extracted SettlementCard, DetailsDrawer, PendingPaymentCard, AccumulatedDebts into standalone components |
+| 2026-03-18 | N/A | 💄 UI | Bumped financial numbers to text-2xl, non-collapsible Recent Expenses, two-column desktop grid, privacy toggle moved to Members Drawer |
+| 2026-03-18 | [Join Requests](features/social/join-requests) | ✨ Feature | Admin approve/reject in MembersDrawer with role picker + offline member linking, cancel request, notifications for full lifecycle |
 | 2026-03-18 | [Join Requests](features/social/join-requests) | ✨ Feature | Request-to-join from shared pages, auth-aware CTAs with redirect preservation, join_request table |
 | 2026-03-18 | [Sharing](features/social/sharing) | 💄 UI | Auth-aware CTAs on shared page: login/signup prompts, ask-to-join for logged-in users, member/pending states |
 | 2026-03-18 | [Notifications](features/social/notifications) | 💄 UI | Notification bell dropdown with last 5 unread, per-item mark-as-read, time-ago formatting |

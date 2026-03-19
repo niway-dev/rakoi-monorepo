@@ -1,0 +1,75 @@
+---
+title: Custom Drawer Component
+description: Zero-dependency Drawer component in @rakoi/web-ui — replaces vaul with custom implementation supporting 4 directions, enter/exit animations, and no nested dialog conflicts
+---
+
+# Custom Drawer Component
+
+## Status
+
+| Field     | Value       |
+| --------- | ----------- |
+| Status    | ✅ Complete |
+| Completed | 2026-03-18  |
+| Author    | Cristian    |
+
+## What It Does
+
+A custom Drawer component in `@rakoi/web-ui` that provides slide-in panels from any direction (right, bottom, left, top). It replaces the previous vaul-based Drawer because vaul's modal focus trap broke nested Dialog components — modals inside the drawer could not be closed. The custom implementation uses pure React + Tailwind CSS with zero external dependencies.
+
+## Implementation
+
+### Files Changed
+
+| Path                                        | Purpose                                                    |
+| ------------------------------------------- | ---------------------------------------------------------- |
+| `packages/web-ui/src/components/drawer.tsx` | Custom Drawer, DrawerContent, DrawerOverlay, DrawerClose   |
+| `packages/web-ui/src/styles.css`            | 10 keyframe animations (5 enter + 5 exit) for slide + fade |
+
+### Key Logic
+
+**Direction-based layout:** `DrawerContent` reads the `direction` from context and applies position/size classes — right/left get `max-w-sm border-l/r`, bottom/top get `max-h-[85vh] rounded-t/b-2xl`. Bottom drawers include a drag handle indicator.
+
+**Enter/exit animations:** Each direction has a pair of CSS keyframes (e.g., `drawer-slide-right` / `drawer-slide-right-out`). The overlay fades in/out. When `open` goes `true→false`, the component sets `closing=true` and stays mounted for 200ms while exit animations play, then unmounts.
+
+**Closing lifecycle:** A `visible` state tracks mount status separately from `open`. When `open=false` and `visible=true`, the `closing` flag triggers exit animation classes. A 200ms timeout then sets `visible=false` to unmount. This avoids the need for `animationend` event listeners.
+
+**Exports:** `Drawer`, `DrawerContent`, `DrawerOverlay`, `DrawerClose`, `DrawerHeader`, `DrawerFooter`, `DrawerTitle`, `DrawerDescription`.
+
+## Decisions
+
+| Decision                                 | Why                                                                                                      | Alternatives Considered                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Replace vaul with custom                 | vaul's focus trap intercepted pointer events and prevented nested Dialog modals from closing             | `modal={false}` on vaul, nested dialog context tracking |
+| Timer-based exit instead of animationend | Simpler, no ref management, works reliably across all browsers. 200ms matches the CSS animation duration | `onAnimationEnd` callback                               |
+| Context for direction + closing state    | `DrawerContent` and `DrawerOverlay` need both values to pick the right animation class                   | Props drilling                                          |
+| Body scroll lock via style               | Simple `overflow: hidden` toggle. Restores previous value on unmount                                     | External scroll-lock library                            |
+
+## Gotchas & Warnings
+
+- ⚠️ **vaul Drawer + nested Dialog = broken** — This is why the custom Drawer exists. If vaul is re-introduced, nested modals inside drawers will not close properly
+- ⚠️ **`bun run build` required** — After modifying `drawer.tsx` or `styles.css`, rebuild `packages/web-ui/` to regenerate `dist/`
+- ⚠️ **Exit animation duration must match** — The `ANIMATION_MS` constant (200ms) in the component must match the CSS animation durations in `styles.css`. If they diverge, the drawer either unmounts mid-animation or lingers after animation completes
+- ⚠️ **Bundle size dropped ~134KB** — Removing vaul reduced the web-ui bundle from ~894KB to ~760KB
+
+## Dependencies
+
+None — removed `vaul` dependency. Pure React + Tailwind CSS.
+
+## Testing
+
+```bash
+# Manual testing
+1. Open MembersDrawer — verify slide-in from right with animation
+2. Close MembersDrawer — verify slide-out to right with fade
+3. Open DetailsDrawer — verify slide-up from bottom with drag handle
+4. Close DetailsDrawer — verify slide-down with fade
+5. Open a Dialog inside DetailsDrawer (Split details) — verify it opens and closes without closing the drawer
+6. Press Escape while drawer is open — verify drawer closes with animation
+7. Click overlay while drawer is open — verify drawer closes with animation
+```
+
+## Related
+
+- [Settlement Components](settlement-components) — DetailsDrawer and MembersDrawer that use this Drawer component pattern
+- [Group Detail Consolidation](../../features/payments/group-detail-consolidation) — where the drawers are composed

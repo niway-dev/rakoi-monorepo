@@ -54,6 +54,15 @@ export class GroupMemberRepository implements IGroupMemberRepository {
     return result?.count ?? 0;
   }
 
+  async findById(memberId: string) {
+    const [member] = await this.db
+      .select()
+      .from(groupMemberTable)
+      .where(eq(groupMemberTable.id, memberId))
+      .limit(1);
+    return member ?? null;
+  }
+
   async findByGroupAndUser(groupId: string, userId: string) {
     const [member] = await this.db
       .select()
@@ -122,6 +131,10 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       .set({ inviteToken: newToken })
       .where(eq(groupMemberTable.id, memberId));
     return newToken;
+  }
+
+  async updateRole(memberId: string, role: string) {
+    await this.db.update(groupMemberTable).set({ role }).where(eq(groupMemberTable.id, memberId));
   }
 
   async rejoin(membershipId: string) {

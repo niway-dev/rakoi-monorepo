@@ -53,6 +53,7 @@ function AddExpensePage() {
       });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["group-balances", groupId] });
       toast.success("Expense added");
       navigate({ to: "/groups/$groupId", params: { groupId } });
     },
@@ -115,6 +116,7 @@ function AddExpensePage() {
           inviteExpiresAt={group.inviteExpiresAt}
           groupId={group.id}
           groupName={group.name}
+          privacyMode={group.privacyMode as "open" | "private"}
           isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
           onClose={() => setShowMembers(false)}
         />

@@ -1,4 +1,4 @@
-import { eq, sql, and, isNull, or, gte } from "drizzle-orm";
+import { eq, desc, sql, and, isNull, or, gte } from "drizzle-orm";
 import type { IShareSummaryRepository } from "@rakoi/domain/repositories";
 import { shareSummaryTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -25,6 +25,29 @@ export class ShareSummaryRepository implements IShareSummaryRepository {
       )
       .limit(1);
     return summary ?? null;
+  }
+
+  async findActiveByGroupId(groupId: string) {
+    const [summary] = await this.db
+      .select()
+      .from(shareSummaryTable)
+      .where(
+        and(
+          eq(shareSummaryTable.groupId, groupId),
+          isNull(shareSummaryTable.deactivatedAt),
+          or(isNull(shareSummaryTable.expiresAt), gte(shareSummaryTable.expiresAt, new Date())),
+        ),
+      )
+      .orderBy(desc(shareSummaryTable.createdAt))
+      .limit(1);
+    return summary ?? null;
+  }
+
+  async updateSnapshot(summaryId: string, snapshot: string) {
+    await this.db
+      .update(shareSummaryTable)
+      .set({ snapshot })
+      .where(eq(shareSummaryTable.id, summaryId));
   }
 
   async incrementViewCount(summaryId: string) {

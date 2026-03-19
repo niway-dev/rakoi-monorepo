@@ -21,6 +21,7 @@ export interface IGroupMemberRepository {
     }[]
   >;
   getActiveMemberCount(groupId: string): Promise<number>;
+  findById(memberId: string): Promise<GroupMember | null>;
   findByGroupAndUser(groupId: string, userId: string): Promise<GroupMember | null>;
   addMember(
     groupId: string,
@@ -31,6 +32,7 @@ export interface IGroupMemberRepository {
   addOfflineMember(groupId: string, displayName: string, invitedBy: string): Promise<GroupMember>;
   findByInviteToken(token: string): Promise<GroupMember | null>;
   claimMember(memberId: string, userId: string): Promise<void>;
+  updateRole(memberId: string, role: string): Promise<void>;
   regenerateInviteToken(memberId: string): Promise<string>;
   rejoin(membershipId: string): Promise<void>;
   getGroupIdsForUser(userId: string): Promise<{ groupId: string; memberId: string }[]>;

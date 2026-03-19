@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, Input, Label, Skeleton } from "@rakoi/web-ui";
-import { ArrowLeft, Play, Pause, Zap, Plus } from "lucide-react";
+import { ArrowLeft, Play, Pause, Zap, Plus, Repeat } from "lucide-react";
 import { useMutation, useQueryClient, useQuery, queryOptions } from "@tanstack/react-query";
 import { CURRENCY_INFO, RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 import type { Currency, RecurringFrequency } from "@rakoi/domain/constants";
@@ -92,10 +92,27 @@ function RecurringConfigPage() {
         )}
       </div>
 
-      {!isAdmin && configs.length === 0 && (
+      {configs.length === 0 && !showForm && (
         <Card>
-          <CardContent className="p-8 text-center">
-            <p className="text-fg-secondary text-xs">No recurring payments configured</p>
+          <CardContent className="py-12 px-6 text-center">
+            <Repeat className="size-8 text-fg-muted mx-auto mb-3" />
+            <p className="text-sm font-medium text-fg mb-1">No recurring payments yet</p>
+            <p className="text-xs text-fg-muted max-w-xs mx-auto">
+              {isAdmin
+                ? "Set up recurring payments like subscriptions or shared bills to auto-generate expenses each period."
+                : "No recurring payments have been configured for this group yet."}
+            </p>
+            {isAdmin && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4"
+                onClick={() => setShowForm(true)}
+              >
+                <Plus className="size-3.5" />
+                Add Recurring Payment
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
