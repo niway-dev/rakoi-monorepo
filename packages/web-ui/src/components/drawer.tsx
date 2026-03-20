@@ -117,17 +117,24 @@ const closeStyles: Record<DrawerDirection, string> = {
   top: "animate-[drawer-slide-top-out_200ms_ease-in_forwards]",
 };
 
+const wrapperStyles: Record<DrawerDirection, string> = {
+  right: "flex justify-end",
+  left: "flex justify-start",
+  bottom: "flex flex-col justify-end",
+  top: "flex flex-col justify-start",
+};
+
 const directionStyles: Record<DrawerDirection, string> = {
-  right: "inset-y-0 right-0 w-full max-w-sm border-l border-border",
-  left: "inset-y-0 left-0 w-full max-w-sm border-r border-border",
-  bottom: "inset-x-0 bottom-0 max-h-[85vh] border-t border-border rounded-t-2xl",
-  top: "inset-x-0 top-0 max-h-[85vh] border-b border-border rounded-b-2xl",
+  right: "h-full w-full max-w-sm border-l border-border",
+  left: "h-full w-full max-w-sm border-r border-border",
+  bottom: "w-full max-h-[85vh] border-t border-border rounded-t-2xl",
+  top: "w-full max-h-[85vh] border-b border-border rounded-b-2xl",
 };
 
 function DrawerContent({ className, children, ...props }: React.ComponentProps<"div">) {
   const { direction, closing } = React.useContext(DrawerContext);
   return (
-    <div data-slot="drawer-wrapper" className="fixed inset-0 z-50 flex">
+    <div data-slot="drawer-wrapper" className={cn("fixed inset-0 z-50", wrapperStyles[direction])}>
       <DrawerOverlay />
       <div
         data-slot="drawer-content"
@@ -140,7 +147,7 @@ function DrawerContent({ className, children, ...props }: React.ComponentProps<"
         {...props}
       >
         {direction === "bottom" && (
-          <div className="flex justify-center pt-2.5 pb-1 sticky top-0 bg-surface rounded-t-2xl z-10">
+          <div className="sticky -top-5 z-10 h-7.5 w-full bg-surface flex items-end justify-center pb-2">
             <div className="w-10 h-1 rounded-full bg-border" />
           </div>
         )}
