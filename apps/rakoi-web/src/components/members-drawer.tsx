@@ -285,340 +285,331 @@ export function MembersDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-w-sm bg-surface border-l border-border shadow-xl overflow-y-auto">
-        {/* ── SECTION: Members ── */}
-        <SectionLabel>Members</SectionLabel>
+    <>
+      {/* ── SECTION: Members ── */}
+      <SectionLabel>Members</SectionLabel>
 
-        {/* Pending Join Requests (admin only) */}
-        {isAdmin && pendingRequests.length > 0 && (
-          <div className="px-5 pb-2">
-            <p className="text-xs font-medium text-fg-secondary mb-2 flex items-center gap-1.5">
-              Pending Requests
-              <Badge className="text-[10px] bg-negative/15 text-negative border-negative/30">
-                {pendingRequests.length}
-              </Badge>
-            </p>
-            <div className="space-y-2">
-              {pendingRequests.map((req) => (
-                <PendingRequestCard
-                  key={req.id}
-                  request={req}
-                  offlineMembers={offlineMembers}
-                  groupId={groupId}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="px-5">
-          {members.map((member) => (
-            <div key={member.id} className="flex items-center gap-2.5 py-2.5">
-              <Avatar size="sm">
-                <AvatarFallback
-                  className={
-                    member.isOffline
-                      ? "bg-gold-muted text-gold-400 font-bold"
-                      : "bg-accent-muted text-accent font-bold"
-                  }
-                >
-                  {member.displayName?.charAt(0)?.toUpperCase() ?? "?"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-fg flex items-center gap-1.5">
-                  {member.id === currentMemberId ? "You" : member.displayName}
-                  {member.role === "admin" && (
-                    <Badge variant="accent" className="text-[10px]">
-                      admin
-                    </Badge>
-                  )}
-                  {member.isOffline && (
-                    <Badge className="text-[10px] bg-gold-muted text-gold-400 border-gold-border">
-                      offline
-                    </Badge>
-                  )}
-                </p>
-                {member.email && <p className="text-[11px] text-fg-muted mt-0.5">{member.email}</p>}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {member.isOffline && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => handleRegenerateToken(member)}
-                      title="Regenerate invite link"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => handleWhatsAppInvite(member)}
-                      title="Invite via WhatsApp"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                    </Button>
-                  </>
-                )}
-                <MemberBalance balance={member.balance} currencyCode={currencyCode} />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <SectionDivider />
-
-        {/* ── SECTION: Add People ── */}
-        <SectionLabel>Add people</SectionLabel>
-
-        {/* Add friend to group */}
-        {availableFriends.length > 0 && (
-          <div className="px-5 pb-3">
-            <p className="text-[11px] text-fg-muted mb-1.5">Add friend</p>
-            <div className="space-y-1.5 max-h-32 overflow-y-auto">
-              {availableFriends.map((friend) => (
-                <div key={friend.userId} className="flex items-center justify-between py-1.5">
-                  <div className="flex items-center gap-2">
-                    <Avatar size="sm">
-                      <AvatarFallback className="bg-accent-muted text-accent font-bold">
-                        {friend.name?.charAt(0)?.toUpperCase() ?? "?"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-xs text-fg">{friend.name}</span>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="icon-sm"
-                    onClick={() => handleAddFriend(friend)}
-                    disabled={isAddingFriend === friend.userId}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Add offline member */}
-        <div className="px-5 pb-3">
-          <p className="text-[11px] text-fg-muted mb-1.5">Add by name (no account needed)</p>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              placeholder="Name"
-              value={offlineName}
-              onChange={(e) => setOfflineName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddOffline()}
-              className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg text-fg placeholder:text-fg-muted outline-none focus:border-accent"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleAddOffline}
-              disabled={!offlineName.trim() || isAdding}
-            >
-              {isAdding ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <UserPlus className="h-3.5 w-3.5" />
-              )}
-              Add
-            </Button>
-          </div>
-        </div>
-
-        {/* Invite link */}
-        {inviteUrl && (
-          <div className="px-5 pb-3">
-            <div className="flex items-center justify-between mb-1.5">
-              <p className="text-[11px] text-fg-muted">Invite link (join with account)</p>
-              {isAdmin && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setShowInviteSettings(!showInviteSettings)}
-                  title="Invite settings"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                </Button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
-                {inviteUrl}
-              </code>
-              <Button variant="outline" size="sm" onClick={handleCopyLink}>
-                {copied ? <Check className="text-positive" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[10px] text-fg-muted">
-              <span>
-                Used: {inviteUseCount}
-                {inviteMaxUses ? `/${inviteMaxUses}` : ""}
-              </span>
-              {inviteExpiresAt && (
-                <span>
-                  Expires:{" "}
-                  {new Date(inviteExpiresAt).toLocaleDateString("es-PE", {
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </span>
-              )}
-            </div>
-
-            {showInviteSettings && isAdmin && (
-              <InviteSettings
+      {/* Pending Join Requests (admin only) */}
+      {isAdmin && pendingRequests.length > 0 && (
+        <div className="px-5 pb-2">
+          <p className="text-xs font-medium text-fg-secondary mb-2 flex items-center gap-1.5">
+            Pending Requests
+            <Badge className="text-[10px] bg-negative/15 text-negative border-negative/30">
+              {pendingRequests.length}
+            </Badge>
+          </p>
+          <div className="space-y-2">
+            {pendingRequests.map((req) => (
+              <PendingRequestCard
+                key={req.id}
+                request={req}
+                offlineMembers={offlineMembers}
                 groupId={groupId}
-                currentMaxUses={inviteMaxUses}
-                currentExpiresAt={inviteExpiresAt}
-                onDone={() => {
-                  setShowInviteSettings(false);
-                  queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
-                }}
               />
-            )}
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
-        <SectionDivider />
-
-        {/* ── SECTION: Share ── */}
-        <SectionLabel>Share</SectionLabel>
-
-        {shareUrl ? (
-          <div className="px-5 pb-3 space-y-2.5">
-            <div className="flex items-center gap-2">
-              <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
-                {shareUrl}
-              </code>
-              <Button variant="outline" size="icon-sm" onClick={handleCopyShareLink}>
-                {shareCopied ? <Check className="text-positive" /> : <Copy />}
-              </Button>
+      <div className="px-5">
+        {members.map((member) => (
+          <div key={member.id} className="flex items-center gap-2.5 py-2.5">
+            <Avatar size="sm">
+              <AvatarFallback
+                className={
+                  member.isOffline
+                    ? "bg-gold-muted text-gold-400 font-bold"
+                    : "bg-accent-muted text-accent font-bold"
+                }
+              >
+                {member.displayName?.charAt(0)?.toUpperCase() ?? "?"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-fg flex items-center gap-1.5">
+                {member.id === currentMemberId ? "You" : member.displayName}
+                {member.role === "admin" && (
+                  <Badge variant="accent" className="text-[10px]">
+                    admin
+                  </Badge>
+                )}
+                {member.isOffline && (
+                  <Badge className="text-[10px] bg-gold-muted text-gold-400 border-gold-border">
+                    offline
+                  </Badge>
+                )}
+              </p>
+              {member.email && <p className="text-[11px] text-fg-muted mt-0.5">{member.email}</p>}
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleCopyShareLink}>
-                <Copy className="size-3.5" />
-                Copy link
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleWhatsAppShare}>
-                <MessageCircle className="size-3.5" />
-                WhatsApp
-              </Button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {member.isOffline && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => handleRegenerateToken(member)}
+                    title="Regenerate invite link"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => handleWhatsAppInvite(member)}
+                    title="Invite via WhatsApp"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
+              <MemberBalance balance={member.balance} currencyCode={currencyCode} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <SectionDivider />
+
+      {/* ── SECTION: Add People ── */}
+      <SectionLabel>Add people</SectionLabel>
+
+      {/* Add friend to group */}
+      {availableFriends.length > 0 && (
+        <div className="px-5 pb-3">
+          <p className="text-[11px] text-fg-muted mb-1.5">Add friend</p>
+          <div className="space-y-1.5 max-h-32 overflow-y-auto">
+            {availableFriends.map((friend) => (
+              <div key={friend.userId} className="flex items-center justify-between py-1.5">
+                <div className="flex items-center gap-2">
+                  <Avatar size="sm">
+                    <AvatarFallback className="bg-accent-muted text-accent font-bold">
+                      {friend.name?.charAt(0)?.toUpperCase() ?? "?"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-xs text-fg">{friend.name}</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => handleAddFriend(friend)}
+                  disabled={isAddingFriend === friend.userId}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Add offline member */}
+      <div className="px-5 pb-3">
+        <p className="text-[11px] text-fg-muted mb-1.5">Add by name (no account needed)</p>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            placeholder="Name"
+            value={offlineName}
+            onChange={(e) => setOfflineName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleAddOffline()}
+            className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg text-fg placeholder:text-fg-muted outline-none focus:border-accent"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleAddOffline}
+            disabled={!offlineName.trim() || isAdding}
+          >
+            {isAdding ? <Loader2 className="animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+            Add
+          </Button>
+        </div>
+      </div>
+
+      {/* Invite link */}
+      {inviteUrl && (
+        <div className="px-5 pb-3">
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[11px] text-fg-muted">Invite link (join with account)</p>
+            {isAdmin && (
               <Button
                 variant="ghost"
-                size="sm"
-                onClick={() => shareMutation.mutate()}
-                disabled={shareMutation.isPending}
+                size="icon-sm"
+                onClick={() => setShowInviteSettings(!showInviteSettings)}
+                title="Invite settings"
               >
-                {shareMutation.isPending ? (
-                  <Loader2 className="animate-spin size-3.5" />
-                ) : (
-                  <RefreshCw className="size-3.5" />
-                )}
-                Update
+                <RefreshCw className="h-3 w-3" />
               </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="px-5 pb-3">
-            <div
-              className="flex items-center gap-3 py-2 cursor-pointer group"
-              onClick={() => shareMutation.mutate()}
-            >
-              <div className="w-8 h-8 rounded-lg bg-surface-raised flex items-center justify-center shrink-0">
-                {shareMutation.isPending ? (
-                  <Loader2 className="animate-spin size-4 text-fg-muted" />
-                ) : (
-                  <Share2 className="size-4 text-fg-muted" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-fg">Share summary</p>
-                <p className="text-[11px] text-fg-muted mt-0.5">
-                  Public read-only link — no sign-in required
-                </p>
-              </div>
-              <ChevronRight className="size-3.5 text-border shrink-0" />
-            </div>
-          </div>
-        )}
-
-        <SectionDivider />
-
-        {/* ── SECTION: Group Settings ── */}
-        <SectionLabel>Group settings</SectionLabel>
-
-        {/* Privacy */}
-        <div className="px-5 py-2 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-surface-raised flex items-center justify-center shrink-0">
-            {isPrivate ? (
-              <Lock className="size-4 text-fg-muted" />
-            ) : (
-              <Unlock className="size-4 text-fg-muted" />
             )}
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-fg">Privacy</p>
-            <p className="text-[11px] text-fg-muted mt-0.5">
-              {isPrivate
-                ? "Private — members see only their own balances"
-                : "Open — all members see everything"}
-            </p>
-          </div>
-          {isAdmin && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (isPrivate) {
-                  if (
-                    window.confirm(
-                      "This will make all balances and payment history visible to all members. Continue?",
-                    )
-                  ) {
-                    privacyMutation.mutate();
-                  }
-                } else {
-                  privacyMutation.mutate();
-                }
-              }}
-              disabled={privacyMutation.isPending}
-              className="shrink-0"
-            >
-              {isPrivate ? "Make Open" : "Make Private"}
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
+              {inviteUrl}
+            </code>
+            <Button variant="outline" size="sm" onClick={handleCopyLink}>
+              {copied ? <Check className="text-positive" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied" : "Copy"}
             </Button>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[10px] text-fg-muted">
+            <span>
+              Used: {inviteUseCount}
+              {inviteMaxUses ? `/${inviteMaxUses}` : ""}
+            </span>
+            {inviteExpiresAt && (
+              <span>
+                Expires:{" "}
+                {new Date(inviteExpiresAt).toLocaleDateString("es-PE", {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+            )}
+          </div>
+
+          {showInviteSettings && isAdmin && (
+            <InviteSettings
+              groupId={groupId}
+              currentMaxUses={inviteMaxUses}
+              currentExpiresAt={inviteExpiresAt}
+              onDone={() => {
+                setShowInviteSettings(false);
+                queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+              }}
+            />
           )}
         </div>
+      )}
 
-        {/* Recurring payments */}
-        <Link
-          to="/groups/$groupId/recurring"
-          params={{ groupId }}
-          onClick={onClose}
-          className="block"
-        >
-          <div className="px-5 py-2 pb-5 flex items-center gap-3 cursor-pointer">
+      <SectionDivider />
+
+      {/* ── SECTION: Share ── */}
+      <SectionLabel>Share</SectionLabel>
+
+      {shareUrl ? (
+        <div className="px-5 pb-3 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
+              {shareUrl}
+            </code>
+            <Button variant="outline" size="icon-sm" onClick={handleCopyShareLink}>
+              {shareCopied ? <Check className="text-positive" /> : <Copy />}
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={handleCopyShareLink}>
+              <Copy className="size-3.5" />
+              Copy link
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleWhatsAppShare}>
+              <MessageCircle className="size-3.5" />
+              WhatsApp
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => shareMutation.mutate()}
+              disabled={shareMutation.isPending}
+            >
+              {shareMutation.isPending ? (
+                <Loader2 className="animate-spin size-3.5" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              Update
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="px-5 pb-3">
+          <div
+            className="flex items-center gap-3 py-2 cursor-pointer group"
+            onClick={() => shareMutation.mutate()}
+          >
             <div className="w-8 h-8 rounded-lg bg-surface-raised flex items-center justify-center shrink-0">
-              <Repeat className="size-4 text-fg-muted" />
+              {shareMutation.isPending ? (
+                <Loader2 className="animate-spin size-4 text-fg-muted" />
+              ) : (
+                <Share2 className="size-4 text-fg-muted" />
+              )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-fg">Recurring payments</p>
+              <p className="text-xs font-medium text-fg">Share summary</p>
               <p className="text-[11px] text-fg-muted mt-0.5">
-                Auto-generate expenses on a schedule
+                Public read-only link — no sign-in required
               </p>
             </div>
             <ChevronRight className="size-3.5 text-border shrink-0" />
           </div>
-        </Link>
+        </div>
+      )}
+
+      <SectionDivider />
+
+      {/* ── SECTION: Group Settings ── */}
+      <SectionLabel>Group settings</SectionLabel>
+
+      {/* Privacy */}
+      <div className="px-5 py-2 flex items-center gap-3">
+        <div className="w-8 h-8 rounded-lg bg-surface-raised flex items-center justify-center shrink-0">
+          {isPrivate ? (
+            <Lock className="size-4 text-fg-muted" />
+          ) : (
+            <Unlock className="size-4 text-fg-muted" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium text-fg">Privacy</p>
+          <p className="text-[11px] text-fg-muted mt-0.5">
+            {isPrivate
+              ? "Private — members see only their own balances"
+              : "Open — all members see everything"}
+          </p>
+        </div>
+        {isAdmin && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (isPrivate) {
+                if (
+                  window.confirm(
+                    "This will make all balances and payment history visible to all members. Continue?",
+                  )
+                ) {
+                  privacyMutation.mutate();
+                }
+              } else {
+                privacyMutation.mutate();
+              }
+            }}
+            disabled={privacyMutation.isPending}
+            className="shrink-0"
+          >
+            {isPrivate ? "Make Open" : "Make Private"}
+          </Button>
+        )}
       </div>
-    </div>
+
+      {/* Recurring payments */}
+      <Link
+        to="/groups/$groupId/recurring"
+        params={{ groupId }}
+        onClick={onClose}
+        className="block"
+      >
+        <div className="px-5 py-2 pb-5 flex items-center gap-3 cursor-pointer">
+          <div className="w-8 h-8 rounded-lg bg-surface-raised flex items-center justify-center shrink-0">
+            <Repeat className="size-4 text-fg-muted" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-medium text-fg">Recurring payments</p>
+            <p className="text-[11px] text-fg-muted mt-0.5">Auto-generate expenses on a schedule</p>
+          </div>
+          <ChevronRight className="size-3.5 text-border shrink-0" />
+        </div>
+      </Link>
+    </>
   );
 }
 
