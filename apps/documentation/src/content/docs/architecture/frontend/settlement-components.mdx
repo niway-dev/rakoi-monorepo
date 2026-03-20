@@ -10,12 +10,12 @@ description: Extracted settlement-related components — SettlementCard, Details
 | Field     | Value       |
 | --------- | ----------- |
 | Status    | ✅ Complete |
-| Completed | 2026-03-18  |
+| Completed | 2026-03-19  |
 | Author    | Cristian    |
 
 ## What It Does
 
-Four settlement-related components were extracted from the monolithic balances page into standalone, reusable files. They are composed on the group detail page to provide a single-page settlement experience. Both DetailsDrawer and MembersDrawer are lazy-loaded via `React.lazy()` with skeleton fallbacks to reduce the initial bundle size while showing loading states during chunk download.
+Four settlement-related components were extracted from the monolithic balances page into standalone, reusable files. They are composed on the group detail page to provide a single-page settlement experience. Both DetailsDrawer and MembersDrawer are lazy-loaded via `React.lazy()` with skeleton fallbacks to reduce the initial bundle size while showing loading states during chunk download. Both drawers now use the shared `Drawer` component from `@rakoi/web-ui` instead of custom div-based overlays — scroll locking, overlay dismiss, escape key, and animations are all centralized.
 
 ## Implementation
 
@@ -24,50 +24,54 @@ Four settlement-related components were extracted from the monolithic balances p
 | Path                                                     | Purpose                                                                           |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `apps/rakoi-web/src/components/settlement-card.tsx`      | Unified card: avatars, amount, status, progress, payment dialog, history dropdown |
-| `apps/rakoi-web/src/components/details-drawer.tsx`       | Bottom sheet drawer: All Expenses table + Member Breakdown with Settled column    |
+| `apps/rakoi-web/src/components/details-drawer.tsx`       | Content-only drawer: All Expenses table + Member Breakdown with Settled column    |
 | `apps/rakoi-web/src/components/pending-payment-card.tsx` | Card for payments awaiting creditor confirmation (confirm/dispute)                |
 | `apps/rakoi-web/src/components/accumulated-debts.tsx`    | Section grouping outstanding debts by creditor with pay-all/pay-latest            |
-| `apps/rakoi-web/src/components/members-drawer.tsx`       | Sectioned drawer: Members, Add People, Share, Group Settings with section labels  |
+| `apps/rakoi-web/src/components/members-drawer.tsx`       | Content-only drawer: Members, Add People, Share, Group Settings sections          |
 
 ### Key Logic
 
 **SettlementCard** uses natural language messaging with three cases: "You need to pay X" (debtor), "X needs to pay You" (creditor), and "X needs to pay Y" (third-party viewer in open groups). Settled cards switch to past tense: "X paid You". Avatar uses negative styling for debtor, positive for creditor, and neutral accent for third-party cards. For active debts, the remaining amount is the hero element (text-2xl font-extrabold, gold for non-debtor). For settled debts, the original amount is shown in green with "Completely paid" label and no action buttons. Debtor cards get a red border accent. Action row (bell reminder, WhatsApp, Mark Paid/Pay) is hidden when settled. Payment history is still expandable on settled cards.
 
-**DetailsDrawer** slides up from the bottom as a sheet (max 85vh height, rounded top corners). Expense table hides Description column on mobile (`hidden md:table-cell`). Clicking a row opens a controlled ExpenseDetailDialog (paid by + split breakdown). The edit pencil and split badge use `stopPropagation` to avoid triggering the row click. Total is displayed in a prominent footer bar outside the table. Member breakdown table has four columns: Member, Spent for group, Fair share, Status. Status combines the old Settled+Balance columns into natural language ("Owes S/30" red, "Owed S/30" teal, "Settled" green). Sorted by actionability: Owes → Owed → Settled, largest amounts first. On mobile, Spent/Share columns are hidden and shown as a compact subtitle under the member name.
+**DetailsDrawer** renders as content inside a shared `Drawer` component (direction="bottom"). No close button — drawer dismisses via overlay click or Escape key. The `onClose` prop is kept for analytics tracking. All Expenses table has 4 columns on desktop (Expense, Paid By, Split, Amount) and 3 on mobile (Expense, Split, Amount). Mobile Expense cell shows "Paid by **Name**" and date as subtitle rows. Split column shows the badge only on mobile, badge + "· N members" text on desktop. Amount + edit pencil are merged into a single clickable accent badge (inline-flex pill with `bg-accent-muted border-accent-border`) that links to the edit page — no separate edit column. Clicking a row opens a controlled ExpenseDetailDialog; the amount badge cell uses `stopPropagation` to prevent row click. Member Breakdown has five columns on desktop: Member, Spent, Share, Settled, Status. Settled column uses `SettledText` component showing signed amounts with color (green `+S/X` for sent, teal `-S/X` for received, muted for zero). Status shows "Owes/Owed/Settled" in natural language. Sorted by actionability: Owes first, then Owed, then Settled. On mobile, Spent/Share/Settled are shown as 3 separate subtitle rows under the member name: "Spent [amount]", "Fair share [amount]", "Settled [±amount]". Settled row only appears when there is settlement activity.
 
 **PendingPaymentCard** shows payments with `status: payment_submitted` where the current user is creditor. Provides Confirm (auto-resolves) and Dispute (with optional reason dialog) actions.
 
 **AccumulatedDebtsSection** groups all outstanding settlements where the current user is debtor, grouped by creditor. Each creditor card shows per-period breakdown and offers Pay All or Pay Latest with payment method selection.
 
-**MembersDrawer sectioned layout:** The drawer is organized into 4 sections with uppercase labels and dividers — Members (member list + pending join requests), Add People (add friend, add offline member, invite link), Share (share summary generation + copy/WhatsApp), and Group Settings (privacy toggle, recurring payments link). This replaces the previous flat layout with `<hr>` separators.
+**MembersDrawer** renders as content inside a shared `Drawer` component (direction="right"). Organized into 4 sections with uppercase labels and dividers — Members, Add People, Share, Group Settings. No custom overlay or positioning — the parent `Drawer`/`DrawerContent` handles everything.
 
-**Lazy loading with skeleton fallbacks:** Both drawers are loaded via `React.lazy(() => import(...).then(m => ({ default: m.NamedExport })))` with `<Suspense fallback={<DrawerSkeleton />}>`. Each skeleton renders the same drawer shell (overlay + panel with slide animation) filled with `<Skeleton>` blocks matching the real content layout, so the user sees an animated drawer open immediately while the chunk downloads.
+**Lazy loading with skeleton fallbacks:** Both drawers are loaded via `React.lazy()` with `<Suspense>`. Skeletons are content-only components (no overlay or positioning shell) since the parent `Drawer`/`DrawerContent` provides the shell. The `Drawer` component opens immediately with its own animation while the chunk downloads.
 
 ## Decisions
 
-| Decision                                        | Why                                                                                                                        | Alternatives Considered                |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Components own their own mutations              | Each component manages its own `useMutation` + `useQueryClient` invalidation — no prop drilling of callbacks               | Lift mutations to parent page          |
-| Shared `BALANCE_KEYS_ALL` constant              | All components invalidate the same `["group-balances"]` key — defined locally in each file to avoid import coupling        | Shared hook or constant file           |
-| DetailsDrawer defines dialog components locally | `SplitDetailDialog` and `ExpenseDetailDialog` are only used inside the drawer — no need to extract further                 | Shared component file                  |
-| Bottom sheet for DetailsDrawer                  | Mobile-friendly pattern — slides up from bottom with rounded corners, full width, max 85vh height                          | Right-to-left side panel               |
-| Lazy-load drawers via React.lazy                | Drawers contain significant UI (tables, dialogs, mutations) but are only opened on demand — reduces initial bundle         | Static import                          |
-| Skeleton fallbacks instead of null              | Drawers slide in with animation; `fallback={null}` causes no visual feedback during chunk load, breaking the animation     | Spinner, null fallback                 |
-| Sectioned MembersDrawer layout                  | 4 labeled sections (Members, Add People, Share, Group Settings) improve scannability over a flat list with `<hr>` dividers | Keep flat layout, tabs                 |
-| Recurring payments link in drawer               | Group Settings section navigates to `/groups/$groupId/recurring` — no need for a separate entry point                      | Separate nav button on main page       |
-| Single "Settled" column in Member Breakdown     | Shows `totalSent - totalReceived` as one value — explains the gap between Paid/Owed and Balance without adding two columns | Separate "Sent" and "Received" columns |
+| Decision                                        | Why                                                                                                                                                                                   | Alternatives Considered                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Components own their own mutations              | Each component manages its own `useMutation` + `useQueryClient` invalidation — no prop drilling of callbacks                                                                          | Lift mutations to parent page                        |
+| Shared `BALANCE_KEYS_ALL` constant              | All components invalidate the same `["group-balances"]` key — defined locally in each file to avoid import coupling                                                                   | Shared hook or constant file                         |
+| DetailsDrawer defines dialog components locally | `SplitDetailDialog` and `ExpenseDetailDialog` are only used inside the drawer — no need to extract further                                                                            | Shared component file                                |
+| Use shared Drawer component                     | Centralizes scroll lock, overlay, escape key, animations. Custom div drawers duplicated this logic and missed scroll lock                                                             | Keep custom div-based drawers                        |
+| Content-only drawer components                  | Drawers render fragments, parent page wraps with `Drawer`/`DrawerContent`. Skeletons also content-only                                                                                | Drawers own their overlay shell                      |
+| No close button on DetailsDrawer                | Overlay click and Escape key handle dismissal. Keeps UI clean. `onClose` prop kept for analytics tracking                                                                             | Keep close button                                    |
+| Settled column with sign and color              | Shows net payment flow at a glance: green `+` for sent, teal `-` for received. Zero in muted gray                                                                                     | Separate Sent/Received columns                       |
+| Expenses table mobile: subtitle layout          | Description as primary, date + paid by + split pill in a subtitle row. Fewer columns, more scannable                                                                                  | Keep all columns visible                             |
+| Amount + edit as clickable accent badge         | Merges amount and edit pencil into one cohesive pill. Entire badge is a Link to edit page. Inline styled, not Badge component — Badge's fixed `h-5 text-xs` too small for amount text | Separate edit column, Badge component with overrides |
+| Split column replaces inline badge              | Dedicated column: badge-only on mobile, badge + "· N members" on desktop. Removes redundancy from Expense cell subtitle                                                               | Keep badge inline in subtitle                        |
+| Member Breakdown mobile: 3 separate rows        | Spent, Fair share, Settled each on own line. More scannable than cramming all on one line with dot separators                                                                         | Single-line inline layout                            |
 
 ## Gotchas & Warnings
 
 - ⚠️ **All four components independently invalidate queries** — they each define their own `invalidateAll()` using the same three keys. If query key structure changes, update all four files
 - ⚠️ **SettlementCard `payMutation` creates TWO records** — first a settlement via `createSettlement`, then a payment via `createPayment`. Both must succeed for the flow to work
-- ⚠️ **DetailsDrawer expects `MemberBreakdown` type** — exported from `get-group-balances.ts`, not from domain. Type now includes `totalSent` and `totalReceived` fields
+- ⚠️ **DetailsDrawer expects `MemberBreakdown` type** — exported from `get-group-balances.ts`, not from domain. Type includes `totalSent` and `totalReceived` fields
 - ⚠️ **Lazy imports require `.then(m => ({ default: m.Export }))` wrapper** — both drawers use named exports, not default exports. The `React.lazy` API requires a default export
-- ⚠️ **Skeleton fallbacks must match drawer shell** — each skeleton renders the same fixed overlay + sliding panel structure. If the drawer direction or dimensions change, update the matching skeleton too
-- ⚠️ **vaul Drawer removed** — replaced with custom `@rakoi/web-ui` Drawer because vaul's focus trap broke nested Dialog modals. See [Custom Drawer](custom-drawer) for details
-- ⚠️ **Row click + interactive elements** — table rows in DetailsDrawer are clickable (opens detail dialog). Edit pencil and split badge cells must use `onClick stopPropagation` to prevent the row handler from firing
-- ⚠️ **ExpenseDetailDialog is controlled** — uses `open`/`onOpenChange` props with state in the parent DetailsDrawer component. No DialogTrigger — opened by row click via `setSelectedExpense`
-- ⚠️ **Settlement card message must handle three cases** — debtor, creditor, and third-party (neither). A two-case ternary (`isDebtor ? ... : "needs to pay You"`) silently shows "You" for third-party viewers in open groups
+- ⚠️ **Skeleton fallbacks are content-only** — no overlay, no positioning shell. The parent `Drawer`/`DrawerContent` provides the shell with animations. If you add a shell to skeletons, you get double overlays
+- ⚠️ **Drawers must use shared Drawer component** — do NOT add custom `fixed inset-0` overlays in drawer components. The parent page wraps with `Drawer`/`DrawerContent` which handles overlay, scroll lock, escape, and animations
+- ⚠️ **Row click + interactive elements** — table rows in DetailsDrawer are clickable (opens detail dialog). The amount badge `TableCell` and split badge `TableCell` use `onClick stopPropagation` to prevent the row handler from firing
+- ⚠️ **Amount badge uses inline accent styling, not Badge component** — Badge's fixed `h-5 text-xs` is too small for the amount text (`text-sm`/`text-base`). The pill uses the same accent tokens (`bg-accent-muted border-accent-border`) manually
+- ⚠️ **ExpenseDetailDialog is controlled** — uses `open`/`onOpenChange` props with state in DetailsDrawer. No DialogTrigger — opened by row click via `setSelectedExpense`
+- ⚠️ **Settlement card message must handle three cases** — debtor, creditor, and third-party (neither). A two-case ternary silently shows "You" for third-party viewers in open groups
+- ⚠️ **web-ui rebuild required** — after Drawer component changes, run `bun run build --filter @rakoi/web-ui`
 
 ## Dependencies
 
@@ -77,4 +81,4 @@ None — all use existing server functions and UI components.
 
 - [Group Detail Consolidation](../../features/payments/group-detail-consolidation) — where these components are composed
 - [Payment Confirmations](../../features/payments/payment-confirmations) — the settlement/payment data model
-- [Custom Drawer](custom-drawer) — the zero-dependency Drawer component that replaced vaul
+- [Custom Drawer](custom-drawer) — the zero-dependency Drawer component used by both drawers

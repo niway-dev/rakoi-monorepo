@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Button,
   Card,
   CardContent,
   Table,
@@ -44,6 +43,16 @@ function getSplitType(splits: ExpenseRow["splits"], totalMembers: number): strin
   if (allEqual && splits.length === totalMembers) return "Equal (all)";
   if (allEqual) return "Equal (select)";
   return "Custom";
+}
+
+function SettledText({ net, currencyCode }: { net: number; currencyCode: string }) {
+  if (net === 0) return <span className="text-fg-muted">{formatAmount(0, currencyCode)}</span>;
+  if (net > 0) {
+    return <span className="text-positive font-medium">+{formatAmount(net, currencyCode)}</span>;
+  }
+  return (
+    <span className="text-accent font-medium">-{formatAmount(Math.abs(net), currencyCode)}</span>
+  );
 }
 
 function StatusText({ balance, currencyCode }: { balance: number; currencyCode: string }) {
@@ -201,161 +210,192 @@ export function DetailsDrawer({
   currencyCode,
   currentMemberId,
   groupId,
-  onClose,
+  onClose: _onClose,
 }: DetailsDrawerProps) {
   const [selectedExpense, setSelectedExpense] = useState<ExpenseRow | null>(null);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-h-[85vh] bg-surface border-t border-border shadow-xl rounded-t-2xl p-5 overflow-y-auto">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="font-display font-bold text-base text-fg">Details</h2>
-          <Button variant="ghost" size="icon-sm" onClick={onClose}>
-            &times;
-          </Button>
-        </div>
+    <>
+      <h2 className="font-display font-bold text-base text-fg mb-5">Details</h2>
 
-        {/* All Expenses */}
-        <section className="mb-6">
-          <h3 className="font-display font-bold text-sm text-fg mb-3">All Expenses</h3>
-          {expenses.length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center">
-                <p className="text-fg-secondary text-xs">No expenses yet</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="overflow-hidden">
-              <Table className="table-fixed">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-18">Date</TableHead>
-                    <TableHead className="hidden md:table-cell">Description</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Paid by</TableHead>
-                    <TableHead>Split</TableHead>
-                    <TableHead className="w-18" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {expenses.map((expense) => (
-                    <TableRow
-                      key={expense.id}
-                      className="cursor-pointer hover:bg-surface-secondary/50"
-                      onClick={() => setSelectedExpense(expense)}
-                    >
-                      <TableCell className="text-fg-muted">
-                        {formatDate(expense.createdAt)}
-                      </TableCell>
-                      <TableCell
-                        className="hidden md:table-cell text-fg truncate"
-                        title={expense.description}
-                      >
-                        {expense.description}
-                      </TableCell>
-                      <TableCell className="text-right font-display font-bold text-accent">
-                        {formatAmount(expense.amount, currencyCode)}
-                      </TableCell>
-                      <TableCell className="text-fg-secondary">
-                        {expense.paidBy
-                          .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
-                          .join(", ")}
-                      </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <SplitDetailDialog
-                          expense={expense}
-                          currencyCode={currencyCode}
-                          totalMembers={memberBreakdown.length}
-                          currentMemberId={currentMemberId}
-                        />
-                      </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Link
-                          to="/groups/$groupId/expenses/$expenseId/edit"
-                          params={{ groupId, expenseId: expense.id }}
-                        >
-                          <Button variant="ghost" size="icon-sm">
-                            <Pencil />
-                          </Button>
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex items-center justify-between px-4 py-3 border-t border-border">
-                <span className="text-fg-muted font-bold text-[11px] uppercase tracking-widest">
-                  Total
-                </span>
-                <span className="font-display font-bold text-lg text-gold-400">
-                  {formatAmount(totalExpenses, currencyCode)}
-                </span>
-              </div>
-            </Card>
-          )}
-
-          {selectedExpense && (
-            <ExpenseDetailDialog
-              expense={selectedExpense}
-              currencyCode={currencyCode}
-              currentMemberId={currentMemberId}
-              open={!!selectedExpense}
-              onOpenChange={(open) => {
-                if (!open) setSelectedExpense(null);
-              }}
-            />
-          )}
-        </section>
-
-        {/* Member Breakdown */}
-        <section>
-          <h3 className="font-display font-bold text-sm text-fg mb-3">Member Breakdown</h3>
+      {/* All Expenses */}
+      <section className="mb-6">
+        <h3 className="font-display font-bold text-sm text-fg mb-3">All Expenses</h3>
+        {expenses.length === 0 ? (
           <Card>
-            <Table>
+            <CardContent className="p-8 text-center">
+              <p className="text-fg-secondary text-xs">No expenses yet</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="overflow-hidden">
+            <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Member</TableHead>
-                  <TableHead className="text-right hidden md:table-cell">Spent for group</TableHead>
-                  <TableHead className="text-right hidden md:table-cell">Fair share</TableHead>
-                  <TableHead className="text-right">Status</TableHead>
+                  <TableHead>Expense</TableHead>
+                  <TableHead className="hidden md:table-cell">Paid by</TableHead>
+                  <TableHead>Split</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...memberBreakdown]
-                  .sort((a, b) => {
-                    const priority = (bal: number) => (bal < 0 ? 0 : bal > 0 ? 1 : 2);
-                    const diff = priority(a.balance) - priority(b.balance);
-                    if (diff !== 0) return diff;
-                    return Math.abs(b.balance) - Math.abs(a.balance);
-                  })
-                  .map((member) => (
-                    <TableRow key={member.memberId}>
-                      <TableCell>
-                        <span className="text-fg font-medium">
-                          {member.memberId === currentMemberId ? "You" : member.displayName}
+                {expenses.map((expense) => (
+                  <TableRow
+                    key={expense.id}
+                    className="cursor-pointer hover:bg-surface-secondary/50"
+                    onClick={() => setSelectedExpense(expense)}
+                  >
+                    <TableCell className="py-3">
+                      <span className="text-fg font-medium text-sm">{expense.description}</span>
+                      <div className="flex items-center gap-2 mt-1.5 md:mt-1">
+                        <span className="text-[11px] text-fg-muted hidden md:inline">
+                          {formatDate(expense.createdAt)}
                         </span>
-                        <span className="md:hidden block text-[10px] text-fg-muted mt-0.5">
-                          Spent {formatAmount(member.totalPaid, currencyCode)} · Share{" "}
-                          {formatAmount(member.totalOwed, currencyCode)}
+                        <span className="md:hidden text-[11px] text-fg-secondary">
+                          Paid by{" "}
+                          <span className="font-medium text-fg">
+                            {expense.paidBy
+                              .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
+                              .join(", ")}
+                          </span>
                         </span>
-                      </TableCell>
-                      <TableCell className="text-right text-fg-secondary hidden md:table-cell">
-                        {formatAmount(member.totalPaid, currencyCode)}
-                      </TableCell>
-                      <TableCell className="text-right text-fg-secondary hidden md:table-cell">
-                        {formatAmount(member.totalOwed, currencyCode)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <StatusText balance={member.balance} currencyCode={currencyCode} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                      </div>
+                      <div className="md:hidden text-[11px] text-fg-muted mt-1">
+                        {formatDate(expense.createdAt)}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell text-fg-secondary">
+                      {expense.paidBy
+                        .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
+                        .join(", ")}
+                    </TableCell>
+                    <TableCell
+                      className="text-fg-secondary text-sm align-middle"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SplitDetailDialog
+                        expense={expense}
+                        currencyCode={currencyCode}
+                        totalMembers={memberBreakdown.length}
+                        currentMemberId={currentMemberId}
+                      />
+                      <span className="hidden md:inline ml-1.5">
+                        · {expense.splits.length} members
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <Link
+                        to="/groups/$groupId/expenses/$expenseId/edit"
+                        params={{ groupId, expenseId: expense.id }}
+                        className="inline-flex items-center gap-1 bg-accent-muted border border-accent-border rounded-md px-2 py-0.5 hover:bg-accent/15 transition-colors"
+                      >
+                        <span className="font-display font-bold text-accent text-sm md:text-base leading-none">
+                          {formatAmount(expense.amount, currencyCode)}
+                        </span>
+                        <Pencil className="size-3 text-accent/60" />
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
+            <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+              <span className="text-fg-muted font-bold text-[11px] uppercase tracking-widest">
+                Total
+              </span>
+              <span className="font-display font-bold text-lg text-gold-400">
+                {formatAmount(totalExpenses, currencyCode)}
+              </span>
+            </div>
           </Card>
-        </section>
-      </div>
-    </div>
+        )}
+
+        {selectedExpense && (
+          <ExpenseDetailDialog
+            expense={selectedExpense}
+            currencyCode={currencyCode}
+            currentMemberId={currentMemberId}
+            open={!!selectedExpense}
+            onOpenChange={(open) => {
+              if (!open) setSelectedExpense(null);
+            }}
+          />
+        )}
+      </section>
+
+      {/* Member Breakdown */}
+      <section>
+        <h3 className="font-display font-bold text-sm text-fg mb-3">Member Breakdown</h3>
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Member</TableHead>
+                <TableHead className="text-right hidden md:table-cell">Spent</TableHead>
+                <TableHead className="text-right hidden md:table-cell">Share</TableHead>
+                <TableHead className="text-right hidden md:table-cell">Settled</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...memberBreakdown]
+                .sort((a, b) => {
+                  const priority = (bal: number) => (bal < 0 ? 0 : bal > 0 ? 1 : 2);
+                  const diff = priority(a.balance) - priority(b.balance);
+                  if (diff !== 0) return diff;
+                  return Math.abs(b.balance) - Math.abs(a.balance);
+                })
+                .map((member) => (
+                  <TableRow key={member.memberId}>
+                    <TableCell className="py-3">
+                      <span className="text-fg font-medium text-sm">
+                        {member.memberId === currentMemberId ? "You" : member.displayName}
+                      </span>
+                      <div className="md:hidden text-[11px] mt-1.5 space-y-0.5">
+                        <div className="text-fg-secondary">
+                          Spent{" "}
+                          <span className="text-accent font-medium">
+                            {formatAmount(member.totalPaid, currencyCode)}
+                          </span>
+                        </div>
+                        <div className="text-fg-secondary">
+                          Fair share{" "}
+                          <span className="font-medium text-fg">
+                            {formatAmount(member.totalOwed, currencyCode)}
+                          </span>
+                        </div>
+                        {(member.totalSent > 0 || member.totalReceived > 0) && (
+                          <div className="text-fg-secondary">
+                            Settled{" "}
+                            <SettledText
+                              net={member.totalSent - member.totalReceived}
+                              currencyCode={currencyCode}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right text-accent hidden md:table-cell">
+                      {formatAmount(member.totalPaid, currencyCode)}
+                    </TableCell>
+                    <TableCell className="text-right text-fg-secondary hidden md:table-cell">
+                      {formatAmount(member.totalOwed, currencyCode)}
+                    </TableCell>
+                    <TableCell className="text-right hidden md:table-cell">
+                      <SettledText
+                        net={member.totalSent - member.totalReceived}
+                        currencyCode={currencyCode}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <StatusText balance={member.balance} currencyCode={currencyCode} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+        </Card>
+      </section>
+    </>
   );
 }

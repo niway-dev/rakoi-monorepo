@@ -1,5 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button, Card, CardContent, Skeleton, Badge, Avatar, AvatarFallback } from "@rakoi/web-ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  Skeleton,
+  Badge,
+  Avatar,
+  AvatarFallback,
+  Drawer,
+  DrawerContent,
+} from "@rakoi/web-ui";
 import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
@@ -395,39 +405,47 @@ function GroupDetailPage() {
       />
 
       {/* Details Drawer */}
-      {showDetails && (
-        <Suspense fallback={<DetailsDrawerSkeleton onClose={() => setShowDetails(false)} />}>
-          <DetailsDrawer
-            expenses={expenses}
-            memberBreakdown={memberBreakdown}
-            totalExpenses={totalExpenses}
-            currencyCode={group.currencyCode}
-            currentMemberId={currentMemberId}
-            groupId={groupId}
-            onClose={() => setShowDetails(false)}
-          />
-        </Suspense>
-      )}
+      <Drawer open={showDetails} onOpenChange={setShowDetails} direction="bottom">
+        <DrawerContent className="p-5">
+          <Suspense fallback={<DetailsDrawerSkeleton />}>
+            {showDetails && (
+              <DetailsDrawer
+                expenses={expenses}
+                memberBreakdown={memberBreakdown}
+                totalExpenses={totalExpenses}
+                currencyCode={group.currencyCode}
+                currentMemberId={currentMemberId}
+                groupId={groupId}
+                onClose={() => setShowDetails(false)}
+              />
+            )}
+          </Suspense>
+        </DrawerContent>
+      </Drawer>
 
       {/* Members Drawer */}
-      {showMembers && (
-        <Suspense fallback={<MembersDrawerSkeleton onClose={() => setShowMembers(false)} />}>
-          <MembersDrawer
-            members={members}
-            currencyCode={group.currencyCode}
-            currentMemberId={currentMemberId}
-            inviteCode={group.inviteCode}
-            inviteMaxUses={group.inviteMaxUses}
-            inviteUseCount={group.inviteUseCount}
-            inviteExpiresAt={group.inviteExpiresAt}
-            groupId={group.id}
-            groupName={group.name}
-            privacyMode={group.privacyMode as "open" | "private"}
-            isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
-            onClose={() => setShowMembers(false)}
-          />
-        </Suspense>
-      )}
+      <Drawer open={showMembers} onOpenChange={setShowMembers} direction="right">
+        <DrawerContent>
+          <Suspense fallback={<MembersDrawerSkeleton />}>
+            {showMembers && (
+              <MembersDrawer
+                members={members}
+                currencyCode={group.currencyCode}
+                currentMemberId={currentMemberId}
+                inviteCode={group.inviteCode}
+                inviteMaxUses={group.inviteMaxUses}
+                inviteUseCount={group.inviteUseCount}
+                inviteExpiresAt={group.inviteExpiresAt}
+                groupId={group.id}
+                groupName={group.name}
+                privacyMode={group.privacyMode as "open" | "private"}
+                isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+                onClose={() => setShowMembers(false)}
+              />
+            )}
+          </Suspense>
+        </DrawerContent>
+      </Drawer>
 
       {/* FAB — Add Expense */}
       <Link
@@ -448,70 +466,58 @@ function GroupDetailPage() {
 
 // --- Drawer Skeletons ---
 
-function DetailsDrawerSkeleton({ onClose }: { onClose: () => void }) {
+function DetailsDrawerSkeleton() {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
-      <div
-        className="absolute inset-0 bg-black/60 animate-[drawer-fade-in_200ms_ease-out]"
-        onClick={onClose}
-      />
-      <div className="relative w-full max-h-[85vh] bg-surface border-t border-border shadow-xl rounded-t-2xl p-5 animate-[drawer-slide-bottom_250ms_ease-out]">
-        <div className="flex items-center justify-between mb-5">
-          <Skeleton className="h-5 w-16" />
-          <Skeleton className="h-6 w-6 rounded" />
-        </div>
-        <Skeleton className="h-4 w-28 mb-3" />
-        <div className="space-y-2 mb-6">
-          <Skeleton className="h-10 w-full rounded-lg" />
-          <Skeleton className="h-10 w-full rounded-lg" />
-          <Skeleton className="h-10 w-full rounded-lg" />
-        </div>
-        <Skeleton className="h-4 w-36 mb-3" />
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-full rounded-lg" />
-          <Skeleton className="h-8 w-full rounded-lg" />
-          <Skeleton className="h-8 w-full rounded-lg" />
-        </div>
+    <div className="p-5">
+      <div className="flex items-center justify-between mb-5">
+        <Skeleton className="h-5 w-16" />
+        <Skeleton className="h-6 w-6 rounded" />
+      </div>
+      <Skeleton className="h-4 w-28 mb-3" />
+      <div className="space-y-2 mb-6">
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-full rounded-lg" />
+      </div>
+      <Skeleton className="h-4 w-36 mb-3" />
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-full rounded-lg" />
+        <Skeleton className="h-8 w-full rounded-lg" />
+        <Skeleton className="h-8 w-full rounded-lg" />
       </div>
     </div>
   );
 }
 
-function MembersDrawerSkeleton({ onClose }: { onClose: () => void }) {
+function MembersDrawerSkeleton() {
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div
-        className="absolute inset-0 bg-black/60 animate-[drawer-fade-in_200ms_ease-out]"
-        onClick={onClose}
-      />
-      <div className="relative w-full max-w-sm bg-surface border-l border-border shadow-xl p-5 animate-[drawer-slide-right_250ms_ease-out]">
-        <Skeleton className="h-3 w-16 mb-4" />
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-2.5">
-              <Skeleton className="h-8 w-8 rounded-full" />
-              <div className="flex-1 space-y-1">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-2.5 w-32" />
-              </div>
-              <Skeleton className="h-3 w-16" />
+    <div className="p-5">
+      <Skeleton className="h-3 w-16 mb-4" />
+      <div className="space-y-3">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="flex items-center gap-2.5">
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <div className="flex-1 space-y-1">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-2.5 w-32" />
             </div>
-          ))}
-        </div>
-        <hr className="border-border my-4" />
-        <Skeleton className="h-3 w-20 mb-3" />
-        <div className="flex gap-2">
-          <Skeleton className="h-8 flex-1 rounded-lg" />
-          <Skeleton className="h-8 w-16 rounded-lg" />
-        </div>
-        <hr className="border-border my-4" />
-        <Skeleton className="h-3 w-12 mb-3" />
-        <Skeleton className="h-10 w-full rounded-lg" />
-        <hr className="border-border my-4" />
-        <Skeleton className="h-3 w-24 mb-3" />
-        <Skeleton className="h-10 w-full rounded-lg" />
-        <Skeleton className="h-10 w-full rounded-lg mt-2" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+        ))}
       </div>
+      <hr className="border-border my-4" />
+      <Skeleton className="h-3 w-20 mb-3" />
+      <div className="flex gap-2">
+        <Skeleton className="h-8 flex-1 rounded-lg" />
+        <Skeleton className="h-8 w-16 rounded-lg" />
+      </div>
+      <hr className="border-border my-4" />
+      <Skeleton className="h-3 w-12 mb-3" />
+      <Skeleton className="h-10 w-full rounded-lg" />
+      <hr className="border-border my-4" />
+      <Skeleton className="h-3 w-24 mb-3" />
+      <Skeleton className="h-10 w-full rounded-lg" />
+      <Skeleton className="h-10 w-full rounded-lg mt-2" />
     </div>
   );
 }
