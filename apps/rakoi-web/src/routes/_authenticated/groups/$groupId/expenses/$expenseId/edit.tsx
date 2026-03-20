@@ -14,6 +14,8 @@ import {
   DialogFooter,
   DialogTrigger,
   DialogClose,
+  Drawer,
+  DrawerContent,
 } from "@rakoi/web-ui";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -213,22 +215,26 @@ function EditExpensePage() {
         onAddMember={() => setShowMembers(true)}
       />
 
-      {showMembers && (
-        <MembersDrawer
-          members={members}
-          currencyCode={group.currencyCode}
-          currentMemberId={currentMemberId}
-          inviteCode={group.inviteCode}
-          inviteMaxUses={group.inviteMaxUses}
-          inviteUseCount={group.inviteUseCount}
-          inviteExpiresAt={group.inviteExpiresAt}
-          groupId={group.id}
-          groupName={group.name}
-          privacyMode={group.privacyMode as "open" | "private"}
-          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
-          onClose={() => setShowMembers(false)}
-        />
-      )}
+      <Drawer open={showMembers} onOpenChange={setShowMembers} direction="right">
+        <DrawerContent>
+          {showMembers && (
+            <MembersDrawer
+              members={members}
+              currencyCode={group.currencyCode}
+              currentMemberId={currentMemberId}
+              inviteCode={group.inviteCode}
+              inviteMaxUses={group.inviteMaxUses}
+              inviteUseCount={group.inviteUseCount}
+              inviteExpiresAt={group.inviteExpiresAt}
+              groupId={group.id}
+              groupName={group.name}
+              privacyMode={group.privacyMode as "open" | "private"}
+              isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+              onClose={() => setShowMembers(false)}
+            />
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
