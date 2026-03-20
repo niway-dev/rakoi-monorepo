@@ -10,7 +10,7 @@ description: Zero-dependency Drawer component in @rakoi/web-ui — replaces vaul
 | Field     | Value       |
 | --------- | ----------- |
 | Status    | ✅ Complete |
-| Completed | 2026-03-18  |
+| Completed | 2026-03-19  |
 | Author    | Cristian    |
 
 ## What It Does
@@ -28,28 +28,36 @@ A custom Drawer component in `@rakoi/web-ui` that provides slide-in panels from 
 
 ### Key Logic
 
-**Direction-based layout:** `DrawerContent` reads the `direction` from context and applies position/size classes — right/left get `max-w-sm border-l/r`, bottom/top get `max-h-[85vh] rounded-t/b-2xl`. Bottom drawers include a drag handle indicator.
+**Direction-aware wrapper layout:** `DrawerContent` renders a fixed wrapper with direction-specific flex alignment via `wrapperStyles` map. Bottom drawers use `flex flex-col justify-end`, right drawers use `flex justify-end`, etc. This ensures the content panel is properly positioned within the viewport for each direction.
 
-**Enter/exit animations:** Each direction has a pair of CSS keyframes (e.g., `drawer-slide-right` / `drawer-slide-right-out`). The overlay fades in/out. When `open` goes `true→false`, the component sets `closing=true` and stays mounted for 200ms while exit animations play, then unmounts.
+**Bottom drawer handle bar:** Bottom drawers render a sticky handle bar with a decorative drag line. The bar uses `sticky -top-5` with a solid `bg-surface` background and explicit height (`h-7.5` = 30px) to prevent page content from bleeding through the rounded corners when the user scrolls.
+
+**Enter/exit animations:** Each direction has a pair of CSS keyframes (e.g., `drawer-slide-right` / `drawer-slide-right-out`). The overlay fades in/out. When `open` goes `true` to `false`, the component sets `closing=true` and stays mounted for 200ms while exit animations play, then unmounts.
 
 **Closing lifecycle:** A `visible` state tracks mount status separately from `open`. When `open=false` and `visible=true`, the `closing` flag triggers exit animation classes. A 200ms timeout then sets `visible=false` to unmount. This avoids the need for `animationend` event listeners.
+
+**Body scroll lock:** When `visible=true`, the component sets `document.body.style.overflow = "hidden"` and restores the previous value on unmount. This means any component using the shared `Drawer` automatically gets scroll locking — no per-drawer implementation needed.
 
 **Exports:** `Drawer`, `DrawerContent`, `DrawerOverlay`, `DrawerClose`, `DrawerHeader`, `DrawerFooter`, `DrawerTitle`, `DrawerDescription`.
 
 ## Decisions
 
-| Decision                                 | Why                                                                                                      | Alternatives Considered                                 |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Replace vaul with custom                 | vaul's focus trap intercepted pointer events and prevented nested Dialog modals from closing             | `modal={false}` on vaul, nested dialog context tracking |
-| Timer-based exit instead of animationend | Simpler, no ref management, works reliably across all browsers. 200ms matches the CSS animation duration | `onAnimationEnd` callback                               |
-| Context for direction + closing state    | `DrawerContent` and `DrawerOverlay` need both values to pick the right animation class                   | Props drilling                                          |
-| Body scroll lock via style               | Simple `overflow: hidden` toggle. Restores previous value on unmount                                     | External scroll-lock library                            |
+| Decision                                 | Why                                                                                                                                                | Alternatives Considered                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Replace vaul with custom                 | vaul's focus trap intercepted pointer events and prevented nested Dialog modals from closing                                                       | `modal={false}` on vaul, nested dialog context tracking |
+| Timer-based exit instead of animationend | Simpler, no ref management, works reliably across all browsers. 200ms matches the CSS animation duration                                           | `onAnimationEnd` callback                               |
+| Context for direction + closing state    | `DrawerContent` and `DrawerOverlay` need both values to pick the right animation class                                                             | Props drilling                                          |
+| Body scroll lock via style               | Simple `overflow: hidden` toggle. Restores previous value on unmount                                                                               | External scroll-lock library                            |
+| Direction-aware wrapperStyles            | Bottom drawers need `flex-col justify-end`, right drawers need `flex justify-end`. A single `flex` class doesn't position bottom drawers correctly | Single flex class for all directions                    |
+| Handle bar with negative top offset      | `sticky -top-5` with solid background covers the gap between viewport and drawer's rounded corners when scrolling                                  | Extra padding on content, rounded corners on handle     |
 
 ## Gotchas & Warnings
 
 - ⚠️ **vaul Drawer + nested Dialog = broken** — This is why the custom Drawer exists. If vaul is re-introduced, nested modals inside drawers will not close properly
 - ⚠️ **`bun run build` required** — After modifying `drawer.tsx` or `styles.css`, rebuild `packages/web-ui/` to regenerate `dist/`
 - ⚠️ **Exit animation duration must match** — The `ANIMATION_MS` constant (200ms) in the component must match the CSS animation durations in `styles.css`. If they diverge, the drawer either unmounts mid-animation or lingers after animation completes
+- ⚠️ **Bottom direction needs flex-col justify-end** — The wrapper must use `flex flex-col justify-end` for bottom drawers. Using just `flex` positions the panel at the top of the viewport instead of the bottom
+- ⚠️ **Handle bar bleed-through** — The bottom drawer handle bar must have a solid `bg-surface` background with enough height to cover the gap between the drawer's rounded corners and the viewport. Without it, page content is visible through the corners when scrolling
 - ⚠️ **Bundle size dropped ~134KB** — Removing vaul reduced the web-ui bundle from ~894KB to ~760KB
 
 ## Dependencies
@@ -67,9 +75,11 @@ None — removed `vaul` dependency. Pure React + Tailwind CSS.
 5. Open a Dialog inside DetailsDrawer (Split details) — verify it opens and closes without closing the drawer
 6. Press Escape while drawer is open — verify drawer closes with animation
 7. Click overlay while drawer is open — verify drawer closes with animation
+8. Scroll within bottom drawer — verify handle bar covers content, no bleed-through
+9. Verify body scroll is locked while any drawer is open
 ```
 
 ## Related
 
-- [Settlement Components](settlement-components) — DetailsDrawer and MembersDrawer that use this Drawer component pattern
+- [Settlement Components](settlement-components) — DetailsDrawer and MembersDrawer that use this Drawer component
 - [Group Detail Consolidation](../../features/payments/group-detail-consolidation) — where the drawers are composed
