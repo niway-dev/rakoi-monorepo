@@ -398,7 +398,7 @@ export function ExpenseForm({
       <Card className="mb-4">
         <CardContent className="p-5 space-y-3">
           <Label className="text-sm font-semibold">Who paid?</Label>
-          <div className="flex gap-2">
+          <div className="flex gap-2 overflow-x-auto pb-1">
             {members.map((member) => {
               const isSelected = selectedPayers.has(member.memberId);
               const label = member.memberId === currentMemberId ? "You" : member.displayName;
@@ -407,7 +407,7 @@ export function ExpenseForm({
                   key={member.memberId}
                   type="button"
                   onClick={() => togglePayer(member.memberId)}
-                  className={`flex-1 flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-colors ${
+                  className={`flex-1 min-w-[4.5rem] flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-colors ${
                     isSelected
                       ? "bg-accent/5 border-accent/30"
                       : "bg-surface-raised border-border hover:border-border-hover"
@@ -430,19 +430,17 @@ export function ExpenseForm({
                 </button>
               );
             })}
-            {members.length < 4 && (
-              <button
-                type="button"
-                onClick={onAddMember}
-                disabled={!onAddMember}
-                className="flex-shrink-0 w-16 flex flex-col items-center gap-1.5 p-3 rounded-xl border border-dashed border-border hover:border-accent/30 hover:bg-accent/5 transition-colors cursor-pointer disabled:cursor-default disabled:hover:border-border disabled:hover:bg-transparent"
-              >
-                <div className="flex size-9 items-center justify-center rounded-lg bg-surface-raised text-fg-muted text-sm">
-                  +
-                </div>
-                <span className="text-xs text-fg-muted">Add</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onAddMember}
+              disabled={!onAddMember}
+              className="flex-shrink-0 w-16 flex flex-col items-center gap-1.5 p-3 rounded-xl border border-dashed border-border hover:border-accent/30 hover:bg-accent/5 transition-colors cursor-pointer disabled:cursor-default disabled:hover:border-border disabled:hover:bg-transparent"
+            >
+              <div className="flex size-9 items-center justify-center rounded-lg bg-surface-raised text-fg-muted text-sm">
+                +
+              </div>
+              <span className="text-xs text-fg-muted">Add</span>
+            </button>
           </div>
           {/* Multi-payer amounts */}
           {isMultiPayer && (

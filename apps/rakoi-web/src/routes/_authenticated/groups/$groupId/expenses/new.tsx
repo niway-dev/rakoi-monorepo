@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Skeleton } from "@rakoi/web-ui";
+import { Button, Skeleton, Drawer, DrawerContent } from "@rakoi/web-ui";
 import { ArrowLeft } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
@@ -105,22 +105,26 @@ function AddExpensePage() {
         onAddMember={() => setShowMembers(true)}
       />
 
-      {showMembers && (
-        <MembersDrawer
-          members={members}
-          currencyCode={group.currencyCode}
-          currentMemberId={currentMemberId}
-          inviteCode={group.inviteCode}
-          inviteMaxUses={group.inviteMaxUses}
-          inviteUseCount={group.inviteUseCount}
-          inviteExpiresAt={group.inviteExpiresAt}
-          groupId={group.id}
-          groupName={group.name}
-          privacyMode={group.privacyMode as "open" | "private"}
-          isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
-          onClose={() => setShowMembers(false)}
-        />
-      )}
+      <Drawer open={showMembers} onOpenChange={setShowMembers} direction="right">
+        <DrawerContent>
+          {showMembers && (
+            <MembersDrawer
+              members={members}
+              currencyCode={group.currencyCode}
+              currentMemberId={currentMemberId}
+              inviteCode={group.inviteCode}
+              inviteMaxUses={group.inviteMaxUses}
+              inviteUseCount={group.inviteUseCount}
+              inviteExpiresAt={group.inviteExpiresAt}
+              groupId={group.id}
+              groupName={group.name}
+              privacyMode={group.privacyMode as "open" | "private"}
+              isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+              onClose={() => setShowMembers(false)}
+            />
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
