@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Button,
   Card,
   CardContent,
   Table,
@@ -235,8 +234,8 @@ export function DetailsDrawer({
                 <TableRow>
                   <TableHead>Expense</TableHead>
                   <TableHead className="hidden md:table-cell">Paid by</TableHead>
+                  <TableHead>Split</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -246,26 +245,23 @@ export function DetailsDrawer({
                     className="cursor-pointer hover:bg-surface-secondary/50"
                     onClick={() => setSelectedExpense(expense)}
                   >
-                    <TableCell>
+                    <TableCell className="py-3">
                       <span className="text-fg font-medium text-sm">{expense.description}</span>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[11px] text-fg-muted">
+                      <div className="flex items-center gap-2 mt-1.5 md:mt-1">
+                        <span className="text-[11px] text-fg-muted hidden md:inline">
                           {formatDate(expense.createdAt)}
                         </span>
-                        <span className="md:hidden text-[11px] text-fg-muted">
-                          ·{" "}
-                          {expense.paidBy
-                            .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
-                            .join(", ")}
+                        <span className="md:hidden text-[11px] text-fg-secondary">
+                          Paid by{" "}
+                          <span className="font-medium text-fg">
+                            {expense.paidBy
+                              .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
+                              .join(", ")}
+                          </span>
                         </span>
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <SplitDetailDialog
-                            expense={expense}
-                            currencyCode={currencyCode}
-                            totalMembers={memberBreakdown.length}
-                            currentMemberId={currentMemberId}
-                          />
-                        </span>
+                      </div>
+                      <div className="md:hidden text-[11px] text-fg-muted mt-1">
+                        {formatDate(expense.createdAt)}
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell text-fg-secondary">
@@ -273,17 +269,30 @@ export function DetailsDrawer({
                         .map((p) => (p.memberId === currentMemberId ? "You" : p.displayName))
                         .join(", ")}
                     </TableCell>
-                    <TableCell className="text-right font-display font-bold text-accent">
-                      {formatAmount(expense.amount, currencyCode)}
+                    <TableCell
+                      className="text-fg-secondary text-sm align-middle"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SplitDetailDialog
+                        expense={expense}
+                        currencyCode={currencyCode}
+                        totalMembers={memberBreakdown.length}
+                        currentMemberId={currentMemberId}
+                      />
+                      <span className="hidden md:inline ml-1.5">
+                        · {expense.splits.length} members
+                      </span>
                     </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <Link
                         to="/groups/$groupId/expenses/$expenseId/edit"
                         params={{ groupId, expenseId: expense.id }}
+                        className="inline-flex items-center gap-1 bg-accent-muted border border-accent-border rounded-md px-2 py-0.5 hover:bg-accent/15 transition-colors"
                       >
-                        <Button variant="ghost" size="icon-sm">
-                          <Pencil />
-                        </Button>
+                        <span className="font-display font-bold text-accent text-sm md:text-base leading-none">
+                          {formatAmount(expense.amount, currencyCode)}
+                        </span>
+                        <Pencil className="size-3 text-accent/60" />
                       </Link>
                     </TableCell>
                   </TableRow>
@@ -342,19 +351,28 @@ export function DetailsDrawer({
                       <span className="text-fg font-medium text-sm">
                         {member.memberId === currentMemberId ? "You" : member.displayName}
                       </span>
-                      <div className="md:hidden flex flex-wrap gap-x-3 text-[11px] mt-1.5">
-                        <span className="text-accent">
-                          Spent {formatAmount(member.totalPaid, currencyCode)}
-                        </span>
-                        <span className="text-fg-muted">
-                          Share {formatAmount(member.totalOwed, currencyCode)}
-                        </span>
-                        <span>
-                          <SettledText
-                            net={member.totalSent - member.totalReceived}
-                            currencyCode={currencyCode}
-                          />
-                        </span>
+                      <div className="md:hidden text-[11px] mt-1.5 space-y-0.5">
+                        <div className="text-fg-secondary">
+                          Spent{" "}
+                          <span className="text-accent font-medium">
+                            {formatAmount(member.totalPaid, currencyCode)}
+                          </span>
+                        </div>
+                        <div className="text-fg-secondary">
+                          Fair share{" "}
+                          <span className="font-medium text-fg">
+                            {formatAmount(member.totalOwed, currencyCode)}
+                          </span>
+                        </div>
+                        {(member.totalSent > 0 || member.totalReceived > 0) && (
+                          <div className="text-fg-secondary">
+                            Settled{" "}
+                            <SettledText
+                              net={member.totalSent - member.totalReceived}
+                              currencyCode={currencyCode}
+                            />
+                          </div>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right text-accent hidden md:table-cell">
