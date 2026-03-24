@@ -5,7 +5,9 @@ import {
   GroupMemberRepository,
   RecurringConfigRepository,
 } from "@rakoi/infra-db/repositories";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { Errors } from "@/lib/server/errors";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 type CreateRecurringConfigInput = {
@@ -33,61 +35,62 @@ export const createRecurringConfig = createServerFn({ method: "POST" })
     if (!input.startDate) throw new Error("Start date is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("createRecurringConfig", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const groupRepo = new GroupRepository(db);
-    const memberRepo = new GroupMemberRepository(db);
-    const configRepo = new RecurringConfigRepository(db);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const groupRepo = new GroupRepository(db);
+      const memberRepo = new GroupMemberRepository(db);
+      const configRepo = new RecurringConfigRepository(db);
 
-    const {
-      groupId,
-      name,
-      amount,
-      frequency,
-      billingDay,
-      splitMode,
-      customSplits,
-      payerId,
-      memberIds,
-      startDate,
-    } = ctx.data;
+      const {
+        groupId,
+        name,
+        amount,
+        frequency,
+        billingDay,
+        splitMode,
+        customSplits,
+        payerId,
+        memberIds,
+        startDate,
+      } = ctx.data;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-    if (!membership) return { data: null, error: { message: "Not a member" } };
-    if (membership.role !== "admin") {
-      return { data: null, error: { message: "Only admins can configure recurring payments" } };
-    }
+      const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
+      if (!membership) throw Errors.forbidden("Not a member");
+      if (membership.role !== "admin") {
+        throw Errors.forbidden("Only admins can configure recurring payments");
+      }
 
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
-    const payerExists = activeMembers.some((m) => m.memberId === payerId);
-    if (!payerExists) {
-      return { data: null, error: { message: "Payer must be an active group member" } };
-    }
+      const activeMembers = await memberRepo.getActiveMembers(groupId);
+      const payerExists = activeMembers.some((m) => m.memberId === payerId);
+      if (!payerExists) {
+        throw Errors.validation("Payer must be an active group member");
+      }
 
-    // Mark group as recurring if not already
-    const group = await groupRepo.findById(groupId);
-    if (group && group.type !== "recurring") {
-      await groupRepo.update(groupId, { type: "recurring" });
-    }
+      // Mark group as recurring if not already
+      const group = await groupRepo.findById(groupId);
+      if (group && group.type !== "recurring") {
+        await groupRepo.update(groupId, { type: "recurring" });
+      }
 
-    const config = await configRepo.create({
-      groupId,
-      name,
-      amount,
-      frequency,
-      billingDay,
-      splitMode,
-      customSplits: customSplits ?? null,
-      payerId,
-      memberIds: memberIds ? JSON.stringify(memberIds) : null,
-      startDate: new Date(startDate),
-    });
+      const config = await configRepo.create({
+        groupId,
+        name,
+        amount,
+        frequency,
+        billingDay,
+        splitMode,
+        customSplits: customSplits ?? null,
+        payerId,
+        memberIds: memberIds ? JSON.stringify(memberIds) : null,
+        startDate: new Date(startDate),
+      });
 
-    return { data: config, error: null };
-  });
+      return config;
+    }),
+  );
 
 export const updateRecurringConfig = createServerFn({ method: "POST" })
   .inputValidator(
@@ -97,31 +100,32 @@ export const updateRecurringConfig = createServerFn({ method: "POST" })
       return input;
     },
   )
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("updateRecurringConfig", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const memberRepo = new GroupMemberRepository(db);
-    const configRepo = new RecurringConfigRepository(db);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const memberRepo = new GroupMemberRepository(db);
+      const configRepo = new RecurringConfigRepository(db);
 
-    const { configId, groupId, updates } = ctx.data;
+      const { configId, groupId, updates } = ctx.data;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-    if (!membership) return { data: null, error: { message: "Not a member" } };
-    if (membership.role !== "admin") {
-      return { data: null, error: { message: "Only admins can update recurring config" } };
-    }
+      const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
+      if (!membership) throw Errors.forbidden("Not a member");
+      if (membership.role !== "admin") {
+        throw Errors.forbidden("Only admins can update recurring config");
+      }
 
-    const config = await configRepo.findById(configId);
-    if (!config || config.groupId !== groupId) {
-      return { data: null, error: { message: "Config not found" } };
-    }
+      const config = await configRepo.findById(configId);
+      if (!config || config.groupId !== groupId) {
+        throw Errors.notFound("Config");
+      }
 
-    await configRepo.update(configId, updates as any);
+      await configRepo.update(configId, updates as any);
 
-    return { data: { success: true }, error: null };
-  });
+      return { success: true };
+    }),
+  );
 
 export const toggleRecurringConfig = createServerFn({ method: "POST" })
   .inputValidator((input: { configId: string; groupId: string; active: boolean }) => {
@@ -129,23 +133,24 @@ export const toggleRecurringConfig = createServerFn({ method: "POST" })
     if (!input.groupId) throw new Error("Group ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("toggleRecurringConfig", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const memberRepo = new GroupMemberRepository(db);
-    const configRepo = new RecurringConfigRepository(db);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const memberRepo = new GroupMemberRepository(db);
+      const configRepo = new RecurringConfigRepository(db);
 
-    const { configId, groupId, active } = ctx.data;
+      const { configId, groupId, active } = ctx.data;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-    if (!membership) return { data: null, error: { message: "Not a member" } };
-    if (membership.role !== "admin") {
-      return { data: null, error: { message: "Only admins can toggle recurring" } };
-    }
+      const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
+      if (!membership) throw Errors.forbidden("Not a member");
+      if (membership.role !== "admin") {
+        throw Errors.forbidden("Only admins can toggle recurring");
+      }
 
-    await configRepo.setActive(configId, active);
+      await configRepo.setActive(configId, active);
 
-    return { data: { success: true }, error: null };
-  });
+      return { success: true };
+    }),
+  );
