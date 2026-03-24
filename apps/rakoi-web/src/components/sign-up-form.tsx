@@ -63,6 +63,8 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
       </h1>
 
       <form
+        method="POST"
+        action="#"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
