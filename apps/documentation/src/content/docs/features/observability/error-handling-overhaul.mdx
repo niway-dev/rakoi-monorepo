@@ -47,14 +47,14 @@ Every server function handler is wrapped with `withErrorHandling("fnName", handl
 
 ## Decisions
 
-| Decision                                                                | Why                                                                                              | Alternatives Considered                                                                        |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Higher-order wrapper function over TanStack Start middleware            | TanStack Start middleware has open bug (#6381) where it doesn't reliably catch handler errors    | Middleware (future Phase 3), inline try/catch (status quo)                                     |
-| 7 error codes, not domain-specific codes                                | HTTP-level categories (FORBIDDEN, NOT_FOUND) cover all cases. Specifics go in the message string | Fine-grained codes like MEMBER_NOT_FOUND (adds complexity without clear benefit at this scale) |
-| `Errors.forbidden(msg)` uses same message for internal and user display | Business-level messages like "Not a member" are safe and informative for users                   | Generic "You don't have permission" (loses useful context for users)                           |
-| Auto-extract context from input args                                    | Avoids requiring every handler to manually pass userId/groupId to the wrapper                    | Manual context param (more flexible but more boilerplate)                                      |
-| Success logging on every request                                        | Enables latency percentile analysis and request volume tracking, not just error monitoring       | Error-only logging (cheaper but blind to performance issues)                                   |
-| `createGroupUseCase` changed to return `Result` type                    | All use cases should return Result for consistent error handling; this one was the last holdout  | Keep raw return (inconsistent with other use cases)                                            |
+| Decision                                                                | Why                                                                                                  | Alternatives Considered                                                                        |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Higher-order wrapper function over TanStack Start middleware            | TanStack Start middleware has open bug (#6381) where it doesn't reliably catch handler errors        | Middleware (future Phase 3), inline try/catch (status quo)                                     |
+| 7 error codes, not domain-specific codes                                | HTTP-level categories (FORBIDDEN, NOT_FOUND) cover all cases. Specifics go in the message string     | Fine-grained codes like MEMBER_NOT_FOUND (adds complexity without clear benefit at this scale) |
+| `Errors.forbidden(msg)` uses same message for internal and user display | Business-level messages like "Not a member" are safe and informative for users                       | Generic "You don't have permission" (loses useful context for users)                           |
+| Auto-extract context from input args                                    | Avoids requiring every handler to manually pass userId/groupId to the wrapper                        | Manual context param (more flexible but more boilerplate)                                      |
+| Success logging disabled (commented out)                                | Excessive log volume in prod — every page load triggered multiple "ok" logs. Re-enable for debugging | Error-only logging (current), success logging on every request (was too noisy)                 |
+| `createGroupUseCase` changed to return `Result` type                    | All use cases should return Result for consistent error handling; this one was the last holdout      | Keep raw return (inconsistent with other use cases)                                            |
 
 ## Gotchas & Warnings
 

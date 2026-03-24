@@ -1,4 +1,4 @@
-import { eq, sql, and, isNull } from "drizzle-orm";
+import { eq, sql, and, isNull, inArray } from "drizzle-orm";
 import { generateInviteCode } from "@rakoi/domain/constants";
 import type { IGroupMemberRepository } from "@rakoi/domain/repositories";
 import { groupMemberTable, userTable } from "../schema";
@@ -44,6 +44,49 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       .from(groupMemberTable)
       .leftJoin(userTable, eq(groupMemberTable.userId, userTable.id))
       .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
+  }
+
+  async getActiveMemberCountsByGroupIds(groupIds: string[]) {
+    if (groupIds.length === 0) return {};
+    const rows = await this.db
+      .select({
+        groupId: groupMemberTable.groupId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(groupMemberTable)
+      .where(and(inArray(groupMemberTable.groupId, groupIds), isNull(groupMemberTable.leftAt)))
+      .groupBy(groupMemberTable.groupId);
+    const result: Record<string, number> = {};
+    for (const row of rows) result[row.groupId] = row.count;
+    return result;
+  }
+
+  async getActiveMembersByGroupIds(groupIds: string[]) {
+    if (groupIds.length === 0) return {};
+    const rows = await this.db
+      .select({
+        groupId: groupMemberTable.groupId,
+        memberId: groupMemberTable.id,
+        userId: groupMemberTable.userId,
+        displayName: groupMemberTable.displayName,
+        isOffline: groupMemberTable.isOffline,
+      })
+      .from(groupMemberTable)
+      .where(and(inArray(groupMemberTable.groupId, groupIds), isNull(groupMemberTable.leftAt)));
+    const result: Record<
+      string,
+      { memberId: string; userId: string | null; displayName: string; isOffline: boolean }[]
+    > = {};
+    for (const row of rows) {
+      const arr = result[row.groupId] ?? (result[row.groupId] = []);
+      arr.push({
+        memberId: row.memberId,
+        userId: row.userId,
+        displayName: row.displayName,
+        isOffline: row.isOffline,
+      });
+    }
+    return result;
   }
 
   async getActiveMemberCount(groupId: string) {

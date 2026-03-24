@@ -26,11 +26,11 @@ Extracts domain-level abstractions from the infrastructure layer into `packages/
 | Path                                                              | Purpose                                                                                                    |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `packages/domain/src/repositories/group.repository.ts`            | `IGroupRepository` interface: findById, findByInviteCode, etc.                                             |
-| `packages/domain/src/repositories/group-member.repository.ts`     | `IGroupMemberRepository` interface: membership queries, join/rejoin                                        |
-| `packages/domain/src/repositories/expense.repository.ts`          | `IExpenseRepository` interface: CRUD with payers/splits, stats                                             |
+| `packages/domain/src/repositories/group-member.repository.ts`     | `IGroupMemberRepository` interface: membership queries, join/rejoin, batch counts/members by groupIds      |
+| `packages/domain/src/repositories/expense.repository.ts`          | `IExpenseRepository` interface: CRUD with payers/splits, stats, batch stats by groupIds                    |
 | `packages/domain/src/repositories/settlement.repository.ts`       | `ISettlementRepository` interface: create, findById, findByGroupId, updateRemainingAmount, softDelete      |
 | `packages/domain/src/repositories/payment.repository.ts`          | `IPaymentRepository` interface: create, findById, findBySettlementId, updateStatus, findPendingForCreditor |
-| `packages/domain/src/repositories/balance.repository.ts`          | `IBalanceRepository` interface: member balance queries (memberId keys)                                     |
+| `packages/domain/src/repositories/balance.repository.ts`          | `IBalanceRepository` interface: member balance queries (memberId keys), batch balances by groupId+memberId |
 | `packages/domain/src/repositories/group-invite.repository.ts`     | `IGroupInviteRepository` interface: create, findActiveByCode, deactivate                                   |
 | `packages/domain/src/repositories/friendship.repository.ts`       | `IFriendshipRepository` interface: bidirectional queries, searchUsers                                      |
 | `packages/domain/src/repositories/notification.repository.ts`     | `INotificationRepository` interface: create, createMany, findByUser                                        |
