@@ -22,6 +22,18 @@ export interface IGroupMemberRepository {
     }[]
   >;
   getActiveMemberCount(groupId: string): Promise<number>;
+  getActiveMemberCountsByGroupIds(groupIds: string[]): Promise<Record<string, number>>;
+  getActiveMembersByGroupIds(groupIds: string[]): Promise<
+    Record<
+      string,
+      {
+        memberId: string;
+        userId: string | null;
+        displayName: string;
+        isOffline: boolean;
+      }[]
+    >
+  >;
   findById(memberId: string): Promise<GroupMember | null>;
   findByGroupAndUser(groupId: string, userId: string): Promise<GroupMember | null>;
   addMember(

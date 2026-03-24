@@ -6,4 +6,7 @@ export interface IBalanceRepository {
     groupId: string,
     memberIds: string[],
   ): Promise<Record<string, MemberBalance>>;
+  getBalancesForMembers(
+    entries: { groupId: string; memberId: string }[],
+  ): Promise<Record<string, MemberBalance>>;
 }

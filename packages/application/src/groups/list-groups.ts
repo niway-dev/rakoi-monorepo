@@ -54,45 +54,40 @@ export async function listGroups(
       return { data: [], error: null };
     }
 
-    const groups = await repos.groupRepo.findByIds(memberships.map((m) => m.groupId));
+    const groupIds = memberships.map((m) => m.groupId);
+    const balanceEntries = memberships.map((m) => ({ groupId: m.groupId, memberId: m.memberId }));
 
-    // Build a map of groupId → memberId for balance lookups
-    const memberIdByGroup = new Map(memberships.map((m) => [m.groupId, m.memberId]));
+    const [groups, memberCounts, allStats, allBalances, allMembers] = await Promise.all([
+      repos.groupRepo.findByIds(groupIds),
+      repos.memberRepo.getActiveMemberCountsByGroupIds(groupIds),
+      repos.expenseRepo.getStatsByGroupIds(groupIds),
+      repos.balanceRepo.getBalancesForMembers(balanceEntries),
+      repos.memberRepo.getActiveMembersByGroupIds(groupIds),
+    ]);
 
-    const summaries: GroupSummary[] = [];
+    const summaries: GroupSummary[] = groups.map((group) => {
+      const members = allMembers[group.id] ?? [];
+      const memberPreviews: MemberPreview[] = members.slice(0, MAX_MEMBER_PREVIEWS).map((m) => ({
+        memberId: m.memberId,
+        displayName: m.displayName,
+        initials: getInitials(m.displayName),
+      }));
 
-    for (const group of groups) {
-      const memberId = memberIdByGroup.get(group.id)!;
-      const [memberCount, stats, memberBalance, activeMembers] = await Promise.all([
-        repos.memberRepo.getActiveMemberCount(group.id),
-        repos.expenseRepo.getStats(group.id),
-        repos.balanceRepo.getMemberBalance(group.id, memberId),
-        repos.memberRepo.getActiveMembers(group.id),
-      ]);
-
-      const memberPreviews: MemberPreview[] = activeMembers
-        .slice(0, MAX_MEMBER_PREVIEWS)
-        .map((m) => ({
-          memberId: m.memberId,
-          displayName: m.displayName,
-          initials: getInitials(m.displayName),
-        }));
-
-      summaries.push({
+      return {
         id: group.id,
         name: group.name,
         description: group.description,
         currencyCode: group.currencyCode,
         category: group.category,
-        memberCount,
-        totalExpenses: stats.totalExpenses,
-        userBalance: memberBalance.balance,
+        memberCount: memberCounts[group.id] ?? 0,
+        totalExpenses: allStats[group.id]?.totalExpenses ?? 0,
+        userBalance: allBalances[group.id]?.balance ?? 0,
         pinnedAt: group.pinnedAt,
         importantAt: group.importantAt,
         archivedAt: group.archivedAt,
         memberPreviews,
-      });
-    }
+      };
+    });
 
     return { data: summaries, error: null };
   } catch (error) {

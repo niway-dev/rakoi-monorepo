@@ -27,8 +27,9 @@ export function withErrorHandling<T>(
 
     try {
       const result = await handler(...args);
-      const duration_ms = Math.round(performance.now() - start);
-      console.log(JSON.stringify({ fn: fnName, status: "ok", duration_ms, ...inputCtx }));
+      // Enable for debugging: logs every successful server function call with duration
+      // const duration_ms = Math.round(performance.now() - start);
+      // console.log(JSON.stringify({ fn: fnName, status: "ok", duration_ms, ...inputCtx }));
       return { data: result, error: null };
     } catch (error) {
       const duration_ms = Math.round(performance.now() - start);

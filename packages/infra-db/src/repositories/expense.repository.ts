@@ -203,6 +203,27 @@ export class ExpenseRepository implements IExpenseRepository {
     };
   }
 
+  async getStatsByGroupIds(groupIds: string[]) {
+    if (groupIds.length === 0) return {};
+    const rows = await this.db
+      .select({
+        groupId: expenseTable.groupId,
+        totalExpenses: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)::int`,
+        expenseCount: sql<number>`count(*)::int`,
+      })
+      .from(expenseTable)
+      .where(and(inArray(expenseTable.groupId, groupIds), isNull(expenseTable.deletedAt)))
+      .groupBy(expenseTable.groupId);
+    const result: Record<string, { totalExpenses: number; expenseCount: number }> = {};
+    for (const row of rows) {
+      result[row.groupId] = {
+        totalExpenses: row.totalExpenses,
+        expenseCount: row.expenseCount,
+      };
+    }
+    return result;
+  }
+
   async delete(expenseId: string) {
     await this.db
       .update(expenseTable)
