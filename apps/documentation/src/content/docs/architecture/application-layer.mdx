@@ -308,25 +308,34 @@ Keep it in the route when:
 
 ## Real Rakoi Examples
 
-These are the first migrated use cases in this project, serving as the reference pattern.
+These are the migrated use cases in this project, serving as the reference pattern.
 
 ### `createGroup` — simple use case, no domain errors
 
 Lives at `packages/application/src/groups/create-group.ts`. Receives a `repos` object with two interfaces, creates the group, and adds the creator as admin. Returns `Group` directly — no `Result<T>` wrapper because no domain-level errors are possible (DB failures throw).
 
-The server function at `apps/rakoi-web/src/server-functions/create-group.ts` is now a thin wrapper: validate input → get session → instantiate repos → call use case → return response.
-
 ### `createExpense` — use case with typed domain errors
 
 Lives at `packages/application/src/expenses/create-expense.ts`. Contains all business logic: membership check, active member validation for payers and splits, and equal-split computation (with remainder distribution). Returns `Result<Expense, CreateExpenseError>` where the error is a discriminated union with codes: `NOT_MEMBER`, `GROUP_NOT_FOUND`, `NO_ACTIVE_MEMBERS`, `INVALID_PAYERS`, `INVALID_SPLITS`.
 
-### What stays in the server function (transport concerns)
+### `listGroups` — read-only use case, multi-repo orchestration
 
-- Auth session check (`getAuthSession()`) — only TanStack Start knows about sessions
+Lives at `packages/application/src/groups/list-groups.ts`. Fetches the user's group memberships, then for each group fetches member count, expense stats, and user balance in parallel. Returns `Result<GroupSummary[], ListGroupsError>`. Demonstrates that read-only operations also belong in the application layer when they orchestrate multiple repositories.
+
+### `getGroupDetail` — complex use case with privacy filtering
+
+Lives at `packages/application/src/groups/get-group-detail.ts`. The most complex use case: membership verification, parallel data fetch (stats, count, balance, invite), member balances, batch payer fetch for recent expenses (N+1 fix), and privacy filtering (private mode anonymizes names and hides unrelated expenses). Returns `Result<GroupDetailResult, GetGroupDetailError>` with codes `NOT_MEMBER` and `GROUP_NOT_FOUND`.
+
+Privacy filtering lives in the application layer because it is a business rule — not a transport or infrastructure concern. Both the web server function and the API endpoint get the same filtering behavior.
+
+### What stays in the consumer (transport concerns)
+
+- Auth session check (`getAuthSession()` in serverFn, `authMiddleware` in oRPC)
 - DB client creation (`createDatabaseClient(env.DATABASE_URL)`)
 - Repository instantiation (`new GroupRepository(db)`)
-- Input validation (`.inputValidator()`) — field lengths, amount totals — these are boundary concerns
-- Mapping `CreateExpenseError` codes to `{ message: string }` for the HTTP response
+- Input validation — field lengths, amount totals — boundary concerns
+- Mapping `CreateExpenseError` codes to `{ message: string }` (serverFn) or `ORPCError` (API)
+- Side effects specific to one consumer (e.g., notifications in server functions only)
 
 ### The `repos` object pattern
 

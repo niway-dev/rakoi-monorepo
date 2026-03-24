@@ -3,6 +3,7 @@ import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { GroupMemberRepository, SettlementRepository } from "@rakoi/infra-db/repositories";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
+import { createSettlement as createSettlementUseCase } from "@rakoi/application/settlements";
 
 type CreateSettlementInput = {
   groupId: string;
@@ -32,25 +33,23 @@ export const createSettlement = createServerFn({ method: "POST" })
 
     const { groupId, debtorId, creditorId, amount } = ctx.data;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) {
-      return { data: null, error: { message: "Not a member of this group" } };
-    }
+    const result = await createSettlementUseCase(
+      { memberRepo, settlementRepo },
+      { groupId, debtorId, creditorId, amount },
+      userId,
+    );
 
-    if (membership.id !== debtorId && membership.id !== creditorId) {
+    if (result.error) {
+      const messages: Record<string, string> = {
+        SELF_SETTLEMENT: "Cannot settle with yourself",
+        NOT_MEMBER: "Not a member of this group",
+        NOT_PARTY: "You can only create settlements you are a party to",
+      };
       return {
         data: null,
-        error: { message: "You can only create settlements you are a party to" },
+        error: { message: messages[result.error.code] ?? result.error.message },
       };
     }
 
-    const settlement = await settlementRepo.create({
-      groupId,
-      debtorId,
-      creditorId,
-      originalAmount: amount,
-      remainingAmount: amount,
-    });
-
-    return { data: settlement, error: null };
+    return { data: result.data, error: null };
   });

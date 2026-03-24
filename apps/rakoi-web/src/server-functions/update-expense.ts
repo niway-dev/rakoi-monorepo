@@ -6,14 +6,9 @@ import {
   ExpenseRepository,
   NotificationRepository,
 } from "@rakoi/infra-db/repositories";
-import {
-  NOTIFICATION_TYPES,
-  SPLIT_TYPES,
-  isValidSplitType,
-  splitEvenly,
-  validateSplitAmounts,
-  validateExtras,
-} from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES, SPLIT_TYPES, isValidSplitType } from "@rakoi/domain/constants";
+import { updateExpense as updateExpenseUseCase } from "@rakoi/application/expenses";
+import type { SplitType } from "@rakoi/domain/constants";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -73,77 +68,35 @@ export const updateExpense = createServerFn({ method: "POST" })
     const expenseRepo = new ExpenseRepository(db);
 
     const { expenseId, groupId, description, amount, payers, splits } = ctx.data;
-    const splitType = ctx.data.splitType ?? SPLIT_TYPES.EVEN;
+    const splitType = (ctx.data.splitType ?? SPLIT_TYPES.EVEN) as SplitType;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) {
-      return { data: null, error: { message: "Not a member of this group" } };
+    const result = await updateExpenseUseCase(
+      { memberRepo, expenseRepo },
+      { expenseId, groupId, description, amount, splitType, payers, splits },
+      userId,
+    );
+
+    if (result.error) {
+      const errorMessages: Record<string, string> = {
+        NOT_MEMBER: "Not a member of this group",
+        EXPENSE_NOT_FOUND: "Expense not found",
+        NO_ACTIVE_MEMBERS: "No active members in group",
+        INVALID_PAYERS: result.error.message,
+        INVALID_SPLITS: result.error.message,
+        INVALID_EXTRAS: result.error.message,
+      };
+      return {
+        data: null,
+        error: { message: errorMessages[result.error.code] ?? result.error.message },
+      };
     }
-
-    const existingExpense = await expenseRepo.findByIdAndGroup(expenseId, groupId);
-    if (!existingExpense) {
-      return { data: null, error: { message: "Expense not found" } };
-    }
-
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
-    if (activeMembers.length === 0) {
-      return { data: null, error: { message: "No active members in group" } };
-    }
-
-    const activeMemberIds = new Set(activeMembers.map((m) => m.memberId));
-
-    // Validate payer memberIds reference active members
-    const invalidPayers = payers.filter((p) => !activeMemberIds.has(p.memberId));
-    if (invalidPayers.length > 0) {
-      return { data: null, error: { message: "Payer includes non-active members" } };
-    }
-
-    // Validate custom splits reference active members
-    if (splits) {
-      const invalidMembers = splits.filter((s) => !activeMemberIds.has(s.memberId));
-      if (invalidMembers.length > 0) {
-        return { data: null, error: { message: "Split includes non-active members" } };
-      }
-
-      const validation = validateSplitAmounts(
-        amount,
-        splits.map((s) => s.amount),
-      );
-      if (!validation.valid) {
-        return { data: null, error: { message: "Split amounts don't match total" } };
-      }
-
-      if (splitType === SPLIT_TYPES.EXTRAS) {
-        const totalExtras = splits.reduce((s, sp) => s + (sp.extraAmount ?? 0), 0);
-        const extrasValidation = validateExtras(amount, totalExtras);
-        if (!extrasValidation.valid) {
-          return { data: null, error: { message: "Extras exceed total amount" } };
-        }
-      }
-    }
-
-    // Compute equal splits if none provided
-    const resolvedSplits = splits
-      ? splits
-      : splitEvenly(
-          amount,
-          activeMembers.map((m) => m.memberId),
-        );
-
-    const updatedExpense = await expenseRepo.update({
-      expenseId,
-      description: description.trim(),
-      amount,
-      splitType,
-      payers,
-      splits: resolvedSplits,
-    });
 
     // Notify registered members (except the editor)
     const groupRepo = new GroupRepository(db);
     const notificationRepo = new NotificationRepository(db);
     const group = await groupRepo.findById(groupId);
     const displayAmount = (amount / 100).toFixed(2);
+    const activeMembers = await memberRepo.getActiveMembers(groupId);
 
     const notifications = activeMembers
       .filter((m) => m.userId && m.userId !== session.user.id && !m.isOffline)
@@ -164,5 +117,5 @@ export const updateExpense = createServerFn({ method: "POST" })
       await notificationRepo.createMany(notifications);
     }
 
-    return { data: updatedExpense, error: null };
+    return { data: result.data, error: null };
   });

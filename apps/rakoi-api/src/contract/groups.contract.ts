@@ -73,6 +73,28 @@ const balancesDataSchema = z.object({
   settlements: z.array(settlementRowSchema),
 });
 
+// --- Payment schemas ---
+
+const paymentSchema = z.object({
+  id: z.string(),
+  settlementId: z.string(),
+  amount: z.number(),
+  method: z.string(),
+  status: z.string(),
+  submittedBy: z.string(),
+  note: z.string().nullable(),
+  confirmedAt: z.date().nullable(),
+  createdAt: z.date(),
+});
+
+const createPaymentInputSchema = z.object({
+  groupId: z.string(),
+  settlementId: z.string().min(1),
+  amount: z.number().int().positive(),
+  method: z.string().min(1),
+  note: z.string().optional(),
+});
+
 // --- Settlement schemas ---
 
 const settlementSchema = z.object({
@@ -97,9 +119,132 @@ const createSettlementInputSchema = z.object({
   amount: z.number().int().positive(),
 });
 
+// --- Expense schemas ---
+
+const expenseSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  description: z.string(),
+  amount: z.number(),
+  currencyCode: z.string(),
+  splitType: z.string(),
+  createdById: z.string(),
+  createdAt: z.date(),
+});
+
+const createExpenseInputSchema = z.object({
+  groupId: z.string().min(1),
+  description: z.string().min(1).max(500),
+  amount: z.number().int().positive(),
+  splitType: z.enum(["even", "amounts", "extras"]).optional(),
+  payers: z.array(z.object({ memberId: z.string(), amount: z.number().int().positive() })).min(1),
+  splits: z
+    .array(
+      z.object({
+        memberId: z.string(),
+        amount: z.number().int(),
+        extraAmount: z.number().int().optional(),
+      }),
+    )
+    .optional(),
+  imageUrl: z.string().url().optional(),
+});
+
+// --- Group summary schema ---
+
+const groupSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  currencyCode: z.string(),
+  memberCount: z.number(),
+  totalExpenses: z.number(),
+  userBalance: z.number(),
+});
+
+// --- Group detail schemas ---
+
+const groupDetailSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  currencyCode: z.string(),
+  inviteCode: z.string().nullable(),
+  inviteMaxUses: z.number().nullable(),
+  inviteUseCount: z.number(),
+  inviteExpiresAt: z.coerce.date().nullable(),
+  totalExpenses: z.number(),
+  expenseCount: z.number(),
+  memberCount: z.number(),
+  userBalance: z.number(),
+  type: z.string(),
+  privacyMode: z.string(),
+});
+
+const groupMemberDetailSchema = z.object({
+  id: z.string(),
+  userId: z.string().nullable(),
+  displayName: z.string(),
+  email: z.string().nullable(),
+  role: z.string(),
+  isOffline: z.boolean(),
+  inviteToken: z.string().nullable(),
+  balance: z.number(),
+});
+
+const recentExpenseSchema = z.object({
+  id: z.string(),
+  description: z.string(),
+  amount: z.number(),
+  currencyCode: z.string(),
+  createdAt: z.coerce.date(),
+  paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string() })),
+});
+
+const groupDetailResultSchema = z.object({
+  group: groupDetailSchema,
+  members: z.array(groupMemberDetailSchema),
+  recentExpenses: z.array(recentExpenseSchema),
+  currentMemberId: z.string(),
+});
+
+// --- Group schemas ---
+
+const groupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  currencyCode: z.string(),
+  createdById: z.string(),
+  createdAt: z.date(),
+  type: z.string(),
+  privacyMode: z.string(),
+});
+
+const createGroupInputSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).optional(),
+  currencyCode: z.string().optional(),
+});
+
 // --- Contract ---
 
 export const groupsContract = {
+  createGroup: oc
+    .route({ method: "POST", path: "/groups", successStatus: 201 })
+    .input(createGroupInputSchema)
+    .output(apiResponseSchema(groupSchema)),
+
+  listGroups: oc
+    .route({ method: "GET", path: "/groups" })
+    .input(z.object({}))
+    .output(apiResponseSchema(z.array(groupSummarySchema))),
+
+  getGroupDetail: oc
+    .route({ method: "GET", path: "/groups/{groupId}" })
+    .input(z.object({ groupId: z.string() }))
+    .output(apiResponseSchema(groupDetailResultSchema)),
+
   getBalances: oc
     .route({ method: "GET", path: "/groups/{groupId}/balances" })
     .input(z.object({ groupId: z.string() }))
@@ -109,4 +254,32 @@ export const groupsContract = {
     .route({ method: "POST", path: "/groups/{groupId}/settlements", successStatus: 201 })
     .input(createSettlementInputSchema)
     .output(apiResponseSchema(settlementSchema)),
+
+  createExpense: oc
+    .route({ method: "POST", path: "/groups/{groupId}/expenses", successStatus: 201 })
+    .input(createExpenseInputSchema)
+    .output(apiResponseSchema(expenseSchema)),
+
+  updateExpense: oc
+    .route({ method: "PUT", path: "/groups/{groupId}/expenses/{expenseId}" })
+    .input(
+      createExpenseInputSchema.extend({
+        expenseId: z.string().min(1),
+      }),
+    )
+    .output(apiResponseSchema(expenseSchema)),
+
+  deleteExpense: oc
+    .route({ method: "DELETE", path: "/groups/{groupId}/expenses/{expenseId}" })
+    .input(z.object({ groupId: z.string().min(1), expenseId: z.string().min(1) }))
+    .output(apiResponseSchema(z.object({ deleted: z.boolean() }))),
+
+  createPayment: oc
+    .route({
+      method: "POST",
+      path: "/groups/{groupId}/settlements/{settlementId}/payments",
+      successStatus: 201,
+    })
+    .input(createPaymentInputSchema)
+    .output(apiResponseSchema(paymentSchema)),
 };
