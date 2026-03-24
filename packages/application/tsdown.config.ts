@@ -4,6 +4,8 @@ export default defineConfig({
   entry: {
     groups: "src/groups/index.ts",
     expenses: "src/expenses/index.ts",
+    settlements: "src/settlements/index.ts",
+    payments: "src/payments/index.ts",
   },
 
   exports: {
