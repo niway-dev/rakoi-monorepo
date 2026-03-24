@@ -94,4 +94,88 @@ export class BalanceRepository implements IBalanceRepository {
 
     return results;
   }
+
+  async getBalancesForMembers(
+    entries: { groupId: string; memberId: string }[],
+  ): Promise<Record<string, MemberBalance>> {
+    if (entries.length === 0) return {};
+
+    const groupIds = [...new Set(entries.map((e) => e.groupId))];
+
+    const [paidRows, owedRows, sentRows, receivedRows] = await Promise.all([
+      this.db
+        .select({
+          groupId: expenseTable.groupId,
+          memberId: expensePayerTable.memberId,
+          total: sql<number>`COALESCE(sum(${expensePayerTable.amount}), 0)::int`,
+        })
+        .from(expensePayerTable)
+        .innerJoin(expenseTable, eq(expensePayerTable.expenseId, expenseTable.id))
+        .where(sql`${expenseTable.groupId} IN ${groupIds} AND ${expenseTable.deletedAt} IS NULL`)
+        .groupBy(expenseTable.groupId, expensePayerTable.memberId),
+      this.db
+        .select({
+          groupId: expenseTable.groupId,
+          memberId: expenseSplitTable.memberId,
+          total: sql<number>`COALESCE(sum(${expenseSplitTable.amount}), 0)::int`,
+        })
+        .from(expenseSplitTable)
+        .innerJoin(expenseTable, eq(expenseSplitTable.expenseId, expenseTable.id))
+        .where(sql`${expenseTable.groupId} IN ${groupIds} AND ${expenseTable.deletedAt} IS NULL`)
+        .groupBy(expenseTable.groupId, expenseSplitTable.memberId),
+      this.db
+        .select({
+          groupId: settlementTable.groupId,
+          memberId: settlementTable.debtorId,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
+        })
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .where(
+          sql`${settlementTable.groupId} IN ${groupIds} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`,
+        )
+        .groupBy(settlementTable.groupId, settlementTable.debtorId),
+      this.db
+        .select({
+          groupId: settlementTable.groupId,
+          memberId: settlementTable.creditorId,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
+        })
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .where(
+          sql`${settlementTable.groupId} IN ${groupIds} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`,
+        )
+        .groupBy(settlementTable.groupId, settlementTable.creditorId),
+    ]);
+
+    const toMap = (rows: { groupId: string; memberId: string; total: number }[]) => {
+      const m = new Map<string, number>();
+      for (const r of rows) m.set(`${r.groupId}:${r.memberId}`, r.total);
+      return m;
+    };
+
+    const paidMap = toMap(paidRows);
+    const owedMap = toMap(owedRows);
+    const sentMap = toMap(sentRows);
+    const receivedMap = toMap(receivedRows);
+
+    const results: Record<string, MemberBalance> = {};
+    for (const { groupId, memberId } of entries) {
+      const key = `${groupId}:${memberId}`;
+      const totalPaid = paidMap.get(key) ?? 0;
+      const totalOwed = owedMap.get(key) ?? 0;
+      const totalSent = sentMap.get(key) ?? 0;
+      const totalReceived = receivedMap.get(key) ?? 0;
+      results[groupId] = {
+        totalPaid,
+        totalOwed,
+        totalSent,
+        totalReceived,
+        balance: totalPaid - totalOwed + totalSent - totalReceived,
+      };
+    }
+
+    return results;
+  }
 }
