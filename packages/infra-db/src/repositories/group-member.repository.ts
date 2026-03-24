@@ -78,8 +78,8 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       { memberId: string; userId: string | null; displayName: string; isOffline: boolean }[]
     > = {};
     for (const row of rows) {
-      if (!result[row.groupId]) result[row.groupId] = [];
-      result[row.groupId].push({
+      const arr = result[row.groupId] ?? (result[row.groupId] = []);
+      arr.push({
         memberId: row.memberId,
         userId: row.userId,
         displayName: row.displayName,
