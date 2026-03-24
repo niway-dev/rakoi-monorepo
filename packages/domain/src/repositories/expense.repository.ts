@@ -54,5 +54,8 @@ export interface IExpenseRepository {
   >;
   getPayerNamesForExpense(expenseId: string): Promise<string[]>;
   getStats(groupId: string): Promise<{ totalExpenses: number; expenseCount: number }>;
+  getStatsByGroupIds(
+    groupIds: string[],
+  ): Promise<Record<string, { totalExpenses: number; expenseCount: number }>>;
   delete(expenseId: string): Promise<void>;
 }
