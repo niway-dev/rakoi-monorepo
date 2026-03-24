@@ -16,44 +16,81 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  Avatar,
+  AvatarFallback,
+  AvatarGroup,
+  AvatarGroupCount,
 } from "@rakoi/web-ui";
-import { Plus, LogIn, Users, Wallet } from "lucide-react";
-import { useState } from "react";
+import { Plus, LogIn, Users, Star, Check } from "lucide-react";
+import { useState, useMemo } from "react";
 import { useGroups, groupsQueryOptions, useCreateGroup, useJoinGroup } from "@/hooks/use-groups";
 import { formatAmount } from "@/lib/format";
 import { captureException } from "@/lib/analytics";
+import type { GroupSummary, MemberPreview } from "@/server-functions/list-groups";
 
 export const Route = createFileRoute("/_authenticated/groups/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(groupsQueryOptions()),
   component: GroupsPage,
 });
 
+type FilterChip = "all" | "important" | "archived";
+
+// -- Category icon config (hardcoded for now, will be user-selectable later) --
+const CATEGORY_ICONS: Record<string, { emoji: string; bg: string }> = {
+  travel: { emoji: "\u2708\uFE0F", bg: "bg-blue-950/40" },
+  home: { emoji: "\uD83C\uDFE0", bg: "bg-orange-950/40" },
+  food: { emoji: "\uD83C\uDF7D\uFE0F", bg: "bg-amber-950/40" },
+  beach: { emoji: "\uD83C\uDFD6\uFE0F", bg: "bg-cyan-950/40" },
+  grocery: { emoji: "\uD83D\uDED2", bg: "bg-green-950/40" },
+  other: { emoji: "\uD83D\uDCB0", bg: "bg-zinc-800/60" },
+};
+
+function getCategoryIcon(category: string) {
+  return CATEGORY_ICONS[category] ?? CATEGORY_ICONS.other!;
+}
+
 function GroupsPage() {
   const { data: groupsResponse, isPending, error } = useGroups();
   const groups = groupsResponse?.data ?? [];
+  const [activeChip, setActiveChip] = useState<FilterChip>("all");
+
+  const pinnedGroups = useMemo(() => groups.filter((g) => g.pinnedAt !== null), [groups]);
+
+  const filteredGroups = useMemo(() => {
+    switch (activeChip) {
+      case "important":
+        return groups.filter((g) => g.importantAt !== null && g.archivedAt === null);
+      case "archived":
+        return groups.filter((g) => g.archivedAt !== null);
+      case "all":
+      default:
+        return groups.filter((g) => g.archivedAt === null);
+    }
+  }, [groups, activeChip]);
+
+  const chipCounts = useMemo(() => {
+    const all = groups.filter((g) => g.archivedAt === null).length;
+    const important = groups.filter((g) => g.importantAt !== null && g.archivedAt === null).length;
+    const archived = groups.filter((g) => g.archivedAt !== null).length;
+    return { all, important, archived };
+  }, [groups]);
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="font-display font-bold text-2xl text-fg tracking-tight">My Groups</h1>
-        <div className="flex gap-2">
-          <CreateGroupDialog />
-          <JoinGroupDialog />
-        </div>
+    <div className="mx-auto max-w-2xl px-4 py-8">
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-fg">My groups</h1>
+        <p className="mt-1 text-sm text-fg-muted">Manage shared expenses and balances</p>
+      </div>
+
+      {/* CTA buttons */}
+      <div className="mb-8 flex gap-3">
+        <CreateGroupDialog />
+        <JoinGroupDialog />
       </div>
 
       {isPending ? (
-        <div className="grid gap-3.5 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={`skeleton-${i}`}>
-              <CardContent className="p-5 space-y-3">
-                <Skeleton className="h-5 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-8 w-full mt-2" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <GroupsSkeleton />
       ) : error ? (
         <Card>
           <CardContent className="p-8 text-center">
@@ -63,54 +100,268 @@ function GroupsPage() {
       ) : groups.length === 0 ? (
         <EmptyState />
       ) : (
-        <div className="grid gap-3.5 md:grid-cols-2">
-          {groups.map((group) => (
-            <Link
-              key={group.id}
-              to="/groups/$groupId"
-              params={{ groupId: group.id }}
-              className="block no-underline"
+        <>
+          {/* Favorites section */}
+          {pinnedGroups.length > 0 && (
+            <section className="mb-6">
+              <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent">
+                <Star className="size-3.5 fill-current" />
+                Favorites
+              </div>
+              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 scrollbar-none">
+                {pinnedGroups.map((group) => (
+                  <FavoriteCard key={group.id} group={group} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Filter chips */}
+          <div className="mb-5 flex gap-2">
+            <ChipButton
+              active={activeChip === "all"}
+              onClick={() => setActiveChip("all")}
+              count={chipCounts.all}
             >
-              <Card className="hover:border-accent-border hover:-translate-y-px transition-all cursor-pointer h-full">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between mb-1">
-                    <h3 className="font-display font-bold text-sm text-fg">{group.name}</h3>
-                    <Badge className="ml-2 shrink-0">
-                      <Users className="mr-1" />
-                      {group.memberCount}
-                    </Badge>
-                  </div>
-                  {group.description && (
-                    <p className="text-xs text-fg-secondary mb-3 line-clamp-2">
-                      {group.description}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-border-subtle">
-                    <div className="text-xs text-fg-muted flex items-center gap-1">
-                      <Wallet className="size-3" />
-                      {formatAmount(group.totalExpenses, group.currencyCode)}
-                    </div>
-                    <BalanceBadge balance={group.userBalance} currencyCode={group.currencyCode} />
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
+              All
+            </ChipButton>
+            <ChipButton
+              active={activeChip === "important"}
+              onClick={() => setActiveChip("important")}
+              count={chipCounts.important}
+            >
+              Important
+            </ChipButton>
+            <ChipButton
+              active={activeChip === "archived"}
+              onClick={() => setActiveChip("archived")}
+              count={chipCounts.archived}
+            >
+              Archived
+            </ChipButton>
+          </div>
+
+          {/* Group list */}
+          <div className="flex flex-col gap-3">
+            {filteredGroups.length === 0 ? (
+              <p className="py-8 text-center text-sm text-fg-muted">
+                {activeChip === "archived"
+                  ? "No archived groups"
+                  : activeChip === "important"
+                    ? "No important groups"
+                    : "No groups"}
+              </p>
+            ) : (
+              filteredGroups.map((group) => (
+                <GroupCard
+                  key={group.id}
+                  group={group}
+                  isArchived={activeChip === "archived" || group.archivedAt !== null}
+                />
+              ))
+            )}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function BalanceBadge({ balance, currencyCode }: { balance: number; currencyCode: string }) {
+// -- Chip Button --
+
+function ChipButton({
+  active,
+  onClick,
+  count,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-3xl border px-4 py-1.5 text-sm font-medium transition-colors ${
+        active
+          ? "border-accent bg-accent text-fg-inverse"
+          : "border-border bg-transparent text-fg-secondary hover:border-fg-muted"
+      }`}
+    >
+      {children}
+      <span className={active ? "text-fg-inverse/70" : "text-fg-muted"}>{count}</span>
+    </button>
+  );
+}
+
+// -- Favorite Card (horizontal scroll) --
+
+function FavoriteCard({ group }: { group: GroupSummary }) {
+  const icon = getCategoryIcon(group.category);
+  return (
+    <Link
+      to="/groups/$groupId"
+      params={{ groupId: group.id }}
+      className="block shrink-0 no-underline"
+    >
+      <Card className="w-44 border-accent-border/20 hover:border-accent-border transition-colors">
+        <CardContent className="p-4">
+          <div
+            className={`mb-3 flex size-10 items-center justify-center rounded-xl text-lg ${icon.bg}`}
+          >
+            {icon.emoji}
+          </div>
+          <h3 className="font-display text-sm font-bold text-fg truncate">{group.name}</h3>
+          <p className="text-xs text-fg-muted">
+            {group.memberCount} member{group.memberCount !== 1 ? "s" : ""}
+          </p>
+          <div className="mt-3">
+            <BalancePill balance={group.userBalance} currencyCode={group.currencyCode} />
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
+
+// -- Group Card (main list) --
+
+function GroupCard({ group, isArchived }: { group: GroupSummary; isArchived: boolean }) {
+  const icon = getCategoryIcon(group.category);
+  const overflowCount = group.memberCount - group.memberPreviews.length;
+
+  return (
+    <Link to="/groups/$groupId" params={{ groupId: group.id }} className="block no-underline">
+      <Card
+        className={`hover:border-accent-border/40 transition-all ${isArchived ? "opacity-50" : ""}`}
+      >
+        <CardContent className="p-4">
+          {/* Top row: icon + name + member count */}
+          <div className="flex items-start gap-3">
+            <div
+              className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-lg ${icon.bg}`}
+            >
+              {icon.emoji}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-display text-sm font-bold text-fg truncate">{group.name}</h3>
+                <Badge className="shrink-0">
+                  {group.memberCount} member{group.memberCount !== 1 ? "s" : ""}
+                </Badge>
+              </div>
+              {group.description && (
+                <p className="mt-0.5 text-xs text-fg-muted line-clamp-1">{group.description}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom row: avatars + balance */}
+          <div className="mt-3 flex items-center justify-between">
+            <MemberAvatars members={group.memberPreviews} overflowCount={overflowCount} />
+            <BalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
+
+// -- Member Avatars --
+
+function MemberAvatars({
+  members,
+  overflowCount,
+}: {
+  members: MemberPreview[];
+  overflowCount: number;
+}) {
+  return (
+    <AvatarGroup>
+      {members.map((m) => (
+        <Avatar key={m.memberId} size="sm">
+          <AvatarFallback className="bg-teal-950 text-accent font-bold">
+            {m.initials}
+          </AvatarFallback>
+        </Avatar>
+      ))}
+      {overflowCount > 0 && <AvatarGroupCount>+{overflowCount}</AvatarGroupCount>}
+    </AvatarGroup>
+  );
+}
+
+// -- Balance Display (card list) --
+
+function BalanceDisplay({ balance, currencyCode }: { balance: number; currencyCode: string }) {
   if (balance === 0) {
-    return <Badge>✓ Settled</Badge>;
+    return (
+      <div className="text-right">
+        <span className="text-xs text-fg-muted">
+          Settled <Check className="mb-px inline size-3" />
+        </span>
+      </div>
+    );
+  }
+
+  const isPositive = balance > 0;
+  const label = isPositive ? "OWED TO YOU" : "YOU OWE";
+  const colorClass = isPositive ? "text-positive" : "text-negative";
+  const prefix = isPositive ? "+" : "-";
+
+  return (
+    <div className="text-right">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+        {label}
+      </div>
+      <div className={`text-sm font-bold ${colorClass}`}>
+        {prefix}
+        {formatAmount(Math.abs(balance), currencyCode)}
+      </div>
+    </div>
+  );
+}
+
+// -- Balance Pill (favorites) --
+
+function BalancePill({ balance, currencyCode }: { balance: number; currencyCode: string }) {
+  if (balance === 0) {
+    return <Badge>Settled</Badge>;
   }
   if (balance > 0) {
     return <Badge variant="positive">+{formatAmount(balance, currencyCode)}</Badge>;
   }
-  return <Badge variant="negative">−{formatAmount(Math.abs(balance), currencyCode)}</Badge>;
+  return <Badge variant="negative">-{formatAmount(Math.abs(balance), currencyCode)}</Badge>;
 }
+
+// -- Skeleton --
+
+function GroupsSkeleton() {
+  return (
+    <div className="space-y-3">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Card key={`skeleton-${i}`}>
+          <CardContent className="p-4">
+            <div className="flex items-start gap-3">
+              <Skeleton className="size-10 rounded-xl" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between">
+              <Skeleton className="h-6 w-20" />
+              <Skeleton className="h-8 w-24" />
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// -- Empty State --
 
 function EmptyState() {
   return (
@@ -133,6 +384,8 @@ function EmptyState() {
     </Card>
   );
 }
+
+// -- Create Group Dialog --
 
 function CreateGroupDialog() {
   const [open, setOpen] = useState(false);
@@ -163,9 +416,9 @@ function CreateGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="secondary" />}>
+      <DialogTrigger render={<Button variant="secondary" size="lg" className="flex-1" />}>
         <Plus />
-        Create Group
+        Create group
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit}>
@@ -210,6 +463,8 @@ function CreateGroupDialog() {
   );
 }
 
+// -- Join Group Dialog --
+
 function JoinGroupDialog() {
   const [open, setOpen] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
@@ -234,9 +489,9 @@ function JoinGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" />}>
+      <DialogTrigger render={<Button variant="outline" size="lg" className="flex-1" />}>
         <LogIn />
-        Join
+        Join group
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit}>
