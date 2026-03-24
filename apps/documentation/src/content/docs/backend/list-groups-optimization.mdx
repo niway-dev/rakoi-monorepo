@@ -1,0 +1,80 @@
+---
+title: listGroups Query Optimization
+description: Batch query refactor to eliminate N+1 problem in the listGroups use case
+---
+
+# listGroups Query Optimization
+
+## Status
+
+| Field          | Value                       |
+| -------------- | --------------------------- |
+| Status         | ✅ Complete                 |
+| Completed      | 2026-03-24                  |
+| Author         | Claude + Cristian           |
+| Parent Feature | [Backend](index)            |
+| Related Issues | Production Neon HTTP errors |
+
+## What It Does
+
+Eliminates the N+1 query problem in the `listGroups` use case. Previously, listing a user's groups triggered 2 + 7N database queries (37 queries for 5 groups). Now it runs 6 constant queries regardless of group count, using batch repository methods with SQL `IN` clauses and `GROUP BY`.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                            | Purpose                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `packages/domain/src/repositories/group-member.repository.ts`   | Added `getActiveMemberCountsByGroupIds` and `getActiveMembersByGroupIds` to interface      |
+| `packages/domain/src/repositories/expense.repository.ts`        | Added `getStatsByGroupIds` to interface                                                    |
+| `packages/domain/src/repositories/balance.repository.ts`        | Added `getBalancesForMembers` to interface                                                 |
+| `packages/infra-db/src/repositories/group-member.repository.ts` | Batch implementations using `inArray` + `GROUP BY`                                         |
+| `packages/infra-db/src/repositories/expense.repository.ts`      | Batch stats query grouped by `groupId`                                                     |
+| `packages/infra-db/src/repositories/balance.repository.ts`      | Batch balance query — 4 sub-queries with `IN` on groupIds, grouped by `groupId + memberId` |
+| `packages/application/src/groups/list-groups.ts`                | Replaced per-group loop with single `Promise.all` of 5 batch queries                       |
+
+### Domain Model
+
+N/A — no new entities. Three domain repository interfaces extended with batch method signatures.
+
+### Key Logic
+
+The old use case fetched memberships, then looped over each group running 4 parallel queries per group (member count, expense stats, user balance, active members). The balance query itself ran 4 sub-queries internally. Total: 2 + 7N queries.
+
+The new use case fetches memberships, then runs 5 batch queries in parallel: groups by IDs, member counts by group IDs, expense stats by group IDs, balances for all user-group pairs, and active members by group IDs. Results are keyed by `groupId` in `Record<string, T>` maps and assembled in a single `.map()` pass.
+
+## Decisions
+
+| Decision                                                        | Why                                                                                           | Alternatives Considered                                                                       |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Batch queries (Option A) over single SQL query (Option B)       | Simpler to implement, incremental over existing repos, easier to maintain                     | Single query with lateral joins — documented in `docs/list-groups-single-query.md` for future |
+| `Record<string, T>` return type for batch methods               | Simple key-value lookup by groupId, no new types needed                                       | `Map<string, T>` (slightly better perf but less ergonomic with JSON serialization)            |
+| `getBalancesForMembers` accepts `{groupId, memberId}[]` entries | Each user has a different memberId per group; need to compute balance for the specific member | Fetch all member balances per group (wasteful — only need one member's balance per group)     |
+
+## Gotchas & Warnings
+
+- `getBalancesForMembers` uses a composite `groupId:memberId` key internally to map the 4 sub-query results, but the return `Record` is keyed by `groupId` only (one member per group in this use case).
+- Groups with zero expenses or zero settlements will have missing keys in the stats/balance maps — always use `?? 0` or `?? { balance: 0 }` when reading.
+- The batch balance query fetches data for ALL members across ALL groups in those 4 sub-queries, then filters down. For very large groups this is acceptable but Option B (single query) would be more efficient.
+
+## Dependencies
+
+None — uses existing Drizzle ORM operators (`inArray`, `sql` template).
+
+## Testing
+
+```bash
+# Type-check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Manual testing
+# 1. Load /groups page — verify all group data renders correctly
+# 2. Check member counts, expense totals, and balances match individual group pages
+# 3. Monitor Cloudflare Workers Logs for duration_ms reduction
+```
+
+## Related
+
+- [Domain Layer Contracts](../architecture/domain-layer-contracts) — Repository interface definitions
+- [Error Handling Overhaul](../features/observability/error-handling-overhaul) — withErrorHandling wrapper that logs duration
+- `docs/list-groups-single-query.md` — Option B design doc for future single-query optimization
