@@ -1,0 +1,90 @@
+---
+title: Error Handling Overhaul
+description: Centralized error handling with withErrorHandling wrapper, AppError typed errors, and structured JSON logging
+---
+
+# Error Handling Overhaul
+
+## Status
+
+| Field          | Value                  |
+| -------------- | ---------------------- |
+| Status         | ✅ Complete            |
+| Completed      | 2026-03-24             |
+| Author         | Claude + Cristian      |
+| Parent Feature | [Observability](index) |
+| Related Issues | Production SQL leak    |
+
+## What It Does
+
+Prevents internal error details (SQL queries, stack traces, DB errors) from ever reaching the user. Replaces inline try/catch in every server function with a centralized wrapper that handles error classification, structured logging for Cloudflare, and response envelope shaping. Users see generic "Something went wrong" messages while full error details go to Cloudflare Workers Logs.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                   | Purpose                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/lib/server/errors.ts`              | `AppError` class + `Errors` factory with 7 typed error codes                             |
+| `apps/rakoi-web/src/lib/server/with-error-handling.ts` | Centralized wrapper: try/catch, timing, context extraction, structured logging, envelope |
+| `apps/rakoi-web/src/lib/auth/require-auth.ts`          | Auth helper that throws `Errors.unauthorized()` instead of returning null                |
+| `apps/rakoi-web/src/lib/log.ts`                        | `logError()` utility — structured JSON via `console.error` for Cloudflare indexing       |
+| `apps/rakoi-api/src/utils/log.ts`                      | Same `logError()` utility for the API app                                                |
+| `apps/rakoi-api/src/index.ts`                          | Global `app.onError()` + `app.notFound()` handlers                                       |
+| `apps/rakoi-api/src/modules/groups/groups.router.ts`   | All 9 endpoints sanitized with `logError` + generic messages                             |
+| `apps/rakoi-web/src/routes/__root.tsx`                 | ErrorFallback: generic message + sign-out header, never shows `error.message`            |
+| `apps/rakoi-web/src/lib/query-client.ts`               | QueryCache global onError sanitized                                                      |
+| `packages/application/src/**`                          | 8 use cases wrapped with try/catch + structured JSON logging                             |
+| `apps/rakoi-web/src/server-functions/**`               | All 28 files (~51 handlers) refactored to use `withErrorHandling`                        |
+
+### Domain Model
+
+N/A — infrastructure concern. `AppError` is an application-level error class, not a domain entity.
+
+### Key Logic
+
+Every server function handler is wrapped with `withErrorHandling("fnName", handler)`. The wrapper measures request duration via `performance.now()`, auto-extracts context IDs (groupId, memberId, etc.) from input args, and catches all errors. `AppError` instances are mapped to user-safe messages by error code. Unknown errors get a generic message. Both success and error paths emit structured JSON logs that Cloudflare Workers Logs indexes automatically. Handlers throw `Errors.forbidden()`, `Errors.notFound()`, etc. instead of returning error objects, and return raw data instead of `{ data, error }` envelopes.
+
+## Decisions
+
+| Decision                                                                | Why                                                                                              | Alternatives Considered                                                                        |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Higher-order wrapper function over TanStack Start middleware            | TanStack Start middleware has open bug (#6381) where it doesn't reliably catch handler errors    | Middleware (future Phase 3), inline try/catch (status quo)                                     |
+| 7 error codes, not domain-specific codes                                | HTTP-level categories (FORBIDDEN, NOT_FOUND) cover all cases. Specifics go in the message string | Fine-grained codes like MEMBER_NOT_FOUND (adds complexity without clear benefit at this scale) |
+| `Errors.forbidden(msg)` uses same message for internal and user display | Business-level messages like "Not a member" are safe and informative for users                   | Generic "You don't have permission" (loses useful context for users)                           |
+| Auto-extract context from input args                                    | Avoids requiring every handler to manually pass userId/groupId to the wrapper                    | Manual context param (more flexible but more boilerplate)                                      |
+| Success logging on every request                                        | Enables latency percentile analysis and request volume tracking, not just error monitoring       | Error-only logging (cheaper but blind to performance issues)                                   |
+| `createGroupUseCase` changed to return `Result` type                    | All use cases should return Result for consistent error handling; this one was the last holdout  | Keep raw return (inconsistent with other use cases)                                            |
+
+## Gotchas & Warnings
+
+- `getShareSummary` and `getClaimPreview` are unauthenticated — do NOT add `requireAuth()`. Use `withErrorHandling` wrapper only.
+- `getJoinRequestStatus` allows null session — keeps `getAuthSession` import, returns `null` (not a throw) when unauthenticated.
+- `createGroupUseCase` return type changed from `Promise<Group>` to `Promise<Result<Group, CreateGroupError>>` — both callers (server function + API router) were updated.
+- The wrapper adds `code` field to error responses (`{ message, code }`). This is additive and backward-compatible — frontend only accesses `.message`.
+- `sign-in-form.tsx` and `sign-up-form.tsx` still show raw Better Auth errors. They have uncommitted changes and need an allowlist approach separately.
+- Use cases in `packages/application/` use inline `console.error(JSON.stringify(...))` instead of `logError()` because they're in a shared package without app-specific imports.
+
+## Dependencies
+
+None — all utilities are project-internal. No new packages introduced.
+
+## Testing
+
+```bash
+# Type-check web app
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Type-check API
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+
+# Manual testing
+# 1. Trigger a DB error — verify user sees "Something went wrong", not SQL
+# 2. Check Cloudflare Workers Logs — verify structured JSON with fn, error, duration_ms
+# 3. Sign out from error page — verify sign-out button works on ErrorFallback
+```
+
+## Related
+
+- [Observability & Error Handling](/architecture/observability) — Architecture doc with full error flow diagram and Cloudflare Workers Logs patterns
+- [PostHog Integration](/features/analytics/posthog-integration) — Client-side error tracking (complementary to server-side logging)

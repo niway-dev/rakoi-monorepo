@@ -1,0 +1,35 @@
+---
+title: Observability
+description: Error handling, structured logging, and monitoring across rakoi-web and rakoi-api
+---
+
+# Observability
+
+## Architecture Overview
+
+- Domain: N/A (infrastructure concern)
+- Infrastructure: `apps/rakoi-web/src/lib/server/`, `apps/rakoi-web/src/lib/log.ts`, `apps/rakoi-api/src/utils/log.ts`
+- Web UI: `apps/rakoi-web/src/routes/__root.tsx` (ErrorFallback), `apps/rakoi-web/src/lib/query-client.ts`
+- Architecture doc: [Observability & Error Handling](/architecture/observability)
+
+## Sub-Features
+
+| Feature                                                        | Status | Date       | Summary                                                              |
+| -------------------------------------------------------------- | ------ | ---------- | -------------------------------------------------------------------- |
+| [Error Handling Overhaul](error-handling-overhaul)             | ✅     | 2026-03-24 | withErrorHandling wrapper, AppError, requireAuth, structured logging |
+| [PostHog Integration](/features/analytics/posthog-integration) | ✅     | 2026-02-21 | Client-side error tracking, event capture, 3-layer error boundaries  |
+
+## Shared Decisions
+
+| Decision                                          | Why                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Users NEVER see internal errors                   | SQL queries were leaking in production via ErrorFallback — security and UX issue                       |
+| Structured JSON logging over string concatenation | Cloudflare Workers Logs auto-indexes JSON fields, making them filterable and queryable                 |
+| Centralized wrapper over inline try/catch         | 28 server functions had identical 5-line try/catch boilerplate — single wrapper eliminates duplication |
+| PostHog for frontend, Cloudflare Logs for backend | PostHog SDK is client-only; Cloudflare Workers Logs captures server-side console.error natively        |
+
+## Shared Gotchas
+
+- The `session` variable is declared inside the handler (inside the `withErrorHandling` wrapper's try block), so it's not accessible for logging in the catch. Context IDs come from input args auto-extraction instead.
+- `getShareSummary` and `getClaimPreview` are unauthenticated endpoints — they cannot use `requireAuth()`. Use `withErrorHandling` wrapper only.
+- `sign-in-form.tsx` and `sign-up-form.tsx` still show raw Better Auth error messages — needs an allowlist of known messages with generic fallback.
