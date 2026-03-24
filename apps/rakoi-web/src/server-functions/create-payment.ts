@@ -53,7 +53,7 @@ export const createPayment = createServerFn({ method: "POST" })
             throw Errors.forbidden(result.error.message);
           case "SETTLEMENT_NOT_FOUND":
             throw Errors.notFound("Settlement");
-          case "PAYMENT_EXCEEDS_REMAINING":
+          case "AMOUNT_EXCEEDS_REMAINING":
             throw Errors.validation(result.error.message);
           default:
             throw Errors.internal(result.error.message);
