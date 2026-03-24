@@ -58,6 +58,8 @@ export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
       </h1>
 
       <form
+        method="POST"
+        action="#"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();

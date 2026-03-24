@@ -1,0 +1,299 @@
+---
+title: Observability & Error Handling
+description: Error tracking, logging, and monitoring strategy across rakoi-web and rakoi-api
+---
+
+# Observability & Error Handling
+
+## Philosophy
+
+- Users NEVER see internal errors (SQL queries, stack traces, DB errors)
+- All errors are logged server-side for debugging
+- Client shows generic "Something went wrong" messages
+- Real error details go to observability tools (Cloudflare logs, PostHog)
+
+## Error Tracking Layers
+
+### Layer 1: Cloudflare Workers Logs (Backend)
+
+All server-side errors are logged as **structured JSON** via `console.error`. Cloudflare Workers Logs automatically extracts and indexes JSON fields from `console.error` output, making them searchable and filterable in the Workers Logs dashboard. This is why structured JSON is preferred over string concatenation -- each field (`fn`, `error`, `stack`, `userId`, etc.) becomes a first-class filterable property in the dashboard without any additional configuration.
+
+Both rakoi-web (TanStack Start on Workers) and rakoi-api (Hono on Workers) use this. No additional SDK is needed.
+
+#### The `logError` Utility
+
+Each app has a `logError` utility that standardizes structured error logging:
+
+- **rakoi-web**: `apps/rakoi-web/src/lib/log.ts`
+- **rakoi-api**: `apps/rakoi-api/src/utils/log.ts`
+
+```ts
+export function logError(fn: string, error: unknown, context?: Record<string, unknown>) {
+  console.error(
+    JSON.stringify({
+      fn,
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      ...context,
+    }),
+  );
+}
+```
+
+- `fn` -- identifies the origin of the error (see naming convention below)
+- `error` -- safely extracts `.message` from Error instances, or stringifies unknown values
+- `context` -- optional key-value pairs (e.g., `userId`, `groupId`) spread into the JSON for richer filtering
+
+Use cases in `packages/application/` use inline `JSON.stringify` instead of a shared utility, since application-layer packages do not import from app-level code.
+
+#### Naming Convention for `fn`
+
+| Origin                       | Format                  | Example                   |
+| ---------------------------- | ----------------------- | ------------------------- |
+| Server functions (rakoi-web) | `"functionName"`        | `"getCollections"`        |
+| API endpoints (rakoi-api)    | `"api:handlerName"`     | `"api:createGroup"`       |
+| Use cases (application)      | `"useCase:name"`        | `"useCase:createExpense"` |
+| Error boundary (frontend)    | `"ErrorFallback"`       | `"ErrorFallback"`         |
+| Global API handler           | `"rakoi-api:unhandled"` | `"rakoi-api:unhandled"`   |
+
+#### Examples
+
+```ts
+// Server function (rakoi-web) — uses logError utility
+import { logError } from "@/lib/log";
+
+logError("getCollections", error, { userId: session?.user?.id });
+
+// API endpoint (rakoi-api) — uses logError utility
+import { logError } from "@/utils/log";
+
+logError("api:createGroup", error, { userId: context.user.id });
+
+// Use case (packages/application/) — inline JSON.stringify
+console.error(
+  JSON.stringify({
+    fn: "useCase:createExpense",
+    error: error instanceof Error ? error.message : String(error),
+    stack: error instanceof Error ? error.stack : undefined,
+  }),
+);
+
+// Global error handler (rakoi-api)
+console.error(
+  JSON.stringify({
+    fn: "rakoi-api:unhandled",
+    error: err.message,
+    stack: err.stack,
+    path: c.req.path,
+    method: c.req.method,
+  }),
+);
+```
+
+### Layer 2: PostHog Error Tracking (Frontend)
+
+PostHog captures errors on the client side through multiple mechanisms. See [PostHog Integration](/features/analytics/posthog-integration) for the full event catalog.
+
+| Mechanism                   | What it catches                                                        | Configuration                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `capture_exceptions` config | Unhandled errors and unhandled promise rejections via `window.onerror` | `capture_unhandled_errors: true`, `capture_unhandled_rejections: true`, `capture_console_errors: false` |
+| `PostHogErrorBoundary`      | React rendering crashes                                                | Wraps the entire app in `__root.tsx` with `source: "react_error_boundary"`                              |
+| `captureException()`        | Caught errors in mutation callbacks                                    | Called manually with `{ source: "flow_name" }` property                                                 |
+| `QueryCache.onError`        | Failed React Query fetches                                             | Global handler in `query-client.ts` with query key context                                              |
+
+All exceptions carry `app: "rakoi-web"` for filtering in the PostHog dashboard.
+
+### Layer 3: Application-Level Error Handling
+
+- **Server functions**: try/catch wrapper returns `{ data: null, error: { message: "generic" } }`
+- **API endpoints**: `app.onError()` global handler returns sanitized JSON with HTTP 500
+- **API routes**: `ORPCError` for expected errors (NOT_FOUND, BAD_REQUEST, FORBIDDEN)
+- **Use cases**: Result type with safe error messages
+- **Frontend**: `ErrorFallback` shows generic message with sign-out option
+
+## Error Response Convention
+
+### Server Functions (rakoi-web)
+
+```ts
+// Shape: { data: T | null, error: { message: string } | null }
+
+// Success
+return { data: result, error: null };
+
+// Business error (user-safe message)
+return { data: null, error: { message: "Unauthorized" } };
+
+// Unhandled error (generic message — never expose error.message)
+catch (error) {
+  logError("functionName", error, { userId: session?.user?.id });
+  return { data: null, error: { message: "Something went wrong. Please try again." } };
+}
+```
+
+### API Endpoints (rakoi-api)
+
+Same `{ data, error }` shape wrapped in HTTP status codes:
+
+```ts
+// Expected errors — use ORPCError with safe messages
+throw new ORPCError("NOT_FOUND", { message: "Not found" });
+throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
+throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
+
+// Unexpected errors — global handler sanitizes automatically
+app.onError((err, c) => {
+  console.error(JSON.stringify({
+    fn: "rakoi-api:unhandled",
+    error: err.message,
+    stack: err.stack,
+    path: c.req.path,
+    method: c.req.method,
+  }));
+  return c.json({ data: null, error: { message: "Internal server error" } }, 500);
+});
+
+// Not found routes
+app.notFound((c) => {
+  return c.json({ data: null, error: { message: "Not found" } }, 404);
+});
+```
+
+## Error Sanitization Rules
+
+1. **NEVER** pass `error.message` from caught exceptions to client responses
+2. **NEVER** show SQL queries, stack traces, or DB error messages to users
+3. Log the real error with `logError()` or structured `console.error(JSON.stringify(...))` (Cloudflare indexes JSON fields)
+4. Use `ORPCError` codes for programmatic handling, generic messages for display
+5. Use case errors should be business-level ("Not a member") not technical ("FK constraint violation")
+
+## Frontend Error Display
+
+The `ErrorFallback` component in `__root.tsx` handles catastrophic errors:
+
+- Shows "Something went wrong" with a "Please try again or contact support" message
+- Provides a sign-out button that redirects to `/auth/login`
+- Logs the real error via `console.error` for Cloudflare
+- Never displays `error.message` or stack traces to the user
+
+For non-catastrophic errors:
+
+- Mutation failures: `toast.error()` with generic message + `captureException()` for tracking
+- Query failures: `QueryCache.onError` shows toast with retry action + `captureException()`
+
+## Monitoring & Alerting
+
+### Cloudflare Workers Logs Dashboard
+
+- Navigate to Workers & Pages > select worker > Logs tab
+- Because all errors are logged as structured JSON, Cloudflare automatically parses and indexes each field
+- Filter by `fn` field to isolate errors by origin (e.g., `fn = "getCollections"` or `fn = "api:createGroup"`)
+- Filter by context fields like `userId` or `groupId` for user-specific debugging
+- Available for both `rakoi-web` and `rakoi-api` workers
+
+### PostHog Dashboard
+
+- Filter `$exception` events by `app: "rakoi-web"`
+- Use `source` property to identify which flow errored
+- `QueryCache` errors include `queryKey` for identifying which data fetch failed
+
+### Health Check
+
+The API exposes a basic health endpoint:
+
+```
+GET /api/v1/health
+Response: { "status": "healthy", "timestamp": "2026-03-24T..." }
+```
+
+This currently does not verify DB connectivity (see Future Improvements below).
+
+## Best Practices
+
+1. **Every try/catch must log** -- use `logError()` in app code or `console.error(JSON.stringify(...))` in use cases; silent catches hide bugs
+2. **Always use structured JSON logging** -- `logError("fn", error, { userId })` instead of `console.error('[fn]', error)` so Cloudflare can index fields
+3. **Follow the `fn` naming convention** -- `"functionName"` for server functions, `"api:handlerName"` for API routes, `"useCase:name"` for use cases
+4. **Include context in logs** -- pass relevant IDs (`userId`, `groupId`) in the `context` parameter for faster debugging
+5. **Separate user feedback from error tracking** -- `toast.error()` for UX, `logError` + `captureException` for debugging
+6. **`captureException` + `toast.error` in every mutation `onError`** -- both are required, tracking and UX feedback are separate concerns
+7. **Never trust `error.message` for display** -- errors from DB, network, or libraries contain internal details
+8. **Test error paths** -- verify error pages show generic messages, not internal details
+9. **Use `ORPCError` for expected API errors** -- provides proper HTTP status codes and safe messages
+
+## Error Flow Diagram
+
+```
+User Action
+  |
+  v
+Frontend (rakoi-web)
+  |-- React rendering error --> PostHogErrorBoundary --> ErrorFallback (generic message)
+  |-- Mutation error --> onError callback --> toast.error() + captureException()
+  |-- Query error --> QueryCache.onError --> toast.error() + captureException()
+  |
+  v
+Server Function / API Handler
+  |-- Business error --> { data: null, error: { message: "User-safe message" } }
+  |-- Unhandled error --> logError("fn", error, { userId }) --> Cloudflare Workers Logs
+  |                   --> { data: null, error: { message: "Something went wrong" } }
+  |
+  v
+Cloudflare Workers Logs
+  |-- All console.error JSON output indexed automatically
+  |-- Filterable by structured fields: fn, error, userId, groupId, etc.
+```
+
+## Current Implementation (Phase 1 -- Completed)
+
+- `withErrorHandling` wrapper centralizes try/catch, structured logging, and `{ data, error }` envelope
+- `AppError` class with typed error codes (UNAUTHORIZED, FORBIDDEN, NOT_FOUND, RATE_LIMITED, VALIDATION, CONFLICT, INTERNAL)
+- `Errors` factory for ergonomic error creation
+- `requireAuth()` helper replaces inline session checks
+- Request timing (`duration_ms`) and auto-extracted context IDs (`groupId`, `memberId`, etc.) on every log
+- Success logging on every server function call (not just errors)
+- API request timing middleware logs method, path, status, and duration
+- Cloudflare Workers Logs + Tracing enabled on both workers
+- PostHog error tracking on frontend (3 layers: automatic, QueryCache, manual)
+
+## Next Implementation Phases
+
+### Phase 2: Richer Observability
+
+- Expand error codes for specific failure modes (e.g., `MEMBER_NOT_FOUND`, `SETTLEMENT_CONFLICT`)
+- Set up a free-tier OTLP destination (Grafana Cloud or Axiom) in Cloudflare dashboard for trace export
+- Create saved queries in Workers Query Builder for error rate by `fn`
+- Configure Cloudflare notification triggers for error rate spikes (>5% of requests returning 500)
+
+### Phase 3: TanStack Start Middleware
+
+- Implement `observabilityMiddleware` using `createMiddleware` for timing/context (blocked by TanStack Start issue #6381)
+- Implement `authMiddleware` to replace `requireAuth()` in each handler
+- Chain middlewares: `observability -> auth -> handler`
+- Add `requestId` to every log entry for cross-layer request correlation
+
+### Phase 4: Correlation IDs
+
+- Generate unique `X-Request-ID` header on each client request
+- Pass through server functions and API handlers
+- Include in all `logError` calls and `captureException` properties
+- Enables tracing a single user action across frontend and backend logs
+
+### Phase 5: Health Check with DB Connectivity
+
+- Verify database connectivity with lightweight query (`SELECT 1`) in `/api/v1/health`
+- Return degraded status if DB is unreachable
+- Enable Cloudflare health check alerts on the endpoint
+- Monitor uptime with external service (Cloudflare Health Checks or UptimeRobot)
+
+### Phase 6: Effect Migration (Long-term)
+
+- Replace `AppError` with `Data.TaggedError` from Effect
+- Create `Layer` definitions for `DatabaseClient`, `AuthSession`, and repositories
+- Replace `withErrorHandling` wrapper with Effect's runtime (handles envelope automatically)
+- Replace `logError` with `Effect.withSpan` + `@effect/opentelemetry` for native tracing
+- Function signatures explicitly declare all possible errors and dependencies in types
+
+## Related
+
+- [PostHog Integration](/features/analytics/posthog-integration) -- Full event catalog, implementation details, and gotchas
+- [Security Hardening](/architecture/security-hardening) -- Authorization checks and data safety patterns
