@@ -1,5 +1,6 @@
 import { implement, ORPCError } from "@orpc/server";
 import { groupsContract } from "../../contract/groups.contract";
+import { logError } from "../../utils/log";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
@@ -39,20 +40,25 @@ const impl = implement(groupsContract).$context<{ headers: Headers }>();
 
 export const groupsRouter = impl.router({
   createGroup: impl.createGroup.use(authMiddleware).handler(async ({ input, context }) => {
-    const group = await createGroupUseCase(
+    const result = await createGroupUseCase(
       { groupRepo, memberRepo },
       input,
       context.user.id,
       context.user.name,
     );
 
+    if (result.error) {
+      logError("api:createGroup", result.error.message, { userId: context.user.id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create group" });
+    }
+
     await inviteRepo.create({
-      groupId: group.id,
+      groupId: result.data.id,
       code: generateInviteCode(),
       createdBy: context.user.id,
     });
 
-    return { data: group, error: null };
+    return { data: result.data, error: null };
   }),
 
   listGroups: impl.listGroups.use(authMiddleware).handler(async ({ context }) => {
@@ -64,7 +70,8 @@ export const groupsRouter = impl.router({
     );
 
     if (result.error) {
-      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: result.error.message });
+      logError("api:listGroups", result.error.message, { userId: context.user.id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to load groups" });
     }
 
     return { data: result.data, error: null };
@@ -81,6 +88,7 @@ export const groupsRouter = impl.router({
     );
 
     if (result.error) {
+      logError("api:getGroupDetail", result.error.message, { userId: context.user.id, groupId });
       throw new ORPCError("NOT_FOUND", { message: "Not found" });
     }
 
@@ -93,11 +101,16 @@ export const groupsRouter = impl.router({
 
     const membership = await memberRepo.verifyActiveMembership(groupId, userId);
     if (!membership) {
+      logError("api:getBalances", `User ${userId} is not an active member of group ${groupId}`, {
+        userId,
+        groupId,
+      });
       throw new ORPCError("NOT_FOUND", { message: "Not found" });
     }
 
     const group = await groupRepo.findById(groupId);
     if (!group) {
+      logError("api:getBalances", `Group ${groupId} not found`, { userId, groupId });
       throw new ORPCError("NOT_FOUND", { message: "Not found" });
     }
 
@@ -195,12 +208,14 @@ export const groupsRouter = impl.router({
 
       if (result.error) {
         const code = result.error.code;
+        logError("api:createSettlement", result.error.message, { userId: context.user.id, code });
         if (code === "SELF_SETTLEMENT") {
-          throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+          throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
         }
         if (code === "NOT_MEMBER" || code === "NOT_PARTY") {
-          throw new ORPCError("FORBIDDEN", { message: result.error.message });
+          throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
         }
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create settlement" });
       }
 
       return { data: result.data, error: null };
@@ -217,7 +232,8 @@ export const groupsRouter = impl.router({
     );
 
     if (result.error) {
-      throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+      logError("api:createExpense", result.error.message, { userId: context.user.id });
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to create expense" });
     }
 
     return { data: result.data, error: null };
@@ -234,7 +250,8 @@ export const groupsRouter = impl.router({
     );
 
     if (result.error) {
-      throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+      logError("api:updateExpense", result.error.message, { userId: context.user.id });
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to update expense" });
     }
 
     return { data: result.data, error: null };
@@ -252,12 +269,14 @@ export const groupsRouter = impl.router({
 
     if (result.error) {
       const code = result.error.code;
+      logError("api:deleteExpense", result.error.message, { userId: context.user.id, code });
       if (code === "NOT_MEMBER" || code === "EXPENSE_NOT_FOUND") {
-        throw new ORPCError("NOT_FOUND", { message: result.error.message });
+        throw new ORPCError("NOT_FOUND", { message: "Not found" });
       }
       if (code === "FORBIDDEN") {
-        throw new ORPCError("FORBIDDEN", { message: result.error.message });
+        throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
       }
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete expense" });
     }
 
     return { data: result.data, error: null };
@@ -275,15 +294,17 @@ export const groupsRouter = impl.router({
 
     if (result.error) {
       const code = result.error.code;
+      logError("api:createPayment", result.error.message, { userId: context.user.id, code });
       if (code === "SETTLEMENT_NOT_FOUND" || code === "SETTLEMENT_DELETED") {
-        throw new ORPCError("NOT_FOUND", { message: result.error.message });
+        throw new ORPCError("NOT_FOUND", { message: "Not found" });
       }
       if (code === "ALREADY_SETTLED" || code === "AMOUNT_EXCEEDS_REMAINING") {
-        throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+        throw new ORPCError("BAD_REQUEST", { message: "Failed to create payment" });
       }
       if (code === "NOT_MEMBER" || code === "NOT_PARTY") {
-        throw new ORPCError("FORBIDDEN", { message: result.error.message });
+        throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
       }
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create payment" });
     }
 
     return { data: result.data, error: null };
