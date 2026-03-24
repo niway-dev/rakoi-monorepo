@@ -143,7 +143,7 @@ export function MembersDrawer({
     },
     onError: (err: Error) => {
       captureException(err, { source: "update_privacy_mode", groupId });
-      toast.error(err.message || "Failed to update privacy");
+      toast.error("Failed to update privacy");
     },
   });
 
@@ -158,7 +158,7 @@ export function MembersDrawer({
     },
     onError: (err: Error) => {
       captureException(err, { source: "generate_share_summary", groupId });
-      toast.error(err.message || "Failed to generate share link");
+      toast.error("Failed to generate share link");
     },
   });
 
@@ -224,7 +224,7 @@ export function MembersDrawer({
     try {
       const result = await addOfflineMember({ data: { groupId, displayName: offlineName.trim() } });
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to add member");
       } else {
         toast.success(`Added ${offlineName.trim()}`);
         setOfflineName("");
@@ -245,7 +245,7 @@ export function MembersDrawer({
         data: { groupId, userId: friend.userId, displayName: friend.name },
       });
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to add member");
       } else {
         toast.success(`Added ${friend.name}`);
         queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
@@ -273,7 +273,7 @@ export function MembersDrawer({
         data: { memberId: member.id, groupId },
       });
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to regenerate invite link");
       } else {
         toast.success(`New invite link generated for ${member.displayName}`);
         queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
@@ -632,7 +632,7 @@ function PendingRequestCard({
       approveJoinRequest({ data: input }),
     onSuccess: (response) => {
       if (response.error) {
-        toast.error(response.error.message);
+        toast.error("Failed to approve request");
         return;
       }
       toast.success(`${request.userName ?? "User"} approved`);
@@ -649,7 +649,7 @@ function PendingRequestCard({
     mutationFn: (requestId: string) => rejectJoinRequest({ data: { requestId } }),
     onSuccess: (response) => {
       if (response.error) {
-        toast.error(response.error.message);
+        toast.error("Failed to reject request");
         return;
       }
       toast.success("Request rejected");
@@ -832,7 +832,7 @@ function InviteSettings({
         },
       });
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to update invite settings");
       } else {
         toast.success("Invite settings updated");
         onDone();
@@ -850,7 +850,7 @@ function InviteSettings({
     try {
       const result = await regenerateInviteCode({ data: { groupId } });
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to regenerate invite code");
       } else {
         toast.success("New invite code generated");
         onDone();

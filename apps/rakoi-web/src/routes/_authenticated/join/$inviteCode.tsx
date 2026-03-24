@@ -102,7 +102,7 @@ function JoinGroupPage() {
           )}
 
           {joinGroup.isError && (
-            <p className="text-xs text-negative mt-4">{joinGroup.error.message}</p>
+            <p className="text-xs text-negative mt-4">Failed to join group. Please try again.</p>
           )}
         </CardContent>
       </Card>

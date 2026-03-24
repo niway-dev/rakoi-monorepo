@@ -14,6 +14,7 @@ import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
 import { Button, Toaster } from "@rakoi/web-ui";
 
+import { authClient } from "@/lib/auth/auth-client";
 import Header from "../components/header";
 import appCss from "../index.css?url";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
@@ -97,13 +98,48 @@ function GlobalPendingIndicator() {
 }
 
 function ErrorFallback({ error }: { error: unknown }) {
-  const message = error instanceof Error ? error.message : "An unexpected error occurred";
+  // Log the real error for Cloudflare observability — never show it to users
+  console.error("[ErrorFallback]", error);
+
+  const handleSignOut = async () => {
+    try {
+      await authClient.signOut();
+    } catch {
+      // Ignore sign-out errors — we're redirecting anyway
+    }
+    window.location.href = "/auth/login";
+  };
+
   return (
-    <div className="flex min-h-[50vh] items-center justify-center p-8">
-      <div className="text-center max-w-md">
-        <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
-        <p className="text-fg-secondary mb-4">{message}</p>
-        <Button onClick={() => window.location.reload()}>Reload page</Button>
+    <div className="min-h-svh">
+      {/* Minimal header matching the app's style */}
+      <header className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-bg/95 backdrop-blur-sm">
+        <div className="flex flex-row items-center justify-between px-4 py-3.5">
+          <a href="/groups" className="flex items-center gap-2 no-underline">
+            <img src="/logo.svg" alt="Rakoi" className="h-[30px] w-auto shrink-0" />
+            <span className="font-display font-bold text-[17px] text-fg leading-none">Rakoi</span>
+          </a>
+          <Button variant="outline" size="sm" onClick={handleSignOut}>
+            Sign out
+          </Button>
+        </div>
+      </header>
+
+      {/* Error content */}
+      <div className="flex min-h-svh items-center justify-center p-8 pt-14">
+        <div className="text-center max-w-md">
+          <div className="text-5xl mb-4" aria-hidden="true">
+            !!
+          </div>
+          <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
+          <p className="text-fg-secondary mb-6">Please try again or contact support.</p>
+          <div className="flex flex-col items-center gap-3">
+            <Button onClick={() => window.location.reload()}>Reload page</Button>
+            <a href="/groups" className="text-sm text-fg-secondary hover:text-fg underline">
+              Go to home
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );

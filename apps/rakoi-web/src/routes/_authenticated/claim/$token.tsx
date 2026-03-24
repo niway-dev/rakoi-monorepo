@@ -95,7 +95,9 @@ function ClaimPage() {
             {!claim.isPending && <ArrowRight className="h-4 w-4 ml-2" />}
           </Button>
 
-          {claim.isError && <p className="text-xs text-negative mt-4">{claim.error.message}</p>}
+          {claim.isError && (
+            <p className="text-xs text-negative mt-4">Something went wrong. Please try again.</p>
+          )}
         </CardContent>
       </Card>
     </div>
