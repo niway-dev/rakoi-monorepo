@@ -7,7 +7,8 @@ import {
   NotificationRepository,
   GroupRepository,
 } from "@rakoi/infra-db/repositories";
-import { PAYMENT_STATUSES, SETTLEMENT_STATUSES, NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { createPayment as createPaymentUseCase } from "@rakoi/application/payments";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
@@ -38,54 +39,25 @@ export const createPayment = createServerFn({ method: "POST" })
 
     const { settlementId, amount, method, note } = ctx.data;
 
+    const result = await createPaymentUseCase(
+      { memberRepo, settlementRepo, paymentRepo },
+      { settlementId, amount, method, note },
+      session.user.id,
+    );
+
+    if (result.error) {
+      return { data: null, error: { message: result.error.message } };
+    }
+
+    const payment = result.data;
+
+    // We need settlement details for notifications — fetch after use case succeeds
     const settlement = await settlementRepo.findById(settlementId);
-    if (!settlement) return { data: null, error: { message: "Settlement not found" } };
-    if (settlement.deletedAt) return { data: null, error: { message: "Settlement was deleted" } };
-    if (settlement.status === SETTLEMENT_STATUSES.SETTLED) {
-      return { data: null, error: { message: "Settlement is already fully paid" } };
-    }
+    if (!settlement) return { data: payment, error: null };
 
-    const membership = await memberRepo.verifyActiveMembership(settlement.groupId, session.user.id);
-    if (!membership) return { data: null, error: { message: "Not a member of this group" } };
+    const isAutoConfirmed = payment.status === "confirmed";
 
-    const isDebtor = membership.id === settlement.debtorId;
-    const isCreditor = membership.id === settlement.creditorId;
-    if (!isDebtor && !isCreditor) {
-      return { data: null, error: { message: "You are not a party to this settlement" } };
-    }
-
-    if (amount > settlement.remainingAmount) {
-      return { data: null, error: { message: "Amount exceeds remaining balance" } };
-    }
-
-    // If creditor creates the payment, it's auto-confirmed
-    const isAutoConfirmed = isCreditor;
-    const paymentStatus = isAutoConfirmed
-      ? PAYMENT_STATUSES.CONFIRMED
-      : PAYMENT_STATUSES.PAYMENT_SUBMITTED;
-
-    const payment = await paymentRepo.create({
-      settlementId,
-      amount,
-      method,
-      status: paymentStatus,
-      submittedBy: membership.id,
-      note: note ?? null,
-      confirmedAt: isAutoConfirmed ? new Date() : null,
-    });
-
-    // If auto-confirmed (creditor initiated), recalculate settlement
     if (isAutoConfirmed) {
-      const newRemaining = settlement.remainingAmount - amount;
-      const newStatus =
-        newRemaining === 0 ? SETTLEMENT_STATUSES.SETTLED : SETTLEMENT_STATUSES.PARTIALLY_PAID;
-      await settlementRepo.updateRemainingAmount(
-        settlementId,
-        newRemaining,
-        newStatus,
-        newRemaining === 0 ? new Date() : undefined,
-      );
-
       // Notify debtor
       const activeMembers = await memberRepo.getActiveMembers(settlement.groupId);
       const debtor = activeMembers.find((m) => m.memberId === settlement.debtorId);
@@ -106,7 +78,10 @@ export const createPayment = createServerFn({ method: "POST" })
       }
 
       // If fully settled, notify both
+      const newRemaining = settlement.remainingAmount - amount;
       if (newRemaining === 0) {
+        const activeMembers = await memberRepo.getActiveMembers(settlement.groupId);
+        const debtor = activeMembers.find((m) => m.memberId === settlement.debtorId);
         const creditorUser = activeMembers.find((m) => m.memberId === settlement.creditorId);
         const group = await groupRepo.findById(settlement.groupId);
         const displayTotal = (settlement.originalAmount / 100).toFixed(2);
