@@ -11,7 +11,8 @@ export type CreateSettlementInput = {
 export type CreateSettlementError =
   | { code: "SELF_SETTLEMENT"; message: string }
   | { code: "NOT_MEMBER"; message: string }
-  | { code: "NOT_PARTY"; message: string };
+  | { code: "NOT_PARTY"; message: string }
+  | { code: "INTERNAL_ERROR"; message: string };
 
 export async function createSettlement(
   repos: {
@@ -30,25 +31,39 @@ export async function createSettlement(
     };
   }
 
-  const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
-  if (!membership) {
-    return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
-  }
+  try {
+    const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
+    if (!membership) {
+      return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
+    }
 
-  if (membership.id !== debtorId && membership.id !== creditorId) {
+    if (membership.id !== debtorId && membership.id !== creditorId) {
+      return {
+        data: null,
+        error: { code: "NOT_PARTY", message: "You can only create settlements you are a party to" },
+      };
+    }
+
+    const settlement = await repos.settlementRepo.create({
+      groupId,
+      debtorId,
+      creditorId,
+      originalAmount: amount,
+      remainingAmount: amount,
+    });
+
+    return { data: settlement, error: null };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        fn: "useCase:createSettlement",
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      }),
+    );
     return {
       data: null,
-      error: { code: "NOT_PARTY", message: "You can only create settlements you are a party to" },
+      error: { code: "INTERNAL_ERROR", message: "Failed to create settlement" },
     };
   }
-
-  const settlement = await repos.settlementRepo.create({
-    groupId,
-    debtorId,
-    creditorId,
-    originalAmount: amount,
-    remainingAmount: amount,
-  });
-
-  return { data: settlement, error: null };
 }
