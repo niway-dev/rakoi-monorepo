@@ -1,6 +1,6 @@
 ---
 title: Groups oRPC Module
-description: Contract-first oRPC module for group balances and settlements, replacing the todo boilerplate
+description: Contract-first oRPC module for groups, expenses, balances, and settlements — shared API for web and mobile
 ---
 
 # Groups oRPC Module
@@ -10,63 +10,75 @@ description: Contract-first oRPC module for group balances and settlements, repl
 | Field          | Value              |
 | -------------- | ------------------ |
 | Status         | ✅ Complete        |
-| Completed      | 2026-02-27         |
+| Completed      | 2026-03-20         |
 | Author         | Claude             |
 | Parent Feature | [API Proxy](index) |
 | Related Issues | N/A                |
 
 ## What It Does
 
-Replaces the template todo oRPC module with a groups module that exposes two endpoints through rakoi-api: fetching group balance details (expenses, member breakdown, simplified debts, settlements) and creating settlements. These endpoints mirror the existing server functions in rakoi-web so mobile clients can access the same functionality.
+The groups oRPC module exposes all group-related functionality through rakoi-api as REST endpoints. Mobile clients (Expo) and any future consumers call these endpoints instead of server functions. Web server functions and API endpoints now share the same application-layer use cases, ensuring identical business logic.
 
 ## Implementation
 
+### Endpoints
+
+| Method | Path                            | Use Case         | Description                                               |
+| ------ | ------------------------------- | ---------------- | --------------------------------------------------------- |
+| GET    | `/groups`                       | `listGroups`     | List all groups the authenticated user belongs to         |
+| GET    | `/groups/{groupId}`             | `getGroupDetail` | Full group detail: members, recent expenses, invite info  |
+| GET    | `/groups/{groupId}/balances`    | inline           | Expenses, member breakdown, simplified debts, settlements |
+| POST   | `/groups`                       | `createGroup`    | Create a group + invite code                              |
+| POST   | `/groups/{groupId}/expenses`    | `createExpense`  | Create an expense with payers and splits                  |
+| POST   | `/groups/{groupId}/settlements` | inline           | Create a settlement between two members                   |
+
 ### Files Changed
 
-| Path                                                 | Purpose                                                                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `apps/rakoi-api/src/contract/groups.contract.ts`     | oRPC contract with `getBalances` and `createSettlement` routes                 |
-| `apps/rakoi-api/src/contract/index.ts`               | Replaced todo contract with groups contract                                    |
-| `apps/rakoi-api/src/modules/groups/groups.router.ts` | Router implementation with auth middleware, repository calls, debt computation |
-| `apps/rakoi-api/src/router.ts`                       | Wired groups router replacing todo router                                      |
-
-### Files Deleted
-
-| Path                                             | Reason                      |
-| ------------------------------------------------ | --------------------------- |
-| `apps/rakoi-api/src/contract/todo.contract.ts`   | Replaced by groups contract |
-| `apps/rakoi-api/src/modules/todo/todo.router.ts` | Replaced by groups router   |
+| Path                                                 | Purpose                                                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `apps/rakoi-api/src/contract/groups.contract.ts`     | oRPC contract with 6 routes and Zod schemas                                  |
+| `apps/rakoi-api/src/modules/groups/groups.router.ts` | Router implementation — 4 routes delegate to application use cases, 2 inline |
+| `apps/rakoi-api/src/contract/index.ts`               | Wires groups contract into the root contract                                 |
+| `apps/rakoi-api/src/router.ts`                       | Wires groups router into the root router                                     |
 
 ### Domain Model
 
-Uses existing domain entities: `Group`, `GroupMember`, `Expense` (with payers and splits), `Settlement`, `MemberBalance`. All repository interfaces defined in `packages/domain/`.
+Uses existing domain entities: `Group`, `GroupMember`, `Expense`, `Settlement`, `MemberBalance`, `GroupInvite`. All repository interfaces defined in `packages/domain/`.
 
 ### Key Logic
 
-The `getBalances` handler validates group membership via `GroupMemberRepository`, then fetches expenses (with payers and splits), computes per-member totals (totalPaid, totalOwed, balance), runs the simplified debt algorithm (greedy matching of debtors to creditors), and returns settlement history.
+Four endpoints delegate to application-layer use cases (`listGroups`, `getGroupDetail`, `createGroup`, `createExpense`), ensuring the same business logic runs whether called from a web server function or the API. Two endpoints (`getBalances`, `createSettlement`) still have inline logic — they will be extracted when needed.
 
-The `createSettlement` handler validates membership and that fromUser !== toUser, then creates the settlement record.
-
-The `computeSimplifiedDebts` function uses a greedy algorithm: partition members into debtors (negative balance) and creditors (positive balance), then iteratively match the largest debtor with the largest creditor until all balances are settled.
+The router instantiates all repositories at module level (singleton per worker). Auth middleware validates the session and injects `context.user` for all handlers. Error mapping: use case `Result.error` codes map to `ORPCError` types (`NOT_FOUND`, `BAD_REQUEST`, etc.).
 
 ## Decisions
 
-| Decision                                             | Why                                                                                                         | Alternatives Considered                                       |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Inline business logic in router handlers             | Follows MVP-first approach from CLAUDE.md; extract to application use cases when a second consumer needs it | Application layer use cases — premature for a single consumer |
-| Contract schemas mirror server function return types | Ensures mobile clients get the same data shape as the web app                                               | Different API shape — would require mobile-specific mapping   |
-| Auth middleware on all routes                        | Every group endpoint requires authenticated access                                                          | Per-route auth — inconsistent and error-prone                 |
+| Decision                                             | Why                                                                                                          | Alternatives Considered                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Application use cases for 4 of 6 endpoints           | Multiple consumers (serverFn + API) need identical logic. Privacy filtering, validation, split computation   | Inline logic in both — leads to drift              |
+| Notifications stay in server functions only          | Notification batching is a web-specific side effect. API consumers will get their own notification strategy  | Add notifications to use cases — couples transport |
+| Server functions re-export types from application    | Existing web consumers import `GroupSummary` from server functions. Re-exporting avoids breaking changes     | Update all importers — high churn, low value       |
+| `getBalances` and `createSettlement` remain inline   | Only one consumer (API) uses them directly. Extract when server functions also delegate to the same use case | Extract now — premature for single consumer        |
+| Privacy filtering in application layer               | Business rule that both web and API must enforce. Placing it in the use case guarantees consistent behavior  | Filter in each consumer — duplication risk         |
+| Contract schemas mirror server function return types | Ensures mobile clients get the same data shape as the web app                                                | Different API shape — would require mobile mapping |
 
 ## Gotchas & Warnings
 
-- The `computeSimplifiedDebts` function lives inline in the router — when rakoi-web server functions are migrated to call rakoi-api instead of direct DB, this logic should be extracted to `packages/application/`
-- Contract output schemas include `data` and `error` wrappers matching the existing `ApiResponse<T>` pattern from `response-helpers.ts`
-- The `amount` field in settlements is validated as `.int().positive()` — amounts are in centimos (smallest currency unit)
+- ⚠️ **Exhaustive discriminated unions cause `never` on catch-all** — `GetGroupDetailError` has only `NOT_MEMBER` and `GROUP_NOT_FOUND`. After matching both, TypeScript narrows to `never`. Do NOT add a catch-all `throw` after the match — it won't compile.
+- ⚠️ **`computeSimplifiedDebts` still inline in router** — when `getBalances` is extracted to a use case, move this function to the application layer
+- ⚠️ **Contract output schemas include `data`/`error` wrappers** — matching the `ApiResponse<T>` pattern from `response-helpers.ts`
+- ⚠️ **`amount` fields validated as `.int().positive()`** — amounts are in centimos (smallest currency unit)
+- ⚠️ **Date fields use `z.coerce.date()`** — necessary for JSON serialization compatibility between API and clients
+- ⚠️ **`createGroup` handler creates invite after use case** — the invite is a transport concern (invite code generation), not part of the domain use case
+- ⚠️ **`createExpense` API does NOT send notifications** — notifications are a web server function side effect. Mobile will need its own notification strategy
 
 ## Dependencies
 
-- `@rakoi/infra-db/repositories` — GroupRepository, GroupMemberRepository, ExpenseRepository, SettlementRepository, BalanceRepository
+- `@rakoi/application/groups` — `listGroups`, `getGroupDetail`, `createGroup`
+- `@rakoi/application/expenses` — `createExpense`
+- `@rakoi/infra-db/repositories` — All repository implementations
 - `@rakoi/infra-auth` — Better Auth session validation via middleware
+- `@rakoi/domain/constants` — `generateInviteCode`
 
 ## Testing
 
@@ -74,17 +86,26 @@ The `computeSimplifiedDebts` function uses a greedy algorithm: partition members
 # Type-check
 bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 
-# Manual: start rakoi-api and test via proxy
-curl http://localhost:3001/api/v1/groups/{groupId}/balances -H "Cookie: ..."
+# Manual: list groups
+curl http://localhost:3000/api/v1/groups -H "Cookie: ..."
 
-# Manual: create settlement
-curl -X POST http://localhost:3001/api/v1/groups/{groupId}/settlements \
+# Manual: get group detail
+curl http://localhost:3000/api/v1/groups/{groupId} -H "Cookie: ..."
+
+# Manual: create group
+curl -X POST http://localhost:3000/api/v1/groups \
   -H "Content-Type: application/json" \
   -H "Cookie: ..." \
-  -d '{"groupId":"...","fromUserId":"...","toUserId":"...","amount":1000}'
+  -d '{"name":"Test Group"}'
+
+# Manual: create expense
+curl -X POST http://localhost:3000/api/v1/groups/{groupId}/expenses \
+  -H "Content-Type: application/json" \
+  -H "Cookie: ..." \
+  -d '{"groupId":"...","description":"Dinner","amount":5000,"payers":[{"memberId":"...","amount":5000}]}'
 ```
 
 ## Related
 
+- [Application Layer](../../architecture/application-layer) — use case pattern and `repos` object convention
 - [Proxy Infrastructure](proxy-infrastructure) — serves these endpoints through rakoi-web
-- [Balance Details](../expenses/balance-details) — web UI that displays the same data
