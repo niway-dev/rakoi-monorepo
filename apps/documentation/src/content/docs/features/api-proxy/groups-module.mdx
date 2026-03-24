@@ -23,14 +23,14 @@ The groups oRPC module exposes all group-related functionality through rakoi-api
 
 ### Endpoints
 
-| Method | Path                            | Use Case         | Description                                               |
-| ------ | ------------------------------- | ---------------- | --------------------------------------------------------- |
-| GET    | `/groups`                       | `listGroups`     | List all groups the authenticated user belongs to         |
-| GET    | `/groups/{groupId}`             | `getGroupDetail` | Full group detail: members, recent expenses, invite info  |
-| GET    | `/groups/{groupId}/balances`    | inline           | Expenses, member breakdown, simplified debts, settlements |
-| POST   | `/groups`                       | `createGroup`    | Create a group + invite code                              |
-| POST   | `/groups/{groupId}/expenses`    | `createExpense`  | Create an expense with payers and splits                  |
-| POST   | `/groups/{groupId}/settlements` | inline           | Create a settlement between two members                   |
+| Method | Path                           | Use Case         | Description                                               |
+| ------ | ------------------------------ | ---------------- | --------------------------------------------------------- |
+| GET    | `/groups`                      | `listGroups`     | List all groups the authenticated user belongs to         |
+| GET    | `/groups/:groupId`             | `getGroupDetail` | Full group detail: members, recent expenses, invite info  |
+| GET    | `/groups/:groupId/balances`    | inline           | Expenses, member breakdown, simplified debts, settlements |
+| POST   | `/groups`                      | `createGroup`    | Create a group + invite code                              |
+| POST   | `/groups/:groupId/expenses`    | `createExpense`  | Create an expense with payers and splits                  |
+| POST   | `/groups/:groupId/settlements` | inline           | Create a settlement between two members                   |
 
 ### Files Changed
 
@@ -90,7 +90,7 @@ bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 curl http://localhost:3000/api/v1/groups -H "Cookie: ..."
 
 # Manual: get group detail
-curl http://localhost:3000/api/v1/groups/{groupId} -H "Cookie: ..."
+curl http://localhost:3000/api/v1/groups/:groupId -H "Cookie: ..."
 
 # Manual: create group
 curl -X POST http://localhost:3000/api/v1/groups \
@@ -99,7 +99,7 @@ curl -X POST http://localhost:3000/api/v1/groups \
   -d '{"name":"Test Group"}'
 
 # Manual: create expense
-curl -X POST http://localhost:3000/api/v1/groups/{groupId}/expenses \
+curl -X POST http://localhost:3000/api/v1/groups/:groupId/expenses \
   -H "Content-Type: application/json" \
   -H "Cookie: ..." \
   -d '{"groupId":"...","description":"Dinner","amount":5000,"payers":[{"memberId":"...","amount":5000}]}'
