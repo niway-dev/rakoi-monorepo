@@ -10,7 +10,7 @@ import { listGroups as listGroupsUseCase } from "@rakoi/application/groups";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
-export type { GroupSummary } from "@rakoi/application/groups";
+export type { GroupSummary, MemberPreview } from "@rakoi/application/groups";
 
 export const listGroups = createServerFn({ method: "GET" }).handler(
   async (): Promise<{

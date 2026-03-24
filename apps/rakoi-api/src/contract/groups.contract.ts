@@ -152,14 +152,25 @@ const createExpenseInputSchema = z.object({
 
 // --- Group summary schema ---
 
+const memberPreviewSchema = z.object({
+  memberId: z.string(),
+  displayName: z.string(),
+  initials: z.string(),
+});
+
 const groupSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
   currencyCode: z.string(),
+  category: z.string(),
   memberCount: z.number(),
   totalExpenses: z.number(),
   userBalance: z.number(),
+  pinnedAt: z.coerce.date().nullable(),
+  importantAt: z.coerce.date().nullable(),
+  archivedAt: z.coerce.date().nullable(),
+  memberPreviews: z.array(memberPreviewSchema),
 });
 
 // --- Group detail schemas ---
