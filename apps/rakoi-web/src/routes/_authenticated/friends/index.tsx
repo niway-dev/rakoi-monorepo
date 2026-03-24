@@ -181,7 +181,7 @@ function SearchTab() {
     mutationFn: (addresseeId: string) => sendFriendRequest({ data: { addresseeId } }),
     onSuccess: (result) => {
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to send friend request");
         return;
       }
       toast.success("Friend request sent");
@@ -301,7 +301,7 @@ function RequestsTab() {
     mutationFn: (friendshipId: string) => acceptFriendRequest({ data: { friendshipId } }),
     onSuccess: (result) => {
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to accept request");
         return;
       }
       toast.success("Friend request accepted");
@@ -318,7 +318,7 @@ function RequestsTab() {
     mutationFn: (friendshipId: string) => rejectFriendRequest({ data: { friendshipId } }),
     onSuccess: (result) => {
       if (result.error) {
-        toast.error(result.error.message);
+        toast.error("Failed to reject request");
         return;
       }
       toast.success("Friend request rejected");

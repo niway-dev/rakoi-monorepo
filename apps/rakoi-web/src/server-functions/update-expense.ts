@@ -9,7 +9,9 @@ import {
 import { NOTIFICATION_TYPES, SPLIT_TYPES, isValidSplitType } from "@rakoi/domain/constants";
 import { updateExpense as updateExpenseUseCase } from "@rakoi/application/expenses";
 import type { SplitType } from "@rakoi/domain/constants";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { Errors } from "@/lib/server/errors";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 type UpdateExpenseInput = {
@@ -56,66 +58,74 @@ export const updateExpense = createServerFn({ method: "POST" })
 
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) {
-      return { data: null, error: { message: "Unauthorized" } };
-    }
+  .handler(
+    withErrorHandling("updateExpense", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const userId = session.user.id;
-    const memberRepo = new GroupMemberRepository(db);
-    const expenseRepo = new ExpenseRepository(db);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const userId = session.user.id;
+      const memberRepo = new GroupMemberRepository(db);
+      const expenseRepo = new ExpenseRepository(db);
 
-    const { expenseId, groupId, description, amount, payers, splits } = ctx.data;
-    const splitType = (ctx.data.splitType ?? SPLIT_TYPES.EVEN) as SplitType;
+      const { expenseId, groupId, description, amount, payers, splits } = ctx.data;
+      const splitType = (ctx.data.splitType ?? SPLIT_TYPES.EVEN) as SplitType;
 
-    const result = await updateExpenseUseCase(
-      { memberRepo, expenseRepo },
-      { expenseId, groupId, description, amount, splitType, payers, splits },
-      userId,
-    );
+      const result = await updateExpenseUseCase(
+        { memberRepo, expenseRepo },
+        { expenseId, groupId, description, amount, splitType, payers, splits },
+        userId,
+      );
 
-    if (result.error) {
-      const errorMessages: Record<string, string> = {
-        NOT_MEMBER: "Not a member of this group",
-        EXPENSE_NOT_FOUND: "Expense not found",
-        NO_ACTIVE_MEMBERS: "No active members in group",
-        INVALID_PAYERS: result.error.message,
-        INVALID_SPLITS: result.error.message,
-        INVALID_EXTRAS: result.error.message,
-      };
-      return {
-        data: null,
-        error: { message: errorMessages[result.error.code] ?? result.error.message },
-      };
-    }
+      if (result.error) {
+        const errorMap: Record<string, () => never> = {
+          NOT_MEMBER: () => {
+            throw Errors.forbidden("Not a member of this group");
+          },
+          EXPENSE_NOT_FOUND: () => {
+            throw Errors.notFound("Expense");
+          },
+          INVALID_PAYERS: () => {
+            throw Errors.validation("Invalid payer configuration");
+          },
+          INVALID_SPLITS: () => {
+            throw Errors.validation("Invalid split configuration");
+          },
+          INVALID_EXTRAS: () => {
+            throw Errors.validation("Invalid extras configuration");
+          },
+        };
 
-    // Notify registered members (except the editor)
-    const groupRepo = new GroupRepository(db);
-    const notificationRepo = new NotificationRepository(db);
-    const group = await groupRepo.findById(groupId);
-    const displayAmount = (amount / 100).toFixed(2);
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
+        const throwError = errorMap[result.error.code];
+        if (throwError) throwError();
+        throw Errors.validation(result.error.message);
+      }
 
-    const notifications = activeMembers
-      .filter((m) => m.userId && m.userId !== session.user.id && !m.isOffline)
-      .map((m) => ({
-        userId: m.userId!,
-        type: NOTIFICATION_TYPES.EXPENSE_UPDATED,
-        title: `Expense updated: ${description.trim()} S/${displayAmount}`,
-        body: `${session.user.name} edited an expense in ${group?.name ?? "a group"}`,
-        data: JSON.stringify({
-          group_id: groupId,
-          expense_id: expenseId,
-          amount,
-          description: description.trim(),
-        }),
-      }));
+      // Notify registered members (except the editor)
+      const groupRepo = new GroupRepository(db);
+      const notificationRepo = new NotificationRepository(db);
+      const group = await groupRepo.findById(groupId);
+      const displayAmount = (amount / 100).toFixed(2);
+      const activeMembers = await memberRepo.getActiveMembers(groupId);
 
-    if (notifications.length > 0) {
-      await notificationRepo.createMany(notifications);
-    }
+      const notifications = activeMembers
+        .filter((m) => m.userId && m.userId !== session.user.id && !m.isOffline)
+        .map((m) => ({
+          userId: m.userId!,
+          type: NOTIFICATION_TYPES.EXPENSE_UPDATED,
+          title: `Expense updated: ${description.trim()} S/${displayAmount}`,
+          body: `${session.user.name} edited an expense in ${group?.name ?? "a group"}`,
+          data: JSON.stringify({
+            group_id: groupId,
+            expense_id: expenseId,
+            amount,
+            description: description.trim(),
+          }),
+        }));
 
-    return { data: result.data, error: null };
-  });
+      if (notifications.length > 0) {
+        await notificationRepo.createMany(notifications);
+      }
+
+      return result.data;
+    }),
+  );

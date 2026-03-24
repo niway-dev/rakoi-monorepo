@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { GroupRepository, GroupMemberRepository } from "@rakoi/infra-db/repositories";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { Errors } from "@/lib/server/errors";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 type UpdatePrivacyModeInput = {
@@ -17,23 +19,24 @@ export const updatePrivacyMode = createServerFn({ method: "POST" })
     }
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("updatePrivacyMode", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const groupRepo = new GroupRepository(db);
-    const memberRepo = new GroupMemberRepository(db);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const groupRepo = new GroupRepository(db);
+      const memberRepo = new GroupMemberRepository(db);
 
-    const { groupId, privacyMode } = ctx.data;
+      const { groupId, privacyMode } = ctx.data;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-    if (!membership) return { data: null, error: { message: "Not a member" } };
-    if (membership.role !== "admin") {
-      return { data: null, error: { message: "Only admins can change privacy settings" } };
-    }
+      const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
+      if (!membership) throw Errors.forbidden("Not a member of this group");
+      if (membership.role !== "admin") {
+        throw Errors.forbidden("Only admins can change privacy settings");
+      }
 
-    await groupRepo.update(groupId, { privacyMode });
+      await groupRepo.update(groupId, { privacyMode });
 
-    return { data: { success: true, privacyMode }, error: null };
-  });
+      return { success: true, privacyMode };
+    }),
+  );

@@ -11,7 +11,8 @@ export function createQueryClient() {
           source: "react_query",
           queryKey: JSON.stringify(query.queryKey),
         });
-        toast.error(`Error: ${error.message}`, {
+        console.error("[QueryCache]", error);
+        toast.error("Something went wrong. Please try again.", {
           action: {
             label: "retry",
             onClick: query.invalidate,

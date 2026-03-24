@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { auth } from "./lib/auth";
 import { appRouter } from "./router";
+import { logError } from "./utils/log";
 
 const app = new Hono();
 
@@ -18,6 +19,21 @@ app.use(
     maxAge: 86400,
   }),
 );
+
+// Global error handler — catches unexpected errors that bypass oRPC
+app.onError((err, c) => {
+  logError("api:unhandled", err, {
+    path: c.req.path,
+    method: c.req.method,
+  });
+
+  return c.json({ data: null, error: { message: "Internal server error" } }, 500);
+});
+
+// Global not-found handler
+app.notFound((c) => {
+  return c.json({ data: null, error: { message: "Not found" } }, 404);
+});
 
 // Better Auth handler
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));

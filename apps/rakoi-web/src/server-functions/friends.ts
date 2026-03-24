@@ -2,153 +2,161 @@ import { createServerFn } from "@tanstack/react-start";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { FriendshipRepository, NotificationRepository } from "@rakoi/infra-db/repositories";
 import { FRIENDSHIP_STATUSES, NOTIFICATION_TYPES } from "@rakoi/domain/constants";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { Errors } from "@/lib/server/errors";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
-export const listFriends = createServerFn({ method: "GET" }).handler(async () => {
-  const session = await getAuthSession();
-  if (!session) return { data: null, error: { message: "Unauthorized" } };
+export const listFriends = createServerFn({ method: "GET" }).handler(
+  withErrorHandling("listFriends", async () => {
+    const session = await requireAuth();
 
-  const db = createDatabaseClient(env.DATABASE_URL);
-  const friendshipRepo = new FriendshipRepository(db);
-  const friends = await friendshipRepo.getAcceptedFriends(session.user.id);
+    const db = createDatabaseClient(env.DATABASE_URL);
+    const friendshipRepo = new FriendshipRepository(db);
+    const friends = await friendshipRepo.getAcceptedFriends(session.user.id);
 
-  return { data: friends, error: null };
-});
+    return friends;
+  }),
+);
 
-export const listPendingRequests = createServerFn({ method: "GET" }).handler(async () => {
-  const session = await getAuthSession();
-  if (!session) return { data: null, error: { message: "Unauthorized" } };
+export const listPendingRequests = createServerFn({ method: "GET" }).handler(
+  withErrorHandling("listPendingRequests", async () => {
+    const session = await requireAuth();
 
-  const db = createDatabaseClient(env.DATABASE_URL);
-  const friendshipRepo = new FriendshipRepository(db);
-  const [received, sent] = await Promise.all([
-    friendshipRepo.getPendingReceived(session.user.id),
-    friendshipRepo.getPendingSent(session.user.id),
-  ]);
+    const db = createDatabaseClient(env.DATABASE_URL);
+    const friendshipRepo = new FriendshipRepository(db);
+    const [received, sent] = await Promise.all([
+      friendshipRepo.getPendingReceived(session.user.id),
+      friendshipRepo.getPendingSent(session.user.id),
+    ]);
 
-  return { data: { received, sent }, error: null };
-});
+    return { received, sent };
+  }),
+);
 
 export const sendFriendRequest = createServerFn({ method: "POST" })
   .inputValidator((input: { addresseeId: string }) => {
     if (!input.addresseeId) throw new Error("User ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("sendFriendRequest", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const friendshipRepo = new FriendshipRepository(db);
-    const notificationRepo = new NotificationRepository(db);
-    const userId = session.user.id;
-    const { addresseeId } = ctx.data;
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const friendshipRepo = new FriendshipRepository(db);
+      const notificationRepo = new NotificationRepository(db);
+      const userId = session.user.id;
+      const { addresseeId } = ctx.data;
 
-    if (userId === addresseeId) {
-      return { data: null, error: { message: "Cannot send friend request to yourself" } };
-    }
-
-    const existing = await friendshipRepo.findBetweenUsers(userId, addresseeId);
-    if (existing) {
-      if (existing.status === FRIENDSHIP_STATUSES.BLOCKED) {
-        return { data: null, error: { message: "Cannot send friend request" } };
+      if (userId === addresseeId) {
+        throw Errors.validation("Cannot send friend request to yourself");
       }
-      return { data: null, error: { message: "Friend request already exists" } };
-    }
 
-    const friendship = await friendshipRepo.create(userId, addresseeId);
+      const existing = await friendshipRepo.findBetweenUsers(userId, addresseeId);
+      if (existing) {
+        if (existing.status === FRIENDSHIP_STATUSES.BLOCKED) {
+          throw Errors.forbidden("Cannot send friend request");
+        }
+        throw Errors.conflict("Friend request already exists");
+      }
 
-    await notificationRepo.create({
-      userId: addresseeId,
-      type: NOTIFICATION_TYPES.FRIEND_REQUEST,
-      title: `${session.user.name} wants to be your friend`,
-      data: JSON.stringify({
-        friendship_id: friendship.id,
-        requester_name: session.user.name,
-      }),
-    });
+      const friendship = await friendshipRepo.create(userId, addresseeId);
 
-    return { data: friendship, error: null };
-  });
+      await notificationRepo.create({
+        userId: addresseeId,
+        type: NOTIFICATION_TYPES.FRIEND_REQUEST,
+        title: `${session.user.name} wants to be your friend`,
+        data: JSON.stringify({
+          friendship_id: friendship.id,
+          requester_name: session.user.name,
+        }),
+      });
+
+      return friendship;
+    }),
+  );
 
 export const acceptFriendRequest = createServerFn({ method: "POST" })
   .inputValidator((input: { friendshipId: string }) => {
     if (!input.friendshipId) throw new Error("Friendship ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("acceptFriendRequest", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const friendshipRepo = new FriendshipRepository(db);
-    const notificationRepo = new NotificationRepository(db);
-    const userId = session.user.id;
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const friendshipRepo = new FriendshipRepository(db);
+      const notificationRepo = new NotificationRepository(db);
+      const userId = session.user.id;
 
-    const friendship = await friendshipRepo.findById(ctx.data.friendshipId);
-    if (!friendship) {
-      return { data: null, error: { message: "Friend request not found" } };
-    }
+      const friendship = await friendshipRepo.findById(ctx.data.friendshipId);
+      if (!friendship) {
+        throw Errors.notFound("Friend request");
+      }
 
-    if (friendship.addresseeId !== userId) {
-      return { data: null, error: { message: "Only the recipient can accept" } };
-    }
+      if (friendship.addresseeId !== userId) {
+        throw Errors.forbidden("Only the recipient can accept");
+      }
 
-    if (friendship.status !== FRIENDSHIP_STATUSES.PENDING) {
-      return { data: null, error: { message: "Request is no longer pending" } };
-    }
+      if (friendship.status !== FRIENDSHIP_STATUSES.PENDING) {
+        throw Errors.conflict("Request is no longer pending");
+      }
 
-    await friendshipRepo.updateStatus(friendship.id, FRIENDSHIP_STATUSES.ACCEPTED);
+      await friendshipRepo.updateStatus(friendship.id, FRIENDSHIP_STATUSES.ACCEPTED);
 
-    await notificationRepo.create({
-      userId: friendship.requesterId,
-      type: NOTIFICATION_TYPES.FRIEND_ACCEPTED,
-      title: `${session.user.name} accepted your friend request`,
-    });
+      await notificationRepo.create({
+        userId: friendship.requesterId,
+        type: NOTIFICATION_TYPES.FRIEND_ACCEPTED,
+        title: `${session.user.name} accepted your friend request`,
+      });
 
-    return { data: { success: true }, error: null };
-  });
+      return { success: true };
+    }),
+  );
 
 export const rejectFriendRequest = createServerFn({ method: "POST" })
   .inputValidator((input: { friendshipId: string }) => {
     if (!input.friendshipId) throw new Error("Friendship ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("rejectFriendRequest", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const friendshipRepo = new FriendshipRepository(db);
-    const userId = session.user.id;
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const friendshipRepo = new FriendshipRepository(db);
+      const userId = session.user.id;
 
-    const friendship = await friendshipRepo.findById(ctx.data.friendshipId);
-    if (!friendship) {
-      return { data: null, error: { message: "Friend request not found" } };
-    }
+      const friendship = await friendshipRepo.findById(ctx.data.friendshipId);
+      if (!friendship) {
+        throw Errors.notFound("Friend request");
+      }
 
-    if (friendship.addresseeId !== userId) {
-      return { data: null, error: { message: "Only the recipient can reject" } };
-    }
+      if (friendship.addresseeId !== userId) {
+        throw Errors.forbidden("Only the recipient can reject");
+      }
 
-    await friendshipRepo.delete(friendship.id);
+      await friendshipRepo.delete(friendship.id);
 
-    return { data: { success: true }, error: null };
-  });
+      return { success: true };
+    }),
+  );
 
 export const searchUsers = createServerFn({ method: "GET" })
   .inputValidator((input: { query: string }) => {
     if (!input.query || input.query.trim().length === 0) throw new Error("Query is required");
     return { query: input.query.trim() };
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("searchUsers", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const friendshipRepo = new FriendshipRepository(db);
-    const results = await friendshipRepo.searchUsers(ctx.data.query, session.user.id);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const friendshipRepo = new FriendshipRepository(db);
+      const results = await friendshipRepo.searchUsers(ctx.data.query, session.user.id);
 
-    return { data: results, error: null };
-  });
+      return results;
+    }),
+  );

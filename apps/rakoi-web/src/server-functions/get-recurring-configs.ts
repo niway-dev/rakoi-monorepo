@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { GroupMemberRepository, RecurringConfigRepository } from "@rakoi/infra-db/repositories";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { Errors } from "@/lib/server/errors";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 export const getRecurringConfigs = createServerFn({ method: "GET" })
@@ -9,20 +11,21 @@ export const getRecurringConfigs = createServerFn({ method: "GET" })
     if (!input.groupId) throw new Error("Group ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("getRecurringConfigs", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const memberRepo = new GroupMemberRepository(db);
-    const configRepo = new RecurringConfigRepository(db);
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const memberRepo = new GroupMemberRepository(db);
+      const configRepo = new RecurringConfigRepository(db);
 
-    const { groupId } = ctx.data;
+      const { groupId } = ctx.data;
 
-    const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-    if (!membership) return { data: null, error: { message: "Not a member" } };
+      const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
+      if (!membership) throw Errors.forbidden("Not a member");
 
-    const configs = await configRepo.findByGroupId(groupId);
+      const configs = await configRepo.findByGroupId(groupId);
 
-    return { data: configs, error: null };
-  });
+      return configs;
+    }),
+  );

@@ -1,70 +1,76 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { NotificationRepository } from "@rakoi/infra-db/repositories";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 export const getNotifications = createServerFn({ method: "GET" })
   .inputValidator((input: { limit?: number; offset?: number }) => input)
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("getNotifications", async (ctx) => {
+      const session = await requireAuth();
+
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const notificationRepo = new NotificationRepository(db);
+      const notifications = await notificationRepo.findByUser(session.user.id, {
+        limit: ctx.data.limit ?? 50,
+        offset: ctx.data.offset ?? 0,
+      });
+
+      return notifications;
+    }),
+  );
+
+export const getRecentUnread = createServerFn({ method: "GET" }).handler(
+  withErrorHandling("getRecentUnread", async () => {
+    const session = await requireAuth();
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const notificationRepo = new NotificationRepository(db);
-    const notifications = await notificationRepo.findByUser(session.user.id, {
-      limit: ctx.data.limit ?? 50,
-      offset: ctx.data.offset ?? 0,
-    });
+    const notifications = await notificationRepo.findUnreadByUser(session.user.id, { limit: 5 });
 
-    return { data: notifications, error: null };
-  });
+    return notifications;
+  }),
+);
 
-export const getRecentUnread = createServerFn({ method: "GET" }).handler(async () => {
-  const session = await getAuthSession();
-  if (!session) return { data: null, error: { message: "Unauthorized" } };
+export const getUnreadCount = createServerFn({ method: "GET" }).handler(
+  withErrorHandling("getUnreadCount", async () => {
+    const session = await requireAuth();
 
-  const db = createDatabaseClient(env.DATABASE_URL);
-  const notificationRepo = new NotificationRepository(db);
-  const notifications = await notificationRepo.findUnreadByUser(session.user.id, { limit: 5 });
+    const db = createDatabaseClient(env.DATABASE_URL);
+    const notificationRepo = new NotificationRepository(db);
+    const count = await notificationRepo.getUnreadCount(session.user.id);
 
-  return { data: notifications, error: null };
-});
-
-export const getUnreadCount = createServerFn({ method: "GET" }).handler(async () => {
-  const session = await getAuthSession();
-  if (!session) return { data: null, error: { message: "Unauthorized" } };
-
-  const db = createDatabaseClient(env.DATABASE_URL);
-  const notificationRepo = new NotificationRepository(db);
-  const count = await notificationRepo.getUnreadCount(session.user.id);
-
-  return { data: count, error: null };
-});
+    return count;
+  }),
+);
 
 export const markNotificationAsRead = createServerFn({ method: "POST" })
   .inputValidator((input: { notificationId: string }) => {
     if (!input.notificationId) throw new Error("Notification ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) return { data: null, error: { message: "Unauthorized" } };
+  .handler(
+    withErrorHandling("markNotificationAsRead", async (ctx) => {
+      const session = await requireAuth();
+
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const notificationRepo = new NotificationRepository(db);
+      await notificationRepo.markAsRead(ctx.data.notificationId, session.user.id);
+
+      return { success: true };
+    }),
+  );
+
+export const markAllNotificationsAsRead = createServerFn({ method: "POST" }).handler(
+  withErrorHandling("markAllNotificationsAsRead", async () => {
+    const session = await requireAuth();
 
     const db = createDatabaseClient(env.DATABASE_URL);
     const notificationRepo = new NotificationRepository(db);
-    await notificationRepo.markAsRead(ctx.data.notificationId, session.user.id);
+    await notificationRepo.markAllAsRead(session.user.id);
 
-    return { data: { success: true }, error: null };
-  });
-
-export const markAllNotificationsAsRead = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await getAuthSession();
-  if (!session) return { data: null, error: { message: "Unauthorized" } };
-
-  const db = createDatabaseClient(env.DATABASE_URL);
-  const notificationRepo = new NotificationRepository(db);
-  await notificationRepo.markAllAsRead(session.user.id);
-
-  return { data: { success: true }, error: null };
-});
+    return { success: true };
+  }),
+);

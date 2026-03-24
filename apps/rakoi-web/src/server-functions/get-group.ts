@@ -8,7 +8,9 @@ import {
   BalanceRepository,
 } from "@rakoi/infra-db/repositories";
 import { getGroupDetail } from "@rakoi/application/groups";
-import { getAuthSession } from "@/lib/auth/get-auth-session";
+import { withErrorHandling } from "@/lib/server/with-error-handling";
+import { Errors } from "@/lib/server/errors";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 // Re-export types from application so existing consumers don't break
@@ -19,31 +21,30 @@ export const getGroup = createServerFn({ method: "GET" })
     if (!input.groupId) throw new Error("Group ID is required");
     return input;
   })
-  .handler(async (ctx) => {
-    const session = await getAuthSession();
-    if (!session) {
-      return { data: null, error: { message: "Unauthorized" } };
-    }
+  .handler(
+    withErrorHandling("getGroup", async (ctx) => {
+      const session = await requireAuth();
 
-    const db = createDatabaseClient(env.DATABASE_URL);
-    const userId = session.user.id;
-    const { groupId } = ctx.data;
+      const db = createDatabaseClient(env.DATABASE_URL);
+      const userId = session.user.id;
+      const { groupId } = ctx.data;
 
-    const result = await getGroupDetail(
-      {
-        groupRepo: new GroupRepository(db),
-        memberRepo: new GroupMemberRepository(db),
-        balanceRepo: new BalanceRepository(db),
-        expenseRepo: new ExpenseRepository(db),
-        inviteRepo: new GroupInviteRepository(db),
-      },
-      groupId,
-      userId,
-    );
+      const result = await getGroupDetail(
+        {
+          groupRepo: new GroupRepository(db),
+          memberRepo: new GroupMemberRepository(db),
+          balanceRepo: new BalanceRepository(db),
+          expenseRepo: new ExpenseRepository(db),
+          inviteRepo: new GroupInviteRepository(db),
+        },
+        groupId,
+        userId,
+      );
 
-    if (result.error) {
-      return { data: null, error: { message: "Not found" } };
-    }
+      if (result.error) {
+        throw Errors.notFound("Group");
+      }
 
-    return { data: result.data, error: null };
-  });
+      return result.data;
+    }),
+  );

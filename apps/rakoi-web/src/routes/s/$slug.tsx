@@ -393,7 +393,8 @@ function AskToJoinDialog({ groupId }: { groupId: string }) {
     mutationFn: () => requestToJoinGroup({ data: { groupId } }),
     onSuccess: (response) => {
       if (response.error) {
-        toast.error(response.error.message);
+        console.error("[shareSummary]", response.error.message);
+        toast.error("Something went wrong. Please try again.");
         return;
       }
       toast.success("Join request sent! The group admin will review it.");
@@ -401,7 +402,7 @@ function AskToJoinDialog({ groupId }: { groupId: string }) {
     },
     onError: (error) => {
       captureException(error, { source: "request_to_join_group" });
-      toast.error("Failed to send join request");
+      toast.error("Something went wrong. Please try again.");
     },
   });
 
@@ -456,7 +457,8 @@ function CancelRequestButton({ groupId }: { groupId: string }) {
     mutationFn: () => cancelJoinRequest({ data: { groupId } }),
     onSuccess: (response) => {
       if (response.error) {
-        toast.error(response.error.message);
+        console.error("[shareSummary]", response.error.message);
+        toast.error("Something went wrong. Please try again.");
         return;
       }
       toast.success("Request cancelled");
@@ -464,7 +466,7 @@ function CancelRequestButton({ groupId }: { groupId: string }) {
     },
     onError: (error) => {
       captureException(error, { source: "cancel_join_request" });
-      toast.error("Failed to cancel request");
+      toast.error("Something went wrong. Please try again.");
     },
   });
 
