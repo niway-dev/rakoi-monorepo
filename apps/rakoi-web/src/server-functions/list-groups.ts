@@ -6,21 +6,17 @@ import {
   BalanceRepository,
   ExpenseRepository,
 } from "@rakoi/infra-db/repositories";
+import { listGroups as listGroupsUseCase } from "@rakoi/application/groups";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
 
-export type GroupSummary = {
-  id: string;
-  name: string;
-  description: string | null;
-  currencyCode: string;
-  memberCount: number;
-  totalExpenses: number;
-  userBalance: number;
-};
+export type { GroupSummary, MemberPreview } from "@rakoi/application/groups";
 
 export const listGroups = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ data: GroupSummary[] | null; error: { message: string } | null }> => {
+  async (): Promise<{
+    data: import("@rakoi/application/groups").GroupSummary[] | null;
+    error: { message: string } | null;
+  }> => {
     const session = await getAuthSession();
     if (!session) {
       return { data: null, error: { message: "Unauthorized" } };
@@ -33,37 +29,15 @@ export const listGroups = createServerFn({ method: "GET" }).handler(
     const balanceRepo = new BalanceRepository(db);
     const expenseRepo = new ExpenseRepository(db);
 
-    const memberships = await memberRepo.getGroupIdsForUser(userId);
-    if (memberships.length === 0) {
-      return { data: [], error: null };
+    const result = await listGroupsUseCase(
+      { groupRepo, memberRepo, balanceRepo, expenseRepo },
+      userId,
+    );
+
+    if (result.error) {
+      return { data: null, error: { message: result.error.message } };
     }
 
-    const groups = await groupRepo.findByIds(memberships.map((m) => m.groupId));
-
-    // Build a map of groupId → memberId for balance lookups
-    const memberIdByGroup = new Map(memberships.map((m) => [m.groupId, m.memberId]));
-
-    const summaries: GroupSummary[] = [];
-
-    for (const group of groups) {
-      const memberId = memberIdByGroup.get(group.id)!;
-      const [memberCount, stats, memberBalance] = await Promise.all([
-        memberRepo.getActiveMemberCount(group.id),
-        expenseRepo.getStats(group.id),
-        balanceRepo.getMemberBalance(group.id, memberId),
-      ]);
-
-      summaries.push({
-        id: group.id,
-        name: group.name,
-        description: group.description,
-        currencyCode: group.currencyCode,
-        memberCount,
-        totalExpenses: stats.totalExpenses,
-        userBalance: memberBalance.balance,
-      });
-    }
-
-    return { data: summaries, error: null };
+    return { data: result.data, error: null };
   },
 );

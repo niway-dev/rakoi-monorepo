@@ -24,6 +24,10 @@ export const groupTable = createTable(
       .notNull(),
     type: text("type").notNull().default("standard"),
     privacyMode: text("privacy_mode").notNull().default("open"),
+    category: text("category").notNull().default("other"),
+    pinnedAt: timestamp("pinned_at"),
+    importantAt: timestamp("important_at"),
+    archivedAt: timestamp("archived_at"),
   },
   (table) => [index("group_createdById_idx").on(table.createdById)],
 );

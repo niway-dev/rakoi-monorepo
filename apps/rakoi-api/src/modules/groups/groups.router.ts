@@ -4,6 +4,7 @@ import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
   GroupMemberRepository,
+  GroupInviteRepository,
   ExpenseRepository,
   SettlementRepository,
   BalanceRepository,
@@ -11,10 +12,24 @@ import {
 } from "@rakoi/infra-db/repositories";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
+import {
+  createGroup as createGroupUseCase,
+  listGroups as listGroupsUseCase,
+  getGroupDetail as getGroupDetailUseCase,
+} from "@rakoi/application/groups";
+import {
+  createExpense as createExpenseUseCase,
+  updateExpense as updateExpenseUseCase,
+  deleteExpense as deleteExpenseUseCase,
+} from "@rakoi/application/expenses";
+import { createSettlement as createSettlementUseCase } from "@rakoi/application/settlements";
+import { createPayment as createPaymentUseCase } from "@rakoi/application/payments";
+import { generateInviteCode } from "@rakoi/domain/constants";
 
 const db = createDatabaseClient(env.DATABASE_URL);
 const groupRepo = new GroupRepository(db);
 const memberRepo = new GroupMemberRepository(db);
+const inviteRepo = new GroupInviteRepository(db);
 const expenseRepo = new ExpenseRepository(db);
 const settlementRepo = new SettlementRepository(db);
 const balanceRepo = new BalanceRepository(db);
@@ -23,6 +38,55 @@ const paymentRepo = new PaymentRepository(db);
 const impl = implement(groupsContract).$context<{ headers: Headers }>();
 
 export const groupsRouter = impl.router({
+  createGroup: impl.createGroup.use(authMiddleware).handler(async ({ input, context }) => {
+    const group = await createGroupUseCase(
+      { groupRepo, memberRepo },
+      input,
+      context.user.id,
+      context.user.name,
+    );
+
+    await inviteRepo.create({
+      groupId: group.id,
+      code: generateInviteCode(),
+      createdBy: context.user.id,
+    });
+
+    return { data: group, error: null };
+  }),
+
+  listGroups: impl.listGroups.use(authMiddleware).handler(async ({ context }) => {
+    const userId = context.user.id;
+
+    const result = await listGroupsUseCase(
+      { groupRepo, memberRepo, balanceRepo, expenseRepo },
+      userId,
+    );
+
+    if (result.error) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: result.error.message });
+    }
+
+    return { data: result.data, error: null };
+  }),
+
+  getGroupDetail: impl.getGroupDetail.use(authMiddleware).handler(async ({ input, context }) => {
+    const { groupId } = input;
+    const userId = context.user.id;
+
+    const result = await getGroupDetailUseCase(
+      { groupRepo, memberRepo, balanceRepo, expenseRepo, inviteRepo },
+      groupId,
+      userId,
+    );
+
+    if (result.error) {
+      throw new ORPCError("NOT_FOUND", { message: "Not found" });
+    }
+
+    return { data: result.data, error: null };
+  }),
+
   getBalances: impl.getBalances.use(authMiddleware).handler(async ({ input, context }) => {
     const { groupId } = input;
     const userId = context.user.id;
@@ -123,25 +187,107 @@ export const groupsRouter = impl.router({
       const { groupId, debtorId, creditorId, amount } = input;
       const userId = context.user.id;
 
-      if (debtorId === creditorId) {
-        throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
+      const result = await createSettlementUseCase(
+        { memberRepo, settlementRepo },
+        { groupId, debtorId, creditorId, amount },
+        userId,
+      );
+
+      if (result.error) {
+        const code = result.error.code;
+        if (code === "SELF_SETTLEMENT") {
+          throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+        }
+        if (code === "NOT_MEMBER" || code === "NOT_PARTY") {
+          throw new ORPCError("FORBIDDEN", { message: result.error.message });
+        }
       }
 
-      const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-      if (!membership) {
-        throw new ORPCError("FORBIDDEN", { message: "Not a member of this group" });
-      }
-
-      const settlement = await settlementRepo.create({
-        groupId,
-        debtorId,
-        creditorId,
-        originalAmount: amount,
-        remainingAmount: amount,
-      });
-
-      return { data: settlement, error: null };
+      return { data: result.data, error: null };
     }),
+
+  createExpense: impl.createExpense.use(authMiddleware).handler(async ({ input, context }) => {
+    const { groupId, splitType, ...rest } = input;
+    const userId = context.user.id;
+
+    const result = await createExpenseUseCase(
+      { groupRepo, memberRepo, expenseRepo },
+      { groupId, splitType: splitType ?? "even", ...rest },
+      userId,
+    );
+
+    if (result.error) {
+      throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+    }
+
+    return { data: result.data, error: null };
+  }),
+
+  updateExpense: impl.updateExpense.use(authMiddleware).handler(async ({ input, context }) => {
+    const { groupId, expenseId, splitType, ...rest } = input;
+    const userId = context.user.id;
+
+    const result = await updateExpenseUseCase(
+      { memberRepo, expenseRepo },
+      { groupId, expenseId, splitType: splitType ?? "even", ...rest },
+      userId,
+    );
+
+    if (result.error) {
+      throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+    }
+
+    return { data: result.data, error: null };
+  }),
+
+  deleteExpense: impl.deleteExpense.use(authMiddleware).handler(async ({ input, context }) => {
+    const { groupId, expenseId } = input;
+    const userId = context.user.id;
+
+    const result = await deleteExpenseUseCase(
+      { memberRepo, expenseRepo },
+      { expenseId, groupId },
+      userId,
+    );
+
+    if (result.error) {
+      const code = result.error.code;
+      if (code === "NOT_MEMBER" || code === "EXPENSE_NOT_FOUND") {
+        throw new ORPCError("NOT_FOUND", { message: result.error.message });
+      }
+      if (code === "FORBIDDEN") {
+        throw new ORPCError("FORBIDDEN", { message: result.error.message });
+      }
+    }
+
+    return { data: result.data, error: null };
+  }),
+
+  createPayment: impl.createPayment.use(authMiddleware).handler(async ({ input, context }) => {
+    const { settlementId, amount, method, note } = input;
+    const userId = context.user.id;
+
+    const result = await createPaymentUseCase(
+      { memberRepo, settlementRepo, paymentRepo },
+      { settlementId, amount, method, note },
+      userId,
+    );
+
+    if (result.error) {
+      const code = result.error.code;
+      if (code === "SETTLEMENT_NOT_FOUND" || code === "SETTLEMENT_DELETED") {
+        throw new ORPCError("NOT_FOUND", { message: result.error.message });
+      }
+      if (code === "ALREADY_SETTLED" || code === "AMOUNT_EXCEEDS_REMAINING") {
+        throw new ORPCError("BAD_REQUEST", { message: result.error.message });
+      }
+      if (code === "NOT_MEMBER" || code === "NOT_PARTY") {
+        throw new ORPCError("FORBIDDEN", { message: result.error.message });
+      }
+    }
+
+    return { data: result.data, error: null };
+  }),
 });
 
 type MemberBreakdown = {

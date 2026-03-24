@@ -1,0 +1,81 @@
+---
+title: Groups Page Redesign
+description: Hierarchical groups list with favorites, filter chips, rich cards, and group state management
+---
+
+# Groups Page Redesign
+
+## Status
+
+| Field          | Value                             |
+| -------------- | --------------------------------- |
+| Status         | 🚧 WIP                            |
+| Completed      | 2026-03-24                        |
+| Author         | Claude + Cristian                 |
+| Parent Feature | [Architecture Overview](../index) |
+| Related Issues | N/A                               |
+
+## What It Does
+
+Redesigns the `/groups` page from a flat 2-column card grid to a hierarchical layout with three tiers of group visibility: pinned favorites (horizontal scroll), filtered main list (All/Important/Archived chips), and rich single-column cards showing category icons, stacked member avatars, and balance direction labels.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                        | Purpose                                                                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/group.ts`                     | Added `category`, `pinnedAt`, `importantAt`, `archivedAt` columns            |
+| `packages/domain/src/types/entities.ts`                     | Added 4 fields to `Group` entity type                                        |
+| `packages/application/src/groups/list-groups.ts`            | Extended `GroupSummary` with new fields + `MemberPreview` type with initials |
+| `apps/rakoi-api/src/contract/groups.contract.ts`            | Updated `groupSummarySchema` + added `memberPreviewSchema`                   |
+| `apps/rakoi-web/src/routes/_authenticated/groups/index.tsx` | Full UI rewrite                                                              |
+
+### Domain Model
+
+`Group` entity gains 4 nullable timestamp fields (`pinnedAt`, `importantAt`, `archivedAt`) and a `category` string (default "other"). `GroupSummary` (application layer) gains matching fields plus `memberPreviews: MemberPreview[]` — top 3 members with display name and 2-letter initials.
+
+### Key Logic
+
+Groups are classified client-side using timestamp presence: `pinnedAt !== null` for favorites, `importantAt !== null` for the Important chip, `archivedAt !== null` for Archived. Filter chips derive counts from the full group list using `useMemo`. Favorites always show above chips regardless of active filter. Initials are derived server-side in the `listGroups` use case via `getInitials()` — splits on whitespace, takes first char of first and last word.
+
+## Decisions
+
+| Decision                                              | Why                                                                                                   | Alternatives Considered                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Timestamps over booleans for group states             | `pinnedAt`/`importantAt`/`archivedAt` record both the state and when it happened. Null = not in state | Boolean fields (`isPinned`, `isImportant`) — lose temporal info |
+| Client-side filtering                                 | Group count is small (< 50 typical). Server round-trips for each chip change would add latency        | Server-side filtering with query params                         |
+| Opaque `bg-teal-950` for stacked avatars              | `bg-accent-muted` is semi-transparent — overlapping avatars in AvatarGroup bleed through              | Keep `bg-accent-muted` with ring — still bleeds                 |
+| Standard `variant="secondary"` + `size="lg"` for CTAs | Custom `py-3.5 rounded-2xl` overrides break platform consistency                                      | Custom className overrides — drifts from design system          |
+| Category icons hardcoded in frontend                  | Category picker in create-group form deferred. Default "other" for all existing groups                | Add category picker now — scope creep                           |
+| Initials computed server-side in use case             | Frontend doesn't have member display names in `GroupSummary`, only count                              | Fetch members separately on client — extra request              |
+
+## Gotchas & Warnings
+
+- `bg-accent-muted` is semi-transparent — NEVER use it for overlapping elements like `AvatarGroup`. Use opaque `bg-teal-950` instead
+- Schema migration (`db:push`) required before this works — 4 new columns on `group` table
+- `getInitials()` handles single-word names by taking first 2 chars (e.g., "Admin" -> "AD")
+- Category icon map returns a fallback for unknown categories — always use `CATEGORY_ICONS[cat] ?? CATEGORY_ICONS.other`
+- Filter chips show count 0 for empty categories — this is intentional, not a bug
+
+## Dependencies
+
+None — uses existing packages only. New DB columns require `db:push`.
+
+## Testing
+
+```bash
+# Type-check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+bunx tsc --noEmit -p packages/application/tsconfig.json
+
+# Manual: verify groups page renders with cards
+# Manual: verify filter chips filter correctly
+# Manual: verify avatars don't bleed through when stacked
+```
+
+## Related
+
+- [Domain Layer Contracts](../domain-layer-contracts) — Group entity type definition
+- [Groups Module](../../features/api-proxy/groups-module) — API endpoint uses same GroupSummary
+- [Groups Page Redesign Plan](../../plans/my-groups-plan) — Full design spec and interaction details

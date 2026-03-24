@@ -18,6 +18,7 @@ export interface IGroupMemberRepository {
       email: string | null;
       role: string;
       isOffline: boolean;
+      inviteToken: string | null;
     }[]
   >;
   getActiveMemberCount(groupId: string): Promise<number>;

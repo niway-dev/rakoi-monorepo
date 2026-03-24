@@ -8,6 +8,10 @@ export type Group = {
   updatedAt: Date;
   type: string;
   privacyMode: string;
+  category: string;
+  pinnedAt: Date | null;
+  importantAt: Date | null;
+  archivedAt: Date | null;
 };
 
 export type GroupMember = {

@@ -20,12 +20,16 @@
   "exports": {
     "./expenses": "./src/expenses/index.ts",
     "./groups": "./src/groups/index.ts",
+    "./settlements": "./src/settlements/index.ts",
+    "./payments": "./src/payments/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       "./expenses": "./dist/expenses.mjs",
       "./groups": "./dist/groups.mjs",
+      "./settlements": "./dist/settlements.mjs",
+      "./payments": "./dist/payments.mjs",
       "./package.json": "./package.json"
     }
   },

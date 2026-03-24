@@ -1,0 +1,307 @@
+---
+title: Groups Page Redesign
+description: Redesign of the /groups page with favorites, filter chips, rich cards, and group states
+---
+
+# Rakoi — Groups page redesign
+
+## Overview
+
+Rediseño de la pantalla `/groups` para resolver el problema principal: **todos los grupos están en una lista plana sin jerarquía**, mezclando grupos activos con deudas grandes junto a grupos ya saldados o de prueba. El usuario no puede priorizar visualmente qué necesita atención.
+
+---
+
+## Implementation Status
+
+| Phase             | Status  | Description                                                                                                                  |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Schema changes    | Pending | Add `pinned_at`, `important_at`, `archived_at` (nullable timestamps) and `category` (text, default "other") to `group` table |
+| Domain types      | Pending | Add fields to `Group` entity type in `packages/domain/src/types/entities.ts`                                                 |
+| Application layer | Pending | Extend `GroupSummary` type with new fields + member initials (top 3 + overflow count). Update `listGroups` use case          |
+| Infra-db          | Pending | Update GroupRepository mapper to include new columns                                                                         |
+| UI redesign       | Pending | Rewrite `groups/index.tsx` with favorites section, filter chips, rich cards                                                  |
+
+## Refined Decisions (2026-03-24)
+
+- **Timestamps over booleans**: `pinnedAt`, `importantAt`, `archivedAt` are nullable timestamps instead of booleans (`isPinned`, `isImportant`). If null = not in that state. If set = in that state + we know when it happened.
+- **Bottom navigation**: Deferred — it's a global layout concern affecting all authenticated routes.
+- **Member avatars**: Server response extended to include top 3 member initials + overflow count per group. No avatar images, just text initials derived from `displayName`.
+- **Category icons**: `category` field added to schema (default "other") but icon/color mapping hardcoded in frontend for now. Category picker in create-group form deferred to a future session.
+- **Search**: Deferred to v2.
+- **Swipe actions**: Deferred to v2.
+- **Long-press context menu**: Deferred — will use simple UI buttons for pin/archive/important actions initially.
+
+---
+
+## Problema actual
+
+La pantalla original muestra un grid de 2 columnas con cards uniformes. No hay distinción entre:
+
+- Un grupo de viaje con S/2,757.60 pendiente
+- Un grupo "example" con S/0.00 y status settled
+- Un grupo de prueba que ya no se usa
+
+El resultado: el usuario hace scroll innecesario, no sabe qué requiere acción, y acumula grupos muertos que ensucian la vista.
+
+---
+
+## Estructura de la página
+
+### 1. Header (fijo)
+
+```
+[Logo Rakoi]                    [Search] [Notifications]
+
+My groups
+Manage shared expenses and balances
+
+[+ Create group]  [→ Join group]     ← CTAs prominentes
+```
+
+**Decisiones:**
+
+- **Botones CTA grandes** — Create group (teal sólido, acción primaria) y Join group (outline, secundaria). Ambos con padding generoso (`py-3.5`) y `rounded-2xl`. La razón: en la app actual los botones están alineados al título y son pequeños. Dado que crear/unirse a un grupo es la acción principal de esta pantalla, merecen protagonismo visual.
+- **Subtitle** — "Manage shared expenses and balances" da contexto a usuarios nuevos. Se puede ocultar después de X grupos creados.
+- **Search** — Ícono en el nav, no un input visible. Solo se expande al tocar. Cuando hay 15+ grupos el search es esencial, pero no necesita ocupar espacio permanente.
+- **Notifications** — Dot verde (teal) cuando hay actividad pendiente (alguien agregó un gasto, alguien te pagó).
+
+### 2. Favorites (scroll horizontal)
+
+```
+★ Favorites
+[Viaje 34    ] [Casa Velaquez] [Sunday dinner]
+ 5 members      5 members        3 members
+ +S/ 2,757.60   -S/ 30.00       +S/ 88.53
+```
+
+**Decisiones:**
+
+- **Horizontal scroll** — Los favoritos son pocos (2-5 típicamente). El scroll horizontal los hace accesibles sin consumir espacio vertical de la lista principal. Patrón usado por Splitwise en su home.
+- **Cards más altos** — Cada card tiene: ícono de categoría (con color de fondo), nombre, member count, y balance badge. La altura extra (vs. un chip o pill) permite escanear información sin entrar al grupo.
+- **Pin manual** — El usuario decide qué es favorito. No es automático. Se fija con long-press o desde el menú del grupo. Los favoritos **siempre** aparecen arriba, independientemente del chip activo.
+- **Por qué no usar "starred" o "pinned" como chip** — Los favoritos son una sección fija, no un filtro. Si fueran un chip, al seleccionar "Important" o "Archived" perderías acceso rápido a ellos. La sección horizontal garantiza que siempre estén visibles.
+- **Balance badge en el card** — Verde para positivo (te deben), rojo para negativo (debes). Sin el badge, tendrías que abrir cada grupo para saber tu situación.
+
+### 3. Filter chips
+
+```
+[All (8)]  [Important (3)]  [Archived (2)]
+```
+
+**Decisiones:**
+
+- **3 chips, no más** — Evaluamos 4 opciones (All, Active, Settled, Archived) pero "Active" y "Settled" crean ambigüedad con la sección de favoritos. Simplificamos a:
+  - **All** — Todo excepto archivados. Default. Muestra la lista completa de grupos en uso.
+  - **Important** — Grupos que el usuario marca manualmente. Para cuando tienes muchos grupos activos y necesitas ver solo los que importan ahora (ej: el viaje de este mes, la casa compartida). Es un segundo nivel de prioridad debajo de Favorites.
+  - **Archived** — Grupos saldados o inactivos que el usuario archivó. Aparecen con opacity reducida. Desde aquí se puede restaurar o eliminar.
+- **Estilo chip (pill)** — Bordes redondeados (`rounded-3xl`), el activo en teal sólido, los inactivos con borde sutil. Patrón de WhatsApp/Telegram. Más amigable al toque que tabs con underline.
+- **Contadores** — Cada chip muestra la cantidad. Ayuda a decidir si vale la pena filtrar.
+- **Por qué no tabs estilo web** — En mobile, los chips son más naturales al pulgar. Los tabs con underline funcionan mejor en desktop o cuando hay contenido anidado tipo tab panels. Aquí solo filtramos una lista, no cambiamos de sección.
+
+### 4. Group list (vertical)
+
+```
+┌──────────────────────────────────────┐
+│ 🏖 Salida a playa       3 members   │
+│    Beach day expenses                │
+│                                      │
+│ [CS][MR][JL]      OWED TO YOU       │
+│                    +S/ 88.53         │
+└──────────────────────────────────────┘
+```
+
+**Decisiones:**
+
+- **Card layout** — Una columna (no grid de 2). Razón: los cards necesitan espacio para mostrar avatares + balance + descripción. En 2 columnas la información se trunca o se vuelve ilegible. Una columna da espacio para escanear rápidamente.
+- **Anatomía del card:**
+  - **Top row**: ícono de categoría (40×40, color de fondo) + nombre + descripción + badge de miembros
+  - **Bottom row**: avatares stacked + balance con label
+  - **Altura ~100px** — Suficiente para respirar pero no tanto que solo se vean 2 cards en pantalla.
+- **Ícono de categoría** — Visual cue que permite identificar el tipo de grupo sin leer. Travel = ✈, Home = 🏠, Food = 🍽, Beach = 🏖. El usuario lo selecciona al crear el grupo. El fondo del ícono usa el color de la categoría con opacity baja (10%).
+- **Avatares stacked** — Máximo 3 visibles + overflow counter (+2). Humaniza el grupo y ayuda a recordar quién está en cada uno. Border de 2px del color de fondo del card para separación visual.
+- **Balance diferenciado:**
+  - Positivo (te deben): verde teal `#4ECDC4`, label "OWED TO YOU"
+  - Negativo (debes): rojo `#ef5f5f`, label "YOU OWE"
+  - Saldado: gris con check "Settled ✓"
+  - La diferenciación de color es crítica — en la versión actual todo es verde, no puedes saber de un vistazo si debes o te deben.
+- **Cards archivados** — `opacity: 0.5` cuando aparecen en la vista "All". En el chip "Archived" tienen opacity completa pero con estilo visual más compacto.
+
+### 5. Bottom navigation
+
+```
+[🏠 Home]  [👥 Groups]  [👤 Profile]
+```
+
+- **3 tabs** — Home (dashboard/resumen), Groups (esta pantalla), Profile (settings, cuenta).
+- **Active indicator** — Color teal + dot debajo del label.
+- **Fixed al bottom** — Siempre accesible. `pb-24` en el content para que el último card no quede oculto detrás del nav.
+
+---
+
+## Jerarquía de estados de un grupo
+
+Un grupo puede estar en los siguientes estados, y las transiciones son:
+
+```
+Nuevo → Activo → Settled → (Manual) → Archived → (Manual) → Deleted
+                    ↓                       ↓
+              (Manual) → Important      Restore → Activo
+```
+
+| Estado              | Cómo se llega                                 | Dónde aparece                          | Visual                                                                                      |
+| ------------------- | --------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Active**          | Default al crear                              | All, Important (si marcado)            | Card normal, opacity 100%                                                                   |
+| **Settled**         | Automático cuando todos los balances = 0      | All                                    | Card normal + badge "Settled ✓" en gris                                                     |
+| **Important**       | Manual (long-press → "Mark as important")     | All, Important chip                    | Card normal, sin distinción visual extra en la lista (se distingue por aparecer en el chip) |
+| **Pinned/Favorite** | Manual (long-press → "Pin to favorites")      | Sección Favorites siempre visible      | Card horizontal en la sección top                                                           |
+| **Archived**        | Manual desde grupo settled o desde long-press | Archived chip, opacity reducida en All | Card con opacity 50% en All, normal en Archived                                             |
+| **Deleted**         | Manual desde sección Archived únicamente      | No aparece                             | Eliminado permanentemente con confirmación                                                  |
+
+**Decisiones clave sobre estados:**
+
+- **Important ≠ Favorite** — Un grupo puede ser importante (aparece en el chip Important) sin estar pinned (no aparece en la sección Favorites). Son dos niveles diferentes de prioridad. Favoritos = acceso instantáneo visual. Importante = filtro rápido.
+- **Delete solo desde Archived** — Nunca desde la lista activa. Flujo: archivar → confirmar delete. Previene eliminaciones accidentales.
+- **Settled es automático** — Cuando todos los miembros saldan sus deudas, el grupo cambia a settled automáticamente. No requiere acción del usuario. Pero no se archiva solo — el usuario decide cuándo moverlo a archivados.
+
+---
+
+## Interacciones
+
+### Long-press / Context menu en un card
+
+Al hacer long-press en cualquier card de la lista, se muestra un action sheet con:
+
+```
+★ Pin to favorites / Unpin
+⚡ Mark as important / Unmark
+📦 Archive
+```
+
+Si el grupo ya está archivado:
+
+```
+↩ Restore
+🗑 Delete (requiere confirmación)
+```
+
+### Swipe actions (opcional, v2)
+
+- **Swipe left** → Archive (con ícono de caja)
+- **Swipe right** → Pin to favorites (con ícono de estrella)
+
+Los swipes son complementarios al long-press, no reemplazo. Muchos usuarios no descubren swipes.
+
+### Confirmación de delete
+
+```
+┌─ Delete "example"? ─────────────┐
+│                                  │
+│ This will permanently remove     │
+│ this group and all its expenses. │
+│ This action cannot be undone.    │
+│                                  │
+│ [Cancel]         [Delete]        │
+└──────────────────────────────────┘
+```
+
+Botón Delete en rojo, sin shortcut. El usuario debe tocar explícitamente.
+
+### Search (expandible)
+
+Al tocar el ícono de búsqueda:
+
+1. El header se contrae (título y CTAs se ocultan con animación)
+2. Un input full-width aparece con autofocus
+3. Filtra en tiempo real por: nombre del grupo, nombre de miembro, descripción
+4. Escape o ← cierra el search y restaura el header
+
+---
+
+## Colores y tokens
+
+| Token                    | Valor                    | Uso                                          |
+| ------------------------ | ------------------------ | -------------------------------------------- |
+| `--color-bg`             | `#0e0e0e`                | Fondo de la página                           |
+| `--color-card`           | `#1a1a1a`                | Fondo de cards                               |
+| `--color-teal`           | `#4ECDC4`                | Acción primaria, balance positivo, favoritos |
+| `--color-red`            | `#ef5f5f`                | Balance negativo, delete                     |
+| `--color-text-primary`   | `#eee`                   | Títulos y nombres                            |
+| `--color-text-secondary` | `#555`                   | Labels, descripciones, counts                |
+| `--color-border`         | `rgba(255,255,255,0.05)` | Bordes de cards                              |
+| `--color-border-fav`     | `rgba(78,205,196,0.12)`  | Bordes de cards favoritos                    |
+
+---
+
+## Sorting dentro de cada sección
+
+**Favorites:** Orden manual (el usuario puede reordenar con drag, o se mantiene orden de pin).
+
+**All / Important:** Por defecto ordenados por `lastActivityAt` descendente (el grupo con actividad más reciente arriba). Opción futura: ordenar por balance (mayor deuda primero).
+
+**Archived:** Por `archivedAt` descendente.
+
+---
+
+## Consideraciones de implementación
+
+### Data fetching
+
+```ts
+// Con TanStack Query + Cloudflare Workers
+const { data: groups } = useQuery({
+  queryKey: ["groups", userId],
+  queryFn: () => fetch("/api/groups").then(r => r.json()),
+});
+```
+
+### Schema fields necesarios en el grupo
+
+```ts
+interface Group {
+  id: string;
+  name: string;
+  description?: string;
+  category: "travel" | "home" | "food" | "beach" | "grocery" | "other";
+  currency: string;           // "S/", "€", "$"
+  totalBalance: number;       // suma de todos los gastos
+  userBalance: number;        // lo que el usuario debe o le deben (+ o -)
+  memberCount: number;
+  members: Member[];
+  status: "active" | "settled" | "archived";
+  isPinned: boolean;          // aparece en Favorites
+  isImportant: boolean;       // aparece en chip Important
+  lastActivityAt: string;     // ISO date, para sorting
+  archivedAt?: string;        // ISO date, para sorting en archived
+  createdAt: string;
+}
+```
+
+### Campos nuevos vs. versión actual
+
+La versión actual probablemente tiene: `id, name, totalBalance, userBalance, memberCount, status`. Los campos **nuevos** que se necesitan agregar son:
+
+- `description` — texto corto opcional
+- `category` — enum para el ícono
+- `isPinned` — boolean, default false
+- `isImportant` — boolean, default false
+- `lastActivityAt` — timestamp, se actualiza cada vez que se agrega un gasto o pago
+- `archivedAt` — timestamp nullable
+
+---
+
+## Métricas de éxito
+
+- **Reducción de scroll** — Con favorites + chips, el usuario debería llegar al grupo que busca en < 2 taps en el 80% de los casos.
+- **Grupos archivados** — Después de 2 semanas, >50% de los grupos settled deberían estar archivados (indica que la feature se usa).
+- **Time to action** — El tiempo desde abrir la app hasta tocar un grupo con balance pendiente debería reducirse.
+
+---
+
+## Pendientes para iterar
+
+1. **Swipe actions** — Definir microinteracciones y animación del swipe
+2. **Search UX** — Diseñar el estado expandido del search con resultados
+3. **Onboarding** — Tooltip o coach mark para enseñar long-press → pin/archive
+4. **Ordenamiento** — Dropdown o toggle para cambiar sort order (por actividad, por balance)
+5. **Bulk actions** — Seleccionar múltiples grupos para archivar de una vez
+6. **Notificación en card** — Dot o badge cuando hay gastos nuevos sin ver
