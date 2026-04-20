@@ -17,6 +17,9 @@ build
 !.env.example
 !.env.x
 
+# Local test env
+apps/rakoi-web/.env.test
+
 # IDEs and editors
 .vscode/*
 !.vscode/settings.json
