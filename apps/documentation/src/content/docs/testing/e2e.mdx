@@ -1,0 +1,36 @@
+---
+title: End-to-End Tests
+slug: testing/e2e
+---
+
+Playwright drives full-stack tests against a dedicated Neon branch (env var `TEST_DATABASE_URL`).
+
+## Running
+
+```bash
+bun run test:e2e                         # headless
+bun run --cwd apps/rakoi-web test:e2e:ui # interactive UI mode
+```
+
+## DB strategy
+
+- One Neon branch, dedicated to tests.
+- Not wiped between tests. Each test generates unique data via `uniqueEmail()` / `uniqueName()` (`apps/rakoi-web/e2e/fixtures/unique.ts`).
+- `bun run test:clean` truncates the branch — call it manually if the branch grows noisy.
+
+## Auth reuse
+
+A setup project (`auth.setup.ts`) signs up a fresh user once, stores the session in `e2e/.auth/user.json`, and every other spec reuses it via `storageState`. Tests that validate signup itself opt out of storage state.
+
+## Writing new specs
+
+- Place under `apps/rakoi-web/e2e/<flow>.spec.ts`.
+- Prefer role + accessible name selectors.
+- Data-assertions only — no pixel snapshots.
+- Assume a fresh empty state is **not** guaranteed; assert on data you created in-test.
+
+## Known config pins
+
+- Web E2E port: `E2E_WEB_PORT` (default 3100)
+- API E2E port: `E2E_API_PORT` (default 3101)
+- `BETTER_AUTH_URL` in `.env.test` must match the web E2E port so Better Auth cookies are scoped correctly.
