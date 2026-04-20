@@ -8,10 +8,10 @@
     "dev": "vite dev",
     "check-types": "tsc -b",
     "wrangler:types": "wrangler types",
-    "test:clean": "dotenvx run -f .env.test -- bun run scripts/test-db/clean.ts",
-    "test:seed": "dotenvx run -f .env.test -- bun run scripts/test-db/seed.ts",
-    "test:e2e": "dotenvx run -f .env.test -- playwright test",
-    "test:e2e:ui": "dotenvx run -f .env.test -- playwright test --ui"
+    "test:clean": "NODE_ENV=test bun run scripts/test-db/clean.ts",
+    "test:seed": "NODE_ENV=test bun run scripts/test-db/seed.ts",
+    "test:e2e": "NODE_ENV=test playwright test",
+    "test:e2e:ui": "NODE_ENV=test playwright test --ui"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",

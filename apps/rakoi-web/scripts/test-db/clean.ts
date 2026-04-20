@@ -24,21 +24,21 @@ const TABLES = [
 ];
 
 async function main() {
-  const url = process.env.TEST_DATABASE_URL;
-  if (!url) {
-    console.error("TEST_DATABASE_URL is not set. Refusing to run against prod DB.");
-    process.exit(1);
-  }
-  if (!/test/i.test(url) && !process.env.ALLOW_NON_TEST_DB) {
+  if (process.env.NODE_ENV !== "test" && !process.env.ALLOW_NON_TEST_DB) {
     console.error(
-      "TEST_DATABASE_URL doesn't look like a test branch (no 'test' in the URL). " +
+      "NODE_ENV must be 'test' (run via `bun run test:clean` or prefix with `NODE_ENV=test`). " +
         "Set ALLOW_NON_TEST_DB=1 to override.",
     );
     process.exit(1);
   }
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    console.error("DATABASE_URL is not set. Ensure .env.test defines it.");
+    process.exit(1);
+  }
 
   // Dynamic imports so the env guard runs before module resolution. This keeps
-  // the "forgot to set TEST_DATABASE_URL" failure path fast and legible.
+  // the "forgot to set DATABASE_URL" failure path fast and legible.
   const { createDatabaseClient } = await import("@rakoi/infra-db/client");
   const { sql } = await import("drizzle-orm");
 
