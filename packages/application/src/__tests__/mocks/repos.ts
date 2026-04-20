@@ -1,0 +1,82 @@
+import { vi } from "vitest";
+import type {
+  IGroupRepository,
+  IGroupMemberRepository,
+  IExpenseRepository,
+  ISettlementRepository,
+  IBalanceRepository,
+  IGroupInviteRepository,
+} from "@rakoi/domain/repositories";
+
+export function mockGroupRepo(): IGroupRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByIds: vi.fn(),
+    update: vi.fn(),
+  } as unknown as IGroupRepository;
+}
+
+export function mockMemberRepo(): IGroupMemberRepository {
+  return {
+    addMember: vi.fn(),
+    verifyActiveMembership: vi.fn(),
+    getActiveMembers: vi.fn(),
+    getActiveMembersWithUserInfo: vi.fn(),
+    getActiveMemberCount: vi.fn(),
+    getGroupIdsForUser: vi.fn(),
+    findById: vi.fn(),
+    findByGroupAndUser: vi.fn(),
+    addOfflineMember: vi.fn(),
+    findByInviteToken: vi.fn(),
+    claimMember: vi.fn(),
+    updateRole: vi.fn(),
+    regenerateInviteToken: vi.fn(),
+    rejoin: vi.fn(),
+  } as unknown as IGroupMemberRepository;
+}
+
+export function mockExpenseRepo(): IExpenseRepository {
+  return {
+    create: vi.fn(),
+    update: vi.fn(),
+    findByIdAndGroup: vi.fn(),
+    findByGroupId: vi.fn(),
+    getPayersForExpense: vi.fn(),
+    getSplitsForExpense: vi.fn(),
+    getPayersForExpenses: vi.fn(),
+    getSplitsForExpenses: vi.fn(),
+    getPayerNamesForExpense: vi.fn(),
+    getStats: vi.fn(),
+    delete: vi.fn(),
+  } as unknown as IExpenseRepository;
+}
+
+export function mockSettlementRepo(): ISettlementRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByGroupId: vi.fn(),
+    updateStatus: vi.fn(),
+    updateRemainingAmount: vi.fn(),
+    softDelete: vi.fn(),
+  } as unknown as ISettlementRepository;
+}
+
+export function mockBalanceRepo(): IBalanceRepository {
+  return {
+    getMemberBalance: vi.fn(),
+    getAllMemberBalances: vi.fn(),
+  } as unknown as IBalanceRepository;
+}
+
+export function mockInviteRepo(): IGroupInviteRepository {
+  return {
+    create: vi.fn(),
+    findActiveByGroupId: vi.fn(),
+    findActiveByCode: vi.fn(),
+    incrementUseCount: vi.fn(),
+    deactivate: vi.fn(),
+    updateSettings: vi.fn(),
+  } as unknown as IGroupInviteRepository;
+}
