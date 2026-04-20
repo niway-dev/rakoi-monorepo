@@ -245,8 +245,10 @@ export function DetailsDrawer({
                     className="cursor-pointer hover:bg-surface-secondary/50"
                     onClick={() => setSelectedExpense(expense)}
                   >
-                    <TableCell className="py-3">
-                      <span className="text-fg font-medium text-sm">{expense.description}</span>
+                    <TableCell className="py-3 min-w-0">
+                      <span className="text-fg font-medium text-sm block truncate">
+                        {expense.description}
+                      </span>
                       <div className="flex items-center gap-2 mt-1.5 md:mt-1">
                         <span className="text-[11px] text-fg-muted hidden md:inline">
                           {formatDate(expense.createdAt)}
