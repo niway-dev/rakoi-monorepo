@@ -9,7 +9,9 @@
     "check-types": "tsc -b",
     "wrangler:types": "wrangler types",
     "test:clean": "dotenvx run -f .env.test -- bun run scripts/test-db/clean.ts",
-    "test:seed": "dotenvx run -f .env.test -- bun run scripts/test-db/seed.ts"
+    "test:seed": "dotenvx run -f .env.test -- bun run scripts/test-db/seed.ts",
+    "test:e2e": "dotenvx run -f .env.test -- playwright test",
+    "test:e2e:ui": "dotenvx run -f .env.test -- playwright test --ui"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
