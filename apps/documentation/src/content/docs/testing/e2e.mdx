@@ -3,7 +3,7 @@ title: End-to-End Tests
 slug: testing/e2e
 ---
 
-Playwright drives full-stack tests against a dedicated Neon branch (env var `TEST_DATABASE_URL`).
+Playwright drives full-stack tests against a dedicated Neon branch. Connection and test secrets live in `apps/rakoi-web/.env.test` (gitignored). Scripts set `NODE_ENV=test`, which triggers Bun's native `.env.test` auto-loading — no dotenv wrapper is used.
 
 ## Running
 

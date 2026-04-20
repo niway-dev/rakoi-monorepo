@@ -102,7 +102,7 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - `bun run test` — Vitest unit + component tests (no DB)
 - `bun run test:unit` — Domain + application unit tests
 - `bun run test:web` — rakoi-web component/route tests
-- `bun run test:e2e` — Playwright E2E (requires `TEST_DATABASE_URL`)
+- `bun run test:e2e` — Playwright E2E (loads `.env.test` via `NODE_ENV=test`)
 - `bun run test:seed` / `bun run test:clean` — manage Neon test branch state
 
 ## Known TS Errors

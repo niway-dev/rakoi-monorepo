@@ -1,9 +1,15 @@
 const SEED_EMAIL = "e2e-seed@rakoi.dev";
 
 async function main() {
-  const url = process.env.TEST_DATABASE_URL;
+  if (process.env.NODE_ENV !== "test" && !process.env.ALLOW_NON_TEST_DB) {
+    console.error(
+      "NODE_ENV must be 'test' (run via `bun run test:seed` or prefix with `NODE_ENV=test`).",
+    );
+    process.exit(1);
+  }
+  const url = process.env.DATABASE_URL;
   if (!url) {
-    console.error("TEST_DATABASE_URL is required");
+    console.error("DATABASE_URL is required (define it in .env.test)");
     process.exit(1);
   }
 
