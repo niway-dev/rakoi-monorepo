@@ -20,6 +20,7 @@
     "./repositories": "./src/repositories/index.ts",
     "./schemas": "./src/schemas/index.ts",
     "./types": "./src/types/index.ts",
+    "./testing": "./src/testing/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -40,6 +41,7 @@
     "lint:fix": "oxlint --fix src"
   },
   "dependencies": {
+    "@faker-js/faker": "^9.0.0",
     "zod": "catalog:"
   },
   "devDependencies": {

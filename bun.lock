@@ -175,6 +175,7 @@
       "name": "@rakoi/domain",
       "version": "1.0.0",
       "dependencies": {
+        "@faker-js/faker": "^9.0.0",
         "zod": "catalog:",
       },
       "devDependencies": {
