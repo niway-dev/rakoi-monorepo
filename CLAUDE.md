@@ -99,6 +99,11 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - `bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json` — Type-check the API app
 - `bun run dev --filter rakoi-api` — Start rakoi-api dev server (port 3000)
 - `bun run dev --filter rakoi-web` — Start rakoi-web dev server
+- `bun run test` — Vitest unit + component tests (no DB)
+- `bun run test:unit` — Domain + application unit tests
+- `bun run test:web` — rakoi-web component/route tests
+- `bun run test:e2e` — Playwright E2E (loads `.env.test` via `NODE_ENV=test`)
+- `bun run test:seed` / `bun run test:clean` — manage Neon test branch state
 
 ## Known TS Errors
 
@@ -144,3 +149,12 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Client-side env vars (`VITE_PUBLIC_*`) validated via `@rakoi/infra-env` and accessed through `@/env/client` — never use `import.meta.env` directly
 - Server-side env vars validated via `@rakoi/infra-env` and accessed through `@/env/server` (rakoi-web) or `src/env.ts` (rakoi-api)
 - URL env vars (`BETTER_AUTH_URL`, `VITE_SERVER_URL`, `VITE_PUBLIC_POSTHOG_HOST`) use Zod `.url()` — must include protocol
+
+## Testing conventions
+
+- Co-locate tests under `**/__tests__/*.test.ts(x)`
+- Use `@rakoi/domain/testing` builders for fixtures; never hand-roll entities in tests
+- Mock repositories with helpers in `packages/application/src/__tests__/mocks/repos.ts`
+- E2E must generate unique data per test (`uniqueEmail`, `uniqueName`) — the Neon branch is not wiped between tests
+- No integration tests of `@rakoi/infra-db` — trust Drizzle + Neon
+- rakoi-web vitest config uses `resolve.conditions: ["development"]` + `dedupe` for React to avoid double-React issues with `@rakoi/web-ui`

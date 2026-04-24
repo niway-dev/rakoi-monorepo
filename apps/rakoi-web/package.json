@@ -7,7 +7,11 @@
     "serve": "vite preview",
     "dev": "vite dev",
     "check-types": "tsc -b",
-    "wrangler:types": "wrangler types"
+    "wrangler:types": "wrangler types",
+    "test:clean": "NODE_ENV=test bun run scripts/test-db/clean.ts",
+    "test:seed": "NODE_ENV=test bun run scripts/test-db/seed.ts",
+    "test:e2e": "NODE_ENV=test playwright test",
+    "test:e2e:ui": "NODE_ENV=test playwright test --ui"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
@@ -38,17 +42,24 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.20.1",
+    "@playwright/test": "^1.49.0",
     "@rakoi/config": "workspace:*",
     "@rakoi/web-ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-query-devtools": "^5.91.1",
     "@tanstack/react-router-devtools": "^1.141.1",
     "@tanstack/router-plugin": "^1.141.1",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "catalog:",
+    "drizzle-orm": "^0.45.1",
+    "jsdom": "^25.0.0",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-tsconfig-paths": "^5.1.4"
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^2.1.0"
   }
 }

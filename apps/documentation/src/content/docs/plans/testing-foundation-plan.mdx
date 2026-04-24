@@ -1,0 +1,2501 @@
+---
+title: Testing Foundation Plan
+slug: testing-foundation-plan
+status: draft
+---
+
+# Testing Foundation Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Establish unit, component, and end-to-end tests for the consolidated flows (**Groups**, **Expenses**, **Balances**) before any further feature work lands.
+
+**Architecture:** Layered tests with Vitest (domain + application unit, rakoi-web component/route) and Playwright (E2E against real stack + dedicated Neon test branch). No `infra-db` tests; Drizzle+Neon is trusted. E2E runs serialized with unique-per-run data, no between-test cleanup.
+
+**Tech Stack:** Vitest, @testing-library/react, @testing-library/jest-dom, @testing-library/user-event, @faker-js/faker, Playwright, existing Bun + Turbo monorepo tooling.
+
+**Reference spec:** [Testing Foundation Design](./testing-foundation-design)
+
+---
+
+## Phase 0 — Foundation
+
+### Task 0.1: Install dev dependencies
+
+**Files:**
+
+- Modify: `package.json` (root)
+- Modify: `apps/rakoi-web/package.json`
+- Modify: `packages/domain/package.json`
+- Modify: `packages/application/package.json`
+
+- [ ] **Step 1: Add Vitest + Testing Library to root devDependencies**
+
+Run from monorepo root:
+
+```bash
+bun add -d -D vitest@^2.1.0 @vitest/ui@^2.1.0 jsdom@^25.0.0 @faker-js/faker@^9.0.0
+```
+
+- [ ] **Step 2: Add Testing Library + Playwright to rakoi-web**
+
+```bash
+bun add -D --cwd apps/rakoi-web \
+  @testing-library/react@^16.1.0 \
+  @testing-library/jest-dom@^6.6.3 \
+  @testing-library/user-event@^14.5.2 \
+  @playwright/test@^1.49.0 \
+  vitest@^2.1.0 \
+  jsdom@^25.0.0
+```
+
+- [ ] **Step 3: Add Vitest to domain and application packages**
+
+```bash
+bun add -D --cwd packages/domain vitest@^2.1.0
+bun add -D --cwd packages/application vitest@^2.1.0
+```
+
+- [ ] **Step 4: Install Playwright browsers**
+
+```bash
+bunx playwright install --with-deps chromium
+```
+
+Expected: Chromium + system deps installed. Webkit/Firefox are not installed to keep CI time low.
+
+- [ ] **Step 5: Verify installs by running versions**
+
+```bash
+bunx vitest --version
+bunx playwright --version
+```
+
+Expected: Both commands print a version. No errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add package.json bun.lock apps/rakoi-web/package.json packages/domain/package.json packages/application/package.json
+git commit -m "chore(test): install vitest, testing-library, playwright, faker"
+```
+
+---
+
+### Task 0.2: Root Vitest workspace config
+
+**Files:**
+
+- Create: `vitest.workspace.ts`
+
+- [ ] **Step 1: Write `vitest.workspace.ts`**
+
+```ts
+import { defineWorkspace } from "vitest/config";
+
+export default defineWorkspace([
+  "packages/domain",
+  "packages/application",
+  "apps/rakoi-web",
+]);
+```
+
+- [ ] **Step 2: Verify workspace recognises the three projects**
+
+Run:
+
+```bash
+bunx vitest list --run 2>&1 | head -5
+```
+
+Expected: exits with a message that no test files were found yet (not an error about missing configs).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add vitest.workspace.ts
+git commit -m "chore(test): add root vitest workspace"
+```
+
+---
+
+### Task 0.3: Root test scripts
+
+**Files:**
+
+- Modify: `package.json` (root)
+
+- [ ] **Step 1: Add scripts block**
+
+Replace the existing `"scripts"` block with the additions below (keep existing entries). Insert after the `"check-types"` line:
+
+```json
+"test": "vitest run",
+"test:watch": "vitest",
+"test:unit": "vitest run --project domain --project application",
+"test:web": "vitest run --project rakoi-web",
+"test:e2e": "bun run --cwd apps/rakoi-web test:e2e",
+"test:seed": "bun run --cwd apps/rakoi-web test:seed",
+"test:clean": "bun run --cwd apps/rakoi-web test:clean",
+```
+
+- [ ] **Step 2: Verify scripts visible**
+
+```bash
+bun run | grep -E "^  test"
+```
+
+Expected: lists `test`, `test:watch`, `test:unit`, `test:web`, `test:e2e`, `test:seed`, `test:clean`.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add package.json
+git commit -m "chore(test): add root test scripts"
+```
+
+---
+
+## Phase 1 — Domain unit tests
+
+### Task 1.1: Vitest config for `packages/domain`
+
+**Files:**
+
+- Create: `packages/domain/vitest.config.ts`
+
+- [ ] **Step 1: Write config**
+
+```ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    name: "domain",
+    environment: "node",
+    globals: true,
+    include: ["src/**/__tests__/**/*.test.ts"],
+  },
+});
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add packages/domain/vitest.config.ts
+git commit -m "test(domain): add vitest config"
+```
+
+---
+
+### Task 1.2: Test `generateInviteCode()`
+
+**Files:**
+
+- Create: `packages/domain/src/constants/__tests__/invite-code.test.ts`
+
+- [ ] **Step 1: Write failing test**
+
+```ts
+import { describe, it, expect } from "vitest";
+import { generateInviteCode } from "../invite-code";
+
+describe("generateInviteCode", () => {
+  it("returns a string of length 8", () => {
+    const code = generateInviteCode();
+    expect(code).toHaveLength(8);
+  });
+
+  it("only uses the documented alphabet (ABCDEFGHJKLMNPQRSTUVWXYZ23456789)", () => {
+    const alphabet = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
+    for (let i = 0; i < 100; i++) {
+      expect(generateInviteCode()).toMatch(alphabet);
+    }
+  });
+
+  it("produces unique codes with overwhelming probability", () => {
+    const set = new Set<string>();
+    for (let i = 0; i < 1000; i++) set.add(generateInviteCode());
+    // With 32^8 ≈ 10^12 combinations, 1000 pulls should never collide in practice
+    expect(set.size).toBe(1000);
+  });
+});
+```
+
+- [ ] **Step 2: Run test**
+
+```bash
+bunx vitest run --project domain src/constants/__tests__/invite-code.test.ts
+```
+
+Expected: PASS (implementation already exists).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/domain/src/constants/__tests__/invite-code.test.ts
+git commit -m "test(domain): cover generateInviteCode"
+```
+
+---
+
+### Task 1.3: Test split-type helpers
+
+**Files:**
+
+- Create: `packages/domain/src/constants/__tests__/split-type.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect } from "vitest";
+import {
+  SPLIT_TYPES,
+  SPLIT_TYPE_VALUES,
+  isValidSplitType,
+  splitEvenly,
+  splitWithExtras,
+  validateSplitAmounts,
+  validateExtras,
+} from "../split-type";
+
+describe("SPLIT_TYPES constants", () => {
+  it("exposes even, amounts, extras", () => {
+    expect(SPLIT_TYPES).toEqual({ EVEN: "even", AMOUNTS: "amounts", EXTRAS: "extras" });
+    expect(SPLIT_TYPE_VALUES).toEqual(["even", "amounts", "extras"]);
+  });
+
+  it("isValidSplitType accepts documented values", () => {
+    expect(isValidSplitType("even")).toBe(true);
+    expect(isValidSplitType("amounts")).toBe(true);
+    expect(isValidSplitType("extras")).toBe(true);
+    expect(isValidSplitType("unknown")).toBe(false);
+  });
+});
+
+describe("splitEvenly", () => {
+  it("returns empty array when no members", () => {
+    expect(splitEvenly(1000, [])).toEqual([]);
+  });
+
+  it("splits evenly when total divides evenly", () => {
+    expect(splitEvenly(900, ["a", "b", "c"])).toEqual([
+      { memberId: "a", amount: 300 },
+      { memberId: "b", amount: 300 },
+      { memberId: "c", amount: 300 },
+    ]);
+  });
+
+  it("distributes remainder cents to the first N members", () => {
+    const result = splitEvenly(1000, ["a", "b", "c"]);
+    expect(result).toEqual([
+      { memberId: "a", amount: 334 },
+      { memberId: "b", amount: 333 },
+      { memberId: "c", amount: 333 },
+    ]);
+    expect(result.reduce((s, r) => s + r.amount, 0)).toBe(1000);
+  });
+});
+
+describe("splitWithExtras", () => {
+  it("adds extras on top of evenly-split shared pool", () => {
+    const extras = new Map([["a", 100]]);
+    const result = splitWithExtras(900, ["a", "b", "c"], extras);
+    // shared pool = 800; base = 266, remainder 2 → [267, 267, 266]
+    expect(result[0]).toMatchObject({ memberId: "a", extraAmount: 100 });
+    expect(result[0]!.amount).toBe(367);
+    expect(result.reduce((s, r) => s + r.amount, 0)).toBe(900);
+  });
+
+  it("returns empty array when no members", () => {
+    expect(splitWithExtras(500, [], new Map())).toEqual([]);
+  });
+});
+
+describe("validateSplitAmounts", () => {
+  it("accepts exact sums", () => {
+    expect(validateSplitAmounts(1000, [500, 500])).toEqual({ valid: true, difference: 0 });
+  });
+
+  it("tolerates ±1 centavo", () => {
+    expect(validateSplitAmounts(1000, [500, 499])).toEqual({ valid: true, difference: -1 });
+    expect(validateSplitAmounts(1000, [500, 501])).toEqual({ valid: true, difference: 1 });
+  });
+
+  it("rejects splits off by more than 1 centavo", () => {
+    expect(validateSplitAmounts(1000, [400, 500])).toEqual({ valid: false, difference: -100 });
+  });
+});
+
+describe("validateExtras", () => {
+  it("accepts when shared pool is positive", () => {
+    expect(validateExtras(1000, 200)).toEqual({ valid: true, sharedPool: 800 });
+  });
+
+  it("rejects when extras equal or exceed total", () => {
+    expect(validateExtras(1000, 1000)).toEqual({ valid: false, sharedPool: 0 });
+    expect(validateExtras(1000, 1200)).toEqual({ valid: false, sharedPool: -200 });
+  });
+});
+```
+
+- [ ] **Step 2: Run test**
+
+```bash
+bunx vitest run --project domain src/constants/__tests__/split-type.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/domain/src/constants/__tests__/split-type.test.ts
+git commit -m "test(domain): cover split-type helpers"
+```
+
+---
+
+### Task 1.4: Test settlement and payment Zod schemas
+
+**Files:**
+
+- Create: `packages/domain/src/schemas/__tests__/settlements.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect } from "vitest";
+import { createSettlementInputSchema } from "../settlements/create-settlement";
+
+describe("createSettlementInputSchema", () => {
+  it("accepts well-formed input", () => {
+    const result = createSettlementInputSchema.safeParse({
+      groupId: "11111111-1111-1111-1111-111111111111",
+      debtorId: "22222222-2222-2222-2222-222222222222",
+      creditorId: "33333333-3333-3333-3333-333333333333",
+      amount: 2500,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects non-positive amount", () => {
+    const result = createSettlementInputSchema.safeParse({
+      groupId: "11111111-1111-1111-1111-111111111111",
+      debtorId: "22222222-2222-2222-2222-222222222222",
+      creditorId: "33333333-3333-3333-3333-333333333333",
+      amount: 0,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects malformed UUIDs", () => {
+    const result = createSettlementInputSchema.safeParse({
+      groupId: "not-a-uuid",
+      debtorId: "22222222-2222-2222-2222-222222222222",
+      creditorId: "33333333-3333-3333-3333-333333333333",
+      amount: 500,
+    });
+    expect(result.success).toBe(false);
+  });
+});
+```
+
+> **Note to implementer:** open `packages/domain/src/schemas/settlements/create-settlement.ts` before writing the test and confirm the exported schema name. If it differs (e.g. `CreateSettlementSchema`), update the import line and the identifier. Do the same for the `amount` field name and the `uuid` vs `string().uuid()` check. If any field is optional, update the "rejects" cases to target a required field.
+
+- [ ] **Step 2: Run test**
+
+```bash
+bunx vitest run --project domain src/schemas/__tests__/settlements.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/domain/src/schemas/__tests__/settlements.test.ts
+git commit -m "test(domain): cover settlement input schema"
+```
+
+---
+
+### Task 1.5: Domain fixture builders
+
+**Files:**
+
+- Create: `packages/domain/src/testing/builders.ts`
+- Create: `packages/domain/src/testing/index.ts`
+- Modify: `packages/domain/package.json` (add export)
+
+- [ ] **Step 1: Write builders**
+
+```ts
+// packages/domain/src/testing/builders.ts
+import { faker } from "@faker-js/faker";
+import type {
+  Group,
+  GroupMember,
+  Expense,
+  Settlement,
+  MemberBalance,
+} from "../types/entities";
+
+export function makeGroup(overrides: Partial<Group> = {}): Group {
+  const now = new Date();
+  return {
+    id: faker.string.uuid(),
+    name: faker.word.words({ count: { min: 1, max: 3 } }),
+    description: null,
+    currencyCode: "PEN",
+    createdById: faker.string.uuid(),
+    createdAt: now,
+    updatedAt: now,
+    type: "standard",
+    privacyMode: "private",
+    category: "general",
+    pinnedAt: null,
+    importantAt: null,
+    archivedAt: null,
+    ...overrides,
+  };
+}
+
+export function makeMember(overrides: Partial<GroupMember> = {}): GroupMember {
+  return {
+    id: faker.string.uuid(),
+    groupId: faker.string.uuid(),
+    userId: faker.string.uuid(),
+    displayName: faker.person.fullName(),
+    role: "member",
+    nickname: null,
+    isOffline: false,
+    inviteToken: null,
+    invitedBy: null,
+    claimedAt: null,
+    joinedAt: new Date(),
+    leftAt: null,
+    ...overrides,
+  };
+}
+
+export function makeExpense(overrides: Partial<Expense> = {}): Expense {
+  const now = new Date();
+  return {
+    id: faker.string.uuid(),
+    groupId: faker.string.uuid(),
+    description: faker.commerce.productName(),
+    amount: faker.number.int({ min: 100, max: 100000 }),
+    currencyCode: "PEN",
+    splitType: "even",
+    imageUrl: null,
+    createdById: faker.string.uuid(),
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+export function makeSettlement(overrides: Partial<Settlement> = {}): Settlement {
+  const now = new Date();
+  return {
+    id: faker.string.uuid(),
+    groupId: faker.string.uuid(),
+    debtorId: faker.string.uuid(),
+    creditorId: faker.string.uuid(),
+    originalAmount: 1000,
+    remainingAmount: 1000,
+    overpaymentAmount: 0,
+    status: "pending",
+    billingPeriodId: null,
+    createdAt: now,
+    updatedAt: now,
+    resolvedAt: null,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+export function makeMemberBalance(overrides: Partial<MemberBalance> = {}): MemberBalance {
+  return {
+    totalPaid: 0,
+    totalOwed: 0,
+    totalSent: 0,
+    totalReceived: 0,
+    balance: 0,
+    ...overrides,
+  };
+}
+```
+
+- [ ] **Step 2: Write barrel**
+
+```ts
+// packages/domain/src/testing/index.ts
+export * from "./builders";
+```
+
+- [ ] **Step 3: Expose subpath export**
+
+Add to `packages/domain/package.json` under `"exports"`:
+
+```json
+"./testing": "./src/testing/index.ts",
+```
+
+(Exact line position: add it after `./repositories` entry. Do **not** touch `publishConfig` — tsdown manages it.)
+
+- [ ] **Step 4: Smoke test the builders**
+
+Create `packages/domain/src/testing/__tests__/builders.test.ts`:
+
+```ts
+import { describe, it, expect } from "vitest";
+import { makeGroup, makeExpense, makeMember, makeSettlement } from "../builders";
+
+describe("builders", () => {
+  it("makeGroup returns a valid Group with overrides applied", () => {
+    const group = makeGroup({ name: "Trip to Cusco" });
+    expect(group.name).toBe("Trip to Cusco");
+    expect(group.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(group.currencyCode).toBe("PEN");
+  });
+
+  it("makeMember, makeExpense, makeSettlement apply overrides", () => {
+    expect(makeMember({ role: "admin" }).role).toBe("admin");
+    expect(makeExpense({ amount: 5000 }).amount).toBe(5000);
+    expect(makeSettlement({ status: "paid" }).status).toBe("paid");
+  });
+});
+```
+
+- [ ] **Step 5: Run**
+
+```bash
+bunx vitest run --project domain src/testing/__tests__/builders.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/domain/src/testing packages/domain/package.json
+git commit -m "test(domain): add fixture builders and testing subpath export"
+```
+
+---
+
+## Phase 2 — Application unit tests
+
+### Task 2.1: Vitest config for `packages/application`
+
+**Files:**
+
+- Create: `packages/application/vitest.config.ts`
+
+- [ ] **Step 1: Write config**
+
+```ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    name: "application",
+    environment: "node",
+    globals: true,
+    include: ["src/**/__tests__/**/*.test.ts"],
+  },
+});
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add packages/application/vitest.config.ts
+git commit -m "test(application): add vitest config"
+```
+
+---
+
+### Task 2.2: Mock repository helpers
+
+**Files:**
+
+- Create: `packages/application/src/__tests__/mocks/repos.ts`
+
+- [ ] **Step 1: Write mock builders**
+
+```ts
+import { vi } from "vitest";
+import type {
+  IGroupRepository,
+  IGroupMemberRepository,
+  IExpenseRepository,
+  ISettlementRepository,
+  IBalanceRepository,
+  IGroupInviteRepository,
+} from "@rakoi/domain/repositories";
+
+export function mockGroupRepo(): IGroupRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByIds: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  } as unknown as IGroupRepository;
+}
+
+export function mockMemberRepo(): IGroupMemberRepository {
+  return {
+    addMember: vi.fn(),
+    verifyActiveMembership: vi.fn(),
+    getActiveMembers: vi.fn(),
+    getActiveMemberCount: vi.fn(),
+    getGroupIdsForUser: vi.fn(),
+    leaveGroup: vi.fn(),
+  } as unknown as IGroupMemberRepository;
+}
+
+export function mockExpenseRepo(): IExpenseRepository {
+  return {
+    create: vi.fn(),
+    findByIdAndGroup: vi.fn(),
+    getStats: vi.fn(),
+    delete: vi.fn(),
+    update: vi.fn(),
+  } as unknown as IExpenseRepository;
+}
+
+export function mockSettlementRepo(): ISettlementRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByGroup: vi.fn(),
+  } as unknown as ISettlementRepository;
+}
+
+export function mockBalanceRepo(): IBalanceRepository {
+  return {
+    getMemberBalance: vi.fn(),
+    getGroupBalances: vi.fn(),
+  } as unknown as IBalanceRepository;
+}
+
+export function mockInviteRepo(): IGroupInviteRepository {
+  return {
+    findByCode: vi.fn(),
+    create: vi.fn(),
+    incrementUseCount: vi.fn(),
+  } as unknown as IGroupInviteRepository;
+}
+```
+
+> **Note to implementer:** before running tests, open each interface file in `packages/domain/src/repositories/` and confirm each method name / signature matches the mock. Update the mock list if any method is missing. Each mock is intentionally a partial implementation — tests only set return values for methods they exercise.
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add packages/application/src/__tests__/mocks/repos.ts
+git commit -m "test(application): add repository mock factories"
+```
+
+---
+
+### Task 2.3: Test `createGroup` use case
+
+**Files:**
+
+- Create: `packages/application/src/groups/__tests__/create-group.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect, vi } from "vitest";
+import { createGroup } from "../create-group";
+import { mockGroupRepo, mockMemberRepo } from "../../__tests__/mocks/repos";
+import { makeGroup } from "@rakoi/domain/testing";
+
+describe("createGroup", () => {
+  it("creates the group and adds the creator as admin", async () => {
+    const groupRepo = mockGroupRepo();
+    const memberRepo = mockMemberRepo();
+    const created = makeGroup({ name: "Viaje Cusco", currencyCode: "PEN" });
+
+    vi.mocked(groupRepo.create).mockResolvedValue(created);
+    vi.mocked(memberRepo.addMember).mockResolvedValue(undefined as never);
+
+    const result = await createGroup(
+      { groupRepo, memberRepo },
+      { name: "  Viaje Cusco  ", description: "  trip  " },
+      "user-1",
+      "Alice",
+    );
+
+    expect(result.error).toBeNull();
+    expect(result.data).toEqual(created);
+    expect(groupRepo.create).toHaveBeenCalledWith({
+      name: "Viaje Cusco",
+      description: "trip",
+      currencyCode: "PEN",
+      createdById: "user-1",
+    });
+    expect(memberRepo.addMember).toHaveBeenCalledWith(created.id, "user-1", "Alice", "admin");
+  });
+
+  it("defaults currencyCode to PEN when not provided", async () => {
+    const groupRepo = mockGroupRepo();
+    const memberRepo = mockMemberRepo();
+    vi.mocked(groupRepo.create).mockResolvedValue(makeGroup());
+    vi.mocked(memberRepo.addMember).mockResolvedValue(undefined as never);
+
+    await createGroup({ groupRepo, memberRepo }, { name: "X" }, "u", "n");
+
+    expect(vi.mocked(groupRepo.create).mock.calls[0]![0]!.currencyCode).toBe("PEN");
+  });
+
+  it("returns INTERNAL_ERROR when repo throws", async () => {
+    const groupRepo = mockGroupRepo();
+    const memberRepo = mockMemberRepo();
+    vi.mocked(groupRepo.create).mockRejectedValue(new Error("db down"));
+
+    const result = await createGroup({ groupRepo, memberRepo }, { name: "X" }, "u", "n");
+
+    expect(result.data).toBeNull();
+    expect(result.error).toEqual({ code: "INTERNAL_ERROR", message: "Failed to create group" });
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/groups/__tests__/create-group.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/groups/__tests__/create-group.test.ts
+git commit -m "test(application): cover createGroup use case"
+```
+
+---
+
+### Task 2.4: Test `listGroups` use case
+
+**Files:**
+
+- Create: `packages/application/src/groups/__tests__/list-groups.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect, vi } from "vitest";
+import { listGroups } from "../list-groups";
+import {
+  mockGroupRepo,
+  mockMemberRepo,
+  mockBalanceRepo,
+  mockExpenseRepo,
+} from "../../__tests__/mocks/repos";
+import { makeGroup, makeMemberBalance } from "@rakoi/domain/testing";
+
+describe("listGroups", () => {
+  it("returns empty when user has no memberships", async () => {
+    const groupRepo = mockGroupRepo();
+    const memberRepo = mockMemberRepo();
+    const balanceRepo = mockBalanceRepo();
+    const expenseRepo = mockExpenseRepo();
+
+    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([]);
+
+    const result = await listGroups(
+      { groupRepo, memberRepo, balanceRepo, expenseRepo },
+      "user-1",
+    );
+
+    expect(result.data).toEqual([]);
+    expect(result.error).toBeNull();
+    expect(groupRepo.findByIds).not.toHaveBeenCalled();
+  });
+
+  it("returns summaries with member previews and balance", async () => {
+    const groupRepo = mockGroupRepo();
+    const memberRepo = mockMemberRepo();
+    const balanceRepo = mockBalanceRepo();
+    const expenseRepo = mockExpenseRepo();
+
+    const group = makeGroup({ id: "g1", name: "Viaje" });
+    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([
+      { groupId: "g1", memberId: "m1" },
+    ]);
+    vi.mocked(groupRepo.findByIds).mockResolvedValue([group]);
+    vi.mocked(memberRepo.getActiveMemberCount).mockResolvedValue(3);
+    vi.mocked(expenseRepo.getStats).mockResolvedValue({ totalExpenses: 9000, expenseCount: 3 });
+    vi.mocked(balanceRepo.getMemberBalance).mockResolvedValue(makeMemberBalance({ balance: -500 }));
+    vi.mocked(memberRepo.getActiveMembers).mockResolvedValue([
+      { memberId: "m1", displayName: "Alice Paredes", userId: "u1", role: "admin" } as never,
+      { memberId: "m2", displayName: "Bob Ruiz", userId: "u2", role: "member" } as never,
+      { memberId: "m3", displayName: "Carol", userId: "u3", role: "member" } as never,
+      { memberId: "m4", displayName: "Ignored Person", userId: "u4", role: "member" } as never,
+    ]);
+
+    const result = await listGroups(
+      { groupRepo, memberRepo, balanceRepo, expenseRepo },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(1);
+    const summary = result.data![0]!;
+    expect(summary.memberCount).toBe(3);
+    expect(summary.totalExpenses).toBe(9000);
+    expect(summary.userBalance).toBe(-500);
+    expect(summary.memberPreviews).toHaveLength(3);
+    expect(summary.memberPreviews[0]).toEqual({
+      memberId: "m1",
+      displayName: "Alice Paredes",
+      initials: "AP",
+    });
+    expect(summary.memberPreviews[2]!.initials).toBe("CA");
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/groups/__tests__/list-groups.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/groups/__tests__/list-groups.test.ts
+git commit -m "test(application): cover listGroups use case"
+```
+
+---
+
+### Task 2.5: Test `createExpense` — `even` split
+
+**Files:**
+
+- Create: `packages/application/src/expenses/__tests__/create-expense.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect, vi } from "vitest";
+import { createExpense } from "../create-expense";
+import {
+  mockGroupRepo,
+  mockMemberRepo,
+  mockExpenseRepo,
+} from "../../__tests__/mocks/repos";
+import { makeGroup, makeExpense } from "@rakoi/domain/testing";
+
+function setup() {
+  const groupRepo = mockGroupRepo();
+  const memberRepo = mockMemberRepo();
+  const expenseRepo = mockExpenseRepo();
+  const group = makeGroup({ id: "g1", currencyCode: "PEN" });
+
+  vi.mocked(groupRepo.findById).mockResolvedValue(group);
+  vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
+    id: "m1",
+    role: "member",
+  } as never);
+  vi.mocked(memberRepo.getActiveMembers).mockResolvedValue([
+    { memberId: "m1", displayName: "A" } as never,
+    { memberId: "m2", displayName: "B" } as never,
+    { memberId: "m3", displayName: "C" } as never,
+  ]);
+  vi.mocked(expenseRepo.create).mockResolvedValue(makeExpense({ groupId: "g1" }));
+
+  return { groupRepo, memberRepo, expenseRepo };
+}
+
+describe("createExpense — even split", () => {
+  it("auto-computes equal splits when splits omitted", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      {
+        groupId: "g1",
+        description: "Pizza",
+        amount: 1000,
+        payers: [{ memberId: "m1", amount: 1000 }],
+      },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+    const createCall = vi.mocked(expenseRepo.create).mock.calls[0]![0]!;
+    expect(createCall.splits).toEqual([
+      { memberId: "m1", amount: 334 },
+      { memberId: "m2", amount: 333 },
+      { memberId: "m3", amount: 333 },
+    ]);
+    expect(createCall.splitType).toBe("even");
+  });
+
+  it("rejects when user is not a member", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+    vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue(null);
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      { groupId: "g1", description: "x", amount: 100, payers: [{ memberId: "m1", amount: 100 }] },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("NOT_MEMBER");
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/expenses/__tests__/create-expense.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/expenses/__tests__/create-expense.test.ts
+git commit -m "test(application): cover createExpense even split + membership guard"
+```
+
+---
+
+### Task 2.6: Test `createExpense` — `amounts` split
+
+**Files:**
+
+- Modify: `packages/application/src/expenses/__tests__/create-expense.test.ts`
+
+- [ ] **Step 1: Append describe block to the existing file**
+
+```ts
+describe("createExpense — amounts split", () => {
+  it("accepts splits that sum to the total", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      {
+        groupId: "g1",
+        description: "Cena",
+        amount: 1000,
+        splitType: "amounts",
+        payers: [{ memberId: "m1", amount: 1000 }],
+        splits: [
+          { memberId: "m1", amount: 600 },
+          { memberId: "m2", amount: 250 },
+          { memberId: "m3", amount: 150 },
+        ],
+      },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+    expect(vi.mocked(expenseRepo.create).mock.calls[0]![0]!.splitType).toBe("amounts");
+  });
+
+  it("rejects splits that don't sum to the total", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      {
+        groupId: "g1",
+        description: "Cena",
+        amount: 1000,
+        splitType: "amounts",
+        payers: [{ memberId: "m1", amount: 1000 }],
+        splits: [
+          { memberId: "m1", amount: 500 },
+          { memberId: "m2", amount: 300 },
+          { memberId: "m3", amount: 100 },
+        ],
+      },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("INVALID_SPLITS");
+  });
+
+  it("rejects splits that include non-active members", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      {
+        groupId: "g1",
+        description: "Cena",
+        amount: 1000,
+        splitType: "amounts",
+        payers: [{ memberId: "m1", amount: 1000 }],
+        splits: [
+          { memberId: "m1", amount: 500 },
+          { memberId: "m99", amount: 500 },
+        ],
+      },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("INVALID_SPLITS");
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/expenses/__tests__/create-expense.test.ts
+```
+
+Expected: PASS (both describe blocks green).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/expenses/__tests__/create-expense.test.ts
+git commit -m "test(application): cover createExpense amounts split"
+```
+
+---
+
+### Task 2.7: Test `createExpense` — `extras` split
+
+**Files:**
+
+- Modify: `packages/application/src/expenses/__tests__/create-expense.test.ts`
+
+- [ ] **Step 1: Append describe block**
+
+```ts
+describe("createExpense — extras split", () => {
+  it("accepts when extras < total and splits sum to total", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      {
+        groupId: "g1",
+        description: "Hotel",
+        amount: 900,
+        splitType: "extras",
+        payers: [{ memberId: "m1", amount: 900 }],
+        // shared pool 800 → split 267/267/266; extras 100 on m1 → [367, 267, 266] sum=900
+        splits: [
+          { memberId: "m1", amount: 367, extraAmount: 100 },
+          { memberId: "m2", amount: 267, extraAmount: 0 },
+          { memberId: "m3", amount: 266, extraAmount: 0 },
+        ],
+      },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+  });
+
+  it("rejects when extras exceed total", async () => {
+    const { groupRepo, memberRepo, expenseRepo } = setup();
+
+    const result = await createExpense(
+      { groupRepo, memberRepo, expenseRepo },
+      {
+        groupId: "g1",
+        description: "Hotel",
+        amount: 500,
+        splitType: "extras",
+        payers: [{ memberId: "m1", amount: 500 }],
+        splits: [
+          { memberId: "m1", amount: 500, extraAmount: 600 },
+          { memberId: "m2", amount: 0 },
+          { memberId: "m3", amount: 0 },
+        ],
+      },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("INVALID_EXTRAS");
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/expenses/__tests__/create-expense.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/expenses/__tests__/create-expense.test.ts
+git commit -m "test(application): cover createExpense extras split"
+```
+
+---
+
+### Task 2.8: Test `deleteExpense` permissions
+
+**Files:**
+
+- Create: `packages/application/src/expenses/__tests__/delete-expense.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect, vi } from "vitest";
+import { deleteExpense } from "../delete-expense";
+import { mockMemberRepo, mockExpenseRepo } from "../../__tests__/mocks/repos";
+import { makeExpense } from "@rakoi/domain/testing";
+
+describe("deleteExpense", () => {
+  it("allows the creator to delete", async () => {
+    const memberRepo = mockMemberRepo();
+    const expenseRepo = mockExpenseRepo();
+    vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(expenseRepo.findByIdAndGroup).mockResolvedValue(
+      makeExpense({ id: "e1", groupId: "g1", createdById: "user-1" }),
+    );
+    vi.mocked(expenseRepo.delete).mockResolvedValue(undefined as never);
+
+    const result = await deleteExpense(
+      { memberRepo, expenseRepo },
+      { expenseId: "e1", groupId: "g1" },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+    expect(expenseRepo.delete).toHaveBeenCalledWith("e1");
+  });
+
+  it("allows an admin (non-creator) to delete", async () => {
+    const memberRepo = mockMemberRepo();
+    const expenseRepo = mockExpenseRepo();
+    vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "admin",
+    } as never);
+    vi.mocked(expenseRepo.findByIdAndGroup).mockResolvedValue(
+      makeExpense({ id: "e1", groupId: "g1", createdById: "someone-else" }),
+    );
+    vi.mocked(expenseRepo.delete).mockResolvedValue(undefined as never);
+
+    const result = await deleteExpense(
+      { memberRepo, expenseRepo },
+      { expenseId: "e1", groupId: "g1" },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+  });
+
+  it("forbids a non-creator non-admin", async () => {
+    const memberRepo = mockMemberRepo();
+    const expenseRepo = mockExpenseRepo();
+    vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(expenseRepo.findByIdAndGroup).mockResolvedValue(
+      makeExpense({ id: "e1", groupId: "g1", createdById: "someone-else" }),
+    );
+
+    const result = await deleteExpense(
+      { memberRepo, expenseRepo },
+      { expenseId: "e1", groupId: "g1" },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("FORBIDDEN");
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/expenses/__tests__/delete-expense.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/expenses/__tests__/delete-expense.test.ts
+git commit -m "test(application): cover deleteExpense permissions"
+```
+
+---
+
+### Task 2.9: Test `createSettlement`
+
+**Files:**
+
+- Create: `packages/application/src/settlements/__tests__/create-settlement.test.ts`
+
+- [ ] **Step 1: Write test**
+
+```ts
+import { describe, it, expect, vi } from "vitest";
+import { createSettlement } from "../create-settlement";
+import { mockMemberRepo, mockSettlementRepo } from "../../__tests__/mocks/repos";
+import { makeSettlement } from "@rakoi/domain/testing";
+
+describe("createSettlement", () => {
+  it("rejects debtor === creditor", async () => {
+    const memberRepo = mockMemberRepo();
+    const settlementRepo = mockSettlementRepo();
+
+    const result = await createSettlement(
+      { memberRepo, settlementRepo },
+      { groupId: "g1", debtorId: "m1", creditorId: "m1", amount: 100 },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("SELF_SETTLEMENT");
+  });
+
+  it("rejects when user isn't a party", async () => {
+    const memberRepo = mockMemberRepo();
+    const settlementRepo = mockSettlementRepo();
+    vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
+      id: "m9",
+      role: "member",
+    } as never);
+
+    const result = await createSettlement(
+      { memberRepo, settlementRepo },
+      { groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 100 },
+      "user-1",
+    );
+
+    expect(result.error?.code).toBe("NOT_PARTY");
+  });
+
+  it("creates settlement when user is the debtor", async () => {
+    const memberRepo = mockMemberRepo();
+    const settlementRepo = mockSettlementRepo();
+    vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(settlementRepo.create).mockResolvedValue(
+      makeSettlement({ groupId: "g1", debtorId: "m1", creditorId: "m2" }),
+    );
+
+    const result = await createSettlement(
+      { memberRepo, settlementRepo },
+      { groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 2500 },
+      "user-1",
+    );
+
+    expect(result.error).toBeNull();
+    expect(settlementRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ originalAmount: 2500, remainingAmount: 2500 }),
+    );
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project application src/settlements/__tests__/create-settlement.test.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/application/src/settlements/__tests__/create-settlement.test.ts
+git commit -m "test(application): cover createSettlement flow"
+```
+
+---
+
+### Task 2.10: Full application suite run
+
+- [ ] **Step 1: Run full suite**
+
+```bash
+bun run test:unit
+```
+
+Expected: all domain + application tests pass. Report total count; should be ≥ 9 test files, ≥ 25 assertions.
+
+- [ ] **Step 2: No commit (verification only).**
+
+---
+
+## Phase 3 — rakoi-web component and route tests
+
+### Task 3.1: Vitest config for `rakoi-web`
+
+**Files:**
+
+- Create: `apps/rakoi-web/vitest.config.ts`
+- Create: `apps/rakoi-web/src/__tests__/setup.ts`
+- Modify: `apps/rakoi-web/tsconfig.json` (if `types` array exists, add `vitest/globals` and `@testing-library/jest-dom`)
+
+- [ ] **Step 1: Write config**
+
+```ts
+// apps/rakoi-web/vitest.config.ts
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import tsconfigPaths from "vite-tsconfig-paths";
+
+export default defineConfig({
+  plugins: [react(), tsconfigPaths()],
+  test: {
+    name: "rakoi-web",
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/__tests__/setup.ts"],
+    include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
+    exclude: ["e2e/**", "node_modules/**", ".vinxi/**", ".output/**"],
+  },
+});
+```
+
+- [ ] **Step 2: Write setup file**
+
+```ts
+// apps/rakoi-web/src/__tests__/setup.ts
+import "@testing-library/jest-dom/vitest";
+import { afterEach, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+```
+
+- [ ] **Step 3: Ensure tsconfig types**
+
+Open `apps/rakoi-web/tsconfig.json`. In `compilerOptions.types` add `"vitest/globals"` and `"@testing-library/jest-dom"` if the `types` key exists. If it doesn't exist, skip (the setup file handles matchers).
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/rakoi-web/vitest.config.ts apps/rakoi-web/src/__tests__/setup.ts apps/rakoi-web/tsconfig.json
+git commit -m "test(web): add vitest config + jsdom setup"
+```
+
+---
+
+### Task 3.2: Test `expense-form` — renders modes and submits `even` payload
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/__tests__/expense-form.test.tsx`
+
+> **Context for implementer:** open `apps/rakoi-web/src/components/expense-form.tsx` first. Confirm the exported default/named component, its prop names, and the test IDs / labels. If tests rely on text that doesn't exist, adjust selectors (prefer `getByRole` with name, then `getByLabelText`, then `getByText`). Do not modify the component; tests must target what already renders.
+
+- [ ] **Step 1: Write test**
+
+```tsx
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import ExpenseForm from "../expense-form";
+
+const members = [
+  { memberId: "m1", displayName: "Alice" },
+  { memberId: "m2", displayName: "Bob" },
+];
+
+function renderForm(overrides: Partial<Parameters<typeof ExpenseForm>[0]> = {}) {
+  const onSubmit = vi.fn();
+  render(
+    <ExpenseForm
+      members={members}
+      currencySymbol="S/"
+      currentMemberId="m1"
+      isPending={false}
+      submitLabel="Save"
+      onSubmit={onSubmit}
+      {...overrides}
+    />,
+  );
+  return { onSubmit };
+}
+
+describe("<ExpenseForm />", () => {
+  it("renders the three split modes", () => {
+    renderForm();
+    expect(screen.getByText(/split evenly/i)).toBeInTheDocument();
+    expect(screen.getByText(/by amount/i)).toBeInTheDocument();
+    expect(screen.getByText(/shared \+ extras/i)).toBeInTheDocument();
+  });
+
+  it("submits even-split payload when filled and submit clicked", async () => {
+    const { onSubmit } = renderForm();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/description/i), "Cena");
+    await user.type(screen.getByLabelText(/amount/i), "10");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const payload = onSubmit.mock.calls[0]![0];
+    expect(payload.description).toBe("Cena");
+    expect(payload.splitType).toBe("even");
+    expect(payload.splits.reduce((s: number, sp: { amount: number }) => s + sp.amount, 0)).toBe(
+      payload.amount,
+    );
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project rakoi-web src/components/__tests__/expense-form.test.tsx
+```
+
+Expected: PASS. If label text differs from the component, update selectors. Do not pass by changing the component.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/__tests__/expense-form.test.tsx
+git commit -m "test(web): render + submit expense form (even split)"
+```
+
+---
+
+### Task 3.3: Test `expense-form` — by-amount validation
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/__tests__/expense-form.test.tsx`
+
+- [ ] **Step 1: Append `describe` block**
+
+```tsx
+describe("<ExpenseForm /> — by amount", () => {
+  it("does not submit when per-member amounts do not sum to total", async () => {
+    const { onSubmit } = renderForm();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/description/i), "Cena");
+    await user.type(screen.getByLabelText(/amount/i), "10");
+    await user.click(screen.getByText(/by amount/i));
+
+    const inputs = screen.getAllByRole("spinbutton");
+    // deliberately mismatch: set two amounts whose sum != 10
+    await user.clear(inputs[0]!);
+    await user.type(inputs[0]!, "3");
+    await user.clear(inputs[1]!);
+    await user.type(inputs[1]!, "3");
+
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+```
+
+> **Implementer note:** if the form exposes a visible mismatch warning, also assert `screen.getByText(/off by/i)` (or the actual copy). Do not assume the text; check the source.
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project rakoi-web src/components/__tests__/expense-form.test.tsx
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/__tests__/expense-form.test.tsx
+git commit -m "test(web): guard by-amount mismatch in expense form"
+```
+
+---
+
+### Task 3.4: Test `sign-in-form` — validation and submit
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/__tests__/sign-in-form.test.tsx`
+
+- [ ] **Step 1: Write test**
+
+```tsx
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useRouter: () => ({ invalidate: vi.fn() }),
+}));
+
+const signInEmail = vi.fn();
+vi.mock("@/lib/auth/auth-client", () => ({
+  authClient: { signIn: { email: (...args: unknown[]) => signInEmail(...args) } },
+}));
+
+vi.mock("@/lib/analytics", () => ({
+  track: vi.fn(),
+  identify: vi.fn(),
+  captureException: vi.fn(),
+}));
+
+import SignInForm from "../sign-in-form";
+
+describe("<SignInForm />", () => {
+  beforeEach(() => signInEmail.mockReset());
+
+  it("rejects submit when fields are empty", async () => {
+    render(<SignInForm />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+    expect(signInEmail).not.toHaveBeenCalled();
+  });
+
+  it("calls authClient.signIn.email with the typed credentials", async () => {
+    render(<SignInForm />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email/i), "a@b.com");
+    await user.type(screen.getByLabelText(/password/i), "secret123");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(signInEmail).toHaveBeenCalledTimes(1);
+    const [payload] = signInEmail.mock.calls[0]!;
+    expect(payload).toMatchObject({ email: "a@b.com", password: "secret123" });
+  });
+});
+```
+
+> **Implementer note:** if the actual sign-in form import path is named (not default), adjust the import. Button text and field labels come from the component; change selectors to match, not the component.
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project rakoi-web src/components/__tests__/sign-in-form.test.tsx
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/__tests__/sign-in-form.test.tsx
+git commit -m "test(web): cover sign-in form validation and submit"
+```
+
+---
+
+### Task 3.5: Test `details-drawer` open/close
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/__tests__/details-drawer.test.tsx`
+
+- [ ] **Step 1: Write test**
+
+```tsx
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import DetailsDrawer from "../details-drawer";
+
+describe("<DetailsDrawer />", () => {
+  it("is closed by default and opens on trigger click", async () => {
+    render(
+      <DetailsDrawer
+        trigger={<button>Open</button>}
+        title="Detalle"
+      >
+        <p>Contenido visible</p>
+      </DetailsDrawer>,
+    );
+    const user = userEvent.setup();
+
+    expect(screen.queryByText("Contenido visible")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /open/i }));
+    expect(screen.getByText("Contenido visible")).toBeInTheDocument();
+  });
+});
+```
+
+> **Implementer note:** inspect `details-drawer.tsx` to confirm the prop API. If it exposes `open` / `onOpenChange` instead of `trigger`, adapt the test to use controlled open state and only assert the rendered content when `open` is true. If the default visible behaviour differs, mirror what it actually does.
+
+- [ ] **Step 2: Run**
+
+```bash
+bunx vitest run --project rakoi-web src/components/__tests__/details-drawer.test.tsx
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/__tests__/details-drawer.test.tsx
+git commit -m "test(web): open/close for details drawer"
+```
+
+---
+
+### Task 3.6: Web suite run
+
+- [ ] **Step 1: Run**
+
+```bash
+bun run test:web
+```
+
+Expected: all component tests green.
+
+- [ ] **Step 2: No commit.**
+
+---
+
+## Phase 4 — Test DB seed and clean scripts
+
+### Task 4.1: Write the clean script
+
+**Files:**
+
+- Create: `apps/rakoi-web/scripts/test-db/clean.ts`
+- Modify: `apps/rakoi-web/package.json` (add script)
+
+- [ ] **Step 1: Write script**
+
+```ts
+// apps/rakoi-web/scripts/test-db/clean.ts
+import { createClient } from "@rakoi/infra-db/client";
+
+const TABLES = [
+  "payment",
+  "settlement",
+  "expense_split",
+  "expense_payer",
+  "expense",
+  "billing_period",
+  "recurring_config",
+  "join_request",
+  "group_invite",
+  "group_member",
+  "group",
+  "friendship",
+  "notification",
+  "share_summary",
+  // Better Auth tables
+  "session",
+  "account",
+  "verification",
+  "user",
+];
+
+async function main() {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    console.error("TEST_DATABASE_URL is not set. Refusing to run against prod DB.");
+    process.exit(1);
+  }
+  if (!url.includes("test") && !process.env.ALLOW_NON_TEST_DB) {
+    console.error(
+      "TEST_DATABASE_URL doesn't look like a test branch (no 'test' in the URL). " +
+        "Set ALLOW_NON_TEST_DB=1 to override.",
+    );
+    process.exit(1);
+  }
+
+  const { db } = createClient(url);
+  for (const t of TABLES) {
+    await db.execute(`TRUNCATE TABLE "${t}" RESTART IDENTITY CASCADE;` as never);
+    console.log(`truncated ${t}`);
+  }
+  console.log("done");
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+```
+
+> **Implementer note:** confirm `createClient` is the exported factory from `@rakoi/infra-db/client`. If the exported name differs (e.g. `getDb`, `createDb`), adjust the import. If the table list differs from actual Drizzle schema in `packages/infra-db/src/schema/*`, update to match. The safety guard must stay: no truncate without `TEST_DATABASE_URL` pointing at a test-like branch.
+
+- [ ] **Step 2: Add `test:clean` script to `apps/rakoi-web/package.json`**
+
+In the `"scripts"` block:
+
+```json
+"test:clean": "dotenvx run -f .env.test -- bun run scripts/test-db/clean.ts",
+```
+
+- [ ] **Step 3: Smoke-run the guard**
+
+```bash
+TEST_DATABASE_URL="" bun run --cwd apps/rakoi-web test:clean
+```
+
+Expected: exits non-zero with the "not set" message.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/rakoi-web/scripts/test-db/clean.ts apps/rakoi-web/package.json
+git commit -m "test(web): add test:clean script"
+```
+
+---
+
+### Task 4.2: Write the seed script
+
+**Files:**
+
+- Create: `apps/rakoi-web/scripts/test-db/seed.ts`
+- Modify: `apps/rakoi-web/package.json`
+
+- [ ] **Step 1: Write script**
+
+```ts
+// apps/rakoi-web/scripts/test-db/seed.ts
+import { createClient } from "@rakoi/infra-db/client";
+import * as schema from "@rakoi/infra-db/schemas";
+import { eq } from "drizzle-orm";
+
+const SEED_EMAIL = "e2e-seed@rakoi.dev";
+const SEED_NAME = "E2E Seed";
+
+async function main() {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    console.error("TEST_DATABASE_URL is required");
+    process.exit(1);
+  }
+
+  const { db } = createClient(url);
+
+  const existing = await db
+    .select()
+    .from(schema.user)
+    .where(eq(schema.user.email, SEED_EMAIL));
+
+  if (existing.length > 0) {
+    console.log(`seed user already present (${existing[0]!.id})`);
+    process.exit(0);
+  }
+
+  console.log(
+    "seed user missing. Use Playwright global-setup to sign up via Better Auth, " +
+      "which will create a cryptographically valid password hash. " +
+      "This script only reports state; it does not bypass auth.",
+  );
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+```
+
+> **Implementer note:** Better Auth stores salted password hashes via its own primitives. Never hand-write a row into the `user`/`account` tables — that corrupts auth. The seed script is therefore read-only: Playwright global-setup performs the signup via the real HTTP endpoint and reuses the session. If a future use case needs seeded users (e.g. for backend-only tests), call the `/api/auth/sign-up/email` endpoint directly rather than writing to the DB.
+
+- [ ] **Step 2: Add script to `package.json`**
+
+```json
+"test:seed": "dotenvx run -f .env.test -- bun run scripts/test-db/seed.ts",
+```
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/scripts/test-db/seed.ts apps/rakoi-web/package.json
+git commit -m "test(web): add test:seed script"
+```
+
+---
+
+### Task 4.3: `.env.test` template
+
+**Files:**
+
+- Create: `apps/rakoi-web/.env.test.example`
+- Modify: `.gitignore` (ensure `.env.test` is ignored)
+
+- [ ] **Step 1: Write example**
+
+```bash
+# apps/rakoi-web/.env.test.example
+# Copy to .env.test and fill with real values. .env.test is gitignored.
+
+# Connection to the Neon test branch (required)
+TEST_DATABASE_URL=postgresql://user:pw@host/db?sslmode=require
+DATABASE_URL=${TEST_DATABASE_URL}
+
+# Better Auth — any stable secret is fine for tests; do NOT reuse prod value
+BETTER_AUTH_SECRET=local-test-secret-change-me
+BETTER_AUTH_URL=http://localhost:3001
+
+# rakoi-web client vars
+VITE_SERVER_URL=http://localhost:3000
+VITE_PUBLIC_POSTHOG_HOST=http://localhost:8000
+VITE_PUBLIC_POSTHOG_KEY=phc_test_key_not_real
+```
+
+- [ ] **Step 2: Add gitignore entry**
+
+Append to root `.gitignore`:
+
+```
+# Local test env
+apps/rakoi-web/.env.test
+```
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/.env.test.example .gitignore
+git commit -m "test(web): add .env.test template"
+```
+
+---
+
+## Phase 5 — Playwright E2E
+
+### Task 5.1: Playwright config
+
+**Files:**
+
+- Create: `apps/rakoi-web/playwright.config.ts`
+
+- [ ] **Step 1: Write config**
+
+```ts
+// apps/rakoi-web/playwright.config.ts
+import { defineConfig, devices } from "@playwright/test";
+
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
+const API_PORT = Number(process.env.E2E_API_PORT ?? 3101);
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 30_000,
+  expect: { timeout: 5_000 },
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [["list"], ["html", { open: "never" }]],
+  globalSetup: "./e2e/global-setup.ts",
+  use: {
+    baseURL: `http://localhost:${WEB_PORT}`,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+    storageState: "./e2e/.auth/user.json",
+  },
+  projects: [
+    {
+      name: "auth-setup",
+      testMatch: /auth\.setup\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: undefined },
+    },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["auth-setup"],
+    },
+  ],
+  webServer: [
+    {
+      command: `bun run --cwd ../rakoi-api dev --port ${API_PORT}`,
+      url: `http://localhost:${API_PORT}/api/v1/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { PORT: String(API_PORT) },
+    },
+    {
+      command: `bun run dev --port ${WEB_PORT}`,
+      url: `http://localhost:${WEB_PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { PORT: String(WEB_PORT), VITE_SERVER_URL: `http://localhost:${API_PORT}` },
+    },
+  ],
+});
+```
+
+> **Implementer note:** the `--port` flag and health endpoint path may differ. Before first run, verify `rakoi-api`'s dev command accepts a port override and exposes `/api/v1/health`. Update if needed.
+
+- [ ] **Step 2: Add `test:e2e` script**
+
+In `apps/rakoi-web/package.json`:
+
+```json
+"test:e2e": "dotenvx run -f .env.test -- playwright test",
+"test:e2e:ui": "dotenvx run -f .env.test -- playwright test --ui",
+```
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/playwright.config.ts apps/rakoi-web/package.json
+git commit -m "test(e2e): add playwright config"
+```
+
+---
+
+### Task 5.2: Auth setup (global storageState)
+
+**Files:**
+
+- Create: `apps/rakoi-web/e2e/auth.setup.ts`
+- Create: `apps/rakoi-web/e2e/global-setup.ts`
+- Create: `apps/rakoi-web/e2e/fixtures/unique.ts`
+- Modify: `apps/rakoi-web/.gitignore` (add `.auth/`)
+
+- [ ] **Step 1: Unique-data helper**
+
+```ts
+// apps/rakoi-web/e2e/fixtures/unique.ts
+import { randomUUID } from "node:crypto";
+
+export function uniqueEmail(prefix = "e2e"): string {
+  return `${prefix}-${Date.now()}-${randomUUID().slice(0, 8)}@test.rakoi.dev`;
+}
+
+export function uniqueName(prefix: string): string {
+  return `${prefix} ${Date.now()}`;
+}
+```
+
+- [ ] **Step 2: Global setup — ensures `.auth/` exists**
+
+```ts
+// apps/rakoi-web/e2e/global-setup.ts
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+
+export default async function globalSetup() {
+  mkdirSync(dirname("./e2e/.auth/user.json"), { recursive: true });
+}
+```
+
+- [ ] **Step 3: Auth setup — signs up the Playwright user, stores session**
+
+```ts
+// apps/rakoi-web/e2e/auth.setup.ts
+import { test as setup, expect } from "@playwright/test";
+import { uniqueEmail } from "./fixtures/unique";
+
+const AUTH_FILE = "./e2e/.auth/user.json";
+
+setup("authenticate", async ({ page }) => {
+  const email = uniqueEmail("playwright");
+  const password = "Password-123!";
+
+  await page.goto("/auth/sign-up");
+  await page.getByLabel(/name/i).fill("Playwright User");
+  await page.getByLabel(/email/i).fill(email);
+  await page.getByLabel(/password/i).fill(password);
+  await page.getByRole("button", { name: /sign up/i }).click();
+
+  await expect(page).toHaveURL(/\/groups/);
+  await page.context().storageState({ path: AUTH_FILE });
+});
+```
+
+- [ ] **Step 4: Ignore the auth artifact**
+
+Add to `apps/rakoi-web/.gitignore`:
+
+```
+e2e/.auth/
+test-results/
+playwright-report/
+```
+
+- [ ] **Step 5: Run auth setup in isolation**
+
+```bash
+bun run --cwd apps/rakoi-web test:e2e -- --project=auth-setup
+```
+
+Expected: setup runs, `e2e/.auth/user.json` exists after completion.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add apps/rakoi-web/e2e apps/rakoi-web/.gitignore
+git commit -m "test(e2e): add auth setup + storage state"
+```
+
+---
+
+### Task 5.3: E2E — create group
+
+**Files:**
+
+- Create: `apps/rakoi-web/e2e/groups.spec.ts`
+
+- [ ] **Step 1: Write spec**
+
+```ts
+import { test, expect } from "@playwright/test";
+import { uniqueName } from "./fixtures/unique";
+
+test("create group appears in list", async ({ page }) => {
+  const name = uniqueName("Trip");
+
+  await page.goto("/groups");
+  await page.getByRole("button", { name: /create group|new group/i }).click();
+
+  await page.getByLabel(/group name|name/i).fill(name);
+  await page.getByRole("button", { name: /create|save/i }).click();
+
+  await expect(page.getByText(name)).toBeVisible({ timeout: 10_000 });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bun run --cwd apps/rakoi-web test:e2e -- --project=chromium groups.spec.ts
+```
+
+Expected: PASS. If selectors miss, inspect the actual UI copy and update this spec only (never change product UI to make tests pass).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/e2e/groups.spec.ts
+git commit -m "test(e2e): create group golden path"
+```
+
+---
+
+### Task 5.4: E2E — add expense with even split, verify balance
+
+**Files:**
+
+- Create: `apps/rakoi-web/e2e/expenses.spec.ts`
+
+- [ ] **Step 1: Write spec**
+
+```ts
+import { test, expect } from "@playwright/test";
+import { uniqueName } from "./fixtures/unique";
+
+test("add expense (even split) updates balance", async ({ page }) => {
+  const groupName = uniqueName("Expenses");
+
+  // Create group
+  await page.goto("/groups");
+  await page.getByRole("button", { name: /create group|new group/i }).click();
+  await page.getByLabel(/group name|name/i).fill(groupName);
+  await page.getByRole("button", { name: /create|save/i }).click();
+
+  // Add an offline member so there is a counterparty
+  await page.getByText(groupName).first().click();
+  await page.getByRole("button", { name: /add member|invite/i }).first().click();
+  await page.getByLabel(/name/i).fill("Offline Alice");
+  await page.getByRole("button", { name: /add|save/i }).click();
+
+  // Add expense
+  await page.getByRole("button", { name: /add expense|new expense/i }).click();
+  await page.getByLabel(/description/i).fill("Cena");
+  await page.getByLabel(/amount/i).fill("20");
+  await page.getByRole("button", { name: /save|add/i }).click();
+
+  // Balance should reflect a credit of ~10 (half of 20) for the signed-in user
+  await expect(page.getByText(/you are owed|you lent/i).first()).toBeVisible({ timeout: 10_000 });
+});
+```
+
+> **Implementer note:** exact button/field copy varies. Inspect the UI flow in the browser before writing selectors. The structure (create group → add member → add expense → assert balance) must stay; only selectors adapt.
+
+- [ ] **Step 2: Run**
+
+```bash
+bun run --cwd apps/rakoi-web test:e2e -- --project=chromium expenses.spec.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/e2e/expenses.spec.ts
+git commit -m "test(e2e): add expense even split + balance golden path"
+```
+
+---
+
+### Task 5.5: E2E — settle a debt
+
+**Files:**
+
+- Create: `apps/rakoi-web/e2e/settlements.spec.ts`
+
+- [ ] **Step 1: Write spec**
+
+```ts
+import { test, expect } from "@playwright/test";
+import { uniqueName } from "./fixtures/unique";
+
+test("recording a settlement reduces the outstanding balance", async ({ page }) => {
+  const groupName = uniqueName("Settle");
+
+  // --- Reuse flow from Task 5.4 to get to a group with an expense --- //
+  await page.goto("/groups");
+  await page.getByRole("button", { name: /create group|new group/i }).click();
+  await page.getByLabel(/group name|name/i).fill(groupName);
+  await page.getByRole("button", { name: /create|save/i }).click();
+
+  await page.getByText(groupName).first().click();
+  await page.getByRole("button", { name: /add member|invite/i }).first().click();
+  await page.getByLabel(/name/i).fill("Offline Bob");
+  await page.getByRole("button", { name: /add|save/i }).click();
+
+  await page.getByRole("button", { name: /add expense|new expense/i }).click();
+  await page.getByLabel(/description/i).fill("Cena");
+  await page.getByLabel(/amount/i).fill("20");
+  await page.getByRole("button", { name: /save|add/i }).click();
+
+  // --- Record settlement --- //
+  await page.getByRole("button", { name: /settle|pay|record payment/i }).first().click();
+  await page.getByLabel(/amount/i).fill("10");
+  await page.getByRole("button", { name: /confirm|save/i }).click();
+
+  // Expect the balance text to reflect "settled" / "all paid" / zeroed
+  await expect(page.getByText(/settled|all paid|even|no debts/i).first()).toBeVisible({
+    timeout: 10_000,
+  });
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bun run --cwd apps/rakoi-web test:e2e -- --project=chromium settlements.spec.ts
+```
+
+Expected: PASS.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/e2e/settlements.spec.ts
+git commit -m "test(e2e): settlement golden path"
+```
+
+---
+
+### Task 5.6: E2E — login / logout
+
+**Files:**
+
+- Create: `apps/rakoi-web/e2e/auth.spec.ts`
+
+- [ ] **Step 1: Write spec**
+
+```ts
+import { test, expect } from "@playwright/test";
+
+test("logout returns to sign-in page", async ({ page }) => {
+  await page.goto("/groups");
+  await page.getByRole("button", { name: /menu|account|user/i }).first().click();
+  await page.getByRole("menuitem", { name: /sign out|log out/i }).click();
+  await expect(page).toHaveURL(/\/auth\/sign-in|\/auth\/login/);
+});
+```
+
+- [ ] **Step 2: Run**
+
+```bash
+bun run --cwd apps/rakoi-web test:e2e -- --project=chromium auth.spec.ts
+```
+
+Expected: PASS. Note: this test relies on the shared `storageState` user.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/e2e/auth.spec.ts
+git commit -m "test(e2e): logout returns to sign-in"
+```
+
+---
+
+### Task 5.7: Full E2E suite run
+
+- [ ] **Step 1: Run**
+
+```bash
+bun run test:e2e
+```
+
+Expected: all chromium specs pass. If the Neon branch has accumulated noise, run `bun run test:clean` once and retry.
+
+- [ ] **Step 2: No commit.**
+
+---
+
+## Phase 6 — Documentation
+
+### Task 6.1: Testing overview doc
+
+**Files:**
+
+- Create: `apps/documentation/src/content/docs/testing/overview.mdx`
+
+- [ ] **Step 1: Write doc**
+
+````mdx
+---
+title: Testing Overview
+slug: testing/overview
+---
+
+Rakoi uses a layered testing strategy:
+
+| Layer            | Runner                    | Scope                                         |
+| ---------------- | ------------------------- | --------------------------------------------- |
+| Domain unit      | Vitest (node)             | Schemas, constants, pure helpers              |
+| Application unit | Vitest (node)             | Use cases with mocked repositories            |
+| Component / route | Vitest + jsdom + RTL     | rakoi-web components and route components     |
+| E2E              | Playwright                | Full-stack golden paths against a Neon branch |
+
+Integration tests for `@rakoi/infra-db` are intentionally out of scope. We rely on Neon + Drizzle.
+
+## Common commands
+
+```bash
+bun run test           # all unit + component, parallel
+bun run test:unit      # domain + application only
+bun run test:web       # rakoi-web component/route tests
+bun run test:e2e       # playwright E2E
+bun run test:seed      # seed Neon test branch
+bun run test:clean     # truncate Neon test branch
+````
+
+## Env
+
+- `TEST_DATABASE_URL` — Neon test branch. Required for `test:e2e`, `test:seed`, `test:clean`.
+- `apps/rakoi-web/.env.test` — local copy of `.env.test.example`; gitignored.
+
+````
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add apps/documentation/src/content/docs/testing/overview.mdx
+git commit -m "docs(testing): overview"
+````
+
+---
+
+### Task 6.2: Unit and component test conventions doc
+
+**Files:**
+
+- Create: `apps/documentation/src/content/docs/testing/unit-and-component.mdx`
+
+- [ ] **Step 1: Write doc**
+
+```mdx
+---
+title: Unit and Component Tests
+slug: testing/unit-and-component
+---
+
+## Where tests live
+
+- Domain: `packages/domain/src/**/__tests__/*.test.ts`
+- Application: `packages/application/src/**/__tests__/*.test.ts`
+- Web components/routes: `apps/rakoi-web/src/**/__tests__/*.test.tsx`
+
+Co-located, not in a separate `tests/` tree.
+
+## Fixtures
+
+Builders: `@rakoi/domain/testing` exposes `makeGroup`, `makeMember`, `makeExpense`, `makeSettlement`, `makeMemberBalance`. Each accepts a `Partial<T>` override.
+
+Repository mocks: `packages/application/src/__tests__/mocks/repos.ts` provides `mockGroupRepo()`, `mockMemberRepo()`, etc. Each method is a `vi.fn()`.
+
+Server functions: mock per test file with `vi.mock("@/server-functions/<name>")`. Keep typed shapes identical to the real exports.
+
+## Selector priority for component tests
+
+1. `getByRole` with accessible name — reflects what users see.
+2. `getByLabelText` for form inputs.
+3. `getByText` only when roles/labels don't cover it.
+4. `data-testid` as a last resort.
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add apps/documentation/src/content/docs/testing/unit-and-component.mdx
+git commit -m "docs(testing): unit and component conventions"
+```
+
+---
+
+### Task 6.3: E2E doc
+
+**Files:**
+
+- Create: `apps/documentation/src/content/docs/testing/e2e.mdx`
+
+- [ ] **Step 1: Write doc**
+
+````mdx
+---
+title: End-to-End Tests
+slug: testing/e2e
+---
+
+Playwright drives full-stack tests against a dedicated Neon branch (env var `TEST_DATABASE_URL`).
+
+## Running
+
+```bash
+bun run test:e2e            # headless
+bun run --cwd apps/rakoi-web test:e2e:ui   # interactive UI mode
+````
+
+## DB strategy
+
+- One Neon branch, dedicated to tests.
+- Not wiped between tests. Each test generates unique data via `uniqueEmail()` / `uniqueName()` (`apps/rakoi-web/e2e/fixtures/unique.ts`).
+- `bun run test:clean` truncates the branch — call it manually if the branch grows noisy.
+
+## Auth reuse
+
+A setup project (`auth.setup.ts`) signs up a fresh user once, stores the session in `e2e/.auth/user.json`, and every other spec reuses it via `storageState`. Tests that validate signup itself opt out of storage state.
+
+## Writing new specs
+
+- Place under `apps/rakoi-web/e2e/<flow>.spec.ts`.
+- Prefer role + accessible name selectors.
+- Data-assertions only — no pixel snapshots.
+- Assume a fresh empty state is **not** guaranteed; test by searching for data you created in-test.
+
+````
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add apps/documentation/src/content/docs/testing/e2e.mdx
+git commit -m "docs(testing): e2e guide"
+````
+
+---
+
+### Task 6.4: Update `CLAUDE.md`
+
+**Files:**
+
+- Modify: `CLAUDE.md`
+
+- [ ] **Step 1: Append section**
+
+Under the `## Common Commands` heading, add:
+
+```markdown
+- `bun run test` — Vitest unit + component tests (no DB)
+- `bun run test:unit` — Domain + application unit tests
+- `bun run test:web` — rakoi-web component/route tests
+- `bun run test:e2e` — Playwright E2E (requires `TEST_DATABASE_URL`)
+- `bun run test:seed` / `bun run test:clean` — manage Neon test branch state
+```
+
+Then add a new section after `## Conventions`:
+
+```markdown
+## Testing conventions
+
+- Co-locate tests under `**/__tests__/*.test.ts(x)`
+- Use `@rakoi/domain/testing` builders for fixtures; never hand-roll entities in tests
+- Mock repositories with helpers in `packages/application/src/__tests__/mocks/repos.ts`
+- E2E must generate unique data per test (`uniqueEmail`, `uniqueName`) — the Neon branch is not wiped between tests
+- No integration tests of `@rakoi/infra-db` — trust Drizzle + Neon
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add CLAUDE.md
+git commit -m "docs: document testing commands and conventions in CLAUDE.md"
+```
+
+---
+
+### Task 6.5: Final verification
+
+- [ ] **Step 1: Full unit + component run**
+
+```bash
+bun run test
+```
+
+Expected: all green.
+
+- [ ] **Step 2: Full E2E run**
+
+```bash
+bun run test:e2e
+```
+
+Expected: all specs green.
+
+- [ ] **Step 3: Report**
+
+Print to the PR description or session:
+
+- Total unit assertions count
+- Total component tests count
+- Total E2E specs count
+- Any selectors or signatures adapted from this plan
+
+- [ ] **Step 4: Mark plan status to `completed` in the plan mdx frontmatter and commit.**
+
+```bash
+# edit apps/documentation/src/content/docs/plans/testing-foundation-plan.mdx
+#   change `status: draft` → `status: completed`
+git add apps/documentation/src/content/docs/plans/testing-foundation-plan.mdx
+git commit -m "docs(testing): mark foundation plan as completed"
+```
+
+---
+
+## Self-review notes (for the executor)
+
+- Every task produces code that compiles and tests that pass before moving on. If a step fails, diagnose and fix before committing.
+- If an import path, method name, or selector differs from what's in this plan, **the plan is wrong for that detail** — update the test, not the product code, and note the drift in the final report.
+- Frequent commits. One logical change per commit. Never squash speculative changes into a passing commit.

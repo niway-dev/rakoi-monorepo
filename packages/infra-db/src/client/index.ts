@@ -1,5 +1,6 @@
-import { neon, neonConfig } from "@neondatabase/serverless";
+import { neon, neonConfig, Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
+import { drizzle as drizzleServerless } from "drizzle-orm/neon-serverless";
 import ws from "ws";
 
 import * as schema from "../schema";
@@ -17,3 +18,18 @@ export const createDatabaseClient = (databaseUrl: string) => {
 };
 
 export type DatabaseClient = ReturnType<typeof createDatabaseClient>;
+
+/**
+ * Creates a WebSocket-backed drizzle client that supports real PG transactions.
+ * The `neon-http` driver (used by `createDatabaseClient`) throws on `.transaction()`,
+ * so operations that need atomicity (e.g. member merges) must use this client.
+ *
+ * Always pair with `pool.end()` in a finally block to release the connection.
+ */
+export const createTransactionalClient = (databaseUrl: string) => {
+  const pool = new Pool({ connectionString: databaseUrl });
+  const db = drizzleServerless(pool, { schema });
+  return { db, pool };
+};
+
+export type TransactionalClient = ReturnType<typeof createTransactionalClient>["db"];

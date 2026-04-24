@@ -1,0 +1,36 @@
+---
+title: Testing Overview
+slug: testing/overview
+---
+
+Rakoi uses a layered testing strategy:
+
+| Layer             | Runner               | Scope                                         |
+| ----------------- | -------------------- | --------------------------------------------- |
+| Domain unit       | Vitest (node)        | Schemas, constants, pure helpers              |
+| Application unit  | Vitest (node)        | Use cases with mocked repositories            |
+| Component / route | Vitest + jsdom + RTL | rakoi-web components and route components     |
+| E2E               | Playwright           | Full-stack golden paths against a Neon branch |
+
+Integration tests for `@rakoi/infra-db` are intentionally out of scope. We rely on Neon + Drizzle.
+
+## Common commands
+
+```bash
+bun run test           # all unit + component, parallel
+bun run test:unit      # domain + application only
+bun run test:web       # rakoi-web component/route tests
+bun run test:e2e       # playwright E2E
+bun run test:seed      # seed Neon test branch
+bun run test:clean     # truncate Neon test branch
+```
+
+## Env
+
+- `apps/rakoi-web/.env.test` — local copy of `.env.test.example`; gitignored. Defines `DATABASE_URL` pointing at the Neon test branch plus test-only secrets.
+- Test scripts run with `NODE_ENV=test`; Bun auto-loads `.env` + `.env.test` (later wins). No dotenv wrapper needed.
+
+## Related
+
+- [Testing Foundation Design](/plans/testing-foundation-design) — spec
+- [Testing Foundation Plan](/plans/testing-foundation-plan) — implementation plan
