@@ -29,6 +29,9 @@ import {
   Unlock,
   Repeat,
   ChevronRight,
+  MoreHorizontal,
+  GitMerge,
+  Trash2,
 } from "lucide-react";
 import { formatAmount } from "@/lib/format";
 import type { GroupMember } from "@/server-functions/get-group";
@@ -45,6 +48,7 @@ import {
   rejectJoinRequest,
 } from "@/server-functions/join-request";
 import type { PendingJoinRequest } from "@/server-functions/join-request";
+import { getMergePreview, mergeMembers } from "@/server-functions/merge-members";
 import { captureException } from "@/lib/analytics";
 
 function formatTimeAgo(dateInput: Date | string): string {
@@ -111,7 +115,62 @@ export function MembersDrawer({
   const [isAddingFriend, setIsAddingFriend] = useState<string | null>(null);
   const [showInviteSettings, setShowInviteSettings] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [openMenuMemberId, setOpenMenuMemberId] = useState<string | null>(null);
+  const [mergingMember, setMergingMember] = useState<GroupMember | null>(null);
+  const [mergeTargetId, setMergeTargetId] = useState("");
   const queryClient = useQueryClient();
+
+  const mergePreviewQuery = useQuery({
+    queryKey: ["merge-preview", groupId, mergingMember?.id, mergeTargetId],
+    queryFn: () =>
+      getMergePreview({
+        data: {
+          groupId,
+          loserMemberId: mergingMember!.id,
+          winnerMemberId: mergeTargetId,
+        },
+      }),
+    enabled: !!(mergingMember && mergeTargetId),
+  });
+
+  const mergeMutation = useMutation({
+    mutationFn: () =>
+      mergeMembers({
+        data: {
+          groupId,
+          loserMemberId: mergingMember!.id,
+          winnerMemberId: mergeTargetId,
+        },
+      }),
+    onSuccess: (result) => {
+      if (result.error) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(`Members merged successfully`);
+      setMergingMember(null);
+      setMergeTargetId("");
+      setOpenMenuMemberId(null);
+      queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "merge_members", groupId });
+      toast.error("Failed to merge members");
+    },
+  });
+
+  const handleCopyClaimLink = async (member: GroupMember) => {
+    if (!member.inviteToken) return;
+    const claimUrl =
+      typeof window !== "undefined" ? `${window.location.origin}/claim/${member.inviteToken}` : "";
+    try {
+      await navigator.clipboard.writeText(claimUrl);
+      toast.success("Claim link copied!");
+    } catch (err) {
+      captureException(err, { source: "copy_claim_link" });
+      toast.error("Failed to copy link");
+    }
+  };
 
   // Fetch existing share link from DB
   const { data: shareLinkResponse } = useQuery({
@@ -312,60 +371,210 @@ export function MembersDrawer({
       )}
 
       <div className="px-5">
-        {members.map((member) => (
-          <div key={member.id} className="flex items-center gap-2.5 py-2.5">
-            <Avatar size="sm">
-              <AvatarFallback
-                className={
-                  member.isOffline
-                    ? "bg-gold-muted text-gold-400 font-bold"
-                    : "bg-accent-muted text-accent font-bold"
-                }
-              >
-                {member.displayName?.charAt(0)?.toUpperCase() ?? "?"}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-fg flex items-center gap-1.5">
-                {member.id === currentMemberId ? "You" : member.displayName}
-                {member.role === "admin" && (
-                  <Badge variant="accent" className="text-[10px]">
-                    admin
-                  </Badge>
-                )}
-                {member.isOffline && (
-                  <Badge className="text-[10px] bg-gold-muted text-gold-400 border-gold-border">
-                    offline
-                  </Badge>
-                )}
-              </p>
-              {member.email && <p className="text-[11px] text-fg-muted mt-0.5">{member.email}</p>}
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {member.isOffline && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => handleRegenerateToken(member)}
-                    title="Regenerate invite link"
+        {members.map((member) => {
+          const isMe = member.id === currentMemberId;
+          const isMenuOpen = openMenuMemberId === member.id;
+          const isMerging = mergingMember?.id === member.id;
+          const otherMembers = members.filter((m) => m.id !== member.id);
+
+          return (
+            <div key={member.id}>
+              <div className="flex items-center gap-2.5 py-2.5">
+                <Avatar size="sm">
+                  <AvatarFallback
+                    className={
+                      member.isOffline
+                        ? "bg-gold-muted text-gold-400 font-bold"
+                        : "bg-accent-muted text-accent font-bold"
+                    }
                   >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => handleWhatsAppInvite(member)}
-                    title="Invite via WhatsApp"
+                    {member.displayName?.charAt(0)?.toUpperCase() ?? "?"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-medium text-fg flex items-center gap-1.5">
+                    {isMe ? "You" : member.displayName}
+                    {member.role === "admin" && (
+                      <Badge variant="accent" className="text-[10px]">
+                        admin
+                      </Badge>
+                    )}
+                    {member.isOffline && (
+                      <Badge className="text-[10px] bg-gold-muted text-gold-400 border-gold-border">
+                        offline
+                      </Badge>
+                    )}
+                  </p>
+                  {member.email && (
+                    <p className="text-[11px] text-fg-muted mt-0.5">{member.email}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {member.isOffline && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => handleCopyClaimLink(member)}
+                        title="Copy personal claim link"
+                      >
+                        <Link2 className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => handleRegenerateToken(member)}
+                        title="Regenerate invite link"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => handleWhatsAppInvite(member)}
+                        title="Invite via WhatsApp"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+                  {isAdmin && !isMe && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setOpenMenuMemberId(isMenuOpen ? null : member.id)}
+                      title="Member actions"
+                    >
+                      <MoreHorizontal className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                  <MemberBalance balance={member.balance} currencyCode={currencyCode} />
+                </div>
+              </div>
+
+              {/* Admin action menu */}
+              {isAdmin && !isMe && isMenuOpen && (
+                <div className="mb-2 p-3 bg-surface-raised border border-border rounded-lg space-y-1">
+                  <button
+                    className="w-full flex items-center gap-2 text-xs text-fg hover:text-accent px-2 py-1.5 rounded-md hover:bg-accent-muted transition-colors"
+                    onClick={() => {
+                      setMergingMember(member);
+                      setMergeTargetId("");
+                      setOpenMenuMemberId(null);
+                    }}
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                  </Button>
-                </>
+                    <GitMerge className="h-3.5 w-3.5" />
+                    Merge into…
+                  </button>
+                  <button
+                    className="w-full flex items-center gap-2 text-xs text-negative hover:text-negative px-2 py-1.5 rounded-md hover:bg-negative/10 transition-colors"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Remove "${member.displayName}" from the group? This cannot be undone if they have expense history.`,
+                        )
+                      ) {
+                        toast.info("Remove member coming soon");
+                      }
+                      setOpenMenuMemberId(null);
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Remove member
+                  </button>
+                </div>
               )}
-              <MemberBalance balance={member.balance} currencyCode={currencyCode} />
+
+              {/* Merge panel */}
+              {isMerging && (
+                <div className="mb-3 p-3 bg-surface-raised border border-border rounded-lg space-y-3">
+                  <p className="text-[10px] uppercase tracking-wider text-fg-muted font-bold flex items-center gap-1">
+                    <GitMerge className="size-3" />
+                    Merge "{member.displayName}" into…
+                  </p>
+                  <Select value={mergeTargetId} onValueChange={(v) => setMergeTargetId(v ?? "")}>
+                    <SelectTrigger size="sm" className="w-full">
+                      <SelectValue placeholder="Select target member" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {otherMembers.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.id === currentMemberId ? "You" : m.displayName}
+                          {m.isOffline ? " (offline)" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {mergeTargetId && mergePreviewQuery.data?.data && (
+                    <div className="text-[11px] text-fg-muted space-y-0.5 border-t border-border pt-2">
+                      <p className="font-medium text-fg mb-1">What will move:</p>
+                      {mergePreviewQuery.data.data.counts.expenseSplits > 0 && (
+                        <p>• {mergePreviewQuery.data.data.counts.expenseSplits} expense splits</p>
+                      )}
+                      {mergePreviewQuery.data.data.counts.expensePayers > 0 && (
+                        <p>• {mergePreviewQuery.data.data.counts.expensePayers} payer records</p>
+                      )}
+                      {mergePreviewQuery.data.data.counts.settlementsAsDebtor +
+                        mergePreviewQuery.data.data.counts.settlementsAsCreditor >
+                        0 && (
+                        <p>
+                          •{" "}
+                          {mergePreviewQuery.data.data.counts.settlementsAsDebtor +
+                            mergePreviewQuery.data.data.counts.settlementsAsCreditor}{" "}
+                          settlements
+                        </p>
+                      )}
+                      {mergePreviewQuery.data.data.counts.selfRefSettlements > 0 && (
+                        <p className="text-negative">
+                          • {mergePreviewQuery.data.data.counts.selfRefSettlements} self-ref
+                          settlements will be deleted
+                        </p>
+                      )}
+                      <p className="text-negative mt-1">
+                        "{member.displayName}" will be permanently deleted.
+                      </p>
+                    </div>
+                  )}
+
+                  {mergeTargetId && mergePreviewQuery.isLoading && (
+                    <p className="text-[11px] text-fg-muted flex items-center gap-1">
+                      <Loader2 className="animate-spin h-3 w-3" /> Loading preview…
+                    </p>
+                  )}
+
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={
+                        !mergeTargetId || mergeMutation.isPending || mergePreviewQuery.isLoading
+                      }
+                      onClick={() => mergeMutation.mutate()}
+                      className="flex-1"
+                    >
+                      {mergeMutation.isPending ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <GitMerge className="size-3.5" />
+                      )}
+                      Merge
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setMergingMember(null);
+                        setMergeTargetId("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <SectionDivider />
@@ -466,6 +675,14 @@ export function MembersDrawer({
               </span>
             )}
           </div>
+          {offlineMembers.length > 0 && (
+            <p className="mt-1.5 text-[10px] text-fg-muted">
+              To link an existing offline member, use their{" "}
+              <span className="text-accent">personal claim link</span> (
+              <Link2 className="inline h-3 w-3 relative -top-px" /> icon above) — not this group
+              invite.
+            </p>
+          )}
 
           {showInviteSettings && isAdmin && (
             <InviteSettings
