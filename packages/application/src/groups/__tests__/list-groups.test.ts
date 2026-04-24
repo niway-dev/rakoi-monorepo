@@ -33,15 +33,21 @@ describe("listGroups", () => {
     const group = makeGroup({ id: "g1", name: "Viaje" });
     vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([{ groupId: "g1", memberId: "m1" }]);
     vi.mocked(groupRepo.findByIds).mockResolvedValue([group]);
-    vi.mocked(memberRepo.getActiveMemberCount).mockResolvedValue(3);
-    vi.mocked(expenseRepo.getStats).mockResolvedValue({ totalExpenses: 9000, expenseCount: 3 });
-    vi.mocked(balanceRepo.getMemberBalance).mockResolvedValue(makeMemberBalance({ balance: -500 }));
-    vi.mocked(memberRepo.getActiveMembers).mockResolvedValue([
-      { memberId: "m1", displayName: "Alice Paredes", userId: "u1", role: "admin" } as never,
-      { memberId: "m2", displayName: "Bob Ruiz", userId: "u2", role: "member" } as never,
-      { memberId: "m3", displayName: "Carol", userId: "u3", role: "member" } as never,
-      { memberId: "m4", displayName: "Ignored Person", userId: "u4", role: "member" } as never,
-    ]);
+    vi.mocked(memberRepo.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 3 });
+    vi.mocked(expenseRepo.getStatsByGroupIds).mockResolvedValue({
+      g1: { totalExpenses: 9000, expenseCount: 3 },
+    });
+    vi.mocked(balanceRepo.getBalancesForMembers).mockResolvedValue({
+      g1: makeMemberBalance({ balance: -500 }),
+    });
+    vi.mocked(memberRepo.getActiveMembersByGroupIds).mockResolvedValue({
+      g1: [
+        { memberId: "m1", displayName: "Alice Paredes", userId: "u1", isOffline: false },
+        { memberId: "m2", displayName: "Bob Ruiz", userId: "u2", isOffline: false },
+        { memberId: "m3", displayName: "Carol", userId: "u3", isOffline: false },
+        { memberId: "m4", displayName: "Ignored Person", userId: "u4", isOffline: false },
+      ],
+    });
 
     const result = await listGroups({ groupRepo, memberRepo, balanceRepo, expenseRepo }, "user-1");
 

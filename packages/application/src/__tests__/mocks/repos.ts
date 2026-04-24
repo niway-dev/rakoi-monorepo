@@ -24,6 +24,8 @@ export function mockMemberRepo(): IGroupMemberRepository {
     getActiveMembers: vi.fn(),
     getActiveMembersWithUserInfo: vi.fn(),
     getActiveMemberCount: vi.fn(),
+    getActiveMemberCountsByGroupIds: vi.fn(),
+    getActiveMembersByGroupIds: vi.fn(),
     getGroupIdsForUser: vi.fn(),
     findById: vi.fn(),
     findByGroupAndUser: vi.fn(),
@@ -48,6 +50,7 @@ export function mockExpenseRepo(): IExpenseRepository {
     getSplitsForExpenses: vi.fn(),
     getPayerNamesForExpense: vi.fn(),
     getStats: vi.fn(),
+    getStatsByGroupIds: vi.fn(),
     delete: vi.fn(),
   } as unknown as IExpenseRepository;
 }
@@ -67,6 +70,7 @@ export function mockBalanceRepo(): IBalanceRepository {
   return {
     getMemberBalance: vi.fn(),
     getAllMemberBalances: vi.fn(),
+    getBalancesForMembers: vi.fn(),
   } as unknown as IBalanceRepository;
 }
 
