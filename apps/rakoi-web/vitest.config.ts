@@ -1,9 +1,15 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, type ViteUserConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
 
+// vitest@^2 bundles Vite 5 types while @vitejs/plugin-react@^5 and the
+// workspace vite catalog are on Vite 7. The plugin instances are runtime-
+// compatible; we cast to bridge the type-only mismatch until vitest is
+// upgraded to v3 (which natively supports Vite 7 types).
+const plugins = [react(), tsconfigPaths()] as unknown as ViteUserConfig["plugins"];
+
 export default defineConfig({
-  plugins: [react(), tsconfigPaths()],
+  plugins,
   resolve: {
     // Resolve workspace packages like @rakoi/web-ui via their `development`
     // condition (source) instead of the pre-built `dist/` so vitest uses a
