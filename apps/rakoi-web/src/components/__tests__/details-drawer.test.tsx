@@ -8,24 +8,28 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { DetailsDrawer } from "../details-drawer";
 
-const expenses = [
+import type { ExpenseRow, MemberBreakdown } from "@/server-functions/get-group-balances";
+
+const expenses: ExpenseRow[] = [
   {
     id: "e1",
     description: "Cena",
     amount: 2000,
+    splitType: "equal",
     createdAt: new Date("2026-04-01T12:00:00Z"),
     paidBy: [{ memberId: "m1", displayName: "Alice", amount: 2000 }],
     splits: [
-      { memberId: "m1", displayName: "Alice", amount: 1000 },
-      { memberId: "m2", displayName: "Bob", amount: 1000 },
+      { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 1000, extraAmount: 0 },
     ],
   },
 ];
 
-const memberBreakdown = [
+const memberBreakdown: MemberBreakdown[] = [
   {
     memberId: "m1",
     displayName: "Alice",
+    isOffline: false,
     totalPaid: 2000,
     totalOwed: 1000,
     totalSent: 0,
@@ -35,6 +39,7 @@ const memberBreakdown = [
   {
     memberId: "m2",
     displayName: "Bob",
+    isOffline: false,
     totalPaid: 0,
     totalOwed: 1000,
     totalSent: 0,

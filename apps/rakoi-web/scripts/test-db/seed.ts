@@ -1,3 +1,5 @@
+export {};
+
 const SEED_EMAIL = "e2e-seed@rakoi.dev";
 
 async function main() {

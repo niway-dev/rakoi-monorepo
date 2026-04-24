@@ -1,3 +1,5 @@
+export {};
+
 // Tables use the `rakoi_` prefix (see packages/infra-db/src/utils/table-creator.ts
 // and packages/infra-db/src/config). Children listed before parents for readability;
 // CASCADE still handles FK relations.
