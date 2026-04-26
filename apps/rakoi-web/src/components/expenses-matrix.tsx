@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
-import { formatDate } from "@/lib/format";
+import { formatAmount, formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
+import { getMemberColor } from "@/lib/member-color";
 
 interface ExpensesMatrixProps {
   groupId: string;
@@ -13,7 +14,36 @@ interface ExpensesMatrixProps {
   currencyCode: string;
 }
 
-export function ExpensesMatrix({ expenses, members, currentMemberId }: ExpensesMatrixProps) {
+interface MemberStats {
+  paid: number;
+  share: number;
+  net: number;
+}
+
+function computeStats(memberId: string, expenses: ExpenseRow[]): MemberStats {
+  let paid = 0;
+  let share = 0;
+  for (const e of expenses) {
+    for (const p of e.paidBy) if (p.memberId === memberId) paid += p.amount;
+    for (const s of e.splits) if (s.memberId === memberId) share += s.amount;
+  }
+  return { paid, share, net: paid - share };
+}
+
+function formatNet(amount: number, currencyCode: string): string {
+  if (amount === 0) return formatAmount(0, currencyCode);
+  if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
+  return `−${formatAmount(Math.abs(amount), currencyCode)}`;
+}
+
+export function ExpensesMatrix({
+  expenses,
+  members,
+  currentMemberId,
+  currencyCode,
+}: ExpensesMatrixProps) {
+  const [selectedMemberId, setSelectedMemberId] = useState(currentMemberId);
+
   const memberShares = useMemo(() => {
     const sums: Record<string, number> = {};
     for (const m of members) sums[m.id] = 0;
@@ -40,6 +70,11 @@ export function ExpensesMatrix({ expenses, members, currentMemberId }: ExpensesM
     );
   }
 
+  const sel = members.find((m) => m.id === selectedMemberId) ?? members[0]!;
+  const selStats = computeStats(sel.id, expenses);
+  const selColor = getMemberColor(sel.id);
+  const isYouSelected = sel.id === currentMemberId;
+
   const gridTemplate = `minmax(200px, 1fr) repeat(${members.length}, minmax(72px, 1fr)) minmax(80px, auto)`;
 
   return (
@@ -49,6 +84,54 @@ export function ExpensesMatrix({ expenses, members, currentMemberId }: ExpensesM
         <span className="text-fg-muted font-normal text-xs ml-1.5">({expenses.length})</span>
       </h2>
 
+      {/* VIEWING panel */}
+      <Card className="mb-3" style={{ borderColor: `${selColor.hex}55` }}>
+        <CardContent className="flex items-center gap-3 px-4 py-3">
+          <Avatar size="md">
+            <AvatarFallback className={`${selColor.tw.bg} ${selColor.tw.text} font-bold`}>
+              {sel.displayName.charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono">
+              Viewing · click any column to switch
+            </div>
+            <div className="text-sm font-semibold text-fg truncate">
+              {isYouSelected ? "Your breakdown" : `${sel.displayName}'s breakdown`}
+            </div>
+          </div>
+          <div className="flex gap-3 font-mono tabular-nums text-right shrink-0">
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Paid</div>
+              <div className="text-sm text-fg font-display font-bold">
+                {formatAmount(selStats.paid, currencyCode)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Share</div>
+              <div className="text-sm text-fg font-display font-bold">
+                {formatAmount(selStats.share, currencyCode)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Net</div>
+              <div
+                className={`text-sm font-display font-bold ${
+                  selStats.net > 0
+                    ? "text-positive"
+                    : selStats.net < 0
+                      ? "text-negative"
+                      : "text-fg-muted"
+                }`}
+              >
+                {formatNet(selStats.net, currencyCode)}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Matrix */}
       <Card className="overflow-hidden">
         <div className="overflow-auto max-h-[60vh]">
           <div className="grid text-xs" style={{ gridTemplateColumns: gridTemplate }}>
@@ -58,18 +141,27 @@ export function ExpensesMatrix({ expenses, members, currentMemberId }: ExpensesM
             </div>
             {members.map((m) => {
               const isYou = m.id === currentMemberId;
+              const isSelected = m.id === selectedMemberId;
+              const color = getMemberColor(m.id);
               return (
                 <button
                   key={m.id}
                   type="button"
-                  className="flex flex-col items-center justify-center gap-1 py-2 bg-surface-muted border-b border-l border-border-subtle hover:bg-surface-hover"
+                  onClick={() => setSelectedMemberId(m.id)}
+                  className={`flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle ${
+                    isSelected ? color.tw.bg : "bg-surface-muted hover:bg-surface-hover"
+                  }`}
                 >
                   <Avatar size="sm">
-                    <AvatarFallback className="bg-accent-muted text-accent text-[10px] font-bold">
+                    <AvatarFallback
+                      className={`${color.tw.bg} ${color.tw.text} text-[10px] font-bold`}
+                    >
                       {m.displayName.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-[10px] font-semibold">{isYou ? "You" : m.displayName}</span>
+                  <span className={`text-[10px] font-semibold ${color.tw.text}`}>
+                    {isYou ? "You" : m.displayName}
+                  </span>
                 </button>
               );
             })}
@@ -79,21 +171,32 @@ export function ExpensesMatrix({ expenses, members, currentMemberId }: ExpensesM
 
             {/* Expense rows */}
             {expenses.map((e) => (
-              <ExpenseGridRow key={e.id} expense={e} members={members} />
+              <ExpenseGridRow
+                key={e.id}
+                expense={e}
+                members={members}
+                selectedMemberId={selectedMemberId}
+              />
             ))}
 
             {/* Footer */}
             <div className="px-3 py-2.5 bg-surface-muted font-mono uppercase tracking-wider text-fg-muted text-[10px]">
               Column sum (= share)
             </div>
-            {members.map((m) => (
-              <div
-                key={m.id}
-                className="px-1 py-2 text-center bg-surface-muted border-l border-border-subtle font-mono tabular-nums text-xs font-bold"
-              >
-                {(memberShares[m.id]! / 100).toFixed(2)}
-              </div>
-            ))}
+            {members.map((m) => {
+              const isSelected = m.id === selectedMemberId;
+              const color = getMemberColor(m.id);
+              return (
+                <div
+                  key={m.id}
+                  className={`px-1 py-2 text-center border-l border-border-subtle font-mono tabular-nums text-xs font-bold ${color.tw.text} ${
+                    isSelected ? color.tw.bg : "bg-surface-muted"
+                  }`}
+                >
+                  {(memberShares[m.id]! / 100).toFixed(2)}
+                </div>
+              );
+            })}
             <div className="px-2 py-2 bg-surface-muted border-l border-border-subtle font-mono tabular-nums text-sm font-bold text-gold-400 text-right">
               {(grandTotal / 100).toFixed(2)}
             </div>
@@ -104,10 +207,17 @@ export function ExpensesMatrix({ expenses, members, currentMemberId }: ExpensesM
   );
 }
 
-function ExpenseGridRow({ expense, members }: { expense: ExpenseRow; members: GroupMember[] }) {
+function ExpenseGridRow({
+  expense,
+  members,
+  selectedMemberId,
+}: {
+  expense: ExpenseRow;
+  members: GroupMember[];
+  selectedMemberId: string;
+}) {
   return (
     <>
-      {/* Description column */}
       <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border-subtle">
         <span className="text-base shrink-0">{expenseEmoji(expense.description)}</span>
         <div className="min-w-0 flex-1">
@@ -118,24 +228,30 @@ function ExpenseGridRow({ expense, members }: { expense: ExpenseRow; members: Gr
         </div>
       </div>
 
-      {/* Member cells */}
       {members.map((m) => {
         const split = expense.splits.find((s) => s.memberId === m.id);
         const has = split && split.amount > 0;
         const skipped = split && split.amount === 0;
+        const isSelectedColumn = m.id === selectedMemberId;
+        const color = getMemberColor(m.id);
         return (
           <div
             key={m.id}
-            className="px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-xs"
+            className={`px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-xs ${
+              isSelectedColumn ? color.tw.bg : ""
+            }`}
           >
-            {has && <span>{(split!.amount / 100).toFixed(2)}</span>}
+            {has && (
+              <span className={isSelectedColumn ? `${color.tw.text} font-bold` : ""}>
+                {(split!.amount / 100).toFixed(2)}
+              </span>
+            )}
             {skipped && <span className="text-fg-muted">—</span>}
             {!split && <span className="text-fg-muted opacity-50">·</span>}
           </div>
         );
       })}
 
-      {/* Total column */}
       <div className="px-2 py-2.5 border-b border-l border-border-subtle font-mono tabular-nums text-xs text-gold-400 text-right bg-surface-muted/40">
         {(expense.amount / 100).toFixed(2)}
       </div>
