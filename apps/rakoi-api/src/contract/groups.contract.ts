@@ -203,19 +203,9 @@ const groupMemberDetailSchema = z.object({
   balance: z.number(),
 });
 
-const recentExpenseSchema = z.object({
-  id: z.string(),
-  description: z.string(),
-  amount: z.number(),
-  currencyCode: z.string(),
-  createdAt: z.coerce.date(),
-  paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string() })),
-});
-
 const groupDetailResultSchema = z.object({
   group: groupDetailSchema,
   members: z.array(groupMemberDetailSchema),
-  recentExpenses: z.array(recentExpenseSchema),
   currentMemberId: z.string(),
 });
 
