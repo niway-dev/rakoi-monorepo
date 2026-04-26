@@ -9,9 +9,10 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     params,
+    to,
     ...props
-  }: ComponentProps<"a"> & { params?: Record<string, string> }) => (
-    <a {...props} href="#" params={params ? JSON.stringify(params) : undefined}>
+  }: ComponentProps<"a"> & { params?: Record<string, string>; to?: string }) => (
+    <a {...props} href="#" data-to={to} data-params={params ? JSON.stringify(params) : undefined}>
       {children}
     </a>
   ),
@@ -315,12 +316,12 @@ describe("<ExpensesMatrix /> — edit affordance", () => {
     );
 
     const editCena = screen.getByRole("link", { name: /edit cena/i });
-    expect(editCena).toHaveAttribute("to", "/groups/$groupId/expenses/$expenseId/edit");
-    // The Link mock spreads `params` as a JSON-ish attribute; assert the values are present.
-    expect(editCena.getAttribute("params")).toContain("e1");
+    expect(editCena).toHaveAttribute("data-to", "/groups/$groupId/expenses/$expenseId/edit");
+    // The Link mock stores params in data-params; assert the expense ID is present.
+    expect(editCena.getAttribute("data-params")).toContain("e1");
 
     const editTaxi = screen.getByRole("link", { name: /edit taxi/i });
-    expect(editTaxi.getAttribute("params")).toContain("e2");
+    expect(editTaxi.getAttribute("data-params")).toContain("e2");
   });
 });
 
