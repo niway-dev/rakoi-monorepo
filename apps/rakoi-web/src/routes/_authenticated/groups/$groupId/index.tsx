@@ -190,7 +190,7 @@ function GroupDetailPage() {
   );
 
   const useNewSettlements =
-    typeof window !== "undefined" && window.localStorage.getItem("rakoi:settlements-v2") === "on";
+    typeof window === "undefined" || window.localStorage.getItem("rakoi:settlements-v2") !== "off";
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
