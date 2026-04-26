@@ -28,6 +28,7 @@ const DetailsDrawer = lazy(() =>
 import { PendingPaymentCard } from "@/components/pending-payment-card";
 
 import { AccumulatedDebtsSection } from "@/components/accumulated-debts";
+import { SettlementsSection } from "@/components/settlements/settlements-section";
 import { getPendingJoinRequests } from "@/server-functions/join-request";
 
 const balancesQueryOptions = (groupId: string) =>
@@ -188,6 +189,9 @@ function GroupDetailPage() {
       : [],
   );
 
+  const useNewSettlements =
+    typeof window !== "undefined" && window.localStorage.getItem("rakoi:settlements-v2") === "on";
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header */}
@@ -302,7 +306,13 @@ function GroupDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* Settlements Column */}
         <div>
-          {allSettlements.length > 0 ? (
+          {useNewSettlements ? (
+            <SettlementsSection
+              groupId={groupId}
+              currentMemberId={currentMemberId}
+              currencyCode={group.currencyCode}
+            />
+          ) : allSettlements.length > 0 ? (
             <section>
               <div className="flex items-center justify-between mb-2">
                 <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
