@@ -11,7 +11,11 @@ import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import { env } from "@/env/server";
-import { computeMergePreviewCounts, executeMerge, type MergeCounts } from "./merge-members";
+import {
+  computeMergePreviewCounts,
+  executeMerge,
+  type MergeCounts,
+} from "@/lib/server/member-merge";
 
 type ClaimMemberInput = {
   inviteToken: string;
