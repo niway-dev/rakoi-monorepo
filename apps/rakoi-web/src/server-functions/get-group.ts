@@ -14,7 +14,7 @@ import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
 // Re-export types from application so existing consumers don't break
-export type { GroupDetail, GroupMember, RecentExpense } from "@rakoi/application/groups";
+export type { GroupDetail, GroupMember } from "@rakoi/application/groups";
 
 export const getGroup = createServerFn({ method: "GET" })
   .inputValidator((input: { groupId: string }) => {
