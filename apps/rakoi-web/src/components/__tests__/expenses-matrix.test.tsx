@@ -6,7 +6,15 @@ import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
+  Link: ({
+    children,
+    params,
+    ...props
+  }: ComponentProps<"a"> & { params?: Record<string, string> }) => (
+    <a {...props} href="#" params={params ? JSON.stringify(params) : undefined}>
+      {children}
+    </a>
+  ),
 }));
 
 import { ExpensesMatrix } from "../expenses-matrix";

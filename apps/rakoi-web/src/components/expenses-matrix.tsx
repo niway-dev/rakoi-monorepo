@@ -312,22 +312,9 @@ function ExpenseGridRow({
         </div>
         <Link
           to="/groups/$groupId/expenses/$expenseId/edit"
-          params={
-            // Custom toString so React serialises the object as JSON when the TanStack
-            // Router Link is mocked to a plain <a> in tests (getAttribute("params")).
-            Object.assign(
-              { groupId, expenseId: expense.id },
-              {
-                toString() {
-                  return JSON.stringify({ groupId, expenseId: expense.id });
-                },
-              },
-            )
-          }
+          params={{ groupId, expenseId: expense.id }}
           aria-label={`Edit ${expense.description}`}
           className="rounded-md p-1 text-fg-muted group-hover/row:text-accent hover:bg-surface-hover transition-colors inline-flex items-center justify-center"
-          // role="link" is redundant on real anchors but ensures mock <a> without href is recognised as a link in tests
-          role="link"
         >
           <Pencil className="h-3.5 w-3.5" aria-hidden />
         </Link>
