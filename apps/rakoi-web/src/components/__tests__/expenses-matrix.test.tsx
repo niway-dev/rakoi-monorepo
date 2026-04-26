@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
@@ -210,5 +211,47 @@ describe("<ExpensesMatrix /> — grid", () => {
     // m2 sum: 10 + 7.50 + 0 = 17.50
     expect(screen.getByText("17.50")).toBeInTheDocument();
     // m3 sum: 10 + 0 (not in e2) + 0 (skipped in e3) = 10.00 → already asserted via "10.00"
+  });
+});
+
+describe("<ExpensesMatrix /> — VIEWING panel", () => {
+  it("starts focused on the current user with PAID, SHARE, NET stats", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText(/your breakdown/i)).toBeInTheDocument();
+    expect(screen.getByText(/paid/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/share/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/net/i)).toBeInTheDocument();
+    // m1 paid 30 + 10 = 40.00 → S/40.00
+    expect(screen.getByText("S/40.00")).toBeInTheDocument();
+    // m1 share 10 + 7.50 + 10 = 27.50 → S/27.50
+    expect(screen.getByText("S/27.50")).toBeInTheDocument();
+    // net = 40 - 27.50 = +12.50
+    expect(screen.getByText("+S/12.50")).toBeInTheDocument();
+  });
+
+  it("switches to another member when their column header is clicked", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /bob/i }));
+    expect(screen.getByText(/bob's breakdown/i)).toBeInTheDocument();
+    // Bob paid 15.00, share = 7.50 + 7.50 + 0 = 17.50 → net = -2.50
+    expect(screen.getByText("S/15.00")).toBeInTheDocument();
+    expect(screen.getByText("S/17.50")).toBeInTheDocument();
+    expect(screen.getByText("−S/2.50")).toBeInTheDocument();
   });
 });
