@@ -16,6 +16,7 @@ import {
   Label,
   Textarea,
 } from "@rakoi/web-ui";
+import type { ConsolidationComponent } from "@/lib/balances";
 import { Bell, MessageCircle } from "lucide-react";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
@@ -232,6 +233,161 @@ export function PayActions(props: PayActionsProps) {
               disabled={payMutation.isPending || !payMethod || !payAmount}
             >
               {payMutation.isPending ? "..." : isCreditor ? "Confirm Payment" : "Submit Payment"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export type OptimizedPayActionsProps = {
+  groupId: string;
+  components: ConsolidationComponent[];
+  totalAmount: number;
+  creditorName: string;
+  currencyCode: string;
+  currentMemberId: string | undefined;
+  isCurrentUserDebtor: boolean;
+};
+
+export function OptimizedPayActions(props: OptimizedPayActionsProps) {
+  const {
+    groupId,
+    components,
+    totalAmount,
+    creditorName,
+    currencyCode,
+    currentMemberId,
+    isCurrentUserDebtor,
+  } = props;
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [method, setMethod] = useState("");
+  const [note, setNote] = useState("");
+
+  if (!isCurrentUserDebtor && !components.some((c) => c.pairDebt.creditorId === currentMemberId)) {
+    return null;
+  }
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ["group-balances"] });
+    queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+    queryClient.invalidateQueries({ queryKey: groupKeys.all });
+  };
+
+  const payMutation = useMutation({
+    mutationFn: async () => {
+      if (!method) throw new Error("Select a payment method");
+      const results = await Promise.allSettled(
+        components.map(async (c) => {
+          const settlement = await createSettlement({
+            data: {
+              groupId,
+              debtorId: c.pairDebt.debtorId,
+              creditorId: c.pairDebt.creditorId,
+              amount: c.amountAbsorbed,
+            },
+          });
+          if (settlement.error) throw new Error(settlement.error.message);
+          const payment = await createPayment({
+            data: {
+              settlementId: settlement.data!.id,
+              amount: c.amountAbsorbed,
+              method,
+              note: note || undefined,
+            },
+          });
+          if (payment.error) throw new Error(payment.error.message);
+          return payment.data;
+        }),
+      );
+      const ok = results.filter((r) => r.status === "fulfilled").length;
+      const failed = results.length - ok;
+      return { ok, failed };
+    },
+    onSuccess: ({ ok, failed }) => {
+      track("settlements_pay_optimized");
+      invalidateAll();
+      if (failed === 0) {
+        toast.success(`${ok} payment${ok !== 1 ? "s" : ""} submitted — awaiting confirmation`);
+      } else {
+        toast.info(`${ok} of ${ok + failed} payments submitted — please review`);
+      }
+      setOpen(false);
+      setMethod("");
+      setNote("");
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "pay_optimized", groupId });
+      toast.error(err.message || "Failed to submit payments");
+    },
+  });
+
+  return (
+    <div className="border-t border-border px-4 py-2.5 flex items-center gap-2">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger
+          render={
+            <Button variant="positive" size="sm">
+              {isCurrentUserDebtor ? `Pay ${formatAmount(totalAmount, currencyCode)}` : "Mark Paid"}
+            </Button>
+          }
+        />
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm consolidated payment</DialogTitle>
+            <DialogDescription>
+              You are paying {formatAmount(totalAmount, currencyCode)} to {creditorName}. This
+              settles {components.length} real debt{components.length !== 1 ? "s" : ""}:
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-1 text-xs text-fg-secondary">
+            {components.map((c) => (
+              <li key={c.pairDebt.id} className="flex justify-between">
+                <span>
+                  {c.pairDebt.debtorName} → {c.pairDebt.creditorName}
+                  {!c.isDirect && <span className="text-gold-400 ml-1">(redirected)</span>}
+                </span>
+                <span className="font-mono tabular-nums">
+                  {formatAmount(c.amountAbsorbed, currencyCode)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div>
+            <Label>Payment Method</Label>
+            <div className="flex flex-wrap gap-2 mt-1.5">
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                <Button
+                  key={value}
+                  variant={method === value ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setMethod(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="opt-note">Note (optional)</Label>
+            <Textarea
+              id="opt-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g., Sent via Yape at 3pm"
+              rows={2}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <Button
+              variant="positive"
+              onClick={() => payMutation.mutate()}
+              disabled={payMutation.isPending || !method}
+            >
+              {payMutation.isPending ? "..." : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>
