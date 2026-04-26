@@ -12,6 +12,11 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
 } from "@rakoi/web-ui";
 import {
   Plus,
@@ -49,7 +54,8 @@ import {
 } from "@/server-functions/join-request";
 import type { PendingJoinRequest } from "@/server-functions/join-request";
 import { getMergePreview, mergeMembers } from "@/server-functions/merge-members";
-import { captureException } from "@/lib/analytics";
+import { getClaimPreview, claimMember } from "@/server-functions/claim-member";
+import { captureException, track } from "@/lib/analytics";
 
 function formatTimeAgo(dateInput: Date | string): string {
   const now = Date.now();
@@ -118,6 +124,7 @@ export function MembersDrawer({
   const [openMenuMemberId, setOpenMenuMemberId] = useState<string | null>(null);
   const [mergingMember, setMergingMember] = useState<GroupMember | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState("");
+  const [claimingMember, setClaimingMember] = useState<GroupMember | null>(null);
   const queryClient = useQueryClient();
 
   const mergePreviewQuery = useQuery({
@@ -159,18 +166,33 @@ export function MembersDrawer({
     },
   });
 
-  const handleCopyClaimLink = async (member: GroupMember) => {
-    if (!member.inviteToken) return;
-    const claimUrl =
-      typeof window !== "undefined" ? `${window.location.origin}/claim/${member.inviteToken}` : "";
-    try {
-      await navigator.clipboard.writeText(claimUrl);
-      toast.success("Claim link copied!");
-    } catch (err) {
-      captureException(err, { source: "copy_claim_link" });
-      toast.error("Failed to copy link");
-    }
-  };
+  const claimPreviewQuery = useQuery({
+    queryKey: ["claim-preview", claimingMember?.inviteToken],
+    queryFn: () => getClaimPreview({ data: { inviteToken: claimingMember!.inviteToken! } }),
+    enabled: !!(claimingMember && claimingMember.inviteToken),
+  });
+
+  const claimMutation = useMutation({
+    mutationFn: () =>
+      claimMember({
+        data: { inviteToken: claimingMember!.inviteToken!, confirmMerge: true },
+      }),
+    onSuccess: (result) => {
+      if (result.error) {
+        toast.error(result.error.message);
+        return;
+      }
+      const merged = !!result.data?.merged;
+      track(merged ? "member_merge_claimed" : "member_claimed");
+      toast.success(merged ? "History merged successfully!" : "Account linked successfully!");
+      setClaimingMember(null);
+      queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "claim_member_self", groupId });
+      toast.error("Failed to claim member");
+    },
+  });
 
   // Fetch existing share link from DB
   const { data: shareLinkResponse } = useQuery({
@@ -410,13 +432,24 @@ export function MembersDrawer({
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {member.isOffline && member.inviteToken && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setClaimingMember(member)}
+                      title="Claim this placeholder as your account"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      Claim
+                    </Button>
+                  )}
                   {member.isOffline && (
                     <>
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => handleCopyClaimLink(member)}
-                        title="Copy personal claim link"
+                        onClick={() => handleWhatsAppInvite(member)}
+                        title="Send claim link via WhatsApp"
                       >
                         <Link2 className="h-3.5 w-3.5" />
                       </Button>
@@ -427,14 +460,6 @@ export function MembersDrawer({
                         title="Regenerate invite link"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleWhatsAppInvite(member)}
-                        title="Invite via WhatsApp"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
                       </Button>
                     </>
                   )}
@@ -826,6 +851,123 @@ export function MembersDrawer({
           <ChevronRight className="size-3.5 text-border shrink-0" />
         </div>
       </Link>
+
+      {/* Self-claim dialog: viewer claims an offline placeholder as themselves */}
+      <Dialog
+        open={!!claimingMember}
+        onOpenChange={(open) => {
+          if (!open && !claimMutation.isPending) setClaimingMember(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Claim "{claimingMember?.displayName}"</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 text-sm text-fg-secondary">
+            {claimPreviewQuery.isLoading && (
+              <p className="flex items-center gap-2 text-xs text-fg-muted">
+                <Loader2 className="animate-spin h-3.5 w-3.5" /> Loading preview…
+              </p>
+            )}
+
+            {claimPreviewQuery.data?.error && (
+              <p className="text-xs text-negative">{claimPreviewQuery.data.error.message}</p>
+            )}
+
+            {claimPreviewQuery.data?.data && !claimPreviewQuery.data.data.merge && (
+              <p className="text-xs">
+                This will link the offline placeholder "{claimPreviewQuery.data.data.displayName}"
+                to your account in{" "}
+                <span className="font-medium text-fg">{claimPreviewQuery.data.data.groupName}</span>
+                . All of this member's history will become yours.
+              </p>
+            )}
+
+            {claimPreviewQuery.data?.data?.merge && (
+              <>
+                <p className="text-xs">
+                  You're already in{" "}
+                  <span className="font-medium text-fg">
+                    {claimPreviewQuery.data.data.groupName}
+                  </span>{" "}
+                  as{" "}
+                  <span className="font-medium text-fg">
+                    {claimPreviewQuery.data.data.merge.existingDisplayName}
+                  </span>
+                  . Confirming will merge "{claimPreviewQuery.data.data.displayName}" into your
+                  existing membership.
+                </p>
+
+                <div className="text-[11px] text-fg-muted space-y-0.5 border border-border rounded-lg p-3">
+                  <p className="font-medium text-fg mb-1">What will move:</p>
+                  {claimPreviewQuery.data.data.merge.counts.expenseSplits > 0 && (
+                    <p>• {claimPreviewQuery.data.data.merge.counts.expenseSplits} expense splits</p>
+                  )}
+                  {claimPreviewQuery.data.data.merge.counts.expensePayers > 0 && (
+                    <p>• {claimPreviewQuery.data.data.merge.counts.expensePayers} payer records</p>
+                  )}
+                  {claimPreviewQuery.data.data.merge.counts.settlementsAsDebtor +
+                    claimPreviewQuery.data.data.merge.counts.settlementsAsCreditor >
+                    0 && (
+                    <p>
+                      •{" "}
+                      {claimPreviewQuery.data.data.merge.counts.settlementsAsDebtor +
+                        claimPreviewQuery.data.data.merge.counts.settlementsAsCreditor}{" "}
+                      settlements
+                    </p>
+                  )}
+                  {claimPreviewQuery.data.data.merge.counts.payments > 0 && (
+                    <p>• {claimPreviewQuery.data.data.merge.counts.payments} payments</p>
+                  )}
+                  {claimPreviewQuery.data.data.merge.counts.recurringConfigs > 0 && (
+                    <p>
+                      • {claimPreviewQuery.data.data.merge.counts.recurringConfigs} recurring
+                      configs
+                    </p>
+                  )}
+                  {claimPreviewQuery.data.data.merge.counts.selfRefSettlements > 0 && (
+                    <p className="text-negative">
+                      • {claimPreviewQuery.data.data.merge.counts.selfRefSettlements} self-ref
+                      settlements will be deleted
+                    </p>
+                  )}
+                  <p className="text-negative mt-1">
+                    "{claimPreviewQuery.data.data.displayName}" will be permanently deleted.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setClaimingMember(null)}
+              disabled={claimMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => claimMutation.mutate()}
+              disabled={
+                claimMutation.isPending ||
+                claimPreviewQuery.isLoading ||
+                !claimPreviewQuery.data?.data
+              }
+            >
+              {claimMutation.isPending ? (
+                <Loader2 className="animate-spin h-3.5 w-3.5" />
+              ) : (
+                <UserCheck className="h-3.5 w-3.5" />
+              )}
+              {claimPreviewQuery.data?.data?.merge ? "Claim & merge" : "Claim"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
