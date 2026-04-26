@@ -8,7 +8,6 @@ export { getGroupDetail } from "./get-group-detail";
 export type {
   GroupDetail,
   GroupMember,
-  RecentExpense,
   GroupDetailResult,
   GetGroupDetailError,
 } from "./get-group-detail";
