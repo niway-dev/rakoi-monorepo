@@ -30,21 +30,21 @@ export async function computeMergePreviewCounts(
     self_ref_settlements: number;
   }>(sql`
     SELECT
-      (SELECT COUNT(*)::int FROM expense_payer WHERE member_id = ${loserId}) AS expense_payers,
-      (SELECT COUNT(*)::int FROM expense_split WHERE member_id = ${loserId}) AS expense_splits,
-      (SELECT COUNT(*)::int FROM settlement WHERE debtor_id = ${loserId} AND deleted_at IS NULL) AS settlements_as_debtor,
-      (SELECT COUNT(*)::int FROM settlement WHERE creditor_id = ${loserId} AND deleted_at IS NULL) AS settlements_as_creditor,
-      (SELECT COUNT(*)::int FROM payment WHERE submitted_by = ${loserId} AND deleted_at IS NULL) AS payments,
-      (SELECT COUNT(*)::int FROM recurring_config WHERE payer_id = ${loserId}) AS recurring_configs,
-      (SELECT COUNT(*)::int FROM expense_split l
+      (SELECT COUNT(*)::int FROM rakoi_expense_payer WHERE member_id = ${loserId}) AS expense_payers,
+      (SELECT COUNT(*)::int FROM rakoi_expense_split WHERE member_id = ${loserId}) AS expense_splits,
+      (SELECT COUNT(*)::int FROM rakoi_settlement WHERE debtor_id = ${loserId} AND deleted_at IS NULL) AS settlements_as_debtor,
+      (SELECT COUNT(*)::int FROM rakoi_settlement WHERE creditor_id = ${loserId} AND deleted_at IS NULL) AS settlements_as_creditor,
+      (SELECT COUNT(*)::int FROM rakoi_payment WHERE submitted_by = ${loserId} AND deleted_at IS NULL) AS payments,
+      (SELECT COUNT(*)::int FROM rakoi_recurring_config WHERE payer_id = ${loserId}) AS recurring_configs,
+      (SELECT COUNT(*)::int FROM rakoi_expense_split l
          WHERE l.member_id = ${loserId}
-           AND EXISTS (SELECT 1 FROM expense_split w WHERE w.expense_id = l.expense_id AND w.member_id = ${winnerId})
+           AND EXISTS (SELECT 1 FROM rakoi_expense_split w WHERE w.expense_id = l.expense_id AND w.member_id = ${winnerId})
       ) AS split_collisions,
-      (SELECT COUNT(*)::int FROM expense_payer l
+      (SELECT COUNT(*)::int FROM rakoi_expense_payer l
          WHERE l.member_id = ${loserId}
-           AND EXISTS (SELECT 1 FROM expense_payer w WHERE w.expense_id = l.expense_id AND w.member_id = ${winnerId})
+           AND EXISTS (SELECT 1 FROM rakoi_expense_payer w WHERE w.expense_id = l.expense_id AND w.member_id = ${winnerId})
       ) AS payer_collisions,
-      (SELECT COUNT(*)::int FROM settlement
+      (SELECT COUNT(*)::int FROM rakoi_settlement
          WHERE ((debtor_id = ${loserId} AND creditor_id = ${winnerId})
              OR (debtor_id = ${winnerId} AND creditor_id = ${loserId}))
            AND deleted_at IS NULL
@@ -81,69 +81,69 @@ export async function executeMerge(
   const { db: txDb, pool } = createTransactionalClient(databaseUrl);
   try {
     return await txDb.transaction(async (tx) => {
-      // 1. expense_split: transfer non-colliding, then consolidate amounts on collisions, then delete loser.
+      // 1. rakoi_expense_split: transfer non-colliding, then consolidate amounts on collisions, then delete loser.
       await tx.execute(sql`
-      UPDATE expense_split
+      UPDATE rakoi_expense_split
       SET member_id = ${winnerId}
       WHERE member_id = ${loserId}
         AND NOT EXISTS (
-          SELECT 1 FROM expense_split w
-          WHERE w.expense_id = expense_split.expense_id AND w.member_id = ${winnerId}
+          SELECT 1 FROM rakoi_expense_split w
+          WHERE w.expense_id = rakoi_expense_split.expense_id AND w.member_id = ${winnerId}
         )
     `);
       await tx.execute(sql`
-      UPDATE expense_split w
+      UPDATE rakoi_expense_split w
       SET amount = w.amount + l.amount,
           extra_amount = w.extra_amount + l.extra_amount
-      FROM expense_split l
+      FROM rakoi_expense_split l
       WHERE w.member_id = ${winnerId}
         AND l.member_id = ${loserId}
         AND w.expense_id = l.expense_id
     `);
-      await tx.execute(sql`DELETE FROM expense_split WHERE member_id = ${loserId}`);
+      await tx.execute(sql`DELETE FROM rakoi_expense_split WHERE member_id = ${loserId}`);
 
-      // 2. expense_payer: same pattern.
+      // 2. rakoi_expense_payer: same pattern.
       await tx.execute(sql`
-      UPDATE expense_payer
+      UPDATE rakoi_expense_payer
       SET member_id = ${winnerId}
       WHERE member_id = ${loserId}
         AND NOT EXISTS (
-          SELECT 1 FROM expense_payer w
-          WHERE w.expense_id = expense_payer.expense_id AND w.member_id = ${winnerId}
+          SELECT 1 FROM rakoi_expense_payer w
+          WHERE w.expense_id = rakoi_expense_payer.expense_id AND w.member_id = ${winnerId}
         )
     `);
       await tx.execute(sql`
-      UPDATE expense_payer w
+      UPDATE rakoi_expense_payer w
       SET amount = w.amount + l.amount
-      FROM expense_payer l
+      FROM rakoi_expense_payer l
       WHERE w.member_id = ${winnerId}
         AND l.member_id = ${loserId}
         AND w.expense_id = l.expense_id
     `);
-      await tx.execute(sql`DELETE FROM expense_payer WHERE member_id = ${loserId}`);
+      await tx.execute(sql`DELETE FROM rakoi_expense_payer WHERE member_id = ${loserId}`);
 
       // 3. settlement: reassign debtor/creditor; delete self-refs introduced by the merge.
       await tx.execute(
-        sql`UPDATE settlement SET debtor_id = ${winnerId} WHERE debtor_id = ${loserId}`,
+        sql`UPDATE rakoi_settlement SET debtor_id = ${winnerId} WHERE debtor_id = ${loserId}`,
       );
       await tx.execute(
-        sql`UPDATE settlement SET creditor_id = ${winnerId} WHERE creditor_id = ${loserId}`,
+        sql`UPDATE rakoi_settlement SET creditor_id = ${winnerId} WHERE creditor_id = ${loserId}`,
       );
       await tx.execute(
-        sql`DELETE FROM settlement WHERE debtor_id = ${winnerId} AND creditor_id = ${winnerId}`,
+        sql`DELETE FROM rakoi_settlement WHERE debtor_id = ${winnerId} AND creditor_id = ${winnerId}`,
       );
 
       // 4. payment.submitted_by (payments attached to self-ref settlements are already cascaded).
       await tx.execute(
-        sql`UPDATE payment SET submitted_by = ${winnerId} WHERE submitted_by = ${loserId}`,
+        sql`UPDATE rakoi_payment SET submitted_by = ${winnerId} WHERE submitted_by = ${loserId}`,
       );
 
       // 5. recurring_config.payer_id. Also patch member_ids JSON array if it referenced the loser.
       await tx.execute(
-        sql`UPDATE recurring_config SET payer_id = ${winnerId} WHERE payer_id = ${loserId}`,
+        sql`UPDATE rakoi_recurring_config SET payer_id = ${winnerId} WHERE payer_id = ${loserId}`,
       );
       const rcRowsRaw = await tx.execute<{ id: string; member_ids: string | null }>(sql`
-      SELECT id, member_ids FROM recurring_config
+      SELECT id, member_ids FROM rakoi_recurring_config
       WHERE group_id = ${groupId} AND member_ids IS NOT NULL AND member_ids LIKE ${`%${loserId}%`}
     `);
       const rcRows =
@@ -160,7 +160,7 @@ export async function executeMerge(
           const replaced = parsed.map((id) => (id === loserId ? winnerId : id));
           const deduped = Array.from(new Set(replaced));
           await tx.execute(
-            sql`UPDATE recurring_config SET member_ids = ${JSON.stringify(deduped)} WHERE id = ${row.id}`,
+            sql`UPDATE rakoi_recurring_config SET member_ids = ${JSON.stringify(deduped)} WHERE id = ${row.id}`,
           );
         } catch {
           // If member_ids is malformed JSON, skip — not our problem to fix here.
@@ -168,7 +168,7 @@ export async function executeMerge(
       }
 
       // 6. Delete the loser member row. FKs to it should all be gone by now.
-      await tx.execute(sql`DELETE FROM group_member WHERE id = ${loserId}`);
+      await tx.execute(sql`DELETE FROM rakoi_group_member WHERE id = ${loserId}`);
     });
   } finally {
     await pool.end();
