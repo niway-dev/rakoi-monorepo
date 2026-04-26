@@ -35,19 +35,9 @@ export type GroupMember = {
   balance: number;
 };
 
-export type RecentExpense = {
-  id: string;
-  description: string;
-  amount: number;
-  currencyCode: string;
-  createdAt: Date;
-  paidBy: { memberId: string; displayName: string }[];
-};
-
 export type GroupDetailResult = {
   group: GroupDetail;
   members: GroupMember[];
-  recentExpenses: RecentExpense[];
   currentMemberId: string;
 };
 
@@ -85,7 +75,6 @@ export async function getGroupDetail(
       repos.inviteRepo.findActiveByGroupId(groupId),
     ]);
 
-    // Members with balances
     const activeMembers = await repos.memberRepo.getActiveMembersWithUserInfo(groupId);
     const memberIds = activeMembers.map((m) => m.memberId);
     const memberBalances = await repos.balanceRepo.getAllMemberBalances(groupId, memberIds);
@@ -99,23 +88,6 @@ export async function getGroupDetail(
       isOffline: member.isOffline,
       inviteToken: member.inviteToken,
       balance: memberBalances[member.memberId]?.balance ?? 0,
-    }));
-
-    // Recent expenses (last 10) — batch payer fetch to avoid N+1
-    const recentExpensesRaw = await repos.expenseRepo.findByGroupId(groupId, { limit: 10 });
-    const recentExpenseIds = recentExpensesRaw.map((e) => e.id);
-    const allPayers = await repos.expenseRepo.getPayersForExpenses(recentExpenseIds);
-
-    const payersByExpense = new Map<string, RecentExpense["paidBy"]>();
-    for (const p of allPayers) {
-      const list = payersByExpense.get(p.expenseId) ?? [];
-      list.push({ memberId: p.memberId, displayName: p.displayName });
-      payersByExpense.set(p.expenseId, list);
-    }
-
-    const recentExpenses: RecentExpense[] = recentExpensesRaw.map((expense) => ({
-      ...expense,
-      paidBy: payersByExpense.get(expense.id) ?? [],
     }));
 
     const detail: GroupDetail = {
@@ -135,23 +107,16 @@ export async function getGroupDetail(
       privacyMode: group.privacyMode,
     };
 
-    // Privacy filtering: in private mode, non-admins see only their own data
+    // Privacy filtering: in private mode, non-admins see anonymised member names.
     const isOwnerOrAdmin = group.createdById === userId || membership.role === "admin";
     const isPrivate = group.privacyMode === "private";
 
     let filteredMembers = members;
-    let filteredExpenses = recentExpenses;
-
     if (isPrivate && !isOwnerOrAdmin) {
-      // Anonymize other members — show "Miembro" instead of real names
       filteredMembers = members.map((m) =>
         m.id === membership.id
           ? m
           : { ...m, displayName: "Miembro", email: null, inviteToken: null },
-      );
-      // Hide expenses where current user is not involved
-      filteredExpenses = recentExpenses.filter((e) =>
-        e.paidBy.some((p) => p.memberId === membership.id),
       );
     }
 
@@ -159,7 +124,6 @@ export async function getGroupDetail(
       data: {
         group: detail,
         members: filteredMembers,
-        recentExpenses: filteredExpenses,
         currentMemberId: membership.id,
       },
       error: null,
