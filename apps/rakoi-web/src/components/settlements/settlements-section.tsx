@@ -1,5 +1,5 @@
 // apps/rakoi-web/src/components/settlements/settlements-section.tsx
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
@@ -49,6 +49,17 @@ export function SettlementsSection({
   });
 
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingScrollId) return;
+    const el = cardRefs.current.get(pendingScrollId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.setAttribute("data-highlight", "true");
+    setTimeout(() => el.removeAttribute("data-highlight"), 1500);
+    setPendingScrollId(null);
+  }, [pendingScrollId, viewMode]);
 
   const paymentsByPair = useMemo(() => {
     const map = new Map<string, (typeof settlements)[number]["payments"]>();
@@ -94,13 +105,7 @@ export function SettlementsSection({
 
   const handleComponentClick = (pairId: string) => {
     setViewMode("detailed");
-    requestAnimationFrame(() => {
-      const el = cardRefs.current.get(pairId);
-      if (!el) return;
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.setAttribute("data-highlight", "true");
-      setTimeout(() => el.removeAttribute("data-highlight"), 1500);
-    });
+    setPendingScrollId(pairId);
   };
 
   const handleViewChange = (next: ViewMode) => {

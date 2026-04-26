@@ -7,6 +7,7 @@ import { PaymentHistory } from "./payment-history";
 import { PayActions } from "./pay-actions";
 import type { PairDebt, ChainRow } from "@/lib/balances";
 import type { PaymentRow } from "@/server-functions/get-group-balances";
+import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 
 export type PairDebtCardProps = {
   pair: PairDebt;
@@ -28,7 +29,8 @@ export const PairDebtCard = forwardRef<HTMLDivElement, PairDebtCardProps>(
       remaining === 0 ? "settled" : paidAmount > 0 ? "partial" : "pending";
 
     const hasPendingForCurrent =
-      currentMemberId === pair.debtorId && payments.some((p) => p.status === "payment_submitted");
+      currentMemberId === pair.debtorId &&
+      payments.some((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED);
     const badge = hasPendingForCurrent
       ? `⏳ Awaiting confirmation from ${pair.creditorName}`
       : undefined;
