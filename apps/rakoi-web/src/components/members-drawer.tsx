@@ -55,6 +55,7 @@ import {
 import type { PendingJoinRequest } from "@/server-functions/join-request";
 import { getMergePreview, mergeMembers } from "@/server-functions/merge-members";
 import { getClaimPreview, claimMember } from "@/server-functions/claim-member";
+import { removeGroupMember } from "@/server-functions/remove-group-member";
 import { captureException, track } from "@/lib/analytics";
 
 function formatTimeAgo(dateInput: Date | string): string {
@@ -191,6 +192,22 @@ export function MembersDrawer({
     onError: (err: Error) => {
       captureException(err, { source: "claim_member_self", groupId });
       toast.error("Failed to claim member");
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (memberId: string) => removeGroupMember({ data: { groupId, memberId } }),
+    onSuccess: (result) => {
+      if (result.error) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success("Member removed from group");
+      queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
+    },
+    onError: (err: Error) => {
+      captureException(err, { source: "remove_group_member", groupId });
+      toast.error("Failed to remove member");
     },
   });
 
@@ -499,7 +516,7 @@ export function MembersDrawer({
                           `Remove "${member.displayName}" from the group? This cannot be undone if they have expense history.`,
                         )
                       ) {
-                        toast.info("Remove member coming soon");
+                        removeMutation.mutate(member.id);
                       }
                       setOpenMenuMemberId(null);
                     }}

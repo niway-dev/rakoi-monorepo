@@ -48,5 +48,6 @@ export interface IGroupMemberRepository {
   updateRole(memberId: string, role: string): Promise<void>;
   regenerateInviteToken(memberId: string): Promise<string>;
   rejoin(membershipId: string): Promise<void>;
+  removeMember(memberId: string): Promise<void>;
   getGroupIdsForUser(userId: string): Promise<{ groupId: string; memberId: string }[]>;
 }

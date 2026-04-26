@@ -187,6 +187,13 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       .where(eq(groupMemberTable.id, membershipId));
   }
 
+  async removeMember(memberId: string) {
+    await this.db
+      .update(groupMemberTable)
+      .set({ leftAt: new Date() })
+      .where(eq(groupMemberTable.id, memberId));
+  }
+
   async getGroupIdsForUser(userId: string) {
     return this.db
       .select({
