@@ -42,6 +42,7 @@ export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
           <ConsolidationSummary
             entry={entry}
             currencyCode={currencyCode}
+            consolidatedCreditorName={debt.toName}
             onComponentClick={(pairId) => {
               track("settlements_consolidation_link_clicked");
               onComponentClick(pairId);

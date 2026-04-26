@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
-import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
+import { ArrowLeft, Plus, Repeat, Lock, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
@@ -8,9 +8,6 @@ import { formatAmount } from "@/lib/format";
 
 const MembersDrawer = lazy(() =>
   import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
-);
-const DetailsDrawer = lazy(() =>
-  import("@/components/details-drawer").then((m) => ({ default: m.DetailsDrawer })),
 );
 
 import {
@@ -36,7 +33,6 @@ function GroupDetailPage() {
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
   const [showMembers, setShowMembers] = useState(false);
-  const [showDetails, setShowDetails] = useState(false);
 
   // Compute isAdmin before early returns so we can use it in the hook
   const isAdmin = response?.data
@@ -65,8 +61,6 @@ function GroupDetailPage() {
 
   const { group, members, currentMemberId } = response.data;
   const expenses = balancesResponse?.data?.expenses ?? [];
-  const memberBreakdown = balancesResponse?.data?.memberBreakdown ?? [];
-  const totalExpenses = balancesResponse?.data?.totalExpenses ?? 0;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -144,61 +138,28 @@ function GroupDetailPage() {
             Add something I paid for
           </Button>
         </Link>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" className="w-full" onClick={() => setShowDetails(true)}>
-            <BarChart3 />
-            Details
+        <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
+          <Button variant="outline" className="w-full">
+            <Repeat />
+            Recurring
           </Button>
-          <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
-            <Button variant="outline" className="w-full">
-              <Repeat />
-              Recurring
-            </Button>
-          </Link>
-        </div>
+        </Link>
       </div>
 
-      {/* Two-column layout on desktop: Settlements + Recent Expenses */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        {/* Settlements Column */}
-        <div>
-          <SettlementsSection
-            groupId={groupId}
-            currentMemberId={currentMemberId}
-            currencyCode={group.currencyCode}
-          />
-        </div>
-
-        {/* Expenses Matrix */}
-        <div>
-          <ExpensesMatrix
-            groupId={groupId}
-            expenses={expenses}
-            members={members}
-            currentMemberId={currentMemberId}
-            currencyCode={group.currencyCode}
-          />
-        </div>
+      <div className="flex flex-col gap-6 mb-6">
+        <ExpensesMatrix
+          groupId={groupId}
+          expenses={expenses}
+          members={members}
+          currentMemberId={currentMemberId}
+          currencyCode={group.currencyCode}
+        />
+        <SettlementsSection
+          groupId={groupId}
+          currentMemberId={currentMemberId}
+          currencyCode={group.currencyCode}
+        />
       </div>
-
-      {/* Details Drawer */}
-      <Drawer open={showDetails} onOpenChange={setShowDetails} direction="bottom">
-        <DrawerContent className="p-5">
-          <Suspense fallback={<DetailsDrawerSkeleton />}>
-            {showDetails && (
-              <DetailsDrawer
-                expenses={expenses}
-                memberBreakdown={memberBreakdown}
-                totalExpenses={totalExpenses}
-                currencyCode={group.currencyCode}
-                currentMemberId={currentMemberId}
-                groupId={groupId}
-                onClose={() => setShowDetails(false)}
-              />
-            )}
-          </Suspense>
-        </DrawerContent>
-      </Drawer>
 
       {/* Members Drawer */}
       <Drawer open={showMembers} onOpenChange={setShowMembers} direction="right">
@@ -242,29 +203,6 @@ function GroupDetailPage() {
 }
 
 // --- Drawer Skeletons ---
-
-function DetailsDrawerSkeleton() {
-  return (
-    <div className="p-5">
-      <div className="flex items-center justify-between mb-5">
-        <Skeleton className="h-5 w-16" />
-        <Skeleton className="h-6 w-6 rounded" />
-      </div>
-      <Skeleton className="h-4 w-28 mb-3" />
-      <div className="space-y-2 mb-6">
-        <Skeleton className="h-10 w-full rounded-lg" />
-        <Skeleton className="h-10 w-full rounded-lg" />
-        <Skeleton className="h-10 w-full rounded-lg" />
-      </div>
-      <Skeleton className="h-4 w-36 mb-3" />
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-full rounded-lg" />
-        <Skeleton className="h-8 w-full rounded-lg" />
-        <Skeleton className="h-8 w-full rounded-lg" />
-      </div>
-    </div>
-  );
-}
 
 function MembersDrawerSkeleton() {
   return (
