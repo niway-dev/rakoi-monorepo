@@ -13,10 +13,8 @@ import {
 import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { SETTLEMENT_STATUSES, PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
-import { SettlementCard } from "@/components/settlement-card";
 import { formatAmount } from "@/lib/format";
 
 const MembersDrawer = lazy(() =>
@@ -25,9 +23,7 @@ const MembersDrawer = lazy(() =>
 const DetailsDrawer = lazy(() =>
   import("@/components/details-drawer").then((m) => ({ default: m.DetailsDrawer })),
 );
-import { PendingPaymentCard } from "@/components/pending-payment-card";
 
-import { AccumulatedDebtsSection } from "@/components/accumulated-debts";
 import { SettlementsSection } from "@/components/settlements/settlements-section";
 import { getPendingJoinRequests } from "@/server-functions/join-request";
 
@@ -88,109 +84,9 @@ function GroupDetailPage() {
   }
 
   const { group, members, recentExpenses, currentMemberId } = response.data;
-  const simplifiedDebts = balancesResponse?.data?.simplifiedDebts ?? [];
-  const settlements = balancesResponse?.data?.settlements ?? [];
   const expenses = balancesResponse?.data?.expenses ?? [];
   const memberBreakdown = balancesResponse?.data?.memberBreakdown ?? [];
   const totalExpenses = balancesResponse?.data?.totalExpenses ?? 0;
-  // Build a map of settlement records by debtor→creditor for enriching simplified debts
-  const settlementMap = new Map<string, typeof settlements>();
-  for (const s of settlements) {
-    const key = `${s.debtorId}→${s.creditorId}`;
-    const existing = settlementMap.get(key) ?? [];
-    existing.push(s);
-    settlementMap.set(key, existing);
-  }
-
-  // Enrich simplified debts with matching settlement data (payments, status, progress)
-  const enrichedFromDebts = simplifiedDebts.map((debt) => {
-    const key = `${debt.fromMemberId}→${debt.toMemberId}`;
-    const matchingSettlements = settlementMap.get(key) ?? [];
-    const payments = matchingSettlements.flatMap((s) => s.payments);
-
-    // Use settlement records as source of truth for paid amounts
-    const totalSettlementOriginal = matchingSettlements.reduce(
-      (sum, s) => sum + s.originalAmount,
-      0,
-    );
-    const totalSettlementRemaining = matchingSettlements.reduce(
-      (sum, s) => sum + s.remainingAmount,
-      0,
-    );
-    const hasSettlements = matchingSettlements.length > 0;
-
-    // Remaining = min of simplified debt and settlement remaining (both should agree, use the lower)
-    const remainingAmount = hasSettlements
-      ? Math.min(debt.amount, totalSettlementRemaining)
-      : debt.amount;
-
-    // Original = the raw expense-based debt (before any payments)
-    // Use settlement originalAmount when available since it was set at creation time
-    const originalAmount = hasSettlements ? totalSettlementOriginal : debt.amount;
-
-    const paidAmount = originalAmount - remainingAmount;
-
-    let status: string = SETTLEMENT_STATUSES.PENDING;
-    if (remainingAmount === 0) {
-      status = SETTLEMENT_STATUSES.SETTLED;
-    } else if (paidAmount > 0) {
-      status = SETTLEMENT_STATUSES.PARTIALLY_PAID;
-    }
-
-    return {
-      id: matchingSettlements[0]?.id ?? `debt-${debt.fromMemberId}-${debt.toMemberId}`,
-      debtorId: debt.fromMemberId,
-      debtorName: debt.fromName,
-      creditorId: debt.toMemberId,
-      creditorName: debt.toName,
-      originalAmount,
-      remainingAmount,
-      status,
-      createdAt: matchingSettlements[0]?.createdAt ?? new Date(),
-      payments,
-    };
-  });
-
-  // Include fully-settled debts that no longer appear in simplifiedDebts
-  const debtKeys = new Set(simplifiedDebts.map((d) => `${d.fromMemberId}→${d.toMemberId}`));
-  const settledFromRecords = settlements
-    .filter((s) => s.remainingAmount === 0 && !debtKeys.has(`${s.debtorId}→${s.creditorId}`))
-    .map((s) => ({
-      id: s.id,
-      debtorId: s.debtorId,
-      debtorName: s.debtorName,
-      creditorId: s.creditorId,
-      creditorName: s.creditorName,
-      originalAmount: s.originalAmount,
-      remainingAmount: 0,
-      status: SETTLEMENT_STATUSES.SETTLED as string,
-      createdAt: s.createdAt,
-      payments: s.payments,
-    }));
-
-  const enrichedDebts = [...enrichedFromDebts, ...settledFromRecords];
-
-  // All debts in one list — user's first, then others; unsettled before settled
-  const allSettlements = enrichedDebts.sort((a, b) => {
-    const aIsUser = a.debtorId === currentMemberId || a.creditorId === currentMemberId ? 0 : 1;
-    const bIsUser = b.debtorId === currentMemberId || b.creditorId === currentMemberId ? 0 : 1;
-    if (aIsUser !== bIsUser) return aIsUser - bIsUser;
-    const aSettled = a.status === SETTLEMENT_STATUSES.SETTLED ? 1 : 0;
-    const bSettled = b.status === SETTLEMENT_STATUSES.SETTLED ? 1 : 0;
-    return aSettled - bSettled;
-  });
-
-  // Pending payments awaiting current user's confirmation
-  const pendingPayments = settlements.flatMap((s) =>
-    s.creditorId === currentMemberId
-      ? s.payments
-          .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
-          .map((p) => ({ ...p, settlement: s }))
-      : [],
-  );
-
-  const useNewSettlements =
-    typeof window === "undefined" || window.localStorage.getItem("rakoi:settlements-v2") !== "off";
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -282,74 +178,15 @@ function GroupDetailPage() {
         </div>
       </div>
 
-      {/* Pending Confirmations */}
-      {pendingPayments.length > 0 && (
-        <section className="mb-6">
-          <h2 className="font-display font-bold text-base text-fg mb-2">
-            Pending Confirmations ({pendingPayments.length})
-          </h2>
-          <div className="space-y-2.5">
-            {pendingPayments.map((p) => (
-              <PendingPaymentCard
-                key={p.id}
-                payment={p}
-                currencyCode={group.currencyCode}
-                currentMemberId={currentMemberId}
-                groupId={groupId}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Two-column layout on desktop: Settlements + Recent Expenses */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* Settlements Column */}
         <div>
-          {useNewSettlements ? (
-            <SettlementsSection
-              groupId={groupId}
-              currentMemberId={currentMemberId}
-              currencyCode={group.currencyCode}
-            />
-          ) : allSettlements.length > 0 ? (
-            <section>
-              <div className="flex items-center justify-between mb-2">
-                <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowDetails(true)}
-                  className="text-fg-muted"
-                >
-                  <BarChart3 className="h-3.5 w-3.5 mr-1" />
-                  Details
-                </Button>
-              </div>
-              <div className="space-y-2.5">
-                {allSettlements.map((settlement) => (
-                  <SettlementCard
-                    key={settlement.id}
-                    settlement={settlement}
-                    currencyCode={group.currencyCode}
-                    currentMemberId={currentMemberId}
-                    groupId={groupId}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : (
-            <div>
-              <h2 className="font-display font-bold text-base text-fg mb-2">Settlements</h2>
-              <Card>
-                <CardContent className="p-8 text-center">
-                  <p className="text-fg-secondary text-xs">
-                    No settlements yet. Add expenses to generate balances.
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          )}
+          <SettlementsSection
+            groupId={groupId}
+            currentMemberId={currentMemberId}
+            currencyCode={group.currencyCode}
+          />
         </div>
 
         {/* Recent Expenses Column */}
@@ -405,14 +242,6 @@ function GroupDetailPage() {
           )}
         </div>
       </div>
-
-      {/* Accumulated Debts */}
-      <AccumulatedDebtsSection
-        settlements={settlements}
-        currencyCode={group.currencyCode}
-        groupId={groupId}
-        currentMemberId={currentMemberId}
-      />
 
       {/* Details Drawer */}
       <Drawer open={showDetails} onOpenChange={setShowDetails} direction="bottom">
