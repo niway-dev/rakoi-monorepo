@@ -13,3 +13,14 @@ export function formatAmount(amount: number, currencyCode: string): string {
   const formatted = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${info.symbol}${formatted}${decPart !== undefined ? `.${decPart}` : ""}`;
 }
+
+/**
+ * Format a date in es-PE locale with short month and numeric day.
+ * e.g. formatDate(new Date("2026-04-08")) → "abr 8"
+ */
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString("es-PE", {
+    month: "short",
+    day: "numeric",
+  });
+}
