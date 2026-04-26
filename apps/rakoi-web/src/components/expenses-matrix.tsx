@@ -101,11 +101,8 @@ export function ExpensesMatrix({
             </div>
           </div>
           <div className="flex gap-3 font-mono tabular-nums text-right shrink-0">
-            {/* Labels use title/aria-label so they don't collide with derivation panel text */}
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted" title="Paid">
-                Pagó
-              </div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Paid</div>
               <div className="text-sm text-fg font-display font-bold">
                 {formatAmount(selStats.paid, currencyCode)}
               </div>
@@ -117,9 +114,7 @@ export function ExpensesMatrix({
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted" title="Net">
-                Saldo
-              </div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Net</div>
               <div
                 className={`text-sm font-display font-bold ${
                   selStats.net > 0
@@ -242,9 +237,14 @@ export function ExpensesMatrix({
               );
             })}
           </div>
-          {/* Net formula: show as "net = raw_decimal" using raw (non-S/) format */}
+          {/* Net formula: full breakdown "net = paid <amount> − share <amount> = <net>" */}
           <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-xs leading-7 mt-1">
-            <span className="text-fg-muted">net =</span>
+            <span className="text-fg-muted">net = paid</span>
+            <span className="text-fg">{formatAmount(selStats.paid, currencyCode)}</span>
+            <span className="text-fg-muted">−</span>
+            <span className="text-fg-muted">share</span>
+            <span className="text-fg">{formatAmount(selStats.share, currencyCode)}</span>
+            <span className="text-fg-muted">=</span>
             <span
               className={`font-bold text-sm ${
                 selStats.net > 0
@@ -254,11 +254,7 @@ export function ExpensesMatrix({
                     : "text-fg-muted"
               }`}
             >
-              {selStats.net > 0
-                ? `+${(selStats.net / 100).toFixed(2)}`
-                : selStats.net < 0
-                  ? `−${(Math.abs(selStats.net) / 100).toFixed(2)}`
-                  : (0).toFixed(2)}
+              {formatNet(selStats.net, currencyCode)}
             </span>
           </div>
         </CardContent>
