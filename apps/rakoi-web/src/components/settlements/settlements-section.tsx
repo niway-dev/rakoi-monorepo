@@ -4,8 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { useBalancesDerived } from "./use-balances-derived";
-import { useViewMode, type ViewMode } from "./use-view-mode";
-import { ViewModeDropdown } from "./view-mode-dropdown";
 import { PairDebtCard } from "./pair-debt-card";
 import { SimplifiedDebtCard } from "./simplified-debt-card";
 import { EmptyState } from "./empty-state";
@@ -14,6 +12,7 @@ import { buildChain, simplifiedDebtId } from "@/lib/balances";
 import type { PairDebt } from "@/lib/balances";
 import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import { track } from "@/lib/analytics";
+import { Drawer, DrawerContent, Button } from "@rakoi/web-ui";
 
 export const settlementsBalancesQueryOptions = (groupId: string) =>
   queryOptions({
@@ -33,7 +32,7 @@ export function SettlementsSection({
   currencyCode,
 }: SettlementsSectionProps) {
   const { data: response } = useQuery(settlementsBalancesQueryOptions(groupId));
-  const [viewMode, setViewMode] = useViewMode(groupId);
+  const [detailedOpen, setDetailedOpen] = useState(false);
 
   const data = response?.data;
   const expenses = data?.expenses ?? [];
@@ -59,7 +58,7 @@ export function SettlementsSection({
     el.setAttribute("data-highlight", "true");
     setTimeout(() => el.removeAttribute("data-highlight"), 1500);
     setPendingScrollId(null);
-  }, [pendingScrollId, viewMode]);
+  }, [pendingScrollId, detailedOpen]);
 
   const paymentsByPair = useMemo(() => {
     const map = new Map<string, (typeof settlements)[number]["payments"]>();
@@ -104,25 +103,46 @@ export function SettlementsSection({
   }
 
   const handleComponentClick = (pairId: string) => {
-    setViewMode("detailed");
+    setDetailedOpen(true);
     setPendingScrollId(pairId);
-  };
-
-  const handleViewChange = (next: ViewMode) => {
-    setViewMode(next);
     track("settlements_view_mode_changed");
   };
+
+  const detailedList = (
+    <div className="space-y-2.5">
+      {pairDebts.map((pair: PairDebt) => (
+        <PairDebtCard
+          key={pair.id}
+          ref={(el) => {
+            if (el) cardRefs.current.set(pair.id, el);
+            else cardRefs.current.delete(pair.id);
+          }}
+          pair={pair}
+          rows={buildChain(pair, expenses)}
+          payments={paymentsByPair.get(pair.id) ?? []}
+          paidAmount={paidByPair.get(pair.id) ?? 0}
+          currencyCode={currencyCode}
+          groupId={groupId}
+          currentMemberId={currentMemberId}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
-        <ViewModeDropdown
-          mode={viewMode}
-          detailedCount={pairDebts.length}
-          optimizedCount={simplifiedDebts.length}
-          onChange={handleViewChange}
-        />
+        {simplifiedDebts.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-xs h-7"
+            onClick={() => setDetailedOpen(true)}
+          >
+            Detailed ({pairDebts.length})
+          </Button>
+        )}
       </div>
       <PendingBanner
         pending={pending}
@@ -130,41 +150,43 @@ export function SettlementsSection({
         currencyCode={currencyCode}
         currentMemberId={currentMemberId}
       />
-      <div className="space-y-2.5">
-        {viewMode === "detailed"
-          ? pairDebts.map((pair: PairDebt) => (
-              <PairDebtCard
-                key={pair.id}
-                ref={(el) => {
-                  if (el) cardRefs.current.set(pair.id, el);
-                  else cardRefs.current.delete(pair.id);
-                }}
-                pair={pair}
-                rows={buildChain(pair, expenses)}
-                payments={paymentsByPair.get(pair.id) ?? []}
-                paidAmount={paidByPair.get(pair.id) ?? 0}
+
+      {simplifiedDebts.length > 0 ? (
+        <div className="space-y-2.5">
+          {simplifiedDebts.map((debt) => {
+            const id = simplifiedDebtId(debt.fromMemberId, debt.toMemberId);
+            const entry = consolidationMap[id];
+            if (!entry) return null;
+            return (
+              <SimplifiedDebtCard
+                key={id}
+                debt={debt}
+                entry={entry}
                 currencyCode={currencyCode}
                 groupId={groupId}
                 currentMemberId={currentMemberId}
+                onComponentClick={handleComponentClick}
               />
-            ))
-          : simplifiedDebts.map((debt) => {
-              const id = simplifiedDebtId(debt.fromMemberId, debt.toMemberId);
-              const entry = consolidationMap[id];
-              if (!entry) return null;
-              return (
-                <SimplifiedDebtCard
-                  key={id}
-                  debt={debt}
-                  entry={entry}
-                  currencyCode={currencyCode}
-                  groupId={groupId}
-                  currentMemberId={currentMemberId}
-                  onComponentClick={handleComponentClick}
-                />
-              );
-            })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        detailedList
+      )}
+
+      <Drawer open={detailedOpen} onOpenChange={setDetailedOpen} direction="bottom">
+        <DrawerContent className="p-5 max-h-[85vh] overflow-y-auto">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-display font-bold text-base text-fg">
+              Detailed breakdown
+              <span className="text-fg-muted font-normal text-xs ml-1.5">
+                ({pairDebts.length} debt{pairDebts.length !== 1 ? "s" : ""})
+              </span>
+            </h3>
+          </div>
+          {detailedList}
+        </DrawerContent>
+      </Drawer>
     </section>
   );
 }
