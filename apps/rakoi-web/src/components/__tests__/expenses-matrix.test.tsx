@@ -293,3 +293,95 @@ describe("<ExpensesMatrix /> — derivation panel", () => {
     expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
   });
 });
+
+describe("<ExpensesMatrix /> — edit affordance", () => {
+  it("renders an edit link per expense pointing to the expense edit page", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+
+    const editCena = screen.getByRole("link", { name: /edit cena/i });
+    expect(editCena).toHaveAttribute("to", "/groups/$groupId/expenses/$expenseId/edit");
+    // The Link mock spreads `params` as a JSON-ish attribute; assert the values are present.
+    expect(editCena.getAttribute("params")).toContain("e1");
+
+    const editTaxi = screen.getByRole("link", { name: /edit taxi/i });
+    expect(editTaxi.getAttribute("params")).toContain("e2");
+  });
+});
+
+describe("<ExpensesMatrix /> — payer indicator", () => {
+  it("shows a payer marker in cells where the member is in paidBy", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Two payers in the fixture: m1 paid e1 and e3, m2 paid e2 → 3 payer markers.
+    const markers = screen.getAllByLabelText(/paid s\//i);
+    expect(markers.length).toBe(3);
+  });
+
+  it("encodes the per-cell paid amount in the marker's accessible label", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // m1 paid 30.00 on e1
+    expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
+    // m2 paid 15.00 on e2
+    expect(screen.getByLabelText("Paid S/15.00")).toBeInTheDocument();
+    // m1 paid 10.00 on e3
+    expect(screen.getByLabelText("Paid S/10.00")).toBeInTheDocument();
+  });
+
+  it("sums multiple paidBy entries for the same member into a single marker amount", () => {
+    const multiPayer: ExpenseRow[] = [
+      {
+        id: "e-multi",
+        description: "Split bill",
+        amount: 5000,
+        splitType: "shared",
+        createdAt: new Date("2026-04-04T12:00:00Z"),
+        paidBy: [
+          { memberId: "m1", displayName: "Alice", amount: 2000 },
+          { memberId: "m1", displayName: "Alice", amount: 1000 },
+          { memberId: "m2", displayName: "Bob", amount: 2000 },
+        ],
+        splits: [
+          { memberId: "m1", displayName: "Alice", amount: 2500, extraAmount: 0 },
+          { memberId: "m2", displayName: "Bob", amount: 2500, extraAmount: 0 },
+        ],
+      },
+    ];
+
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={multiPayer}
+        members={members}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // m1's two paidBy rows summed: 2000 + 1000 = 30.00
+    expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
+    // m2 alone: 20.00
+    expect(screen.getByLabelText("Paid S/20.00")).toBeInTheDocument();
+  });
+});
