@@ -1,15 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Button,
-  Card,
-  CardContent,
-  Skeleton,
-  Badge,
-  Avatar,
-  AvatarFallback,
-  Drawer,
-  DrawerContent,
-} from "@rakoi/web-ui";
+import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
 import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +17,7 @@ import {
   SettlementsSection,
   settlementsBalancesQueryOptions,
 } from "@/components/settlements/settlements-section";
+import { ExpensesMatrix } from "@/components/expenses-matrix";
 import { getPendingJoinRequests } from "@/server-functions/join-request";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
@@ -39,13 +30,6 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   pendingComponent: LoadingSkeleton,
   pendingMs: 0,
 });
-
-function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString("es-PE", {
-    month: "short",
-    day: "numeric",
-  });
-}
 
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
@@ -79,7 +63,7 @@ function GroupDetailPage() {
     );
   }
 
-  const { group, members, recentExpenses, currentMemberId } = response.data;
+  const { group, members, currentMemberId } = response.data;
   const expenses = balancesResponse?.data?.expenses ?? [];
   const memberBreakdown = balancesResponse?.data?.memberBreakdown ?? [];
   const totalExpenses = balancesResponse?.data?.totalExpenses ?? 0;
@@ -185,57 +169,15 @@ function GroupDetailPage() {
           />
         </div>
 
-        {/* Recent Expenses Column */}
+        {/* Expenses Matrix */}
         <div>
-          <h2 className="font-display font-bold text-base text-fg mb-2">
-            Recent Expenses
-            {recentExpenses.length > 0 && (
-              <span className="text-fg-muted font-normal text-xs ml-1.5">
-                ({recentExpenses.length})
-              </span>
-            )}
-          </h2>
-          {recentExpenses.length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center">
-                <p className="text-fg-secondary text-xs">No expenses yet. Add your first one!</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <div className="divide-y divide-border-subtle">
-                {recentExpenses.map((expense) => (
-                  <Link
-                    key={expense.id}
-                    to="/groups/$groupId/expenses/$expenseId/edit"
-                    params={{ groupId, expenseId: expense.id }}
-                    className="flex items-center justify-between px-5 py-3.5 hover:bg-surface-hover transition-colors no-underline"
-                  >
-                    <div>
-                      <p className="text-xs font-medium text-fg">{expense.description}</p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-xs text-fg-muted">
-                          {formatDate(expense.createdAt)} · Paid by
-                        </span>
-                        <div className="flex items-center -space-x-1">
-                          {expense.paidBy.map((p) => (
-                            <PaidByAvatar
-                              key={p.memberId}
-                              name={p.displayName}
-                              isCurrentUser={p.memberId === currentMemberId}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                    <p className="font-display font-bold text-sm text-accent shrink-0 ml-4">
-                      {formatAmount(expense.amount, expense.currencyCode)}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            </Card>
-          )}
+          <ExpensesMatrix
+            groupId={groupId}
+            expenses={expenses}
+            members={members}
+            currentMemberId={currentMemberId}
+            currencyCode={group.currencyCode}
+          />
         </div>
       </div>
 
@@ -358,21 +300,6 @@ function MembersDrawerSkeleton() {
 }
 
 // --- Shared Small Components ---
-
-function PaidByAvatar({ name, isCurrentUser }: { name: string; isCurrentUser: boolean }) {
-  const initial = name?.charAt(0)?.toUpperCase() ?? "?";
-  const displayName = isCurrentUser ? `You (${name})` : name;
-  return (
-    <span className="relative group/paid-by-avatar">
-      <Avatar size="sm" className="ring-2 ring-background">
-        <AvatarFallback className="bg-accent-muted text-accent font-bold">{initial}</AvatarFallback>
-      </Avatar>
-      <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs text-bg opacity-0 transition-opacity group-hover/paid-by-avatar:opacity-100">
-        {displayName}
-      </span>
-    </span>
-  );
-}
 
 function CompactBalanceDisplay({
   balance,
