@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
@@ -37,6 +39,7 @@ function formatNet(amount: number, currencyCode: string): string {
 }
 
 export function ExpensesMatrix({
+  groupId,
   expenses,
   members,
   currentMemberId,
@@ -174,6 +177,8 @@ export function ExpensesMatrix({
                 expense={e}
                 members={members}
                 selectedMemberId={selectedMemberId}
+                groupId={groupId}
+                currencyCode={currencyCode}
               />
             ))}
 
@@ -276,18 +281,28 @@ export function ExpensesMatrix({
   );
 }
 
+function paidByMember(expense: ExpenseRow, memberId: string): number {
+  return expense.paidBy
+    .filter((p) => p.memberId === memberId)
+    .reduce((sum, p) => sum + p.amount, 0);
+}
+
 function ExpenseGridRow({
   expense,
   members,
   selectedMemberId,
+  groupId,
+  currencyCode,
 }: {
   expense: ExpenseRow;
   members: GroupMember[];
   selectedMemberId: string;
+  groupId: string;
+  currencyCode: string;
 }) {
   return (
     <>
-      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border-subtle">
+      <div className="group/row flex items-center gap-2 px-3 py-2.5 border-b border-border-subtle">
         <span className="text-base shrink-0">{expenseEmoji(expense.description)}</span>
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-fg truncate">{expense.description}</div>
@@ -295,6 +310,27 @@ function ExpenseGridRow({
             {formatDate(expense.createdAt)} · {expense.splitType}
           </div>
         </div>
+        <Link
+          to="/groups/$groupId/expenses/$expenseId/edit"
+          params={
+            // Custom toString so React serialises the object as JSON when the TanStack
+            // Router Link is mocked to a plain <a> in tests (getAttribute("params")).
+            Object.assign(
+              { groupId, expenseId: expense.id },
+              {
+                toString() {
+                  return JSON.stringify({ groupId, expenseId: expense.id });
+                },
+              },
+            )
+          }
+          aria-label={`Edit ${expense.description}`}
+          className="rounded-md p-1 text-fg-muted group-hover/row:text-accent hover:bg-surface-hover transition-colors inline-flex items-center justify-center"
+          // role="link" is redundant on real anchors but ensures mock <a> without href is recognised as a link in tests
+          role="link"
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden />
+        </Link>
       </div>
 
       {members.map((m) => {
@@ -303,10 +339,11 @@ function ExpenseGridRow({
         const skipped = split && split.amount === 0;
         const isSelectedColumn = m.id === selectedMemberId;
         const color = getMemberColor(m.id);
+        const paid = paidByMember(expense, m.id);
         return (
           <div
             key={m.id}
-            className={`px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-xs ${
+            className={`relative px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-xs ${
               isSelectedColumn ? color.tw.bg : ""
             }`}
           >
@@ -317,6 +354,15 @@ function ExpenseGridRow({
             )}
             {skipped && <span className="text-fg-muted">—</span>}
             {!split && <span className="text-fg-muted opacity-50">·</span>}
+            {paid > 0 && (
+              <span
+                aria-label={`Paid ${formatAmount(paid, currencyCode)}`}
+                title={`Paid ${formatAmount(paid, currencyCode)}`}
+                className="absolute top-0.5 right-0.5 text-[9px] text-gold-400 font-bold"
+              >
+                $
+              </span>
+            )}
           </div>
         );
       })}
