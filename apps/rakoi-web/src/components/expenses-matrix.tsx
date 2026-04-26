@@ -99,7 +99,7 @@ export function ExpensesMatrix({
       {/* VIEWING panel */}
       <Card className="mb-3" style={{ borderColor: `${selColor.hex}55` }}>
         <CardContent className="flex items-center gap-3 px-4 py-3">
-          <Avatar size="md">
+          <Avatar size="sm">
             <AvatarFallback className={`${selColor.tw.bg} ${selColor.tw.text} font-bold`}>
               {sel.displayName.charAt(0).toUpperCase()}
             </AvatarFallback>
