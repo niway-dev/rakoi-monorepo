@@ -116,44 +116,39 @@ Columns:
 
 The TOTAL row validates: Total Paid = Total Owed = Total Expenses, Balance = 0.
 
-#### Section 3: Who Owes Whom + Settlements
+#### Section 3: Who Owes Who — Detailed and Optimized
 
-```
-│                                                   │
-│  Settlements                                      │
-│  ┌────────────────────────────────────────────┐   │
-│  │                                            │   │
-│  │  Pedro owes Juan           S/72.50         │   │
-│  │                          [Mark as Paid]    │   │
-│  │                                            │   │
-│  │  Maria owes You            S/47.50         │   │
-│  │                          [Mark as Paid]    │   │
-│  │                                            │   │
-│  └────────────────────────────────────────────┘   │
-│                                                   │
-│  Settlement History                               │
-│  ┌────────────────────────────────────────────┐   │
-│  │  Feb 15 │ Maria paid Juan  │ S/30.00       │   │
-│  │  Feb 10 │ Pedro paid You   │ S/20.00       │   │
-│  └────────────────────────────────────────────┘   │
-│                                                   │
-└──────────────────────────────────────────────────┘
-```
+The "Who owes who?" section in the group detail page (not in this Balance Details drawer) renders with two interchangeable views, switchable via a dropdown. Default: **Detailed**.
 
-This section has two parts:
+##### Detailed view
 
-**Pending Settlements** - Simplified debt list calculated using the minimum transfers algorithm:
+Per-pair direct debts. For each ordered pair `(debtor, creditor)` with non-zero net, one card. Computed in the client by:
 
-- Take all members with negative balances (debtors) and positive balances (creditors)
-- Match the largest debtor with the largest creditor
-- Transfer the minimum of their absolute balances
-- Repeat until all balances are zero
-- Each row shows: "X owes Y: S/amount" with a "Mark as Paid" button
+1. Building a raw matrix `matrix[debtor][creditor] = sum of debtor's share in expenses paid by creditor` (multi-payer expenses split proportionally to each payer's contribution).
+2. Netting cara − reverso for each unordered pair, keeping only the positive direction.
 
-**Settlement History** - Chronological list of past settlements:
+Each card expands to show its **chain**: a list of `ChainRow` items where each row is either a **charge** (an expense the debtor consumed that the creditor paid for) or a **credit** (an expense the creditor consumed that the debtor paid for, applied as a discount). The chain footer shows the equation `+S/X − S/Y = S/Z` and the result equals the card's amount exactly.
 
-- Date, who paid whom, amount
-- Most recent first
+##### Optimized view
+
+The min-transfers result already returned by `getGroupBalances` (`simplifiedDebts`). Each card expands to a `ConsolidationSummary` listing the per-pair components that compose it. Components marked **direct** correspond to the same `(debtor, creditor)` pair; components marked **redirected** are flows from the same debtor to other creditors that Rakoi consolidated to reduce transfer count. Clicking a component switches the view to Detailed and scrolls the corresponding `PairDebtCard` into focus.
+
+##### Pay flow
+
+- **Detailed:** clicking Pay/Mark Paid creates a single `Settlement` record and a `Payment` against it (existing flow).
+- **Optimized:** the user sees a single Pay button for the whole consolidated amount. On confirm, the client creates `N` settlements (one per component) in parallel via `Promise.allSettled`. Each component's per-pair settlement is recorded normally; the consolidation is purely a UX optimization to reduce transfer count.
+
+Pending payments awaiting the current user's confirmation appear as a `PendingBanner` above the cards. Settlements where the current user is the debtor of a payment they submitted show a yellow "Awaiting confirmation" badge and hide the Pay button.
+
+##### Where it lives
+
+| Module          | Path                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| Pure data layer | `apps/rakoi-web/src/lib/balances/`                                      |
+| Components      | `apps/rakoi-web/src/components/settlements/`                            |
+| Server function | `apps/rakoi-web/src/server-functions/get-group-balances.ts` (unchanged) |
+
+Feature flag (transitional): `localStorage["rakoi:settlements-v2"]` — on by default, set to `"off"` to fall back. The flag is removed once the rollout is complete.
 
 ### "Mark as Paid" Flow
 
