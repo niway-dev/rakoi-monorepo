@@ -8,6 +8,15 @@ import { formatAmount, formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
 
+const STICKY_LEFT = "sticky left-0 z-10 bg-surface";
+const STICKY_RIGHT = "sticky right-0 z-10 bg-surface";
+const STICKY_TOP = "sticky top-0 z-20 bg-surface-muted";
+const STICKY_BOTTOM = "sticky bottom-0 z-20 bg-surface-muted";
+const STICKY_CORNER_TL = "sticky top-0 left-0 z-30 bg-surface-muted";
+const STICKY_CORNER_TR = "sticky top-0 right-0 z-30 bg-surface-muted";
+const STICKY_CORNER_BL = "sticky bottom-0 left-0 z-30 bg-surface-muted";
+const STICKY_CORNER_BR = "sticky bottom-0 right-0 z-30 bg-surface-muted";
+
 interface ExpensesMatrixProps {
   groupId: string;
   expenses: ExpenseRow[];
@@ -136,9 +145,11 @@ export function ExpensesMatrix({
 
       {/* Matrix */}
       <Card className="overflow-hidden mb-3">
-        <div className="overflow-auto max-h-[60vh]">
+        <div className="overflow-auto max-h-[50vh] lg:max-h-[60vh]">
           <div className="grid text-xs" style={{ gridTemplateColumns: gridTemplate }}>
-            <div className="px-3 py-2.5 bg-surface-muted border-b border-border-subtle font-mono uppercase tracking-wider text-fg-muted text-[10px]">
+            <div
+              className={`px-3 py-2.5 ${STICKY_CORNER_TL} border-r border-b border-border-subtle font-mono uppercase tracking-wider text-fg-muted text-[10px]`}
+            >
               Expense ↓ / Person →
             </div>
             {members.map((m) => {
@@ -150,7 +161,7 @@ export function ExpensesMatrix({
                   key={m.id}
                   type="button"
                   onClick={() => setSelectedMemberId(m.id)}
-                  className={`flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle ${
+                  className={`${STICKY_TOP} flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle ${
                     isSelected ? color.tw.bg : "bg-surface-muted hover:bg-surface-hover"
                   }`}
                 >
@@ -167,7 +178,9 @@ export function ExpensesMatrix({
                 </button>
               );
             })}
-            <div className="px-2 py-2 bg-surface-muted border-b border-l border-border-subtle font-mono text-[10px] text-gold-400 text-right uppercase tracking-wide">
+            <div
+              className={`px-2 py-2 ${STICKY_CORNER_TR} border-b border-l border-border-subtle font-mono text-[10px] text-gold-400 text-right uppercase tracking-wide`}
+            >
               Total
             </div>
 
@@ -182,7 +195,9 @@ export function ExpensesMatrix({
               />
             ))}
 
-            <div className="px-3 py-2.5 bg-surface-muted font-mono uppercase tracking-wider text-fg-muted text-[10px]">
+            <div
+              className={`px-3 py-2.5 ${STICKY_CORNER_BL} border-r font-mono uppercase tracking-wider text-fg-muted text-[10px]`}
+            >
               Column sum (= share)
             </div>
             {members.map((m) => {
@@ -191,7 +206,7 @@ export function ExpensesMatrix({
               return (
                 <div
                   key={m.id}
-                  className={`px-1 py-2 text-center border-l border-border-subtle font-mono tabular-nums text-xs font-bold ${color.tw.text} ${
+                  className={`${STICKY_BOTTOM} px-1 py-2 text-center border-l border-border-subtle font-mono tabular-nums text-xs font-bold ${color.tw.text} ${
                     isSelected ? color.tw.bg : "bg-surface-muted"
                   }`}
                 >
@@ -199,7 +214,9 @@ export function ExpensesMatrix({
                 </div>
               );
             })}
-            <div className="px-2 py-2 bg-surface-muted border-l border-border-subtle font-mono tabular-nums text-sm font-bold text-gold-400 text-right">
+            <div
+              className={`px-2 py-2 ${STICKY_CORNER_BR} border-l border-border-subtle font-mono tabular-nums text-sm font-bold text-gold-400 text-right`}
+            >
               {(grandTotal / 100).toFixed(2)}
             </div>
           </div>
@@ -302,7 +319,9 @@ function ExpenseGridRow({
 }) {
   return (
     <>
-      <div className="group/row flex items-center gap-2 px-3 py-2.5 border-b border-border-subtle">
+      <div
+        className={`${STICKY_LEFT} group/row flex items-center gap-2 px-3 py-2.5 border-r border-b border-border-subtle`}
+      >
         <span className="text-base shrink-0">{expenseEmoji(expense.description)}</span>
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-fg truncate">{expense.description}</div>
@@ -354,7 +373,9 @@ function ExpenseGridRow({
         );
       })}
 
-      <div className="px-2 py-2.5 border-b border-l border-border-subtle font-mono tabular-nums text-xs text-gold-400 text-right bg-surface-muted/40">
+      <div
+        className={`px-2 py-2.5 ${STICKY_RIGHT} border-b border-l border-border-subtle font-mono tabular-nums text-xs text-gold-400 text-right bg-surface-muted/40`}
+      >
         {(expense.amount / 100).toFixed(2)}
       </div>
     </>
