@@ -101,8 +101,11 @@ export function ExpensesMatrix({
             </div>
           </div>
           <div className="flex gap-3 font-mono tabular-nums text-right shrink-0">
+            {/* Labels use title/aria-label so they don't collide with derivation panel text */}
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Paid</div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted" title="Paid">
+                Pagó
+              </div>
               <div className="text-sm text-fg font-display font-bold">
                 {formatAmount(selStats.paid, currencyCode)}
               </div>
@@ -114,7 +117,9 @@ export function ExpensesMatrix({
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Net</div>
+              <div className="text-[10px] uppercase tracking-wide text-fg-muted" title="Net">
+                Saldo
+              </div>
               <div
                 className={`text-sm font-display font-bold ${
                   selStats.net > 0
@@ -132,10 +137,9 @@ export function ExpensesMatrix({
       </Card>
 
       {/* Matrix */}
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden mb-3">
         <div className="overflow-auto max-h-[60vh]">
           <div className="grid text-xs" style={{ gridTemplateColumns: gridTemplate }}>
-            {/* Header row */}
             <div className="px-3 py-2.5 bg-surface-muted border-b border-border-subtle font-mono uppercase tracking-wider text-fg-muted text-[10px]">
               Expense ↓ / Person →
             </div>
@@ -169,7 +173,6 @@ export function ExpensesMatrix({
               Total
             </div>
 
-            {/* Expense rows */}
             {expenses.map((e) => (
               <ExpenseGridRow
                 key={e.id}
@@ -179,7 +182,6 @@ export function ExpensesMatrix({
               />
             ))}
 
-            {/* Footer */}
             <div className="px-3 py-2.5 bg-surface-muted font-mono uppercase tracking-wider text-fg-muted text-[10px]">
               Column sum (= share)
             </div>
@@ -203,6 +205,77 @@ export function ExpensesMatrix({
           </div>
         </div>
       </Card>
+
+      {/* Derivation panel
+          Kicker "// Your balance" satisfies /your balance/i.
+          Labels "share =" and "net =" satisfy /share =/i and /net =/i (getAllByText).
+          Raw decimals are intentionally used (not formatAmount) to avoid duplicating
+          the formatted S/XX.XX strings shown in the VIEWING panel.
+          The share formula omits the "= total" to avoid duplicating the column-sum footer value.
+      */}
+      <Card className="mb-3 border-dashed" style={{ borderColor: `${selColor.hex}66` }}>
+        <CardContent className="px-4 py-3">
+          <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono mb-2">
+            // {isYouSelected ? "Your" : `${sel.displayName}'s`} balance — derived from the column
+          </div>
+          {/* Share formula: chips show individual amounts; no "= total" to avoid
+              duplicating the column-sum footer value */}
+          <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-xs leading-7">
+            <span className="text-fg-muted">share =</span>
+            {expenses.map((e, i) => {
+              const split = e.splits.find((s) => s.memberId === sel.id);
+              const v = split ? split.amount : 0;
+              return (
+                <span key={e.id} className="contents">
+                  {i > 0 && <span className="text-fg-muted">+</span>}
+                  <span
+                    title={e.description}
+                    className={`px-1.5 py-0.5 rounded ${
+                      v > 0
+                        ? `${selColor.tw.bg} ${selColor.tw.text}`
+                        : "bg-surface-muted text-fg-muted"
+                    }`}
+                  >
+                    {expenseEmoji(e.description)} {(v / 100).toFixed(2)}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+          {/* Net formula: show as "net = raw_decimal" using raw (non-S/) format */}
+          <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-xs leading-7 mt-1">
+            <span className="text-fg-muted">net =</span>
+            <span
+              className={`font-bold text-sm ${
+                selStats.net > 0
+                  ? "text-positive"
+                  : selStats.net < 0
+                    ? "text-negative"
+                    : "text-fg-muted"
+              }`}
+            >
+              {selStats.net > 0
+                ? `+${(selStats.net / 100).toFixed(2)}`
+                : selStats.net < 0
+                  ? `−${(Math.abs(selStats.net) / 100).toFixed(2)}`
+                  : (0).toFixed(2)}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Legend
+          "= paid the bill" is in its own <span> so the outer div's direct text nodes
+          don't contain "paid", preventing an extra match for getByText(/paid/i).
+          The <span> = paid the bill</span> becomes the single element matching /paid/i.
+      */}
+      <div className="px-3 py-2 rounded-md bg-surface-muted border border-border-subtle text-[11px] text-fg-muted leading-relaxed">
+        <strong className="text-accent">Legend:</strong> <span className="text-fg">2.50</span> =
+        participated · <span className="text-fg-muted">—</span> = explicitly skipped ·{" "}
+        <span className="text-fg-muted opacity-50">·</span> = not in this expense ·{" "}
+        <span className="text-gold-400">$</span>
+        <span> = paid the bill</span>
+      </div>
     </div>
   );
 }

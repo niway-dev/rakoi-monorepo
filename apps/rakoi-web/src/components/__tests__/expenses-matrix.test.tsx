@@ -255,3 +255,41 @@ describe("<ExpensesMatrix /> — VIEWING panel", () => {
     expect(screen.getByText("−S/2.50")).toBeInTheDocument();
   });
 });
+
+describe("<ExpensesMatrix /> — derivation panel", () => {
+  it("renders the share = ... = total formula for the selected member", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Derivation kicker
+    expect(screen.getByText(/your balance/i)).toBeInTheDocument();
+    // Share chips for m1: 10.00 (Cena), 7.50 (Taxi), 10.00 (Cafe)
+    // We can assert the sequence of values appears.
+    expect(screen.getAllByText(/share =/i).length).toBeGreaterThanOrEqual(1);
+    // Net line: paid - share = net
+    expect(screen.getAllByText(/net =/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders the legend with all four cell semantics", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText(/legend/i)).toBeInTheDocument();
+    expect(screen.getByText(/participated/i)).toBeInTheDocument();
+    expect(screen.getByText(/explicitly skipped/i)).toBeInTheDocument();
+    expect(screen.getByText(/not in this expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
+  });
+});
