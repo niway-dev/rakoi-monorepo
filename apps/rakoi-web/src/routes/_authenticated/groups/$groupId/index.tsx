@@ -12,9 +12,8 @@ import {
 } from "@rakoi/web-ui";
 import { ArrowLeft, Plus, BarChart3, Repeat, Lock, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
-import { getGroupBalances } from "@/server-functions/get-group-balances";
 import { formatAmount } from "@/lib/format";
 
 const MembersDrawer = lazy(() =>
@@ -24,20 +23,17 @@ const DetailsDrawer = lazy(() =>
   import("@/components/details-drawer").then((m) => ({ default: m.DetailsDrawer })),
 );
 
-import { SettlementsSection } from "@/components/settlements/settlements-section";
+import {
+  SettlementsSection,
+  settlementsBalancesQueryOptions,
+} from "@/components/settlements/settlements-section";
 import { getPendingJoinRequests } from "@/server-functions/join-request";
-
-const balancesQueryOptions = (groupId: string) =>
-  queryOptions({
-    queryKey: ["group-balances", groupId],
-    queryFn: () => getGroupBalances({ data: { groupId } }),
-  });
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
     Promise.all([
       context.queryClient.ensureQueryData(groupDetailQueryOptions(params.groupId)),
-      context.queryClient.ensureQueryData(balancesQueryOptions(params.groupId)),
+      context.queryClient.ensureQueryData(settlementsBalancesQueryOptions(params.groupId)),
     ]),
   component: GroupDetailPage,
   pendingComponent: LoadingSkeleton,
@@ -54,7 +50,7 @@ function formatDate(date: Date): string {
 function GroupDetailPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending, error } = useGroupDetail(groupId);
-  const { data: balancesResponse } = useQuery(balancesQueryOptions(groupId));
+  const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
   const [showMembers, setShowMembers] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
