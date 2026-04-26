@@ -60,3 +60,155 @@ describe("<ExpensesMatrix /> — skeleton", () => {
     expect(screen.getByText(/no expenses yet/i)).toBeInTheDocument();
   });
 });
+
+const expenses: ExpenseRow[] = [
+  {
+    id: "e1",
+    description: "Cena",
+    amount: 3000,
+    splitType: "equal",
+    createdAt: new Date("2026-04-01T12:00:00Z"),
+    paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 1000, extraAmount: 0 },
+      { memberId: "m3", displayName: "Carol", amount: 1000, extraAmount: 0 },
+    ],
+  },
+  {
+    id: "e2",
+    description: "Taxi",
+    amount: 1500,
+    splitType: "shared",
+    createdAt: new Date("2026-04-02T12:00:00Z"),
+    paidBy: [{ memberId: "m2", displayName: "Bob", amount: 1500 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 750, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 750, extraAmount: 0 },
+      // m3 not in expense — no split entry
+    ],
+  },
+  {
+    id: "e3",
+    description: "Cafe",
+    amount: 1000,
+    splitType: "custom",
+    createdAt: new Date("2026-04-03T12:00:00Z"),
+    paidBy: [{ memberId: "m1", displayName: "Alice", amount: 1000 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 0, extraAmount: 0 }, // explicitly skipped
+      { memberId: "m3", displayName: "Carol", amount: 0, extraAmount: 0 }, // explicitly skipped
+    ],
+  },
+];
+
+const threeMembers: GroupMember[] = [
+  ...members,
+  {
+    id: "m3",
+    userId: null,
+    displayName: "Carol",
+    email: null,
+    role: "member",
+    isOffline: true,
+    inviteToken: null,
+    balance: 0,
+  },
+];
+
+describe("<ExpensesMatrix /> — grid", () => {
+  it("renders one row per expense with description and date · splitType", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText("Cena")).toBeInTheDocument();
+    expect(screen.getByText("Taxi")).toBeInTheDocument();
+    expect(screen.getByText("Cafe")).toBeInTheDocument();
+    // Date · splitType caption present (es-PE short month + day)
+    expect(screen.getByText(/abr.*equal/i)).toBeInTheDocument();
+    expect(screen.getByText(/abr.*shared/i)).toBeInTheDocument();
+    expect(screen.getByText(/abr.*custom/i)).toBeInTheDocument();
+  });
+
+  it("shows column headers for each member", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Current user shows as "You"
+    expect(screen.getByRole("button", { name: /you/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /bob/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /carol/i })).toBeInTheDocument();
+  });
+
+  it("renders cell semantics: numeric value, em-dash for skipped, dot for not-in-expense", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+
+    // e1 cells: all three members participate at 10.00
+    const tens = screen.getAllByText("10.00");
+    expect(tens.length).toBeGreaterThanOrEqual(3);
+
+    // e3 cells: m2 and m3 are explicitly skipped → "—" appears in their cells
+    const dashes = screen.getAllByText("—");
+    expect(dashes.length).toBeGreaterThanOrEqual(2);
+
+    // e2 cells: m3 has no split entry → "·" appears for that cell
+    const dots = screen.getAllByText("·");
+    expect(dots.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders the TOTAL column with each expense amount and the grand total", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Per-row totals
+    expect(screen.getByText("30.00")).toBeInTheDocument();
+    expect(screen.getByText("15.00")).toBeInTheDocument();
+    // 1000 cents = 10.00 — same string as cell value, so just assert "55.00" grand total
+    expect(screen.getByText("55.00")).toBeInTheDocument();
+  });
+
+  it("renders the COLUMN SUM footer for each member", () => {
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText(/column sum/i)).toBeInTheDocument();
+    // m1 sum: 10 + 7.50 + 10 = 27.50
+    expect(screen.getByText("27.50")).toBeInTheDocument();
+    // m2 sum: 10 + 7.50 + 0 = 17.50
+    expect(screen.getByText("17.50")).toBeInTheDocument();
+    // m3 sum: 10 + 0 (not in e2) + 0 (skipped in e3) = 10.00 → already asserted via "10.00"
+  });
+});
