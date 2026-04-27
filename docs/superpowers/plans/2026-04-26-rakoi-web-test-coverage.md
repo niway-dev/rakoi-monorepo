@@ -1159,3 +1159,24 @@ describe("<NotificationBell />", () => {
 5. **Follow `expense-form.test.tsx` as the canonical pattern.** When in doubt about selectors, mocking, or assertion style, copy from there.
 6. **If a test uncovers a real bug** in a component or server function, stop and consult the user before patching production code. The bug-fix is not in scope for this plan.
 7. **If a referenced server-function path differs from this plan** (e.g., the file is named differently), adjust the test target and note the deviation in the commit message.
+
+---
+
+# Appendix: Tests deferred to E2E
+
+Two tests are intentionally left as `it.skip` because they cannot run reliably as unit tests in the current jsdom + React 19 + Vitest 2.1.9 + `@tanstack/react-form` stack. They are NOT bugs in the components — they are bugs in our ability to observe certain behaviors from a unit test.
+
+## Auth pending state (2 tests)
+
+Tests that observe the in-flight `Submitting...` button label require holding `authClient.signIn.email` (or `signUp.email`) pending while asserting the DOM. `userEvent.click(button)` is async and awaits the submit handler, which awaits the auth call — so any mock that keeps the auth call pending also suspends `user.click()` mid-execution. Even with the cleanest `clickPromise` capture, `@tanstack/react-form` Store re-renders queue more microtasks than any in-test drain (`await Promise.resolve` / `await clickPromise`) settles, hanging the next test's `cleanup()` indefinitely.
+
+- `sign-in-form.test.tsx` → `disables the submit button and updates label while pending`
+- `sign-up-form.test.tsx` → `disables submit and shows 'Submitting...' while pending`
+
+**Where to cover instead:** `apps/rakoi-web/e2e/auth.spec.ts` — intercept `/api/auth/sign-in/email` (and `/api/auth/sign-up/email`), hold the response open via `route.fulfill` after a delay, and assert `await expect(page.getByRole('button', { name: /submitting/i })).toBeDisabled()` before releasing.
+
+Each skipped test in the codebase carries a TODO(e2e) comment pointing here.
+
+## Note on a false diagnosis
+
+During the initial debugging pass, four `expense-form.test.tsx` tests that move focus between two `@base-ui/react` `<Input type="number">` fields appeared to hang and were temporarily skipped. They were **not** the cause — the auth pending-state tests above were the real source of the runner deadlock, and once those were skipped the expense-form tests ran fine. The four expense-form tests are now active in the suite.
