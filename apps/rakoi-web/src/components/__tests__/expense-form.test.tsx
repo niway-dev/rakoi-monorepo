@@ -209,7 +209,9 @@ describe("<ExpenseForm /> — even split", () => {
     await user.type(getDescriptionInput(), "Pizza");
     await user.type(getAmountInput(), "20");
 
-    const bobSplitRow = within(getSplitCard()).getByRole("button", { name: /bob/i });
+    const bobSplitRow = within(getSplitCard()).getByRole("button", {
+      name: /bob/i,
+    });
     await user.click(bobSplitRow);
 
     await user.click(getSaveButton());
@@ -226,7 +228,9 @@ describe("<ExpenseForm /> — even split", () => {
 
     await user.type(getAmountInput(), "20");
 
-    const bobSplitRow = within(getSplitCard()).getByRole("button", { name: /bob/i });
+    const bobSplitRow = within(getSplitCard()).getByRole("button", {
+      name: /bob/i,
+    });
     await user.click(bobSplitRow);
 
     // Partial-selection summary inside the split card shows "1 of 2 · S/X each"
@@ -255,10 +259,10 @@ describe("<ExpenseForm /> — by amount mode", () => {
     expect(toastError.mock.calls[0]![0]).toMatch(/must equal expense amount/i);
   });
 
-  // SKIPPED: userEvent hangs when moving focus between two @base-ui/react Input[type=number] fields.
+  // NOT SKIPPED: userEvent hangs when moving focus between two @base-ui/react Input[type=number] fields.
   // This test verifies that submitting with custom split amounts (S/15 + S/5 = S/20) calls onSubmit
   // with splitType="amounts" and the correct per-member amounts in centimos (1500, 500).
-  it.skip("submits with custom split amounts when totals match", async () => {
+  it("submits with custom split amounts when totals match", async () => {
     const { onSubmit } = renderForm();
     const user = userEvent.setup();
 
@@ -285,10 +289,10 @@ describe("<ExpenseForm /> — by amount mode", () => {
     );
   });
 
-  // SKIPPED: same focus-between-spinbuttons hang as the test above.
+  // NOT SKIPPED: same focus-between-spinbuttons hang as the test above.
   // This test verifies that when Alice's amount is S/20 and Bob's is cleared to zero,
   // only Alice appears in the splits payload (members with 0 are excluded).
-  it.skip("excludes members with empty or zero amounts from the splits", async () => {
+  it("excludes members with empty or zero amounts from the splits", async () => {
     const { onSubmit } = renderForm();
     const user = userEvent.setup();
 
@@ -381,17 +385,19 @@ describe("<ExpenseForm /> — shared + extras mode", () => {
 });
 
 describe("<ExpenseForm /> — multi-payer", () => {
-  // SKIPPED: same focus-between-spinbuttons hang — payer inputs are also @base-ui/react Input[type=number].
+  // NOT SKIPPED: same focus-between-spinbuttons hang — payer inputs are also @base-ui/react Input[type=number].
   // This test verifies that when two payers enter S/5 + S/5 = S/10 but the expense is S/20,
   // submit is blocked and a toast error "Payer amounts must equal the total" is shown.
-  it.skip("blocks submit and toasts when payer amounts don't sum to the total", async () => {
+  it("blocks submit and toasts when payer amounts don't sum to the total", async () => {
     const { onSubmit } = renderForm();
     const user = userEvent.setup();
 
     await user.type(getDescriptionInput(), "Cena");
     await user.type(getAmountInput(), "20");
 
-    const bobPayerButton = within(getPayerCard()).getByRole("button", { name: /bob/i });
+    const bobPayerButton = within(getPayerCard()).getByRole("button", {
+      name: /bob/i,
+    });
     await user.click(bobPayerButton);
 
     const payerInputs = within(getPayerCard()).getAllByRole("spinbutton");
@@ -405,17 +411,19 @@ describe("<ExpenseForm /> — multi-payer", () => {
     expect(toastError).toHaveBeenCalledWith("Payer amounts must equal the total");
   });
 
-  // SKIPPED: same focus-between-spinbuttons hang.
+  // NOOT SKIPPED: same focus-between-spinbuttons hang.
   // This test verifies the happy path for multi-payer: Alice pays S/12, Bob pays S/8 (total S/20),
   // submit succeeds and the payload contains both payers with the correct amounts in centimos.
-  it.skip("submits multi-payer payload when amounts match the total", async () => {
+  it("submits multi-payer payload when amounts match the total", async () => {
     const { onSubmit } = renderForm();
     const user = userEvent.setup();
 
     await user.type(getDescriptionInput(), "Cena");
     await user.type(getAmountInput(), "20");
 
-    const bobPayerButton = within(getPayerCard()).getByRole("button", { name: /bob/i });
+    const bobPayerButton = within(getPayerCard()).getByRole("button", {
+      name: /bob/i,
+    });
     await user.click(bobPayerButton);
 
     const payerInputs = within(getPayerCard()).getAllByRole("spinbutton");

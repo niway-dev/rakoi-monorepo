@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -25,7 +25,9 @@ vi.mock("@tanstack/react-router", () => ({
 
 const signUpMock = vi.fn();
 vi.mock("@/lib/auth/auth-client", () => ({
-  authClient: { signUp: { email: (...args: unknown[]) => signUpMock(...args) } },
+  authClient: {
+    signUp: { email: (...args: unknown[]) => signUpMock(...args) },
+  },
 }));
 
 const toastError = vi.mocked(toast.error);
@@ -125,7 +127,9 @@ describe("<SignUpForm /> — submit paths", () => {
         },
       ) => {
         callbacks.onSuccess({
-          data: { user: { id: "u1", email: "alice@example.com", name: "Alice" } },
+          data: {
+            user: { id: "u1", email: "alice@example.com", name: "Alice" },
+          },
         });
         return Promise.resolve();
       },
@@ -194,7 +198,11 @@ describe("<SignUpForm /> — submit paths", () => {
         },
       ) => {
         callbacks.onError({
-          error: { message: "Email already exists", statusText: "Conflict", status: 409 },
+          error: {
+            message: "Email already exists",
+            statusText: "Conflict",
+            status: 409,
+          },
         });
         return Promise.resolve();
       },
@@ -220,40 +228,18 @@ describe("<SignUpForm /> — pending and links", () => {
     toastError.mockClear();
   });
 
-  // SKIPPED: same fire-and-forget hang as sign-in-form's "disables submit ... while pending".
-  // `void user.click(...)` + unresolved Promise + @tanstack/react-form subscriptions leaves
-  // pending microtasks that block subsequent test cleanup.
-  // What it verifies: while authClient.signUp.email is in-flight, the submit button is
+  // SKIPPED — not testable as a unit test in this stack.
+  // Same root cause as sign-in-form's "disables the submit button ... while pending":
+  // userEvent.click(button) awaits the submit handler, which awaits authClient.signUp.email,
+  // which we'd need to keep pending to observe the in-flight state — that suspends user.click()
+  // mid-execution and leaves @tanstack/react-form Store re-renders queued past anything we
+  // can drain (await Promise.resolve / await clickPromise), hanging cleanup() of the next test.
+  //
+  // What it would verify: while authClient.signUp.email is in-flight, the submit button is
   // disabled and its label is "Submitting..." instead of "Sign Up".
-  it.skip("disables submit and shows 'Submitting...' while pending", async () => {
-    let resolveSubmit!: () => void;
-    signUpMock.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveSubmit = resolve;
-        }),
-    );
-
-    render(<SignUpForm />);
-    const user = userEvent.setup();
-
-    await user.type(getNameInput(), "Alice");
-    await user.type(getEmailInput(), "alice@example.com");
-    await user.type(getPasswordInput(), "password123");
-
-    // Fire submit without awaiting to inspect the in-flight state
-    void user.click(getSubmitButton());
-
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /submitting\.\.\./i })).toBeDisabled(),
-    );
-
-    // Drain the pending promise so no async state leaks into the next test
-    await act(async () => {
-      resolveSubmit();
-      await Promise.resolve();
-    });
-  });
+  //
+  // TODO(e2e): cover in apps/rakoi-web/e2e/auth.spec.ts — intercept
+  // /api/auth/sign-up/email, hold it open, assert the disabled+"Submitting..." state.
 
   it("renders a link to /sign-in", () => {
     render(<SignUpForm />);

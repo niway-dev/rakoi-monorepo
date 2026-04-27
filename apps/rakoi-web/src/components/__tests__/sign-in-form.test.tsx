@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -19,7 +19,9 @@ vi.mock("@tanstack/react-router", () => ({
 
 const signInEmail = vi.fn();
 vi.mock("@/lib/auth/auth-client", () => ({
-  authClient: { signIn: { email: (...args: unknown[]) => signInEmail(...args) } },
+  authClient: {
+    signIn: { email: (...args: unknown[]) => signInEmail(...args) },
+  },
 }));
 
 vi.mock("@/lib/analytics", () => ({
@@ -111,7 +113,11 @@ describe("<SignInForm /> — submit paths", () => {
         },
       ) => {
         callbacks.onError({
-          error: { message: "Invalid credentials", statusText: "Unauthorized", status: 401 },
+          error: {
+            message: "Invalid credentials",
+            statusText: "Unauthorized",
+            status: 401,
+          },
         });
         return Promise.resolve();
       },
@@ -138,7 +144,11 @@ describe("<SignInForm /> — submit paths", () => {
         },
       ) => {
         callbacks.onError({
-          error: { message: "Invalid credentials", statusText: "Unauthorized", status: 401 },
+          error: {
+            message: "Invalid credentials",
+            statusText: "Unauthorized",
+            status: 401,
+          },
         });
         return Promise.resolve();
       },
@@ -158,39 +168,28 @@ describe("<SignInForm /> — submit paths", () => {
 describe("<SignInForm /> — pending and links", () => {
   beforeEach(() => signInEmail.mockReset());
 
-  // SKIPPED: `void user.click(...)` fire-and-forget pattern with an unresolved Promise
-  // leaves orphan microtasks in userEvent's click chain + @tanstack/react-form internal
-  // subscriptions. Even after `resolveSubmit() + await Promise.resolve()`, React state
-  // doesn't fully settle and the next test's cleanup hangs the runner.
-  // What it verifies: while authClient.signIn.email is pending, the submit button is
-  // disabled and its label flips to "Submitting..." (driven by form.state.isSubmitting).
-  it.skip("disables the submit button and updates label while pending", async () => {
-    let resolveSubmit!: () => void;
-    signInEmail.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveSubmit = resolve;
-        }),
-    );
-
-    render(<SignInForm />);
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/email/i), "a@b.com");
-    await user.type(screen.getByLabelText(/password/i), "secret123");
-
-    // Fire submit without awaiting — we want to inspect the in-flight state
-    void user.click(screen.getByRole("button", { name: /sign in/i }));
-
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /submitting\.\.\./i })).toBeDisabled(),
-    );
-
-    // Drain the pending promise so no async state leaks into the next test
-    await act(async () => {
-      resolveSubmit();
-      await Promise.resolve();
-    });
-  });
+  // SKIPPED — not testable as a unit test in this stack.
+  //
+  // What it would verify: while authClient.signIn.email is in-flight, the submit
+  // button is disabled and its label flips to "Submitting..." (driven by
+  // form.state.isSubmitting from @tanstack/react-form).
+  //
+  // Why it can't run here: userEvent.click(button) is async and awaits the
+  // submit handler internally. The handler awaits authClient.signIn.email,
+  // which we mock to return a manually-controlled Promise (so we can observe
+  // the in-flight state). That makes user.click() suspend INSIDE the test —
+  // we can't await it before resolveSubmit() (deadlock) and even after
+  // resolveSubmit() the @tanstack/react-form Store re-renders queue more
+  // microtasks than `await Promise.resolve()` (or even `await clickPromise`)
+  // drain, so cleanup() of the next test hangs the runner indefinitely.
+  //
+  // Where this should be tested instead: end-to-end against a real browser,
+  // where the event loop is real and the timing is naturally observable.
+  // TODO(e2e): add a "submit button shows pending state" assertion in
+  // apps/rakoi-web/e2e/auth.spec.ts — intercept the /api/auth/sign-in/email
+  // request, hold it open, and assert the button is disabled with text
+  // "Submitting...".
+  // it("disables the submit button and updates label while pending", () => {});
 
   it("renders a link to /sign-up", () => {
     render(<SignInForm />);
