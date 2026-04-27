@@ -1,5 +1,12 @@
 import { faker } from "@faker-js/faker";
-import type { Group, GroupMember, Expense, Settlement, MemberBalance } from "../types/entities";
+import type {
+  Group,
+  GroupMember,
+  Expense,
+  Settlement,
+  MemberBalance,
+  Payment,
+} from "../types/entities";
 
 export function makeGroup(overrides: Partial<Group> = {}): Group {
   const now = new Date();
@@ -81,6 +88,27 @@ export function makeMemberBalance(overrides: Partial<MemberBalance> = {}): Membe
     totalSent: 0,
     totalReceived: 0,
     balance: 0,
+    ...overrides,
+  };
+}
+
+export function makePayment(overrides: Partial<Payment> = {}): Payment {
+  const now = new Date();
+  return {
+    id: faker.string.uuid(),
+    settlementId: faker.string.uuid(),
+    amount: 1000,
+    method: "transfer",
+    status: "payment_submitted",
+    submittedBy: faker.string.uuid(),
+    note: null,
+    disputeReason: null,
+    submittedAt: now,
+    confirmedAt: null,
+    disputedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
     ...overrides,
   };
 }

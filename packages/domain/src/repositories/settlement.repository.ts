@@ -11,6 +11,7 @@ export interface ISettlementRepository {
   }): Promise<Settlement>;
   findById(settlementId: string): Promise<Settlement | null>;
   findByGroupId(groupId: string): Promise<Settlement[]>;
+  findOpenByPair(groupId: string, debtorId: string, creditorId: string): Promise<Settlement | null>;
   updateStatus(settlementId: string, status: string): Promise<void>;
   updateRemainingAmount(
     settlementId: string,

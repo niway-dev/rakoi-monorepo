@@ -1,4 +1,4 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, ne, isNull } from "drizzle-orm";
 import type { ISettlementRepository } from "@rakoi/domain/repositories";
 import { settlementTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -43,6 +43,24 @@ export class SettlementRepository implements ISettlementRepository {
       .from(settlementTable)
       .where(eq(settlementTable.groupId, groupId))
       .orderBy(desc(settlementTable.createdAt));
+  }
+
+  async findOpenByPair(groupId: string, debtorId: string, creditorId: string) {
+    const [settlement] = await this.db
+      .select()
+      .from(settlementTable)
+      .where(
+        and(
+          eq(settlementTable.groupId, groupId),
+          eq(settlementTable.debtorId, debtorId),
+          eq(settlementTable.creditorId, creditorId),
+          ne(settlementTable.status, "settled"),
+          isNull(settlementTable.deletedAt),
+        ),
+      )
+      .orderBy(desc(settlementTable.createdAt))
+      .limit(1);
+    return settlement ?? null;
   }
 
   async updateStatus(settlementId: string, status: string) {
