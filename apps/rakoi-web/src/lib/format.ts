@@ -24,3 +24,16 @@ export function formatDate(date: Date): string {
     day: "numeric",
   });
 }
+
+/**
+ * Format a net amount (difference) with a sign prefix and currency symbol.
+ * - Zero returns just the formatted amount (no sign prefix)
+ * - Positive amounts are prefixed with '+'
+ * - Negative amounts are prefixed with unicode minus '−' (U+2212)
+ * e.g. formatNet(1250, "PEN") → "+S/12.50", formatNet(-1250, "PEN") → "−S/12.50"
+ */
+export function formatNet(amount: number, currencyCode: string): string {
+  if (amount === 0) return formatAmount(0, currencyCode);
+  if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
+  return `−${formatAmount(Math.abs(amount), currencyCode)}`;
+}
