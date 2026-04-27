@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import SignInForm from "@/components/sign-in-form";
 
@@ -12,16 +12,6 @@ function LoginPage() {
   return (
     <div className="mx-auto w-full mt-10 max-w-md p-6">
       <SignInForm redirectTo={redirectTo} />
-      <div className="mt-4 text-center text-xs text-fg-secondary">
-        Need an account?{" "}
-        <Link
-          to="/auth/signup"
-          search={{ redirect: redirectTo }}
-          className="text-accent hover:underline"
-        >
-          Sign Up
-        </Link>
-      </div>
     </div>
   );
 }
