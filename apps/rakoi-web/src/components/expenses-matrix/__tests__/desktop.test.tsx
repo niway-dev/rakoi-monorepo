@@ -330,3 +330,20 @@ describe("<ExpensesMatrix /> — payer indicator", () => {
     expect(screen.getByLabelText("Paid S/20.00")).toBeInTheDocument();
   });
 });
+
+describe("<ExpensesMatrix /> — viewport routing", () => {
+  it("renders the desktop view when useViewport returns 'desktop'", () => {
+    // The top-level `vi.mock` already pins useViewport to 'desktop' for this file.
+    render(
+      <ExpensesMatrixParent
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Desktop renders the inline legend ("Legend:") not the grid one.
+    expect(screen.getByText(/Legend:/)).toBeInTheDocument();
+  });
+});
