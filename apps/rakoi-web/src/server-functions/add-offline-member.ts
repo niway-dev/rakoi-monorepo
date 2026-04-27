@@ -14,32 +14,25 @@ type AddOfflineMemberInput = {
 export const addOfflineMember = createServerFn({ method: "POST" })
   .inputValidator((input: AddOfflineMemberInput) => {
     if (!input.groupId) throw new Error("Group ID is required");
-    if (!input.displayName || input.displayName.trim().length === 0)
-      throw new Error("Name is required");
-    if (input.displayName.length > 100) throw new Error("Name must be 100 characters or less");
-    return { groupId: input.groupId, displayName: input.displayName.trim() };
+    const trimmed = input.displayName?.trim() ?? "";
+    if (trimmed.length === 0) throw new Error("Name is required");
+    if (trimmed.length > 80) throw new Error("Name must be 80 characters or less");
+    return { groupId: input.groupId, displayName: trimmed };
   })
   .handler(
     withErrorHandling("addOfflineMember", async (ctx) => {
       const session = await requireAuth();
-
       const db = createDatabaseClient(env.DATABASE_URL);
-      const userId = session.user.id;
       const memberRepo = new GroupMemberRepository(db);
 
-      const { groupId, displayName } = ctx.data;
+      const membership = await memberRepo.verifyActiveMembership(ctx.data.groupId, session.user.id);
+      if (!membership) throw Errors.forbidden("Not a member of this group");
 
-      const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-      if (!membership) {
-        throw Errors.forbidden("Not a member of this group");
-      }
-
-      if (membership.role !== "admin") {
-        throw Errors.forbidden("Only admins can add members");
-      }
-
-      const member = await memberRepo.addOfflineMember(groupId, displayName, userId);
-
+      const member = await memberRepo.addOfflineMember(
+        ctx.data.groupId,
+        ctx.data.displayName,
+        session.user.id,
+      );
       return member;
     }),
   );
