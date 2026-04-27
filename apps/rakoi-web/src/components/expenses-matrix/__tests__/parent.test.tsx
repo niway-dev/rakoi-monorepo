@@ -32,7 +32,6 @@ const members: GroupMember[] = [
     email: null,
     role: "admin",
     isOffline: false,
-    inviteToken: null,
     balance: 0,
   },
   {
@@ -42,7 +41,6 @@ const members: GroupMember[] = [
     email: null,
     role: "member",
     isOffline: false,
-    inviteToken: null,
     balance: 0,
   },
 ];

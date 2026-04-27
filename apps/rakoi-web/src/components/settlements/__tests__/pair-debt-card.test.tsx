@@ -19,7 +19,7 @@ vi.mock("@/hooks/use-groups", () => ({
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
 
 function renderWithClient(node: React.ReactNode) {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
   return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
 

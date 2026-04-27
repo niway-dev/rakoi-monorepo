@@ -70,10 +70,22 @@ export async function createPayment(
       };
     }
 
-    if (amount > settlement.remainingAmount) {
+    const existingPayments = await repos.paymentRepo.findBySettlementId(settlementId);
+    const pendingSum = existingPayments
+      .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
+      .reduce((sum, p) => sum + p.amount, 0);
+    const effectiveRemaining = settlement.remainingAmount - pendingSum;
+
+    if (amount > effectiveRemaining) {
       return {
         data: null,
-        error: { code: "AMOUNT_EXCEEDS_REMAINING", message: "Amount exceeds remaining balance" },
+        error: {
+          code: "AMOUNT_EXCEEDS_REMAINING",
+          message:
+            pendingSum > 0
+              ? "Amount exceeds remaining balance after pending payments"
+              : "Amount exceeds remaining balance",
+        },
       };
     }
 

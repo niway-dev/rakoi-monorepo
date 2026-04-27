@@ -6,6 +6,8 @@ import { ConsolidationSummary } from "./consolidation-summary";
 import { OptimizedPayActions } from "./pay-actions";
 import { track } from "@/lib/analytics";
 import type { ConsolidationEntry, SimplifiedDebt } from "@/lib/balances";
+import type { PaymentRow } from "@/server-functions/get-group-balances";
+import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 
 export type SimplifiedDebtCardProps = {
   debt: SimplifiedDebt;
@@ -13,12 +15,25 @@ export type SimplifiedDebtCardProps = {
   currencyCode: string;
   groupId: string;
   currentMemberId: string | undefined;
+  paymentsByPair: Map<string, PaymentRow[]>;
   onComponentClick: (pairId: string) => void;
 };
 
 export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
-  const { debt, entry, currencyCode, groupId, currentMemberId, onComponentClick } = props;
+  const { debt, entry, currencyCode, groupId, currentMemberId, paymentsByPair, onComponentClick } =
+    props;
   const [isExpanded, setIsExpanded] = useState(false);
+
+  const isCurrentUserDebtor = currentMemberId === debt.fromMemberId;
+  const hasPendingForCurrent =
+    isCurrentUserDebtor &&
+    entry.components.some((c) =>
+      (paymentsByPair.get(c.pairDebt.id) ?? []).some(
+        (p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+      ),
+    );
+
+  const badge = hasPendingForCurrent ? `⏳ Awaiting confirmation from ${debt.toName}` : undefined;
 
   return (
     <Card className="overflow-hidden">
@@ -32,6 +47,7 @@ export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
         currentMemberId={currentMemberId}
         status="pending"
         isExpanded={isExpanded}
+        badgeText={badge}
         onToggle={() => {
           setIsExpanded((v) => !v);
           if (!isExpanded) track("settlements_card_expanded");
@@ -50,15 +66,17 @@ export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
           />
         </div>
       )}
-      <OptimizedPayActions
-        groupId={groupId}
-        components={entry.components}
-        totalAmount={debt.amount}
-        creditorName={debt.toName}
-        currencyCode={currencyCode}
-        currentMemberId={currentMemberId}
-        isCurrentUserDebtor={currentMemberId === debt.fromMemberId}
-      />
+      {!hasPendingForCurrent && (
+        <OptimizedPayActions
+          groupId={groupId}
+          components={entry.components}
+          totalAmount={debt.amount}
+          creditorName={debt.toName}
+          currencyCode={currencyCode}
+          currentMemberId={currentMemberId}
+          isCurrentUserDebtor={isCurrentUserDebtor}
+        />
+      )}
     </Card>
   );
 }

@@ -18,31 +18,12 @@ import {
   TableHeader,
   TableRow,
 } from "@rakoi/web-ui";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  Check,
-  Clock,
-  Eye,
-  ListFilter,
-  Lock,
-  LogIn,
-  Receipt,
-  Send,
-  UserPlus,
-  Users,
-} from "lucide-react";
-import { toast } from "sonner";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { ArrowRight, Eye, ListFilter, Lock, LogIn, Receipt, UserPlus } from "lucide-react";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { getShareSummary } from "@/server-functions/share-summary";
-import {
-  requestToJoinGroup,
-  getJoinRequestStatus,
-  cancelJoinRequest,
-} from "@/server-functions/join-request";
-import { captureException } from "@/lib/analytics";
 
 interface ShareMember {
   member_id: string;
@@ -77,12 +58,6 @@ const shareSummaryQueryOptions = (slug: string) =>
   queryOptions({
     queryKey: ["share-summary", slug],
     queryFn: () => getShareSummary({ data: { slug } }),
-  });
-
-const joinRequestStatusQueryOptions = (groupId: string) =>
-  queryOptions({
-    queryKey: ["join-request-status", groupId],
-    queryFn: () => getJoinRequestStatus({ data: { groupId } }),
   });
 
 export const Route = createFileRoute("/s/$slug")({
@@ -160,7 +135,7 @@ function ShareSummaryPage() {
           </h1>
           <p className="text-xs text-fg-muted mt-1">Shared expense summary</p>
         </div>
-        {isAuthenticated ? <JoinGroupButton groupId={data.group_id} /> : <SeeDetailsDialog />}
+        {!isAuthenticated && <SeeDetailsDialog />}
       </div>
 
       {/* Total Expenses */}
@@ -244,12 +219,8 @@ function ShareSummaryPage() {
         )}
       </section>
 
-      {/* CTA Card */}
-      {isAuthenticated ? (
-        <JoinGroupCTACard groupId={data.group_id} groupName={data.group_name} />
-      ) : (
-        <SignupCTACard />
-      )}
+      {/* CTA Card — only for unauthenticated viewers */}
+      {!isAuthenticated && <SignupCTACard />}
 
       {/* Footer */}
       <div className="flex items-center justify-between text-xs text-fg-muted pt-4 border-t border-border">
@@ -358,197 +329,6 @@ function SignupCTACard() {
               </Button>
             </Link>
           </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function JoinGroupButton({ groupId }: { groupId: string }) {
-  const { data: statusResponse } = useQuery(joinRequestStatusQueryOptions(groupId));
-  const status = statusResponse?.data?.status;
-
-  if (status === "member") {
-    return (
-      <Link to="/groups/$groupId" params={{ groupId }}>
-        <Button variant="outline" size="sm" className="shrink-0">
-          <Users className="size-3.5" />
-          View group
-        </Button>
-      </Link>
-    );
-  }
-
-  if (status === "pending") {
-    return <CancelRequestButton groupId={groupId} />;
-  }
-
-  return <AskToJoinDialog groupId={groupId} />;
-}
-
-function AskToJoinDialog({ groupId }: { groupId: string }) {
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: () => requestToJoinGroup({ data: { groupId } }),
-    onSuccess: (response) => {
-      if (response.error) {
-        console.error("[shareSummary]", response.error.message);
-        toast.error("Something went wrong. Please try again.");
-        return;
-      }
-      toast.success("Join request sent! The group admin will review it.");
-      queryClient.invalidateQueries({ queryKey: ["join-request-status", groupId] });
-    },
-    onError: (error) => {
-      captureException(error, { source: "request_to_join_group" });
-      toast.error("Something went wrong. Please try again.");
-    },
-  });
-
-  return (
-    <Dialog>
-      <DialogTrigger
-        render={
-          <Button size="sm" className="shrink-0">
-            <Send className="size-3.5" />
-            Ask to join
-          </Button>
-        }
-      />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            <div className="flex items-center gap-2">
-              <Users className="size-4 text-accent" />
-              Ask to join this group
-            </div>
-          </DialogTitle>
-          <DialogDescription>
-            Send a request to the group admin. Once approved, you'll be able to see all expenses,
-            splits, and confirm payments.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button
-            className="w-full sm:w-auto"
-            onClick={() => mutation.mutate()}
-            disabled={mutation.isPending}
-          >
-            {mutation.isPending ? (
-              "Sending..."
-            ) : (
-              <>
-                <Send className="size-3.5" />
-                Send request
-              </>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CancelRequestButton({ groupId }: { groupId: string }) {
-  const queryClient = useQueryClient();
-
-  const cancelMutation = useMutation({
-    mutationFn: () => cancelJoinRequest({ data: { groupId } }),
-    onSuccess: (response) => {
-      if (response.error) {
-        console.error("[shareSummary]", response.error.message);
-        toast.error("Something went wrong. Please try again.");
-        return;
-      }
-      toast.success("Request cancelled");
-      queryClient.invalidateQueries({ queryKey: ["join-request-status", groupId] });
-    },
-    onError: (error) => {
-      captureException(error, { source: "cancel_join_request" });
-      toast.error("Something went wrong. Please try again.");
-    },
-  });
-
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="shrink-0"
-      onClick={() => cancelMutation.mutate()}
-      disabled={cancelMutation.isPending}
-    >
-      {cancelMutation.isPending ? (
-        "Cancelling..."
-      ) : (
-        <>
-          <Clock className="size-3.5" />
-          Cancel request
-        </>
-      )}
-    </Button>
-  );
-}
-
-function JoinGroupCTACard({ groupId, groupName }: { groupId: string; groupName: string }) {
-  const { data: statusResponse } = useQuery(joinRequestStatusQueryOptions(groupId));
-  const status = statusResponse?.data?.status;
-
-  if (status === "member") {
-    return (
-      <Card className="mb-6 border-positive/30 bg-positive/[0.03]">
-        <CardContent className="p-5">
-          <div className="flex items-center gap-3">
-            <Check className="size-5 text-positive shrink-0" />
-            <div>
-              <p className="font-display font-bold text-sm text-fg">You're a member</p>
-              <p className="text-xs text-fg-secondary mt-0.5">
-                You have full access to this group's expenses and payments.
-              </p>
-            </div>
-            <Link to="/groups/$groupId" params={{ groupId }} className="ml-auto shrink-0">
-              <Button size="sm">
-                <ArrowRight className="size-3.5" />
-                Open group
-              </Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (status === "pending") {
-    return (
-      <Card className="mb-6 border-gold-400/30 bg-gold-400/[0.03]">
-        <CardContent className="p-5">
-          <div className="flex items-center gap-3">
-            <Clock className="size-5 text-gold-400 shrink-0" />
-            <div className="flex-1">
-              <p className="font-display font-bold text-sm text-fg">Request pending</p>
-              <p className="text-xs text-fg-secondary mt-0.5">
-                Your request to join "{groupName}" is waiting for admin approval.
-              </p>
-            </div>
-            <CancelRequestButton groupId={groupId} />
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card className="mb-6 border-accent/30 bg-accent/[0.03]">
-      <CardContent className="p-5">
-        <div className="flex flex-col gap-4">
-          <div>
-            <p className="font-display font-bold text-sm text-fg mb-1">Want the full picture?</p>
-            <p className="text-xs text-fg-secondary leading-relaxed">
-              Ask to join this group to see every expense, how each amount was split, and confirm
-              payments when they're done.
-            </p>
-          </div>
-          <AskToJoinDialog groupId={groupId} />
         </div>
       </CardContent>
     </Card>

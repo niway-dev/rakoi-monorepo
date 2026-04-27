@@ -15,24 +15,30 @@ export const removeGroupMember = createServerFn({ method: "POST" })
   .handler(
     withErrorHandling("removeGroupMember", async (ctx) => {
       const session = await requireAuth();
-
       const db = createDatabaseClient(env.DATABASE_URL);
       const memberRepo = new GroupMemberRepository(db);
-
       const { groupId, memberId } = ctx.data;
 
-      const adminMembership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-      if (!adminMembership) throw Errors.forbidden("Not a member of this group");
-      if (adminMembership.role !== "admin")
-        throw Errors.forbidden("Only admins can remove members");
+      const me = await memberRepo.verifyActiveMembership(groupId, session.user.id);
+      if (!me) throw Errors.forbidden("Not a member of this group");
 
       const target = await memberRepo.findById(memberId);
       if (!target || target.groupId !== groupId) throw Errors.notFound("Member");
       if (target.leftAt) throw Errors.validation("Member has already been removed");
       if (target.userId === session.user.id) throw Errors.validation("Cannot remove yourself");
 
-      await memberRepo.removeMember(memberId);
+      const isAdmin = me.role === "admin";
+      if (!isAdmin) {
+        if (!target.isOffline || target.userId !== null) {
+          throw Errors.forbidden("Only admins can remove registered members");
+        }
+        const hasHistory = await memberRepo.hasExpenseHistory(memberId);
+        if (hasHistory) {
+          throw Errors.forbidden("Only admins can remove members with expense history");
+        }
+      }
 
+      await memberRepo.removeMember(memberId);
       return { memberId };
     }),
   );

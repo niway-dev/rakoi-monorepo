@@ -1,5 +1,5 @@
 import { useForm } from "@tanstack/react-form";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import z from "zod";
 
@@ -152,6 +152,13 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
           )}
         </form.Subscribe>
       </form>
+
+      <div className="mt-4 text-center text-xs text-fg-secondary">
+        Already have an account?{" "}
+        <Link to="/auth/login" className="text-accent hover:underline">
+          Sign In
+        </Link>
+      </div>
     </>
   );
 }

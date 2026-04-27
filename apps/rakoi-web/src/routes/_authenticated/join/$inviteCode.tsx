@@ -1,10 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { queryOptions, useQuery } from "@tanstack/react-query";
-import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
+import { queryOptions, useQuery, useMutation } from "@tanstack/react-query";
+import { Avatar, AvatarFallback, Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { Users, ArrowRight } from "lucide-react";
 import { getGroupByInviteCode } from "@/server-functions/get-group-by-invite-code";
-import { useJoinGroup } from "@/hooks/use-groups";
+import { joinGroup } from "@/server-functions/join-group";
 import { track } from "@/lib/analytics";
 
 const joinPreviewQueryOptions = (inviteCode: string) =>
@@ -16,22 +16,38 @@ const joinPreviewQueryOptions = (inviteCode: string) =>
 export const Route = createFileRoute("/_authenticated/join/$inviteCode")({
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(joinPreviewQueryOptions(params.inviteCode)),
-  component: JoinGroupPage,
+  component: JoinPage,
 });
 
-function JoinGroupPage() {
+type ConfirmTarget =
+  | { kind: "claim"; memberId: string; displayName: string }
+  | { kind: "self" }
+  | null;
+
+export function JoinPage() {
   const { inviteCode } = Route.useParams();
   const { data: response, isPending } = useQuery(joinPreviewQueryOptions(inviteCode));
-  const joinGroup = useJoinGroup();
   const navigate = useNavigate();
+  const [confirm, setConfirm] = useState<ConfirmTarget>(null);
 
-  const group = response?.data;
+  const joinMutation = useMutation({
+    mutationFn: async (input: { inviteCode: string; claimMemberId?: string }) => {
+      const result = await joinGroup({ data: input });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+
+  const preview = response?.data;
 
   useEffect(() => {
-    if (group) {
-      track("invite_link_viewed", { isAlreadyMember: group.isAlreadyMember });
+    if (preview) {
+      track("invite_link_viewed", {
+        membershipStatus: preview.userMembershipStatus,
+        offlineCount: preview.offlineMembers.length,
+      });
     }
-  }, [group]);
+  }, [preview]);
 
   if (isPending) {
     return (
@@ -41,16 +57,16 @@ function JoinGroupPage() {
     );
   }
 
-  if (!group) {
+  if (!preview) {
     return (
       <div className="container mx-auto px-4 py-16 max-w-md">
         <Card>
           <CardContent className="p-8 text-center">
             <p className="text-4xl mb-4">🔗</p>
-            <h1 className="text-xl font-semibold mb-2">Invalid Invite Link</h1>
-            <p className="text-fg-secondary mb-6">This invite link is invalid or has expired.</p>
+            <h1 className="text-xl font-semibold mb-2">Link no válido o expirado</h1>
+            <p className="text-fg-secondary mb-6">Este link es inválido o ya expiró.</p>
             <Link to="/groups">
-              <Button variant="outline">Go to Groups</Button>
+              <Button variant="outline">Ir a grupos</Button>
             </Link>
           </CardContent>
         </Card>
@@ -58,51 +74,158 @@ function JoinGroupPage() {
     );
   }
 
-  const handleJoin = () => {
-    joinGroup.mutate(inviteCode, {
-      onSuccess: (data) => {
-        track("group_joined_via_link");
-        if (data?.groupId) {
-          navigate({ to: "/groups/$groupId", params: { groupId: data.groupId } });
-        }
-      },
-    });
+  const { group, userMembershipStatus, offlineMembers } = preview;
+
+  const finishJoin = (groupId: string) => {
+    track("group_joined_via_link");
+    navigate({ to: "/groups/$groupId", params: { groupId } });
+  };
+
+  const submitClaim = (memberId: string) => {
+    joinMutation.mutate(
+      { inviteCode, claimMemberId: memberId },
+      { onSuccess: (data) => data?.groupId && finishJoin(data.groupId) },
+    );
+  };
+
+  const submitSelfAdd = () => {
+    joinMutation.mutate(
+      { inviteCode },
+      { onSuccess: (data) => data?.groupId && finishJoin(data.groupId) },
+    );
   };
 
   return (
     <div className="container mx-auto px-4 py-16 max-w-md">
       <Card>
-        <CardContent className="p-8 text-center">
-          <p className="text-4xl mb-4">👥</p>
-          <h1 className="text-2xl font-bold mb-2">{group.name}</h1>
-          {group.description && <p className="text-fg-secondary mb-4">{group.description}</p>}
-          <div className="flex items-center justify-center gap-2 text-sm text-fg-secondary mb-6">
+        <CardContent className="p-8 text-center space-y-4">
+          <p className="text-4xl">👥</p>
+          <h1 className="text-2xl font-bold">{group.name}</h1>
+          {group.description && <p className="text-fg-secondary">{group.description}</p>}
+          <div className="flex items-center justify-center gap-2 text-sm text-fg-secondary">
             <Users className="h-4 w-4" />
             <span>
-              {group.memberCount} member{group.memberCount !== 1 ? "s" : ""}
+              {group.memberCount} miembro{group.memberCount !== 1 ? "s" : ""}
             </span>
           </div>
 
-          {group.isAlreadyMember ? (
+          {userMembershipStatus === "active" && (
             <div>
-              <p className="text-sm text-fg-secondary mb-4">
-                You're already a member of this group.
-              </p>
+              <p className="text-sm text-fg-secondary mb-4">Ya eres miembro de este grupo.</p>
               <Link to="/groups/$groupId" params={{ groupId: group.id }}>
                 <Button>
-                  Go to Group
-                  <ArrowRight className="h-4 w-4 ml-2" />
+                  Ir al grupo <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
               </Link>
             </div>
-          ) : (
-            <Button onClick={handleJoin} disabled={joinGroup.isPending} className="w-full">
-              {joinGroup.isPending ? "Joining..." : "Join Group"}
+          )}
+
+          {userMembershipStatus === "left" && (
+            <div className="space-y-3">
+              <p className="text-sm text-fg-secondary">Bienvenido de vuelta a este grupo.</p>
+              <Button onClick={submitSelfAdd} disabled={joinMutation.isPending} className="w-full">
+                {joinMutation.isPending ? "Volviendo…" : "Volver al grupo"}
+              </Button>
+            </div>
+          )}
+
+          {userMembershipStatus === "none" && offlineMembers.length === 0 && (
+            <Button onClick={submitSelfAdd} disabled={joinMutation.isPending} className="w-full">
+              {joinMutation.isPending ? "Uniendo…" : "Unirme al grupo"}
             </Button>
           )}
 
-          {joinGroup.isError && (
-            <p className="text-xs text-negative mt-4">Failed to join group. Please try again.</p>
+          {userMembershipStatus === "none" && offlineMembers.length > 0 && !confirm && (
+            <div className="space-y-3 text-left">
+              <p className="text-sm text-fg-secondary text-center">
+                Alguien te invitó a {group.name}. ¿Quién eres?
+              </p>
+              <div className="space-y-2">
+                {offlineMembers.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() =>
+                      setConfirm({ kind: "claim", memberId: m.id, displayName: m.displayName })
+                    }
+                    className="w-full flex items-center gap-3 px-3 py-2 border border-border rounded-lg hover:bg-surface-raised transition-colors"
+                  >
+                    <Avatar size="sm">
+                      <AvatarFallback className="bg-gold-muted text-gold-400 font-bold">
+                        {m.displayName.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm font-medium">{m.displayName}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirm({ kind: "self" })}
+                className="block w-full text-center text-xs text-fg-muted hover:text-fg underline pt-2"
+              >
+                No estoy en la lista — agregarme como nuevo
+              </button>
+            </div>
+          )}
+
+          {confirm && confirm.kind === "claim" && (
+            <div className="space-y-3 text-left">
+              <p className="text-sm">
+                ¿Confirmas que eres <strong>{confirm.displayName}</strong>? Vas a heredar el
+                historial asignado a ese nombre.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setConfirm(null)}
+                  disabled={joinMutation.isPending}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => submitClaim(confirm.memberId)}
+                  disabled={joinMutation.isPending}
+                >
+                  {joinMutation.isPending ? "Confirmando…" : "Confirmar"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {confirm && confirm.kind === "self" && (
+            <div className="space-y-3 text-left">
+              <p className="text-sm">
+                Vas a agregarte como nuevo miembro a <strong>{group.name}</strong>.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setConfirm(null)}
+                  disabled={joinMutation.isPending}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  onClick={submitSelfAdd}
+                  disabled={joinMutation.isPending}
+                >
+                  {joinMutation.isPending ? "Uniendo…" : "Confirmar"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {joinMutation.isError && (
+            <p className="text-xs text-negative">No se pudo unir al grupo. Intenta de nuevo.</p>
           )}
         </CardContent>
       </Card>

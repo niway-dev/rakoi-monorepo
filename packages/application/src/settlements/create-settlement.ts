@@ -44,6 +44,11 @@ export async function createSettlement(
       };
     }
 
+    const existing = await repos.settlementRepo.findOpenByPair(groupId, debtorId, creditorId);
+    if (existing) {
+      return { data: existing, error: null };
+    }
+
     const settlement = await repos.settlementRepo.create({
       groupId,
       debtorId,

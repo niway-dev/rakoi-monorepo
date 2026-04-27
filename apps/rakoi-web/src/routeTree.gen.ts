@@ -21,7 +21,6 @@ import { Route as AuthenticatedCollectionsIndexRouteImport } from './routes/_aut
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authenticated/join/$inviteCode'
-import { Route as AuthenticatedClaimTokenRouteImport } from './routes/_authenticated/claim/$token'
 import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
 import { Route as AuthenticatedGroupsGroupIdRecurringRouteImport } from './routes/_authenticated/groups/$groupId/recurring'
 import { Route as AuthenticatedGroupsGroupIdExpensesNewRouteImport } from './routes/_authenticated/groups/$groupId/expenses/new'
@@ -91,11 +90,6 @@ const AuthenticatedJoinInviteCodeRoute =
     path: '/join/$inviteCode',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedClaimTokenRoute = AuthenticatedClaimTokenRouteImport.update({
-  id: '/claim/$token',
-  path: '/claim/$token',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedGroupsGroupIdIndexRoute =
   AuthenticatedGroupsGroupIdIndexRouteImport.update({
     id: '/groups/$groupId/',
@@ -126,7 +120,6 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/signup': typeof AuthSignupRoute
   '/s/$slug': typeof SSlugRoute
-  '/claim/$token': typeof AuthenticatedClaimTokenRoute
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -144,7 +137,6 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/signup': typeof AuthSignupRoute
   '/s/$slug': typeof SSlugRoute
-  '/claim/$token': typeof AuthenticatedClaimTokenRoute
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -164,7 +156,6 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/signup': typeof AuthSignupRoute
   '/s/$slug': typeof SSlugRoute
-  '/_authenticated/claim/$token': typeof AuthenticatedClaimTokenRoute
   '/_authenticated/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -184,7 +175,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/signup'
     | '/s/$slug'
-    | '/claim/$token'
     | '/join/$inviteCode'
     | '/api/auth/$'
     | '/api/v1/$'
@@ -202,7 +192,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/signup'
     | '/s/$slug'
-    | '/claim/$token'
     | '/join/$inviteCode'
     | '/api/auth/$'
     | '/api/v1/$'
@@ -221,7 +210,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/signup'
     | '/s/$slug'
-    | '/_authenticated/claim/$token'
     | '/_authenticated/join/$inviteCode'
     | '/api/auth/$'
     | '/api/v1/$'
@@ -331,13 +319,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedJoinInviteCodeRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/claim/$token': {
-      id: '/_authenticated/claim/$token'
-      path: '/claim/$token'
-      fullPath: '/claim/$token'
-      preLoaderRoute: typeof AuthenticatedClaimTokenRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/groups/$groupId/': {
       id: '/_authenticated/groups/$groupId/'
       path: '/groups/$groupId'
@@ -370,7 +351,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedClaimTokenRoute: typeof AuthenticatedClaimTokenRoute
   AuthenticatedJoinInviteCodeRoute: typeof AuthenticatedJoinInviteCodeRoute
   AuthenticatedCollectionsIndexRoute: typeof AuthenticatedCollectionsIndexRoute
   AuthenticatedFriendsIndexRoute: typeof AuthenticatedFriendsIndexRoute
@@ -383,7 +363,6 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedClaimTokenRoute: AuthenticatedClaimTokenRoute,
   AuthenticatedJoinInviteCodeRoute: AuthenticatedJoinInviteCodeRoute,
   AuthenticatedCollectionsIndexRoute: AuthenticatedCollectionsIndexRoute,
   AuthenticatedFriendsIndexRoute: AuthenticatedFriendsIndexRoute,

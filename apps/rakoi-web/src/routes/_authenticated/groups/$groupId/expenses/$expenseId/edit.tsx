@@ -222,13 +222,8 @@ function EditExpensePage() {
               members={members}
               currencyCode={group.currencyCode}
               currentMemberId={currentMemberId}
-              inviteCode={group.inviteCode}
-              inviteMaxUses={group.inviteMaxUses}
-              inviteUseCount={group.inviteUseCount}
-              inviteExpiresAt={group.inviteExpiresAt}
               groupId={group.id}
               groupName={group.name}
-              privacyMode={group.privacyMode as "open" | "private"}
               isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
               onClose={() => setShowMembers(false)}
             />

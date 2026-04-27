@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
-import { ArrowLeft, Plus, Repeat, Lock, Settings, Users } from "lucide-react";
+import { ArrowLeft, Plus, Repeat, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { formatAmount } from "@/lib/format";
+import { InviteCard } from "@/components/invite-card";
+import { ActionsTiles } from "@/components/actions-tiles";
+import { ShareSummaryModal } from "@/components/share-summary-modal";
 
 const MembersDrawer = lazy(() =>
   import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
@@ -15,7 +18,6 @@ import {
   settlementsBalancesQueryOptions,
 } from "@/components/settlements/settlements-section";
 import { ExpensesMatrix } from "@/components/expenses-matrix";
-import { getPendingJoinRequests } from "@/server-functions/join-request";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   loader: ({ context, params }) =>
@@ -33,18 +35,12 @@ function GroupDetailPage() {
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
   const [showMembers, setShowMembers] = useState(false);
+  const [showShareSummary, setShowShareSummary] = useState(false);
 
   // Compute isAdmin before early returns so we can use it in the hook
   const isAdmin = response?.data
     ? response.data.members.find((m) => m.id === response.data!.currentMemberId)?.role === "admin"
     : false;
-
-  const { data: pendingResponse } = useQuery({
-    queryKey: ["pending-join-requests", groupId],
-    queryFn: () => getPendingJoinRequests({ data: { groupId } }),
-    enabled: isAdmin,
-  });
-  const pendingCount = pendingResponse?.data?.length ?? 0;
 
   if (isPending) return <LoadingSkeleton />;
   if (error || !response?.data) {
@@ -79,27 +75,7 @@ function GroupDetailPage() {
             <Users className="mr-1" />
             {group.memberCount}
           </Badge>
-          {group.privacyMode === "private" && (
-            <Badge className="ml-1">
-              <Lock className="mr-1 size-3" />
-              Private
-            </Badge>
-          )}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setShowMembers(!showMembers)}
-          className="relative border-accent-border text-accent hover:bg-accent-muted"
-        >
-          <Settings />
-          Settings
-          {pendingCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[16px] h-[16px] px-0.5 rounded-full bg-negative text-white text-[10px] font-bold leading-none">
-              {pendingCount}
-            </span>
-          )}
-        </Button>
       </div>
 
       {/* Compact Stat Strip */}
@@ -146,6 +122,19 @@ function GroupDetailPage() {
         </Link>
       </div>
 
+      {/* Acciones */}
+      <section className="space-y-3 mb-6">
+        <p className="text-[11px] uppercase tracking-wider text-fg-muted font-semibold px-1">
+          Acciones
+        </p>
+        <InviteCard inviteCode={group.inviteCode ?? null} groupName={group.name} />
+        <ActionsTiles
+          groupId={groupId}
+          onShareSummary={() => setShowShareSummary(true)}
+          onMembers={() => setShowMembers(true)}
+        />
+      </section>
+
       <div className="flex flex-col gap-6 mb-6">
         <ExpensesMatrix
           groupId={groupId}
@@ -170,20 +159,23 @@ function GroupDetailPage() {
                 members={members}
                 currencyCode={group.currencyCode}
                 currentMemberId={currentMemberId}
-                inviteCode={group.inviteCode}
-                inviteMaxUses={group.inviteMaxUses}
-                inviteUseCount={group.inviteUseCount}
-                inviteExpiresAt={group.inviteExpiresAt}
                 groupId={group.id}
                 groupName={group.name}
-                privacyMode={group.privacyMode as "open" | "private"}
-                isAdmin={members.find((m) => m.id === currentMemberId)?.role === "admin"}
+                isAdmin={isAdmin}
                 onClose={() => setShowMembers(false)}
               />
             )}
           </Suspense>
         </DrawerContent>
       </Drawer>
+
+      <ShareSummaryModal
+        groupId={groupId}
+        groupName={group.name}
+        isAdmin={isAdmin}
+        open={showShareSummary}
+        onOpenChange={setShowShareSummary}
+      />
 
       {/* FAB — Add Expense */}
       <Link

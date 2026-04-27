@@ -1,4 +1,5 @@
 @import "@rakoi/web-ui/styles.css";
+@source "../../";
 
 @keyframes loading-bar {
   0% {

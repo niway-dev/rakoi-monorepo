@@ -41,8 +41,8 @@ export function useCreateGroup() {
 export function useJoinGroup() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (inviteCode: string) => {
-      const result = await joinGroup({ data: { inviteCode } });
+    mutationFn: async (input: { inviteCode: string; claimMemberId?: string }) => {
+      const result = await joinGroup({ data: input });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

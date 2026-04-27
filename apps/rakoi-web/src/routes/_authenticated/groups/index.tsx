@@ -474,17 +474,20 @@ function JoinGroupDialog() {
     e.preventDefault();
     if (!inviteCode.trim()) return;
 
-    joinGroup.mutate(inviteCode.trim(), {
-      onSuccess: (data) => {
-        toast.success(`Joined "${data?.groupName}"`);
-        setOpen(false);
-        setInviteCode("");
+    joinGroup.mutate(
+      { inviteCode: inviteCode.trim() },
+      {
+        onSuccess: (data) => {
+          toast.success(`Joined "${data?.groupName}"`);
+          setOpen(false);
+          setInviteCode("");
+        },
+        onError: (err) => {
+          captureException(err, { source: "join_group_dialog" });
+          toast.error(err.message || "Failed to join group");
+        },
       },
-      onError: (err) => {
-        captureException(err, { source: "join_group_dialog" });
-        toast.error(err.message || "Failed to join group");
-      },
-    });
+    );
   };
 
   return (

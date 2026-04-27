@@ -6,6 +6,7 @@ import type {
   ISettlementRepository,
   IBalanceRepository,
   IGroupInviteRepository,
+  IPaymentRepository,
 } from "@rakoi/domain/repositories";
 
 export function mockGroupRepo(): IGroupRepository {
@@ -30,11 +31,12 @@ export function mockMemberRepo(): IGroupMemberRepository {
     findById: vi.fn(),
     findByGroupAndUser: vi.fn(),
     addOfflineMember: vi.fn(),
-    findByInviteToken: vi.fn(),
-    claimMember: vi.fn(),
     updateRole: vi.fn(),
-    regenerateInviteToken: vi.fn(),
     rejoin: vi.fn(),
+    removeMember: vi.fn(),
+    hasExpenseHistory: vi.fn(),
+    listUnclaimedOfflineMembers: vi.fn(),
+    claimOfflineMember: vi.fn(),
   } as unknown as IGroupMemberRepository;
 }
 
@@ -60,6 +62,7 @@ export function mockSettlementRepo(): ISettlementRepository {
     create: vi.fn(),
     findById: vi.fn(),
     findByGroupId: vi.fn(),
+    findOpenByPair: vi.fn(),
     updateStatus: vi.fn(),
     updateRemainingAmount: vi.fn(),
     softDelete: vi.fn(),
@@ -72,6 +75,16 @@ export function mockBalanceRepo(): IBalanceRepository {
     getAllMemberBalances: vi.fn(),
     getBalancesForMembers: vi.fn(),
   } as unknown as IBalanceRepository;
+}
+
+export function mockPaymentRepo(): IPaymentRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findBySettlementId: vi.fn(),
+    updateStatus: vi.fn(),
+    findPendingForCreditor: vi.fn(),
+  } as unknown as IPaymentRepository;
 }
 
 export function mockInviteRepo(): IGroupInviteRepository {
