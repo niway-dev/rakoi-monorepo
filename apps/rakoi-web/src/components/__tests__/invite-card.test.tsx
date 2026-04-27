@@ -6,6 +6,8 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() })
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { InviteCard } from "../invite-card";
+import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 const writeText = vi.fn().mockResolvedValue(undefined);
 const installClipboard = () => {
@@ -18,6 +20,9 @@ const installClipboard = () => {
 beforeEach(() => {
   installClipboard();
   writeText.mockClear();
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
+  vi.mocked(track).mockClear();
 });
 
 describe("<InviteCard />", () => {
@@ -46,5 +51,32 @@ describe("<InviteCard />", () => {
   it("does not render when inviteCode is null", () => {
     const { container } = render(<InviteCard inviteCode={null} groupName="Trip" />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("<InviteCard /> — copy feedback", () => {
+  it("shows toast.success after copying the link", async () => {
+    const user = userEvent.setup();
+    installClipboard();
+    render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
+    await user.click(screen.getByRole("button", { name: /copiar/i }));
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Link copiado");
+  });
+
+  it("calls track with 'invite_link_copied' on successful copy", async () => {
+    const user = userEvent.setup();
+    installClipboard();
+    render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
+    await user.click(screen.getByRole("button", { name: /copiar/i }));
+    expect(vi.mocked(track)).toHaveBeenCalledWith("invite_link_copied");
+  });
+
+  it("shows toast.error when clipboard.writeText fails", async () => {
+    const user = userEvent.setup();
+    writeText.mockRejectedValueOnce(new Error("Clipboard denied"));
+    installClipboard();
+    render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
+    await user.click(screen.getByRole("button", { name: /copiar/i }));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("No se pudo copiar el link");
   });
 });

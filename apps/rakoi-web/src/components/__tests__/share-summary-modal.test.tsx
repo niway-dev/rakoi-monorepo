@@ -14,7 +14,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { ShareSummaryModal } from "../share-summary-modal";
 
 function wrap(ui: React.ReactNode) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
@@ -66,5 +66,58 @@ describe("<ShareSummaryModal />", () => {
     generateShareSummary.mockResolvedValue({ data: { slug: "new-slug" }, error: null });
     wrap(<ShareSummaryModal groupId="g1" groupName="Trip" isAdmin open onOpenChange={() => {}} />);
     await waitFor(() => expect(generateShareSummary).toHaveBeenCalled());
+  });
+});
+
+import { toast } from "sonner";
+
+describe("<ShareSummaryModal /> — error path", () => {
+  it("shows toast.error when generateShareSummary rejects", async () => {
+    getGroupShareLink.mockResolvedValue({ data: null, error: null });
+    generateShareSummary.mockRejectedValue(new Error("Server error"));
+    wrap(<ShareSummaryModal groupId="g1" groupName="Trip" isAdmin open onOpenChange={() => {}} />);
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
+  });
+});
+
+describe("<ShareSummaryModal /> — copy actions", () => {
+  it("writes the share URL to clipboard and shows toast.success when copy button clicked", async () => {
+    getGroupShareLink.mockResolvedValue({ data: { slug: "test-slug" }, error: null });
+    const { getByRole } = wrap(
+      <ShareSummaryModal
+        groupId="g1"
+        groupName="Trip"
+        isAdmin={false}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText(/\/s\/test-slug/)).toBeInTheDocument());
+    getByRole("button", { name: /copiar link/i }).click();
+    await waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        expect.stringContaining("test-slug"),
+      );
+      expect(vi.mocked(toast.success)).toHaveBeenCalled();
+    });
+  });
+
+  it("shows toast.error if clipboard.writeText fails", async () => {
+    getGroupShareLink.mockResolvedValue({ data: { slug: "test-slug" }, error: null });
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("Clipboard denied")) },
+    });
+    const { getByRole } = wrap(
+      <ShareSummaryModal
+        groupId="g1"
+        groupName="Trip"
+        isAdmin={false}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText(/\/s\/test-slug/)).toBeInTheDocument());
+    getByRole("button", { name: /copiar link/i }).click();
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
   });
 });

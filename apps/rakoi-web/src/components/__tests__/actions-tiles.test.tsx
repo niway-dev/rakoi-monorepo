@@ -45,3 +45,33 @@ describe("<ActionsTiles />", () => {
     expect(dest).toMatch(/recurring/);
   });
 });
+
+describe("<ActionsTiles /> — navigation", () => {
+  it("recurring tile points to the /groups/:groupId/recurring route", () => {
+    render(<ActionsTiles groupId="group-abc" onShareSummary={() => {}} onMembers={() => {}} />);
+    const link = screen.getByRole("link", { name: /recurrentes/i });
+    // The mock sets data-to to the raw `to` prop (TanStack Router handles param interpolation at runtime)
+    expect(link.getAttribute("data-to")).toMatch(/groups.*recurring/);
+  });
+
+  it("recurring tile data-to uses the /groups/$groupId/recurring route pattern", () => {
+    render(<ActionsTiles groupId="xyz" onShareSummary={() => {}} onMembers={() => {}} />);
+    const link = screen.getByRole("link", { name: /recurrentes/i });
+    expect(link.getAttribute("data-to")).toBe("/groups/$groupId/recurring");
+  });
+});
+
+describe("<ActionsTiles /> — accessibility", () => {
+  it("each tile has an accessible name matching its visible label", () => {
+    render(<ActionsTiles groupId="g1" onShareSummary={() => {}} onMembers={() => {}} />);
+
+    const shareBtn = screen.getByRole("button", { name: /compartir resumen/i });
+    expect(shareBtn).toHaveAccessibleName("Compartir resumen");
+
+    const membersBtn = screen.getByRole("button", { name: /miembros/i });
+    expect(membersBtn).toHaveAccessibleName("Miembros");
+
+    const recurrentesLink = screen.getByRole("link", { name: /recurrentes/i });
+    expect(recurrentesLink).toHaveAccessibleName("Recurrentes");
+  });
+});

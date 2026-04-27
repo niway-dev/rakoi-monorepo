@@ -9,7 +9,9 @@ vi.mock("@tanstack/react-router", () => ({
     <a {...(rest as Record<string, string>)}>{children}</a>
   ),
   useNavigate: () => navigate,
-  createFileRoute: () => () => ({ useParams: () => ({ inviteCode: "ABC123" }) }),
+  createFileRoute: () => () => ({
+    useParams: () => ({ inviteCode: "ABC123" }),
+  }),
 }));
 
 const getGroupByInviteCode = vi.fn();
@@ -20,12 +22,15 @@ vi.mock("@/server-functions/get-group-by-invite-code", () => ({
 vi.mock("@/server-functions/join-group", () => ({
   joinGroup: (...a: unknown[]) => joinGroup(...a),
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({
+  track: vi.fn(),
+  captureException: vi.fn(),
+}));
 
-import { JoinPage } from "../$inviteCode";
+import { JoinPage } from "../../routes/_authenticated/join/$inviteCode";
 
 function wrap(ui: React.ReactNode) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
@@ -39,7 +44,13 @@ describe("JoinPage", () => {
   it("renders 'Ya eres miembro' when status is active", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
-        group: { id: "g1", name: "Trip", description: null, memberCount: 5, currencyCode: "PEN" },
+        group: {
+          id: "g1",
+          name: "Trip",
+          description: null,
+          memberCount: 5,
+          currencyCode: "PEN",
+        },
         userMembershipStatus: "active",
         offlineMembers: [],
       },
@@ -52,7 +63,13 @@ describe("JoinPage", () => {
   it("renders 'Bienvenido de vuelta' when status is left", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
-        group: { id: "g1", name: "Trip", description: null, memberCount: 5, currencyCode: "PEN" },
+        group: {
+          id: "g1",
+          name: "Trip",
+          description: null,
+          memberCount: 5,
+          currencyCode: "PEN",
+        },
         userMembershipStatus: "left",
         offlineMembers: [],
       },
@@ -65,7 +82,13 @@ describe("JoinPage", () => {
   it("renders the picker when status is none and offlineMembers exist", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
-        group: { id: "g1", name: "Trip", description: null, memberCount: 5, currencyCode: "PEN" },
+        group: {
+          id: "g1",
+          name: "Trip",
+          description: null,
+          memberCount: 5,
+          currencyCode: "PEN",
+        },
         userMembershipStatus: "none",
         offlineMembers: [
           { id: "m1", displayName: "newton" },
@@ -84,7 +107,13 @@ describe("JoinPage", () => {
   it("renders single 'Unirme al grupo' CTA when status none and no offline members", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
-        group: { id: "g1", name: "Trip", description: null, memberCount: 5, currencyCode: "PEN" },
+        group: {
+          id: "g1",
+          name: "Trip",
+          description: null,
+          memberCount: 5,
+          currencyCode: "PEN",
+        },
         userMembershipStatus: "none",
         offlineMembers: [],
       },
@@ -99,7 +128,13 @@ describe("JoinPage", () => {
   it("requires a confirmation step before claiming", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
-        group: { id: "g1", name: "Trip", description: null, memberCount: 5, currencyCode: "PEN" },
+        group: {
+          id: "g1",
+          name: "Trip",
+          description: null,
+          memberCount: 5,
+          currencyCode: "PEN",
+        },
         userMembershipStatus: "none",
         offlineMembers: [{ id: "m1", displayName: "newton" }],
       },
