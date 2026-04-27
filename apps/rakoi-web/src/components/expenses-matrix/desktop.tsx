@@ -1,4 +1,3 @@
-import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
@@ -7,6 +6,7 @@ import type { GroupMember } from "@rakoi/application/groups";
 import { formatAmount, formatDate, formatNet } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
+import { useExpensesMatrix } from "./use-expenses-matrix";
 
 const STICKY_LEFT = "sticky left-0 z-10 bg-surface";
 const STICKY_RIGHT = "sticky right-0 z-10 bg-surface";
@@ -25,22 +25,6 @@ export interface ExpensesMatrixDesktopProps {
   currencyCode: string;
 }
 
-interface MemberStats {
-  paid: number;
-  share: number;
-  net: number;
-}
-
-function computeStats(memberId: string, expenses: ExpenseRow[]): MemberStats {
-  let paid = 0;
-  let share = 0;
-  for (const e of expenses) {
-    for (const p of e.paidBy) if (p.memberId === memberId) paid += p.amount;
-    for (const s of e.splits) if (s.memberId === memberId) share += s.amount;
-  }
-  return { paid, share, net: paid - share };
-}
-
 export function ExpensesMatrixDesktop({
   groupId,
   expenses,
@@ -48,20 +32,16 @@ export function ExpensesMatrixDesktop({
   currentMemberId,
   currencyCode,
 }: ExpensesMatrixDesktopProps) {
-  const [selectedMemberId, setSelectedMemberId] = useState(currentMemberId);
-
-  const memberShares = useMemo(() => {
-    const sums: Record<string, number> = {};
-    for (const m of members) sums[m.id] = 0;
-    for (const e of expenses) {
-      for (const s of e.splits) {
-        if (s.memberId in sums) sums[s.memberId]! += s.amount;
-      }
-    }
-    return sums;
-  }, [members, expenses]);
-
-  const grandTotal = useMemo(() => expenses.reduce((acc, e) => acc + e.amount, 0), [expenses]);
+  const {
+    selectedMemberId,
+    setSelectedMemberId,
+    selected: sel,
+    selectedColor: selColor,
+    selectedStats: selStats,
+    isYouSelected,
+    memberShares,
+    grandTotal,
+  } = useExpensesMatrix({ expenses, members, currentMemberId });
 
   if (expenses.length === 0) {
     return (
@@ -75,11 +55,6 @@ export function ExpensesMatrixDesktop({
       </div>
     );
   }
-
-  const sel = members.find((m) => m.id === selectedMemberId) ?? members[0]!;
-  const selStats = computeStats(sel.id, expenses);
-  const selColor = getMemberColor(sel.id);
-  const isYouSelected = sel.id === currentMemberId;
 
   const gridTemplate = `minmax(200px, 1fr) repeat(${members.length}, minmax(72px, 1fr)) minmax(80px, auto)`;
 
