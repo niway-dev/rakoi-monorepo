@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
-import { ArrowLeft, Plus, Repeat, Users } from "lucide-react";
+import { ArrowLeft, Lock, Plus, Repeat, SearchX, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
@@ -44,15 +44,7 @@ function GroupDetailPage() {
 
   if (isPending) return <LoadingSkeleton />;
   if (error || !response?.data) {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <Card>
-          <CardContent className="p-8 text-center">
-            <p className="text-negative">Failed to load group</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <GroupLoadError code={response?.error?.code} />;
   }
 
   const { group, members, currentMemberId } = response.data;
@@ -230,6 +222,47 @@ function MembersDrawerSkeleton() {
 }
 
 // --- Shared Small Components ---
+
+function GroupLoadError({ code }: { code: string | undefined }) {
+  const variant =
+    code === "FORBIDDEN"
+      ? {
+          icon: <Lock className="h-6 w-6 text-fg-muted" />,
+          title: "This group is private",
+          body: "You're not a member, so we can't show its expenses. Ask a member to share an invite link with you.",
+        }
+      : code === "NOT_FOUND"
+        ? {
+            icon: <SearchX className="h-6 w-6 text-fg-muted" />,
+            title: "Group not found",
+            body: "This group doesn't exist or has been deleted.",
+          }
+        : {
+            icon: <SearchX className="h-6 w-6 text-fg-muted" />,
+            title: "Couldn't load this group",
+            body: "Something went wrong on our end. Please try again in a moment.",
+          };
+
+  return (
+    <div className="container mx-auto px-4 py-16 max-w-md">
+      <Card>
+        <CardContent className="p-8 flex flex-col items-center text-center gap-3">
+          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
+            {variant.icon}
+          </div>
+          <h1 className="font-display font-bold text-lg text-fg">{variant.title}</h1>
+          <p className="text-sm text-fg-muted">{variant.body}</p>
+          <Link to="/groups" className="no-underline mt-2">
+            <Button variant="outline" size="sm">
+              <ArrowLeft />
+              Back to your groups
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 function CompactBalanceDisplay({
   balance,
