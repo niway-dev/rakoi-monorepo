@@ -244,7 +244,7 @@ The strip auto-scrolls the active pill into view (smooth, inline center) when th
 
 Two stacked blocks:
 
-1. **ViewingCard** (top): vertical card, `Avatar` + "VIEWING" label + "Your breakdown" / "{Name}'s breakdown" title; below, a 3-column grid of `StatBlock`s for Paid / Owes / Net (Net is rendered larger and colored green/red based on sign). Background uses a subtle linear gradient from `${memberColor}10` to surface; border is `${memberColor}44`.
+1. **ViewingCard** (top): vertical card, `Avatar` + "VIEWING" label + "Your breakdown" / "[Name]'s breakdown" title; below, a 3-column grid of `StatBlock`s for Paid / Owes / Net (Net is rendered larger and colored green/red based on sign). Background uses a subtle linear gradient from `${memberColor}10` to surface; border is `${memberColor}44`.
 2. **Expense list**: a card with a header row ("EXPENSE" / "THEIR SHARE"), one row per expense, and a tinted "TOTAL = THEIR SHARE" footer row in the member's color.
 
 Each expense row shows the emoji, description, date · total · optional "PAID" badge if the selected member paid this expense. The right side shows the member's share, or one of two italic placeholders:
@@ -309,7 +309,7 @@ All strings are in English. Translations from the Spanish mock:
 | no le tocó                                 | didn't owe                                    |
 | no participó                               | didn't participate                            |
 | // TU BALANCE — DERIVADO DE LA COLUMNA     | // YOUR BALANCE — derived from the column     |
-| // {NAME} BALANCE — DERIVADO DE LA COLUMNA | // {NAME}'s BALANCE — derived from the column |
+| // [NAME] BALANCE — DERIVADO DE LA COLUMNA | // [NAME]'s BALANCE — derived from the column |
 | parte =                                    | share =                                       |
 | net = pagó X − parte Y = Z                 | net = paid X − share Y = Z                    |
 | LEYENDA                                    | LEGEND                                        |
