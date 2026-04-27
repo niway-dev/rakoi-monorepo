@@ -437,7 +437,7 @@ function ScrollMatrixView({
                         </span>
                       )}
                       {skipped && <span className="text-fg-muted">—</span>}
-                      {!split && <span className="text-fg-muted opacity-50">·</span>}
+                      {!split && <span className="text-fg-muted opacity-50">○</span>}
                       {isPayer && (
                         <span
                           aria-label={`Paid ${formatAmount(paid, currencyCode)}`}
