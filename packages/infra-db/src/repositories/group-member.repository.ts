@@ -1,7 +1,13 @@
 import { eq, sql, and, isNull, inArray } from "drizzle-orm";
 import { generateInviteCode } from "@rakoi/domain/constants";
 import type { IGroupMemberRepository } from "@rakoi/domain/repositories";
-import { groupMemberTable, userTable } from "../schema";
+import {
+  groupMemberTable,
+  userTable,
+  expensePayerTable,
+  expenseSplitTable,
+  settlementTable,
+} from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class GroupMemberRepository implements IGroupMemberRepository {
@@ -278,6 +284,28 @@ export class GroupMemberRepository implements IGroupMemberRepository {
           isNull(groupMemberTable.leftAt),
         ),
       );
+  }
+
+  async hasExpenseHistory(memberId: string): Promise<boolean> {
+    const [splitsRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(expenseSplitTable)
+      .where(eq(expenseSplitTable.memberId, memberId));
+    if ((splitsRow?.count ?? 0) > 0) return true;
+
+    const [payerRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(expensePayerTable)
+      .where(eq(expensePayerTable.memberId, memberId));
+    if ((payerRow?.count ?? 0) > 0) return true;
+
+    const [settlementRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(settlementTable)
+      .where(
+        sql`(${settlementTable.debtorId} = ${memberId} OR ${settlementTable.creditorId} = ${memberId}) AND ${settlementTable.deletedAt} IS NULL`,
+      );
+    return (settlementRow?.count ?? 0) > 0;
   }
 
   async getGroupIdsForUser(userId: string) {

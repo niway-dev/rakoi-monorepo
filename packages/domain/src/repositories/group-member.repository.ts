@@ -49,6 +49,7 @@ export interface IGroupMemberRepository {
   regenerateInviteToken(memberId: string): Promise<string>;
   rejoin(membershipId: string): Promise<void>;
   removeMember(memberId: string): Promise<void>;
+  hasExpenseHistory(memberId: string): Promise<boolean>;
   getGroupIdsForUser(userId: string): Promise<{ groupId: string; memberId: string }[]>;
   listUnclaimedOfflineMembers(groupId: string): Promise<Array<{ id: string; displayName: string }>>;
   claimOfflineMember(input: {
