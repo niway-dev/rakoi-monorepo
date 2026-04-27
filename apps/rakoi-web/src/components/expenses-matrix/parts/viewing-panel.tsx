@@ -83,7 +83,7 @@ export function ViewingCard({
       }}
     >
       <div className="flex items-center gap-3 mb-3">
-        <Avatar size="md">
+        <Avatar size="lg">
           <AvatarFallback className={`${selectedColor.tw.bg} ${selectedColor.tw.text} font-bold`}>
             {selected.displayName.charAt(0).toUpperCase()}
           </AvatarFallback>
@@ -120,7 +120,7 @@ interface StatBlockProps {
 
 function StatBlock({ label, value, big = false, tone = "neutral" }: StatBlockProps) {
   const valueClass =
-    tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : "text-fg";
+    tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : "text-fg-muted";
   const valueSize = big ? "text-base" : "text-sm";
   return (
     <div className="rounded-md bg-surface-muted border border-border-subtle px-2.5 py-2">
