@@ -67,3 +67,65 @@ export function ViewingBar({
     </Card>
   );
 }
+
+export function ViewingCard({
+  selected,
+  selectedColor,
+  selectedStats,
+  isYouSelected,
+  currencyCode,
+}: ViewingPanelProps) {
+  return (
+    <div
+      className={`p-4 mb-3 rounded-xl border ${selectedColor.tw.border}`}
+      style={{
+        backgroundImage: `linear-gradient(180deg, ${selectedColor.hex}10, transparent)`,
+      }}
+    >
+      <div className="flex items-center gap-3 mb-3">
+        <Avatar size="md">
+          <AvatarFallback className={`${selectedColor.tw.bg} ${selectedColor.tw.text} font-bold`}>
+            {selected.displayName.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono">
+            Viewing
+          </div>
+          <div className="text-base font-semibold text-fg">
+            {isYouSelected ? "Your breakdown" : `${selected.displayName}'s breakdown`}
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+        <StatBlock label="Paid" value={formatAmount(selectedStats.paid, currencyCode)} />
+        <StatBlock label="Owes" value={formatAmount(selectedStats.share, currencyCode)} />
+        <StatBlock
+          label="Net"
+          value={formatNet(selectedStats.net, currencyCode)}
+          big
+          tone={selectedStats.net > 0 ? "positive" : selectedStats.net < 0 ? "negative" : "neutral"}
+        />
+      </div>
+    </div>
+  );
+}
+
+interface StatBlockProps {
+  label: string;
+  value: string;
+  big?: boolean;
+  tone?: "positive" | "negative" | "neutral";
+}
+
+function StatBlock({ label, value, big = false, tone = "neutral" }: StatBlockProps) {
+  const valueClass =
+    tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : "text-fg";
+  const valueSize = big ? "text-base" : "text-sm";
+  return (
+    <div className="rounded-md bg-surface-muted border border-border-subtle px-2.5 py-2">
+      <div className="text-[9px] uppercase tracking-widest text-fg-muted">{label}</div>
+      <div className={`font-bold ${valueSize} ${valueClass}`}>{value}</div>
+    </div>
+  );
+}
