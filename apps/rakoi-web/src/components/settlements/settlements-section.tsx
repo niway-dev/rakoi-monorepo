@@ -165,6 +165,7 @@ export function SettlementsSection({
                 currencyCode={currencyCode}
                 groupId={groupId}
                 currentMemberId={currentMemberId}
+                paymentsByPair={paymentsByPair}
                 onComponentClick={handleComponentClick}
               />
             );

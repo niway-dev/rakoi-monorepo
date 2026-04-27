@@ -265,6 +265,8 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState("");
   const [note, setNote] = useState("");
+  const defaultTotalAmount = (totalAmount / 100).toFixed(2);
+  const [payAmount, setPayAmount] = useState(defaultTotalAmount);
 
   if (!isCurrentUserDebtor && !components.some((c) => c.pairDebt.creditorId === currentMemberId)) {
     return null;
@@ -276,11 +278,31 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
     queryClient.invalidateQueries({ queryKey: groupKeys.all });
   };
 
+  const distributeProportional = (totalCentimos: number): number[] => {
+    if (totalCentimos === totalAmount) {
+      return components.map((c) => c.amountAbsorbed);
+    }
+    const allocated: number[] = [];
+    for (let i = 0; i < components.length - 1; i++) {
+      const c = components[i]!;
+      allocated.push(Math.round((c.amountAbsorbed * totalCentimos) / totalAmount));
+    }
+    const remainder = totalCentimos - allocated.reduce((sum, n) => sum + n, 0);
+    allocated.push(remainder);
+    return allocated;
+  };
+
   const payMutation = useMutation({
     mutationFn: async () => {
       if (!method) throw new Error("Select a payment method");
+      const totalCentimos = Math.round(parseFloat(payAmount) * 100);
+      if (Number.isNaN(totalCentimos) || totalCentimos <= 0) throw new Error("Invalid amount");
+      if (totalCentimos > totalAmount) throw new Error("Amount exceeds total");
+      const allocations = distributeProportional(totalCentimos);
       const results = await Promise.allSettled(
-        components.map(async (c) => {
+        components.map(async (c, idx) => {
+          const componentAmount = allocations[idx]!;
+          if (componentAmount <= 0) return null;
           const settlement = await createSettlement({
             data: {
               groupId,
@@ -293,7 +315,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
           const payment = await createPayment({
             data: {
               settlementId: settlement.data!.id,
-              amount: c.amountAbsorbed,
+              amount: componentAmount,
               method,
               note: note || undefined,
             },
@@ -302,8 +324,8 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
           return payment.data;
         }),
       );
-      const ok = results.filter((r) => r.status === "fulfilled").length;
-      const failed = results.length - ok;
+      const ok = results.filter((r) => r.status === "fulfilled" && r.value !== null).length;
+      const failed = results.filter((r) => r.status === "rejected").length;
       return { ok, failed };
     },
     onSuccess: ({ ok, failed }) => {
@@ -317,6 +339,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
       setOpen(false);
       setMethod("");
       setNote("");
+      setPayAmount(defaultTotalAmount);
     },
     onError: (err: Error) => {
       captureException(err, { source: "pay_optimized", groupId });
@@ -326,7 +349,13 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
 
   return (
     <div className="border-t border-border px-4 py-2.5 flex items-center gap-2">
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next) setPayAmount(defaultTotalAmount);
+        }}
+      >
         <DialogTrigger
           render={
             <Button variant="positive" size="sm">
@@ -338,7 +367,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
           <DialogHeader>
             <DialogTitle>Confirm consolidated payment</DialogTitle>
             <DialogDescription>
-              You are paying {formatAmount(totalAmount, currencyCode)} to {creditorName}. This
+              You are paying up to {formatAmount(totalAmount, currencyCode)} to {creditorName}. This
               settles {components.length} real debt{components.length !== 1 ? "s" : ""}:
             </DialogDescription>
           </DialogHeader>
@@ -355,6 +384,23 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
               </li>
             ))}
           </ul>
+          <div>
+            <Label htmlFor="opt-amount">Amount</Label>
+            <Input
+              id="opt-amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              max={defaultTotalAmount}
+              value={payAmount}
+              onChange={(e) => setPayAmount(e.target.value)}
+              placeholder={defaultTotalAmount}
+            />
+            <p className="text-xs text-fg-muted mt-1">
+              Max: {formatAmount(totalAmount, currencyCode)} · Partial amounts are split across the
+              debts above proportionally.
+            </p>
+          </div>
           <div>
             <Label>Payment Method</Label>
             <div className="flex flex-wrap gap-2 mt-1.5">
@@ -385,7 +431,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
             <Button
               variant="positive"
               onClick={() => payMutation.mutate()}
-              disabled={payMutation.isPending || !method}
+              disabled={payMutation.isPending || !method || !payAmount}
             >
               {payMutation.isPending ? "..." : "Confirm"}
             </Button>
