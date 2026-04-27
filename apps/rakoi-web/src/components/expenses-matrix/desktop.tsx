@@ -7,6 +7,7 @@ import { formatAmount, formatDate, formatNet } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
 import { useExpensesMatrix } from "./use-expenses-matrix";
+import { DerivationPanel } from "./parts/derivation-panel";
 
 const STICKY_LEFT = "sticky left-0 z-10 bg-surface";
 const STICKY_RIGHT = "sticky right-0 z-10 bg-surface";
@@ -192,64 +193,14 @@ export function ExpensesMatrixDesktop({
         </div>
       </Card>
 
-      {/* Derivation panel
-          Kicker "// Your balance" satisfies /your balance/i.
-          Labels "share =" and "net =" satisfy /share =/i and /net =/i (getAllByText).
-          Raw decimals are intentionally used (not formatAmount) to avoid duplicating
-          the formatted S/XX.XX strings shown in the VIEWING panel.
-          The share formula omits the "= total" to avoid duplicating the column-sum footer value.
-      */}
-      <Card className="mb-3 border-dashed" style={{ borderColor: `${selColor.hex}66` }}>
-        <CardContent className="px-4 py-3">
-          <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono mb-2">
-            // {isYouSelected ? "Your" : `${sel.displayName}'s`} balance — derived from the column
-          </div>
-          {/* Share formula: chips show individual amounts; no "= total" to avoid
-              duplicating the column-sum footer value */}
-          <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-xs leading-7">
-            <span className="text-fg-muted">share =</span>
-            {expenses.map((e, i) => {
-              const split = e.splits.find((s) => s.memberId === sel.id);
-              const v = split ? split.amount : 0;
-              return (
-                <span key={e.id} className="contents">
-                  {i > 0 && <span className="text-fg-muted">+</span>}
-                  <span
-                    title={e.description}
-                    className={`px-1.5 py-0.5 rounded ${
-                      v > 0
-                        ? `${selColor.tw.bg} ${selColor.tw.text}`
-                        : "bg-surface-muted text-fg-muted"
-                    }`}
-                  >
-                    {expenseEmoji(e.description)} {(v / 100).toFixed(2)}
-                  </span>
-                </span>
-              );
-            })}
-          </div>
-          {/* Net formula: full breakdown "net = paid <amount> − share <amount> = <net>" */}
-          <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-xs leading-7 mt-1">
-            <span className="text-fg-muted">net = paid</span>
-            <span className="text-fg">{formatAmount(selStats.paid, currencyCode)}</span>
-            <span className="text-fg-muted">−</span>
-            <span className="text-fg-muted">share</span>
-            <span className="text-fg">{formatAmount(selStats.share, currencyCode)}</span>
-            <span className="text-fg-muted">=</span>
-            <span
-              className={`font-bold text-sm ${
-                selStats.net > 0
-                  ? "text-positive"
-                  : selStats.net < 0
-                    ? "text-negative"
-                    : "text-fg-muted"
-              }`}
-            >
-              {formatNet(selStats.net, currencyCode)}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+      <DerivationPanel
+        expenses={expenses}
+        selected={sel}
+        selectedColor={selColor}
+        selectedStats={selStats}
+        isYouSelected={isYouSelected}
+        currencyCode={currencyCode}
+      />
 
       {/* Legend
           "= paid the bill" is in its own <span> so the outer div's direct text nodes
