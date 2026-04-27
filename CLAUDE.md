@@ -30,6 +30,48 @@ The dependency rule is strict: domain <- application <- infra, and only apps wir
 - When business logic exceeds ~15 lines in a serverFn handler
 - When the feature is stable and tested
 
+## Testing Policy: TDD First
+
+TDD is the default workflow for new features, bug fixes, and any behavior change. See the `superpowers:test-driven-development` skill for the full discipline; this section is the project-level policy.
+
+### The Iron Law
+
+NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST. Tests written after the implementation pass on the first run and prove nothing — they are not TDD.
+
+### Red-Green-Refactor
+
+Write one minimal failing test → run it and confirm it fails for the EXPECTED reason → write the minimum code to make it pass → refactor while green. Repeat per behavior, not per file.
+
+### Reconciliation with MVP-First
+
+The two-phase workflow above describes architectural maturity, not testing maturity. Even in Phase 1 MVP, tests come first — TDD does not require domain interfaces or use cases, it requires that behavior is verified before code ships. Phase 2 refactors must keep the existing tests green; if a refactor needs new tests, write them first too.
+
+### Bug Fixes
+
+Reproduce the bug as a failing test before touching the fix. The test locks in the regression guard; the fix turns it green.
+
+### Anti-Patterns
+
+- Don't test mock behavior — assert on real outputs and observable side effects, not on `*-mock` test IDs
+- Don't add test-only methods to production classes — put helpers in test utilities
+- Don't mock without understanding — over-mocking can break the very behavior the test is supposed to cover
+- Don't write incomplete mocks — mirror the full shape of the real data, not just the fields the current test reads
+- Don't write tests as an afterthought — they are part of the implementation, not a follow-up step
+
+### Rationalizations to Reject
+
+"Too simple to test", "I'll test after", "already manually tested", "deleting the throwaway code is wasteful", "TDD is dogmatic" — all of these are how the Iron Law gets violated. Reject them.
+
+### Exceptions
+
+Skipping tests requires explicit user approval and is limited to: throwaway prototypes, generated code, and pure configuration files. Everything else needs a failing test first.
+
+Violating the letter of the rules is violating the spirit of the rules.
+
+### Conventions
+
+For project-specific test layout, fixtures, mocks, E2E rules, and Vitest config, see the "Testing conventions" section at the bottom of this file.
+
 ## Architecture
 
 This project uses DDD + Hexagonal Architecture with layer-first package structure:
