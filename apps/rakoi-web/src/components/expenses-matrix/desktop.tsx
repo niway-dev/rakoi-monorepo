@@ -3,12 +3,13 @@ import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
-import { formatAmount, formatDate, formatNet } from "@/lib/format";
+import { formatAmount, formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
 import { useExpensesMatrix } from "./use-expenses-matrix";
 import { DerivationPanel } from "./parts/derivation-panel";
 import { Legend } from "./parts/legend";
+import { ViewingBar } from "./parts/viewing-panel";
 
 const STICKY_LEFT = "sticky left-0 z-10 bg-surface";
 const STICKY_RIGHT = "sticky right-0 z-10 bg-surface";
@@ -67,52 +68,13 @@ export function ExpensesMatrixDesktop({
         <span className="text-fg-muted font-normal text-xs ml-1.5">({expenses.length})</span>
       </h2>
 
-      {/* VIEWING panel */}
-      <Card className="mb-3" style={{ borderColor: `${selColor.hex}55` }}>
-        <CardContent className="flex items-center gap-3 px-4 py-3">
-          <Avatar size="sm">
-            <AvatarFallback className={`${selColor.tw.bg} ${selColor.tw.text} font-bold`}>
-              {sel.displayName.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0">
-            <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono">
-              Viewing · click any column to switch
-            </div>
-            <div className="text-sm font-semibold text-fg truncate">
-              {isYouSelected ? "Your breakdown" : `${sel.displayName}'s breakdown`}
-            </div>
-          </div>
-          <div className="flex gap-3 font-mono tabular-nums text-right shrink-0">
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Paid</div>
-              <div className="text-sm text-fg font-display font-bold">
-                {formatAmount(selStats.paid, currencyCode)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Share</div>
-              <div className="text-sm text-fg font-display font-bold">
-                {formatAmount(selStats.share, currencyCode)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-fg-muted">Net</div>
-              <div
-                className={`text-sm font-display font-bold ${
-                  selStats.net > 0
-                    ? "text-positive"
-                    : selStats.net < 0
-                      ? "text-negative"
-                      : "text-fg-muted"
-                }`}
-              >
-                {formatNet(selStats.net, currencyCode)}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <ViewingBar
+        selected={sel}
+        selectedColor={selColor}
+        selectedStats={selStats}
+        isYouSelected={isYouSelected}
+        currencyCode={currencyCode}
+      />
 
       {/* Matrix */}
       <Card className="overflow-hidden mb-3">
