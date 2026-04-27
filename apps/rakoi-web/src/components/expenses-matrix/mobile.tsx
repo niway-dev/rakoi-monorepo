@@ -391,7 +391,9 @@ function ScrollMatrixView({
                     {m.displayName.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <span className={`text-[9px] font-semibold whitespace-nowrap ${color.tw.text}`}>
+                <span
+                  className={`text-[9px] font-semibold w-full text-center px-1 truncate ${color.tw.text}`}
+                >
                   {isYou ? "You" : m.displayName}
                 </span>
               </button>
