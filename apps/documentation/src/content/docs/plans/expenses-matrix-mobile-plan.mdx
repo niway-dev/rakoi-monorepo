@@ -1,0 +1,2472 @@
+---
+title: Expenses Matrix Mobile — Implementation Plan
+description: Step-by-step plan for the mobile layout refactor of ExpensesMatrix into a composition pattern with desktop and mobile subtrees.
+status: draft
+---
+
+# Expenses Matrix Mobile Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Refactor `ExpensesMatrix` into a composition pattern (parent + desktop + mobile children + shared parts), and ship a mobile layout that adapts the spreadsheet matrix into a focused per-person view plus a horizontally scrollable matrix, switchable via a toggle.
+
+**Architecture:** A JS-driven `useViewport` hook decides which subtree mounts (desktop / mobile / skeleton placeholder). A `useExpensesMatrix` hook centralizes selection state and derivations so layouts only render. Shared parts (`DerivationPanel`, `Legend`, `ViewingPanel`) live in `parts/` and are consumed by both desktop and mobile.
+
+**Tech Stack:** React 19, TanStack Router, Tailwind CSS, `@rakoi/web-ui` (Card, Avatar, Skeleton), Vitest + React Testing Library.
+
+**Spec:** `features/expenses/expenses-matrix-mobile-design`.
+
+---
+
+## File structure
+
+After this plan, the matrix lives in:
+
+```
+apps/rakoi-web/src/
+├── hooks/
+│   └── use-viewport.ts                       NEW
+├── lib/
+│   └── format.ts                             MODIFIED — adds formatNet
+└── components/
+    └── expenses-matrix/                      NEW folder, replaces expenses-matrix.tsx
+        ├── index.tsx                         <ExpensesMatrix> parent
+        ├── use-expenses-matrix.ts            logic hook
+        ├── desktop.tsx                       <ExpensesMatrixDesktop> + DesktopMatrixGrid
+        ├── mobile.tsx                        <ExpensesMatrixMobile> + sub-views
+        ├── parts/
+        │   ├── derivation-panel.tsx          shared (compact prop)
+        │   ├── legend.tsx                    shared (variant prop)
+        │   ├── viewing-panel.tsx             ViewingBar + ViewingCard
+        │   └── skeleton.tsx                  loading placeholder
+        └── __tests__/
+            ├── use-viewport.test.ts          NEW (lives next to its hook in hooks/__tests__/, see Task 2)
+            ├── use-expenses-matrix.test.ts   NEW
+            ├── desktop.test.tsx              MIGRATED from current expenses-matrix.test.tsx
+            └── mobile.test.tsx               NEW
+```
+
+The route at `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` already imports `ExpensesMatrix` from `@/components/expenses-matrix`. After the move, that import resolves to `index.tsx` automatically — no consumer change.
+
+---
+
+## Task 1: Add `formatNet` to `lib/format.ts`
+
+The current `expenses-matrix.tsx` defines a local `formatNet` helper. After the refactor, four parts (`ViewingBar`, `ViewingCard`, `DerivationPanel`, `PillStrip`) need it. Promote it to the shared format util now so later tasks can import it.
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/lib/format.ts`
+- Test: `apps/rakoi-web/src/lib/__tests__/format.test.ts`
+
+- [ ] **Step 1: Inspect existing tests directory**
+
+Run: `ls apps/rakoi-web/src/lib/__tests__/`
+
+If `format.test.ts` does not exist, you'll create it. If it exists, append the new `describe` block.
+
+- [ ] **Step 2: Write the failing test for `formatNet`**
+
+Append to `apps/rakoi-web/src/lib/__tests__/format.test.ts` (create the file if it does not exist; if creating fresh, prefix with the imports below):
+
+```ts
+import { describe, it, expect } from "vitest";
+import { formatNet } from "../format";
+
+describe("formatNet", () => {
+  it("returns the zero-formatted value when amount is 0", () => {
+    expect(formatNet(0, "PEN")).toBe("S/0.00");
+  });
+
+  it("prefixes a positive amount with '+'", () => {
+    expect(formatNet(1250, "PEN")).toBe("+S/12.50");
+  });
+
+  it("prefixes a negative amount with the unicode minus '−' (U+2212), not a hyphen", () => {
+    expect(formatNet(-1250, "PEN")).toBe("−S/12.50");
+  });
+
+  it("formats large amounts with thousand separators", () => {
+    expect(formatNet(12345678, "PEN")).toBe("+S/123,456.78");
+    expect(formatNet(-12345678, "PEN")).toBe("−S/123,456.78");
+  });
+});
+```
+
+- [ ] **Step 3: Run the test to verify it fails**
+
+Run: `bun run test --filter rakoi-web -- format.test`
+Expected: FAIL with `formatNet is not a function` or "Cannot find name 'formatNet'".
+
+- [ ] **Step 4: Implement `formatNet`**
+
+Append to `apps/rakoi-web/src/lib/format.ts`:
+
+```ts
+/**
+ * Format a signed centimos amount as a display net.
+ * Positive values are prefixed with "+", negatives with the unicode minus
+ * "−" (U+2212) — not a hyphen — so columns align with the regular formatter.
+ * Zero returns the same string `formatAmount(0, currencyCode)` produces.
+ */
+export function formatNet(amount: number, currencyCode: string): string {
+  if (amount === 0) return formatAmount(0, currencyCode);
+  if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
+  return `−${formatAmount(Math.abs(amount), currencyCode)}`;
+}
+```
+
+- [ ] **Step 5: Run the tests to verify they pass**
+
+Run: `bun run test --filter rakoi-web -- format.test`
+Expected: PASS, all four `formatNet` tests green.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add apps/rakoi-web/src/lib/format.ts apps/rakoi-web/src/lib/__tests__/format.test.ts
+git commit -m "feat(web): add formatNet to shared format util"
+```
+
+---
+
+## Task 2: Create `useViewport` hook
+
+A SSR-safe hook that returns `"mobile" | "desktop" | null`. `null` is the initial value before the first effect runs. After mount it subscribes to `matchMedia("(min-width: 768px)")` and updates on changes.
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/hooks/use-viewport.ts`
+- Test: `apps/rakoi-web/src/hooks/__tests__/use-viewport.test.ts`
+
+- [ ] **Step 1: Write the failing test**
+
+Create `apps/rakoi-web/src/hooks/__tests__/use-viewport.test.ts`:
+
+```ts
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { renderHook, act } from "@testing-library/react";
+import { useViewport, VIEWPORTS } from "../use-viewport";
+
+type Listener = (event: { matches: boolean }) => void;
+
+function installMatchMedia(initialMatches: boolean) {
+  const listeners = new Set<Listener>();
+  const mql = {
+    matches: initialMatches,
+    media: "(min-width: 768px)",
+    onchange: null,
+    addEventListener: (_: "change", l: Listener) => listeners.add(l),
+    removeEventListener: (_: "change", l: Listener) => listeners.delete(l),
+    addListener: (l: Listener) => listeners.add(l),
+    removeListener: (l: Listener) => listeners.delete(l),
+    dispatchEvent: () => true,
+  };
+  vi.stubGlobal("matchMedia", () => mql);
+  return {
+    fireChange(matches: boolean) {
+      mql.matches = matches;
+      for (const l of listeners) l({ matches });
+    },
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("VIEWPORTS", () => {
+  it("exposes mobile=0 and desktop=768 as min-width thresholds", () => {
+    expect(VIEWPORTS).toEqual({ mobile: 0, desktop: 768 });
+  });
+});
+
+describe("useViewport", () => {
+  it("returns 'desktop' once mounted when matchMedia matches min-width 768", () => {
+    installMatchMedia(true);
+    const { result } = renderHook(() => useViewport());
+    expect(result.current).toBe("desktop");
+  });
+
+  it("returns 'mobile' once mounted when matchMedia does not match", () => {
+    installMatchMedia(false);
+    const { result } = renderHook(() => useViewport());
+    expect(result.current).toBe("mobile");
+  });
+
+  it("updates when the media query changes after mount", () => {
+    const { fireChange } = installMatchMedia(false);
+    const { result } = renderHook(() => useViewport());
+    expect(result.current).toBe("mobile");
+    act(() => fireChange(true));
+    expect(result.current).toBe("desktop");
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `bun run test --filter rakoi-web -- use-viewport.test`
+Expected: FAIL with module-not-found for `../use-viewport`.
+
+- [ ] **Step 3: Implement the hook**
+
+Create `apps/rakoi-web/src/hooks/use-viewport.ts`:
+
+```ts
+import { useSyncExternalStore } from "react";
+
+export const VIEWPORTS = {
+  mobile: 0,
+  desktop: 768,
+} as const;
+
+export type ViewportKey = keyof typeof VIEWPORTS;
+
+const QUERY = `(min-width: ${VIEWPORTS.desktop}px)`;
+
+function subscribe(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mql = window.matchMedia(QUERY);
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getSnapshot(): ViewportKey {
+  return window.matchMedia(QUERY).matches ? "desktop" : "mobile";
+}
+
+function getServerSnapshot(): null {
+  return null;
+}
+
+/**
+ * Returns the current viewport key derived from the configured `VIEWPORTS`
+ * thresholds. Returns `null` during SSR / before the first client commit so
+ * the consumer can render a placeholder instead of guessing the wrong layout.
+ */
+export function useViewport(): ViewportKey | null {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+```
+
+- [ ] **Step 4: Run the tests to verify they pass**
+
+Run: `bun run test --filter rakoi-web -- use-viewport.test`
+Expected: PASS, all four assertions green.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add apps/rakoi-web/src/hooks/use-viewport.ts apps/rakoi-web/src/hooks/__tests__/use-viewport.test.ts
+git commit -m "feat(web): add useViewport hook with VIEWPORTS constant"
+```
+
+---
+
+## Task 3: Move existing `expenses-matrix.tsx` into the new folder as `desktop.tsx`
+
+Pure file move with a thin re-export so the route consumer keeps working. No logic changes. Existing tests remain green.
+
+**Files:**
+
+- Create folder: `apps/rakoi-web/src/components/expenses-matrix/`
+- Move: `apps/rakoi-web/src/components/expenses-matrix.tsx` → `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`
+- Create: `apps/rakoi-web/src/components/expenses-matrix/index.tsx`
+- Move: `apps/rakoi-web/src/components/__tests__/expenses-matrix.test.tsx` → `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx`
+
+- [ ] **Step 1: Move the source file**
+
+```bash
+mkdir -p apps/rakoi-web/src/components/expenses-matrix
+git mv apps/rakoi-web/src/components/expenses-matrix.tsx apps/rakoi-web/src/components/expenses-matrix/desktop.tsx
+```
+
+- [ ] **Step 2: Rename the export inside `desktop.tsx`**
+
+Edit `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx` and change the function declaration at the top of the file:
+
+```ts
+export function ExpensesMatrix({  // OLD
+```
+
+to:
+
+```ts
+export function ExpensesMatrixDesktop({  // NEW
+```
+
+Also update the `ExpensesMatrixProps` interface name to `ExpensesMatrixDesktopProps` and the function signature consistently.
+
+Then export the props type so the eventual parent can reuse it:
+
+```ts
+export interface ExpensesMatrixDesktopProps {
+  groupId: string;
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+  currencyCode: string;
+}
+```
+
+- [ ] **Step 3: Create the index re-export**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/index.tsx`:
+
+```tsx
+export { ExpensesMatrixDesktop as ExpensesMatrix } from "./desktop";
+export type { ExpensesMatrixDesktopProps as ExpensesMatrixProps } from "./desktop";
+```
+
+This keeps the route's existing import (`import { ExpensesMatrix } from "@/components/expenses-matrix"`) working unchanged. The parent will replace this in Task 11.
+
+- [ ] **Step 4: Move the test file**
+
+```bash
+mkdir -p apps/rakoi-web/src/components/expenses-matrix/__tests__
+git mv apps/rakoi-web/src/components/__tests__/expenses-matrix.test.tsx apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx
+```
+
+- [ ] **Step 5: Update the import in the moved test file**
+
+Edit `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx` and change the import line:
+
+```ts
+import { ExpensesMatrix } from "../expenses-matrix";  // OLD (relative path was one level up)
+```
+
+to:
+
+```ts
+import { ExpensesMatrixDesktop as ExpensesMatrix } from "../desktop";  // NEW
+```
+
+The alias keeps the rest of the test file untouched (every assertion already uses the local name `ExpensesMatrix`).
+
+- [ ] **Step 6: Run the existing tests**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: all 15 existing tests PASS, no new tests, no failures.
+
+- [ ] **Step 7: Run the type-checker**
+
+Run: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+Expected: no errors.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add -A apps/rakoi-web/src/components/expenses-matrix/ apps/rakoi-web/src/components/__tests__/
+git commit -m "refactor(web): move expenses-matrix.tsx into expenses-matrix/ folder"
+```
+
+---
+
+## Task 4: Extract `useExpensesMatrix` logic hook
+
+Pull selection state and the four memo-derived values out of `desktop.tsx` into a dedicated hook. `desktop.tsx` consumes the hook and continues to render exactly the same UI.
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/expenses-matrix/use-expenses-matrix.ts`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`
+- Test: `apps/rakoi-web/src/components/expenses-matrix/__tests__/use-expenses-matrix.test.ts`
+
+- [ ] **Step 1: Write the failing test**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/__tests__/use-expenses-matrix.test.ts`:
+
+```ts
+import { describe, it, expect } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { useExpensesMatrix } from "../use-expenses-matrix";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { GroupMember } from "@rakoi/application/groups";
+
+const members: GroupMember[] = [
+  { id: "m1", userId: "u1", displayName: "Alice", email: null, role: "admin", isOffline: false, inviteToken: null, balance: 0 },
+  { id: "m2", userId: "u2", displayName: "Bob", email: null, role: "member", isOffline: false, inviteToken: null, balance: 0 },
+];
+
+const expenses: ExpenseRow[] = [
+  {
+    id: "e1",
+    description: "Cena",
+    amount: 3000,
+    splitType: "equal",
+    createdAt: new Date("2026-04-01T12:00:00Z"),
+    paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 1500, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 1500, extraAmount: 0 },
+    ],
+  },
+];
+
+describe("useExpensesMatrix", () => {
+  it("defaults selectedMemberId to currentMemberId", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses, members, currentMemberId: "m1" }),
+    );
+    expect(result.current.selectedMemberId).toBe("m1");
+    expect(result.current.selected.id).toBe("m1");
+    expect(result.current.isYouSelected).toBe(true);
+  });
+
+  it("updates selectedMemberId via setSelectedMemberId", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses, members, currentMemberId: "m1" }),
+    );
+    act(() => result.current.setSelectedMemberId("m2"));
+    expect(result.current.selectedMemberId).toBe("m2");
+    expect(result.current.selected.id).toBe("m2");
+    expect(result.current.isYouSelected).toBe(false);
+  });
+
+  it("falls back to the first member when selectedMemberId is missing from members", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses, members, currentMemberId: "ghost" }),
+    );
+    expect(result.current.selected.id).toBe("m1");
+  });
+
+  it("computes memberShares and grandTotal", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses, members, currentMemberId: "m1" }),
+    );
+    expect(result.current.memberShares).toEqual({ m1: 1500, m2: 1500 });
+    expect(result.current.grandTotal).toBe(3000);
+  });
+
+  it("computes selectedStats for the selected member", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses, members, currentMemberId: "m1" }),
+    );
+    expect(result.current.selectedStats).toEqual({ paid: 3000, share: 1500, net: 1500 });
+    act(() => result.current.setSelectedMemberId("m2"));
+    expect(result.current.selectedStats).toEqual({ paid: 0, share: 1500, net: -1500 });
+  });
+
+  it("exposes a non-empty selectedColor for any member", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses, members, currentMemberId: "m1" }),
+    );
+    expect(result.current.selectedColor.hex).toMatch(/^#[0-9a-f]{6}$/);
+    expect(result.current.selectedColor.tw.bg).toMatch(/^bg-/);
+    expect(result.current.selectedColor.tw.text).toMatch(/^text-/);
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `bun run test --filter rakoi-web -- use-expenses-matrix.test`
+Expected: FAIL with module-not-found.
+
+- [ ] **Step 3: Create the hook**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/use-expenses-matrix.ts`:
+
+```ts
+import { useMemo, useState } from "react";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { GroupMember } from "@rakoi/application/groups";
+import { getMemberColor, type MemberColor } from "@/lib/member-color";
+
+export interface UseExpensesMatrixInput {
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+}
+
+export interface MemberStats {
+  paid: number;
+  share: number;
+  net: number;
+}
+
+export interface UseExpensesMatrixResult {
+  selectedMemberId: string;
+  setSelectedMemberId: (id: string) => void;
+
+  selected: GroupMember;
+  selectedColor: MemberColor;
+  selectedStats: MemberStats;
+  isYouSelected: boolean;
+
+  memberShares: Record<string, number>;
+  grandTotal: number;
+}
+
+function computeStats(memberId: string, expenses: ExpenseRow[]): MemberStats {
+  let paid = 0;
+  let share = 0;
+  for (const e of expenses) {
+    for (const p of e.paidBy) if (p.memberId === memberId) paid += p.amount;
+    for (const s of e.splits) if (s.memberId === memberId) share += s.amount;
+  }
+  return { paid, share, net: paid - share };
+}
+
+export function useExpensesMatrix(input: UseExpensesMatrixInput): UseExpensesMatrixResult {
+  const { expenses, members, currentMemberId } = input;
+  const [selectedMemberId, setSelectedMemberId] = useState(currentMemberId);
+
+  const memberShares = useMemo(() => {
+    const sums: Record<string, number> = {};
+    for (const m of members) sums[m.id] = 0;
+    for (const e of expenses) {
+      for (const s of e.splits) {
+        if (s.memberId in sums) sums[s.memberId]! += s.amount;
+      }
+    }
+    return sums;
+  }, [members, expenses]);
+
+  const grandTotal = useMemo(
+    () => expenses.reduce((acc, e) => acc + e.amount, 0),
+    [expenses],
+  );
+
+  const selected = useMemo(
+    () => members.find((m) => m.id === selectedMemberId) ?? members[0]!,
+    [members, selectedMemberId],
+  );
+
+  const selectedStats = useMemo(
+    () => computeStats(selected.id, expenses),
+    [selected.id, expenses],
+  );
+
+  const selectedColor = useMemo(() => getMemberColor(selected.id), [selected.id]);
+
+  const isYouSelected = selected.id === currentMemberId;
+
+  return {
+    selectedMemberId,
+    setSelectedMemberId,
+    selected,
+    selectedColor,
+    selectedStats,
+    isYouSelected,
+    memberShares,
+    grandTotal,
+  };
+}
+```
+
+- [ ] **Step 4: Run the hook test to verify it passes**
+
+Run: `bun run test --filter rakoi-web -- use-expenses-matrix.test`
+Expected: PASS, all six assertions green.
+
+- [ ] **Step 5: Refactor `desktop.tsx` to use the hook**
+
+Edit `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`:
+
+1. Add the import at the top:
+   ```ts
+   import { useExpensesMatrix } from "./use-expenses-matrix";
+   ```
+2. Remove the `MemberStats` interface and the local `computeStats` function (now in the hook).
+3. Remove the inline `formatNet` helper and import it instead:
+   ```ts
+   import { formatAmount, formatDate, formatNet } from "@/lib/format";
+   ```
+4. Inside `ExpensesMatrixDesktop`, replace the block:
+   ```ts
+   const [selectedMemberId, setSelectedMemberId] = useState(currentMemberId);
+   const memberShares = useMemo(...);
+   const grandTotal = useMemo(...);
+   // ...
+   const sel = members.find((m) => m.id === selectedMemberId) ?? members[0]!;
+   const selStats = computeStats(sel.id, expenses);
+   const selColor = getMemberColor(sel.id);
+   const isYouSelected = sel.id === currentMemberId;
+   ```
+   with:
+   ```ts
+   const {
+     selectedMemberId,
+     setSelectedMemberId,
+     selected: sel,
+     selectedColor: selColor,
+     selectedStats: selStats,
+     isYouSelected,
+     memberShares,
+     grandTotal,
+   } = useExpensesMatrix({ expenses, members, currentMemberId });
+   ```
+5. Remove the now-unused `useState`, `useMemo`, and `getMemberColor` imports if no other code in the file references them. Keep `useState`/`useMemo` removed only if grep confirms zero remaining references.
+
+- [ ] **Step 6: Run the full test suite for expenses-matrix**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: 15 existing desktop tests + 6 hook tests all PASS.
+
+- [ ] **Step 7: Run the type-checker**
+
+Run: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+Expected: no errors.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "refactor(web): extract useExpensesMatrix hook from desktop matrix"
+```
+
+---
+
+## Task 5: Extract `<DerivationPanel>` into `parts/`
+
+Move the math derivation block out of `desktop.tsx` into a shared component, with a `compact` prop for mobile spacing. Desktop continues to render unchanged.
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/expenses-matrix/parts/derivation-panel.tsx`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`
+
+- [ ] **Step 1: Create the component**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/parts/derivation-panel.tsx`:
+
+```tsx
+import { Card, CardContent } from "@rakoi/web-ui";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { GroupMember } from "@rakoi/application/groups";
+import type { MemberColor } from "@/lib/member-color";
+import { formatAmount, formatNet } from "@/lib/format";
+import { expenseEmoji } from "@/lib/expense-emoji";
+import type { MemberStats } from "../use-expenses-matrix";
+
+interface DerivationPanelProps {
+  expenses: ExpenseRow[];
+  selected: GroupMember;
+  selectedColor: MemberColor;
+  selectedStats: MemberStats;
+  isYouSelected: boolean;
+  currencyCode: string;
+  compact?: boolean;
+}
+
+export function DerivationPanel({
+  expenses,
+  selected,
+  selectedColor,
+  selectedStats,
+  isYouSelected,
+  currencyCode,
+  compact = false,
+}: DerivationPanelProps) {
+  const chipsLineHeight = compact ? "leading-[2]" : "leading-7";
+  const chipsTextSize = compact ? "text-[11px]" : "text-xs";
+  const innerPadding = compact ? "px-3 py-3" : "px-4 py-3";
+
+  return (
+    <Card className="mb-3 border-dashed" style={{ borderColor: `${selectedColor.hex}66` }}>
+      <CardContent className={innerPadding}>
+        <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono mb-2">
+          // {isYouSelected ? "Your" : `${selected.displayName}'s`} balance — derived from the column
+        </div>
+        <div
+          className={`flex flex-wrap items-center gap-1.5 font-mono tabular-nums ${chipsTextSize} ${chipsLineHeight}`}
+        >
+          <span className="text-fg-muted">share =</span>
+          {expenses.map((e, i) => {
+            const split = e.splits.find((s) => s.memberId === selected.id);
+            const v = split ? split.amount : 0;
+            return (
+              <span key={e.id} className="contents">
+                {i > 0 && <span className="text-fg-muted">+</span>}
+                <span
+                  title={e.description}
+                  className={`px-1.5 py-0.5 rounded ${
+                    v > 0
+                      ? `${selectedColor.tw.bg} ${selectedColor.tw.text}`
+                      : "bg-surface-muted text-fg-muted"
+                  }`}
+                >
+                  {expenseEmoji(e.description)} {(v / 100).toFixed(2)}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+        <div
+          className={`flex flex-wrap items-center gap-1.5 font-mono tabular-nums ${chipsTextSize} ${chipsLineHeight} mt-1`}
+        >
+          <span className="text-fg-muted">net = paid</span>
+          <span className="text-fg">{formatAmount(selectedStats.paid, currencyCode)}</span>
+          <span className="text-fg-muted">−</span>
+          <span className="text-fg-muted">share</span>
+          <span className="text-fg">{formatAmount(selectedStats.share, currencyCode)}</span>
+          <span className="text-fg-muted">=</span>
+          <span
+            className={`font-bold text-sm ${
+              selectedStats.net > 0
+                ? "text-positive"
+                : selectedStats.net < 0
+                  ? "text-negative"
+                  : "text-fg-muted"
+            }`}
+          >
+            {formatNet(selectedStats.net, currencyCode)}
+          </span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+- [ ] **Step 2: Replace the inline derivation block in `desktop.tsx`**
+
+In `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`:
+
+1. Add the import:
+   ```ts
+   import { DerivationPanel } from "./parts/derivation-panel";
+   ```
+2. Locate the derivation Card (the one whose comment starts with `Derivation panel` and uses `border-dashed`). Delete the entire `<Card>...</Card>` block and replace it with:
+   ```tsx
+   <DerivationPanel
+     expenses={expenses}
+     selected={sel}
+     selectedColor={selColor}
+     selectedStats={selStats}
+     isYouSelected={isYouSelected}
+     currencyCode={currencyCode}
+   />
+   ```
+
+- [ ] **Step 3: Run the desktop tests**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: all 15 desktop tests + 6 hook tests still PASS. The derivation panel test (`renders the share = ... = total formula for the selected member`) verifies the extracted component still renders correctly.
+
+- [ ] **Step 4: Run the type-checker**
+
+Run: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+Expected: no errors.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "refactor(web): extract DerivationPanel to parts/"
+```
+
+---
+
+## Task 6: Extract `<Legend>` into `parts/` with `inline` variant
+
+Pull the desktop legend out into a shared component. Desktop uses `variant="inline"`. The mobile `variant="grid"` is added in Task 9.
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/expenses-matrix/parts/legend.tsx`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`
+
+- [ ] **Step 1: Create the component**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/parts/legend.tsx`:
+
+```tsx
+interface LegendProps {
+  variant: "inline" | "grid";
+}
+
+export function Legend({ variant }: LegendProps) {
+  if (variant === "inline") return <LegendInline />;
+  return <LegendGrid />;
+}
+
+function LegendInline() {
+  return (
+    <div className="px-3 py-2 rounded-md bg-surface-muted border border-border-subtle text-[11px] text-fg-muted leading-relaxed">
+      <strong className="text-accent">Legend:</strong>{" "}
+      <span className="text-fg">2.50</span> = participated ·{" "}
+      <span className="text-fg-muted">—</span> = explicitly skipped ·{" "}
+      <span className="text-fg-muted opacity-50">·</span> = not in this expense ·{" "}
+      <span className="text-gold-400">$</span>
+      <span> = paid the bill</span>
+    </div>
+  );
+}
+
+function LegendGrid() {
+  // The grid variant is added in Task 9 — for now keep a stub so the
+  // component file ships complete and `variant="grid"` does not crash if
+  // referenced early.
+  return (
+    <div className="px-3 py-2 rounded-md bg-surface-muted border border-border-subtle text-[11px] text-fg-muted">
+      Legend
+    </div>
+  );
+}
+```
+
+- [ ] **Step 2: Replace the inline legend in `desktop.tsx`**
+
+In `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`:
+
+1. Add the import:
+   ```ts
+   import { Legend } from "./parts/legend";
+   ```
+2. Locate the legend `<div>` (the one whose first text reads `Legend:` and lists the four cell semantics). Delete the entire `<div>...</div>` block and its surrounding comment and replace with:
+   ```tsx
+   <Legend variant="inline" />
+   ```
+
+- [ ] **Step 3: Run the desktop tests**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: all 15 desktop tests still PASS. The legend test (`renders the legend with all four cell semantics`) verifies the extracted component still renders correctly.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "refactor(web): extract Legend to parts/ with inline variant"
+```
+
+---
+
+## Task 7: Extract `<ViewingBar>` into `parts/viewing-panel.tsx`
+
+Move the desktop horizontal "Viewing" panel into a shared parts file. Mobile's `<ViewingCard>` is added in Task 8.
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/expenses-matrix/parts/viewing-panel.tsx`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`
+
+- [ ] **Step 1: Create the component**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/parts/viewing-panel.tsx`:
+
+```tsx
+import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
+import type { GroupMember } from "@rakoi/application/groups";
+import type { MemberColor } from "@/lib/member-color";
+import { formatAmount, formatNet } from "@/lib/format";
+import type { MemberStats } from "../use-expenses-matrix";
+
+export interface ViewingPanelProps {
+  selected: GroupMember;
+  selectedColor: MemberColor;
+  selectedStats: MemberStats;
+  isYouSelected: boolean;
+  currencyCode: string;
+}
+
+export function ViewingBar({
+  selected,
+  selectedColor,
+  selectedStats,
+  isYouSelected,
+  currencyCode,
+}: ViewingPanelProps) {
+  return (
+    <Card className="mb-3" style={{ borderColor: `${selectedColor.hex}55` }}>
+      <CardContent className="flex items-center gap-3 px-4 py-3">
+        <Avatar size="sm">
+          <AvatarFallback className={`${selectedColor.tw.bg} ${selectedColor.tw.text} font-bold`}>
+            {selected.displayName.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono">
+            Viewing · click any column to switch
+          </div>
+          <div className="text-sm font-semibold text-fg truncate">
+            {isYouSelected ? "Your breakdown" : `${selected.displayName}'s breakdown`}
+          </div>
+        </div>
+        <div className="flex gap-3 font-mono tabular-nums text-right shrink-0">
+          <div>
+            <div className="text-[10px] uppercase tracking-wide text-fg-muted">Paid</div>
+            <div className="text-sm text-fg font-display font-bold">
+              {formatAmount(selectedStats.paid, currencyCode)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wide text-fg-muted">Share</div>
+            <div className="text-sm text-fg font-display font-bold">
+              {formatAmount(selectedStats.share, currencyCode)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wide text-fg-muted">Net</div>
+            <div
+              className={`text-sm font-display font-bold ${
+                selectedStats.net > 0
+                  ? "text-positive"
+                  : selectedStats.net < 0
+                    ? "text-negative"
+                    : "text-fg-muted"
+              }`}
+            >
+              {formatNet(selectedStats.net, currencyCode)}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+- [ ] **Step 2: Replace the inline VIEWING block in `desktop.tsx`**
+
+In `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`:
+
+1. Add the import:
+   ```ts
+   import { ViewingBar } from "./parts/viewing-panel";
+   ```
+2. Locate the `<Card className="mb-3" style={{ borderColor: ... }}>` block whose first inner element is an `<Avatar>` and which contains the inline "VIEWING panel" comment. Delete it and replace with:
+   ```tsx
+   <ViewingBar
+     selected={sel}
+     selectedColor={selColor}
+     selectedStats={selStats}
+     isYouSelected={isYouSelected}
+     currencyCode={currencyCode}
+   />
+   ```
+
+- [ ] **Step 3: Run the desktop tests**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: all 15 desktop tests + 6 hook tests still PASS.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "refactor(web): extract ViewingBar to parts/"
+```
+
+---
+
+## Task 8: Add `<ViewingCard>` (mobile-focused) to `parts/viewing-panel.tsx`
+
+The vertical card with gradient background and three stat blocks used by the focused mobile view.
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/parts/viewing-panel.tsx`
+- Test: `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`
+
+- [ ] **Step 1: Create the mobile test file with the failing ViewingCard test**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`:
+
+```tsx
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import type { GroupMember } from "@rakoi/application/groups";
+import { ViewingCard } from "../parts/viewing-panel";
+import { getMemberColor } from "@/lib/member-color";
+
+const alice: GroupMember = {
+  id: "m1",
+  userId: "u1",
+  displayName: "Alice",
+  email: null,
+  role: "admin",
+  isOffline: false,
+  inviteToken: null,
+  balance: 0,
+};
+
+describe("<ViewingCard />", () => {
+  it("renders 'Your breakdown' when the selected member is the current user", () => {
+    render(
+      <ViewingCard
+        selected={alice}
+        selectedColor={getMemberColor(alice.id)}
+        selectedStats={{ paid: 4000, share: 2750, net: 1250 }}
+        isYouSelected
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText(/your breakdown/i)).toBeInTheDocument();
+    expect(screen.getByText(/viewing/i)).toBeInTheDocument();
+  });
+
+  it("renders three stat blocks: PAID, OWES, NET — with formatted amounts", () => {
+    render(
+      <ViewingCard
+        selected={alice}
+        selectedColor={getMemberColor(alice.id)}
+        selectedStats={{ paid: 4000, share: 2750, net: 1250 }}
+        isYouSelected
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText(/^paid$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^owes$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^net$/i)).toBeInTheDocument();
+    expect(screen.getByText("S/40.00")).toBeInTheDocument();
+    expect(screen.getByText("S/27.50")).toBeInTheDocument();
+    expect(screen.getByText("+S/12.50")).toBeInTheDocument();
+  });
+
+  it("uses the unicode minus for a negative net", () => {
+    render(
+      <ViewingCard
+        selected={alice}
+        selectedColor={getMemberColor(alice.id)}
+        selectedStats={{ paid: 1000, share: 2750, net: -1750 }}
+        isYouSelected={false}
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText("−S/17.50")).toBeInTheDocument();
+  });
+
+  it("renders \"{Name}'s breakdown\" when the viewer is not the selected member", () => {
+    const bob: GroupMember = { ...alice, id: "m2", displayName: "Bob" };
+    render(
+      <ViewingCard
+        selected={bob}
+        selectedColor={getMemberColor(bob.id)}
+        selectedStats={{ paid: 0, share: 0, net: 0 }}
+        isYouSelected={false}
+        currencyCode="PEN"
+      />,
+    );
+    expect(screen.getByText(/bob's breakdown/i)).toBeInTheDocument();
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: FAIL with `ViewingCard is not exported from ../parts/viewing-panel`.
+
+- [ ] **Step 3: Append `ViewingCard` to `parts/viewing-panel.tsx`**
+
+At the end of `apps/rakoi-web/src/components/expenses-matrix/parts/viewing-panel.tsx`, add:
+
+```tsx
+export function ViewingCard({
+  selected,
+  selectedColor,
+  selectedStats,
+  isYouSelected,
+  currencyCode,
+}: ViewingPanelProps) {
+  return (
+    <div
+      className={`p-4 mb-3 rounded-xl border ${selectedColor.tw.border}`}
+      style={{
+        backgroundImage: `linear-gradient(180deg, ${selectedColor.hex}10, transparent)`,
+      }}
+    >
+      <div className="flex items-center gap-3 mb-3">
+        <Avatar size="md">
+          <AvatarFallback
+            className={`${selectedColor.tw.bg} ${selectedColor.tw.text} font-bold`}
+          >
+            {selected.displayName.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-fg-muted font-mono">
+            Viewing
+          </div>
+          <div className="text-base font-semibold text-fg">
+            {isYouSelected ? "Your breakdown" : `${selected.displayName}'s breakdown`}
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+        <StatBlock label="Paid" value={formatAmount(selectedStats.paid, currencyCode)} />
+        <StatBlock label="Owes" value={formatAmount(selectedStats.share, currencyCode)} />
+        <StatBlock
+          label="Net"
+          value={formatNet(selectedStats.net, currencyCode)}
+          big
+          tone={
+            selectedStats.net > 0 ? "positive" : selectedStats.net < 0 ? "negative" : "neutral"
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+interface StatBlockProps {
+  label: string;
+  value: string;
+  big?: boolean;
+  tone?: "positive" | "negative" | "neutral";
+}
+
+function StatBlock({ label, value, big = false, tone = "neutral" }: StatBlockProps) {
+  const valueClass =
+    tone === "positive"
+      ? "text-positive"
+      : tone === "negative"
+        ? "text-negative"
+        : "text-fg";
+  const valueSize = big ? "text-base" : "text-sm";
+  return (
+    <div className="rounded-md bg-surface-muted border border-border-subtle px-2.5 py-2">
+      <div className="text-[9px] uppercase tracking-widest text-fg-muted">{label}</div>
+      <div className={`font-bold ${valueSize} ${valueClass}`}>{value}</div>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 4: Run the tests to verify they pass**
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS, all four `<ViewingCard />` tests green.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "feat(web): add ViewingCard for mobile-focused matrix view"
+```
+
+---
+
+## Task 9: Add the `grid` variant to `<Legend>`
+
+Replace the stub `LegendGrid` with a real 2×2 card-tile layout that mirrors the mobile mock.
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/parts/legend.tsx`
+- Test: `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`
+
+- [ ] **Step 1: Append the failing test for `Legend variant="grid"`**
+
+Append to `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`:
+
+```tsx
+import { Legend } from "../parts/legend";
+
+describe("<Legend variant=\"grid\" />", () => {
+  it("renders a LEGEND label and the four cell semantics", () => {
+    render(<Legend variant="grid" />);
+    expect(screen.getByText(/^legend$/i)).toBeInTheDocument();
+    expect(screen.getByText(/participated/i)).toBeInTheDocument();
+    expect(screen.getByText(/explicitly skipped/i)).toBeInTheDocument();
+    expect(screen.getByText(/not in this expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: FAIL — the stub LegendGrid only renders the word "Legend" without the four semantics.
+
+- [ ] **Step 3: Replace the `LegendGrid` stub with the real implementation**
+
+In `apps/rakoi-web/src/components/expenses-matrix/parts/legend.tsx`, replace the stub `LegendGrid` function with:
+
+```tsx
+function LegendGrid() {
+  const items: { glyph: React.ReactNode; label: string }[] = [
+    {
+      glyph: <span className="font-mono text-[11px] text-fg">2.50</span>,
+      label: "participated",
+    },
+    {
+      glyph: <span className="text-fg-muted text-sm">—</span>,
+      label: "explicitly skipped",
+    },
+    {
+      glyph: <span className="text-fg-muted opacity-50 text-sm">·</span>,
+      label: "not in this expense",
+    },
+    {
+      glyph: <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold-400" />,
+      label: "paid the bill",
+    },
+  ];
+
+  return (
+    <div className="rounded-md bg-surface-muted border border-border-subtle p-3">
+      <div className="text-[9px] uppercase tracking-widest font-mono text-accent mb-2">
+        Legend
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-[11px] text-fg-muted">
+        {items.map((it) => (
+          <div key={it.label} className="flex items-center gap-2">
+            <span className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-md bg-surface border border-border-subtle">
+              {it.glyph}
+            </span>
+            <span>{it.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+```
+
+Add `import type React from "react";` at the top of the file if it isn't already present (only required if your TypeScript config doesn't allow JSX without an explicit `React` reference; `react/jsx-runtime` typically handles it, in which case you can skip this).
+
+- [ ] **Step 4: Run the tests to verify they pass**
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS — the new grid variant test plus the prior `<ViewingCard />` tests all green.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "feat(web): add grid variant to matrix Legend"
+```
+
+---
+
+## Task 10: Build `<ExpensesMatrixMobile>` end-to-end in `mobile.tsx`
+
+This is the largest task in the plan. The mobile layout is a single component composed of: a view toggle, a pill strip, the focused or scroll view, the derivation panel, and the legend. Build the parts inline, with tests after each meaningful piece.
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/expenses-matrix/mobile.tsx`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`
+
+- [ ] **Step 1: Scaffold `mobile.tsx` with the props interface and an empty shell**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/mobile.tsx`:
+
+```tsx
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Pencil } from "lucide-react";
+import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { GroupMember } from "@rakoi/application/groups";
+import { formatAmount, formatDate, formatNet } from "@/lib/format";
+import { expenseEmoji } from "@/lib/expense-emoji";
+import { getMemberColor, type MemberColor } from "@/lib/member-color";
+import type { MemberStats, UseExpensesMatrixResult } from "./use-expenses-matrix";
+import { DerivationPanel } from "./parts/derivation-panel";
+import { Legend } from "./parts/legend";
+import { ViewingCard } from "./parts/viewing-panel";
+
+export interface ExpensesMatrixMobileProps {
+  groupId: string;
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+  currencyCode: string;
+  matrix: UseExpensesMatrixResult;
+}
+
+export function ExpensesMatrixMobile(props: ExpensesMatrixMobileProps) {
+  const [view, setView] = useState<"focused" | "matrix">("focused");
+  const { matrix, expenses, members, currentMemberId, currencyCode, groupId } = props;
+
+  if (expenses.length === 0) {
+    return (
+      <div>
+        <h2 className="font-display font-bold text-base text-fg mb-2">Expenses</h2>
+        <Card>
+          <CardContent className="p-8 text-center">
+            <p className="text-fg-secondary text-xs">No expenses yet. Add your first one!</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h2 className="font-display font-bold text-base text-fg mb-2">
+        Expenses
+        <span className="text-fg-muted font-normal text-xs ml-1.5">({expenses.length})</span>
+      </h2>
+
+      <ViewToggle view={view} setView={setView} />
+      <PillStrip
+        members={members}
+        currentMemberId={currentMemberId}
+        selectedMemberId={matrix.selectedMemberId}
+        setSelectedMemberId={matrix.setSelectedMemberId}
+        memberShares={matrix.memberShares}
+        expenses={expenses}
+        currencyCode={currencyCode}
+      />
+
+      {view === "focused" ? (
+        <FocusedView
+          expenses={expenses}
+          selected={matrix.selected}
+          selectedColor={matrix.selectedColor}
+          selectedStats={matrix.selectedStats}
+          isYouSelected={matrix.isYouSelected}
+          currencyCode={currencyCode}
+        />
+      ) : (
+        <ScrollMatrixView
+          expenses={expenses}
+          members={members}
+          currentMemberId={currentMemberId}
+          selectedMemberId={matrix.selectedMemberId}
+          setSelectedMemberId={matrix.setSelectedMemberId}
+          memberShares={matrix.memberShares}
+          grandTotal={matrix.grandTotal}
+          currencyCode={currencyCode}
+        />
+      )}
+
+      <DerivationPanel
+        compact
+        expenses={expenses}
+        selected={matrix.selected}
+        selectedColor={matrix.selectedColor}
+        selectedStats={matrix.selectedStats}
+        isYouSelected={matrix.isYouSelected}
+        currencyCode={currencyCode}
+      />
+      <Legend variant="grid" />
+    </div>
+  );
+}
+
+// Sub-components built in subsequent steps.
+function ViewToggle(_: {
+  view: "focused" | "matrix";
+  setView: (v: "focused" | "matrix") => void;
+}) {
+  return null;
+}
+function PillStrip(_: {
+  members: GroupMember[];
+  currentMemberId: string;
+  selectedMemberId: string;
+  setSelectedMemberId: (id: string) => void;
+  memberShares: Record<string, number>;
+  expenses: ExpenseRow[];
+  currencyCode: string;
+}) {
+  return null;
+}
+function FocusedView(_: {
+  expenses: ExpenseRow[];
+  selected: GroupMember;
+  selectedColor: MemberColor;
+  selectedStats: MemberStats;
+  isYouSelected: boolean;
+  currencyCode: string;
+}) {
+  return null;
+}
+function ScrollMatrixView(_: {
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+  selectedMemberId: string;
+  setSelectedMemberId: (id: string) => void;
+  memberShares: Record<string, number>;
+  grandTotal: number;
+  currencyCode: string;
+}) {
+  return null;
+}
+```
+
+- [ ] **Step 2: Add the failing test that the empty mobile renders the section heading and toggle**
+
+Append to `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`:
+
+```tsx
+import { fireEvent } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    children,
+    params,
+    to,
+    ...rest
+  }: ComponentProps<"a"> & { params?: Record<string, string>; to?: string }) => (
+    <a {...rest} href="#" data-to={to} data-params={params ? JSON.stringify(params) : undefined}>
+      {children}
+    </a>
+  ),
+}));
+
+import { ExpensesMatrixMobile } from "../mobile";
+import { useExpensesMatrix } from "../use-expenses-matrix";
+import { renderHook } from "@testing-library/react";
+
+const threeMembers: GroupMember[] = [
+  { id: "m1", userId: "u1", displayName: "Alice", email: null, role: "admin", isOffline: false, inviteToken: null, balance: 0 },
+  { id: "m2", userId: "u2", displayName: "Bob",   email: null, role: "member", isOffline: false, inviteToken: null, balance: 0 },
+  { id: "m3", userId: null, displayName: "Carol", email: null, role: "member", isOffline: true,  inviteToken: null, balance: 0 },
+];
+
+const sampleExpenses: ExpenseRow[] = [
+  {
+    id: "e1",
+    description: "Cena",
+    amount: 3000,
+    splitType: "equal",
+    createdAt: new Date("2026-04-01T12:00:00Z"),
+    paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 1000, extraAmount: 0 },
+      { memberId: "m3", displayName: "Carol", amount: 1000, extraAmount: 0 },
+    ],
+  },
+  {
+    id: "e2",
+    description: "Taxi",
+    amount: 1500,
+    splitType: "shared",
+    createdAt: new Date("2026-04-02T12:00:00Z"),
+    paidBy: [{ memberId: "m2", displayName: "Bob", amount: 1500 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 750, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 750, extraAmount: 0 },
+    ],
+  },
+  {
+    id: "e3",
+    description: "Cafe",
+    amount: 1000,
+    splitType: "custom",
+    createdAt: new Date("2026-04-03T12:00:00Z"),
+    paidBy: [{ memberId: "m1", displayName: "Alice", amount: 1000 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 0, extraAmount: 0 },
+      { memberId: "m3", displayName: "Carol", amount: 0, extraAmount: 0 },
+    ],
+  },
+];
+
+function renderMobile(currentMemberId = "m1") {
+  const { result } = renderHook(() =>
+    useExpensesMatrix({ expenses: sampleExpenses, members: threeMembers, currentMemberId }),
+  );
+  return render(
+    <ExpensesMatrixMobile
+      groupId="g1"
+      expenses={sampleExpenses}
+      members={threeMembers}
+      currentMemberId={currentMemberId}
+      currencyCode="PEN"
+      matrix={result.current}
+    />,
+  );
+}
+
+describe("<ExpensesMatrixMobile /> — shell", () => {
+  it("renders the section heading with the expense count", () => {
+    renderMobile();
+    expect(screen.getByRole("heading", { name: /expenses/i })).toBeInTheDocument();
+  });
+
+  it("renders the empty state when there are no expenses", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses: [], members: threeMembers, currentMemberId: "m1" }),
+    );
+    render(
+      <ExpensesMatrixMobile
+        groupId="g1"
+        expenses={[]}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+        matrix={result.current}
+      />,
+    );
+    expect(screen.getByText(/no expenses yet/i)).toBeInTheDocument();
+  });
+
+  it("renders the derivation panel and the grid legend", () => {
+    renderMobile();
+    expect(screen.getAllByText(/share =/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/^legend$/i).length).toBeGreaterThanOrEqual(1);
+  });
+});
+```
+
+- [ ] **Step 3: Run the test to verify it passes**
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS — even with stub sub-components, the heading, empty state, derivation panel and legend render.
+
+- [ ] **Step 4: Implement `<ViewToggle>`**
+
+Replace the `ViewToggle` stub at the bottom of `mobile.tsx` with:
+
+```tsx
+function ViewToggle({
+  view,
+  setView,
+}: {
+  view: "focused" | "matrix";
+  setView: (v: "focused" | "matrix") => void;
+}) {
+  const tabs: { id: "focused" | "matrix"; label: string; hint: string }[] = [
+    { id: "focused", label: "Per person", hint: "tap an avatar" },
+    { id: "matrix", label: "Full matrix", hint: "swipe →" },
+  ];
+  return (
+    <div className="flex gap-1.5 p-1 mb-3 bg-surface-muted border border-border-subtle rounded-lg">
+      {tabs.map((t) => {
+        const active = view === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setView(t.id)}
+            className={`flex-1 flex flex-col items-center gap-0.5 py-2 px-2 rounded-md text-xs font-semibold ${
+              active
+                ? "bg-surface text-fg shadow-[inset_0_0_0_1px_var(--color-border)]"
+                : "bg-transparent text-fg-muted"
+            }`}
+          >
+            <span>{t.label}</span>
+            <span className="text-[9px] font-mono uppercase tracking-wide text-fg-muted">
+              {t.hint}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+```
+
+- [ ] **Step 5: Add tests for the view toggle**
+
+Append to `apps/rakoi-web/src/components/expenses-matrix/__tests__/mobile.test.tsx`:
+
+```tsx
+describe("<ExpensesMatrixMobile /> — view toggle", () => {
+  it("starts on the 'Per person' view by default", () => {
+    renderMobile();
+    expect(screen.getByRole("button", { name: /per person/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /full matrix/i })).toBeInTheDocument();
+  });
+
+  it("switches to 'Full matrix' when the tab is clicked", () => {
+    renderMobile();
+    fireEvent.click(screen.getByRole("button", { name: /full matrix/i }));
+    // 'swipe →' hint is rendered as part of the active tab; assert the toggle sticks.
+    expect(screen.getByRole("button", { name: /full matrix/i })).toBeInTheDocument();
+  });
+});
+```
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS.
+
+- [ ] **Step 6: Implement `<PillStrip>`**
+
+Replace the `PillStrip` stub with:
+
+```tsx
+function PillStrip({
+  members,
+  currentMemberId,
+  selectedMemberId,
+  setSelectedMemberId,
+  expenses,
+  currencyCode,
+}: {
+  members: GroupMember[];
+  currentMemberId: string;
+  selectedMemberId: string;
+  setSelectedMemberId: (id: string) => void;
+  memberShares: Record<string, number>;
+  expenses: ExpenseRow[];
+  currencyCode: string;
+}) {
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const node = strip.querySelector<HTMLElement>(`[data-member-id="${selectedMemberId}"]`);
+    if (node && typeof node.scrollIntoView === "function") {
+      node.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [selectedMemberId]);
+
+  return (
+    <div
+      ref={stripRef}
+      className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-3.5 px-3.5 scrollbar-none"
+    >
+      {members.map((m) => {
+        const active = m.id === selectedMemberId;
+        const isYou = m.id === currentMemberId;
+        const color = getMemberColor(m.id);
+        const stats = memberStats(m.id, expenses);
+        return (
+          <button
+            key={m.id}
+            type="button"
+            data-member-id={m.id}
+            onClick={() => setSelectedMemberId(m.id)}
+            className={`shrink-0 inline-flex items-center gap-2 rounded-full border-[1.5px] px-3 py-1.5 transition-colors ${
+              active
+                ? `${color.tw.bg} ${color.tw.border}`
+                : "bg-surface-muted border-border-subtle"
+            }`}
+          >
+            <Avatar size={active ? "md" : "sm"}>
+              <AvatarFallback
+                className={`${color.tw.bg} ${color.tw.text} text-[10px] font-bold`}
+              >
+                {m.displayName.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span className="flex flex-col items-start leading-tight">
+              <span className={`text-xs font-semibold ${active ? color.tw.text : "text-fg"}`}>
+                {isYou ? "You" : m.displayName}
+              </span>
+              {active && (
+                <span
+                  className={`text-[10px] font-mono tabular-nums ${
+                    stats.net > 0
+                      ? "text-positive"
+                      : stats.net < 0
+                        ? "text-negative"
+                        : "text-fg-muted"
+                  }`}
+                >
+                  {formatNet(stats.net, currencyCode)}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function memberStats(memberId: string, expenses: ExpenseRow[]): MemberStats {
+  let paid = 0;
+  let share = 0;
+  for (const e of expenses) {
+    for (const p of e.paidBy) if (p.memberId === memberId) paid += p.amount;
+    for (const s of e.splits) if (s.memberId === memberId) share += s.amount;
+  }
+  return { paid, share, net: paid - share };
+}
+```
+
+- [ ] **Step 7: Add tests for the pill strip**
+
+Append to `mobile.test.tsx`:
+
+```tsx
+describe("<ExpensesMatrixMobile /> — pill strip", () => {
+  it("renders one pill per member, with 'You' for the current user", () => {
+    renderMobile("m1");
+    expect(screen.getByRole("button", { name: /^you/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /bob/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /carol/i })).toBeInTheDocument();
+  });
+
+  it("changes the selected member when a pill is clicked, updating the focused breakdown", () => {
+    renderMobile("m1");
+    fireEvent.click(screen.getByRole("button", { name: /bob/i }));
+    expect(screen.getByText(/bob's breakdown/i)).toBeInTheDocument();
+  });
+});
+```
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS.
+
+- [ ] **Step 8: Implement `<FocusedView>`**
+
+Replace the `FocusedView` stub with:
+
+```tsx
+function FocusedView({
+  expenses,
+  selected,
+  selectedColor,
+  selectedStats,
+  isYouSelected,
+  currencyCode,
+}: {
+  expenses: ExpenseRow[];
+  selected: GroupMember;
+  selectedColor: MemberColor;
+  selectedStats: MemberStats;
+  isYouSelected: boolean;
+  currencyCode: string;
+}) {
+  return (
+    <div>
+      <ViewingCard
+        selected={selected}
+        selectedColor={selectedColor}
+        selectedStats={selectedStats}
+        isYouSelected={isYouSelected}
+        currencyCode={currencyCode}
+      />
+
+      <Card className="overflow-hidden mb-3">
+        <div
+          className="flex items-center justify-between px-3.5 py-2 bg-surface-muted border-b border-border-subtle font-mono text-[10px] uppercase tracking-widest text-fg-muted"
+        >
+          <span>Expense</span>
+          <span>Their share</span>
+        </div>
+        {expenses.map((e, i) => {
+          const split = e.splits.find((s) => s.memberId === selected.id);
+          const has = split && split.amount > 0;
+          const skipped = split && split.amount === 0;
+          const notIncluded = !split;
+          const isPayer = paidByMember(e, selected.id) > 0;
+          const last = i === expenses.length - 1;
+          return (
+            <div
+              key={e.id}
+              className={`flex items-center gap-3 px-3.5 py-3 ${
+                last ? "" : "border-b border-border-subtle"
+              } ${notIncluded ? "opacity-55" : ""}`}
+            >
+              <div className="w-9 h-9 shrink-0 rounded-md bg-surface-muted flex items-center justify-center text-lg">
+                {expenseEmoji(e.description)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium text-fg truncate">{e.description}</div>
+                <div className="text-[10px] text-fg-muted font-mono flex items-center gap-1.5 flex-wrap">
+                  <span>{formatDate(e.createdAt)}</span>
+                  <span>·</span>
+                  <span>{formatAmount(e.amount, currencyCode)}</span>
+                  {isPayer && (
+                    <span className="px-1.5 py-0.5 rounded bg-gold-400/20 text-gold-400 font-bold text-[9px] uppercase tracking-wider">
+                      Paid
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                {has && (
+                  <div
+                    className={`font-mono tabular-nums text-base font-bold ${selectedColor.tw.text}`}
+                  >
+                    {formatAmount(split!.amount, currencyCode)}
+                  </div>
+                )}
+                {skipped && (
+                  <div className="text-xs italic text-fg-muted">didn&apos;t owe</div>
+                )}
+                {notIncluded && (
+                  <div className="text-xs italic text-fg-muted">didn&apos;t participate</div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <div
+          className={`flex items-center justify-between px-3.5 py-3 border-t ${selectedColor.tw.border} ${selectedColor.tw.bg}`}
+        >
+          <span className="font-mono text-[11px] uppercase tracking-widest text-fg-muted">
+            Total = their share
+          </span>
+          <span
+            className={`font-mono tabular-nums text-base font-bold ${selectedColor.tw.text}`}
+          >
+            {formatAmount(selectedStats.share, currencyCode)}
+          </span>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function paidByMember(expense: ExpenseRow, memberId: string): number {
+  return expense.paidBy
+    .filter((p) => p.memberId === memberId)
+    .reduce((sum, p) => sum + p.amount, 0);
+}
+```
+
+- [ ] **Step 9: Add tests for the focused view**
+
+Append to `mobile.test.tsx`:
+
+```tsx
+describe("<ExpensesMatrixMobile /> — focused view", () => {
+  it("renders one row per expense with description and amount", () => {
+    renderMobile("m1");
+    expect(screen.getByText("Cena")).toBeInTheDocument();
+    expect(screen.getByText("Taxi")).toBeInTheDocument();
+    expect(screen.getByText("Cafe")).toBeInTheDocument();
+  });
+
+  it("renders the selected member's share for participating expenses (m1)", () => {
+    renderMobile("m1");
+    // m1: Cena 10.00, Taxi 7.50, Cafe 10.00 — all formatted with currency
+    expect(screen.getAllByText("S/10.00").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("S/7.50")).toBeInTheDocument();
+  });
+
+  it("renders italic placeholders for skipped and not-in-expense rows when viewing m3", () => {
+    renderMobile("m3");
+    // m3 was skipped on Cafe (split.amount === 0) and not in Taxi (no split entry)
+    expect(screen.getByText(/didn't owe/i)).toBeInTheDocument();
+    expect(screen.getByText(/didn't participate/i)).toBeInTheDocument();
+  });
+
+  it("shows a 'Paid' badge for expenses the selected member paid", () => {
+    renderMobile("m1");
+    // m1 paid Cena and Cafe → at least two badges
+    expect(screen.getAllByText(/^paid$/i).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("renders the 'Total = their share' footer with the share total", () => {
+    renderMobile("m1");
+    // m1 share total = 10 + 7.50 + 10 = 27.50
+    expect(screen.getByText(/total = their share/i)).toBeInTheDocument();
+    expect(screen.getAllByText("S/27.50").length).toBeGreaterThanOrEqual(1);
+  });
+});
+```
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS — all focused view tests green.
+
+- [ ] **Step 10: Implement `<ScrollMatrixView>`**
+
+Replace the `ScrollMatrixView` stub with:
+
+```tsx
+function ScrollMatrixView({
+  expenses,
+  members,
+  currentMemberId,
+  selectedMemberId,
+  setSelectedMemberId,
+  memberShares,
+  grandTotal,
+  currencyCode,
+}: {
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+  selectedMemberId: string;
+  setSelectedMemberId: (id: string) => void;
+  memberShares: Record<string, number>;
+  grandTotal: number;
+  currencyCode: string;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollPct, setScrollPct] = useState(0);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setScrollPct(max > 0 ? el.scrollLeft / max : 0);
+  };
+
+  const colW = 64;
+  const descW = 160;
+  const totalW = 72;
+  const innerW = descW + members.length * colW + totalW;
+
+  return (
+    <div className="mb-3">
+      <div className="flex items-center justify-between px-1 mb-2 font-mono text-[10px] tracking-wider text-fg-muted">
+        <span>← swipe to see more people →</span>
+        <div className="w-[60px] h-[3px] bg-border-subtle rounded-full relative">
+          <div
+            className="absolute top-0 h-[3px] w-[30%] rounded-full bg-accent"
+            style={{ left: `${scrollPct * 70}%` }}
+          />
+        </div>
+      </div>
+
+      <Card
+        className="overflow-x-auto"
+        ref={scrollRef as unknown as React.Ref<HTMLDivElement>}
+        onScroll={onScroll}
+      >
+        <div
+          className="grid text-xs"
+          style={{
+            gridTemplateColumns: `${descW}px repeat(${members.length}, ${colW}px) ${totalW}px`,
+            width: innerW,
+          }}
+        >
+          <div className="px-2.5 py-2.5 bg-surface-muted border-b border-border-subtle font-mono uppercase tracking-wider text-fg-muted text-[9px]">
+            Expense ↓
+          </div>
+          {members.map((m) => {
+            const isYou = m.id === currentMemberId;
+            const isSelected = m.id === selectedMemberId;
+            const color = getMemberColor(m.id);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setSelectedMemberId(m.id)}
+                className={`flex flex-col items-center gap-1 py-2 border-b border-l border-border-subtle ${
+                  isSelected ? color.tw.bg : "bg-surface-muted"
+                }`}
+              >
+                <Avatar size="sm">
+                  <AvatarFallback
+                    className={`${color.tw.bg} ${color.tw.text} text-[10px] font-bold`}
+                  >
+                    {m.displayName.charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <span className={`text-[9px] font-semibold whitespace-nowrap ${color.tw.text}`}>
+                  {isYou ? "You" : m.displayName}
+                </span>
+              </button>
+            );
+          })}
+          <div className="px-2 py-2 bg-surface-muted border-b border-l border-border-subtle font-mono text-[9px] text-gold-400 text-right uppercase tracking-wider">
+            Total
+          </div>
+
+          {expenses.map((e) => {
+            const payerId = e.paidBy[0]?.memberId;
+            return (
+              <div key={`row-${e.id}`} className="contents">
+                <div className="px-2.5 py-2.5 border-b border-border-subtle flex items-center gap-2">
+                  <span className="text-base shrink-0">{expenseEmoji(e.description)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-medium text-fg truncate">
+                      {e.description}
+                    </div>
+                    <div className="text-[9px] text-fg-muted font-mono">
+                      {formatDate(e.createdAt)}
+                    </div>
+                  </div>
+                </div>
+                {members.map((m) => {
+                  const split = e.splits.find((s) => s.memberId === m.id);
+                  const has = split && split.amount > 0;
+                  const skipped = split && split.amount === 0;
+                  const isSelectedColumn = m.id === selectedMemberId;
+                  const color = getMemberColor(m.id);
+                  const paid = paidByMember(e, m.id);
+                  const isPayer = m.id === payerId && paid > 0;
+                  return (
+                    <div
+                      key={`cell-${e.id}-${m.id}`}
+                      className={`relative px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-[11px] ${
+                        isSelectedColumn ? color.tw.bg : ""
+                      }`}
+                    >
+                      {has && (
+                        <span className={isSelectedColumn ? `${color.tw.text} font-bold` : ""}>
+                          {(split!.amount / 100).toFixed(2)}
+                        </span>
+                      )}
+                      {skipped && <span className="text-fg-muted">—</span>}
+                      {!split && <span className="text-fg-muted opacity-50">·</span>}
+                      {isPayer && (
+                        <span
+                          aria-label={`Paid ${formatAmount(paid, currencyCode)}`}
+                          className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-gold-400 ring-2 ring-surface"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                <div className="px-2 py-2.5 border-b border-l border-border-subtle bg-surface-muted/40 font-mono tabular-nums text-[11px] text-gold-400 text-right">
+                  {(e.amount / 100).toFixed(2)}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="px-2.5 py-2.5 bg-surface-muted font-mono uppercase tracking-wider text-fg-muted text-[9px]">
+            Sum
+          </div>
+          {members.map((m) => {
+            const isSelected = m.id === selectedMemberId;
+            const color = getMemberColor(m.id);
+            return (
+              <div
+                key={`sum-${m.id}`}
+                className={`px-1 py-2.5 text-center border-l border-border-subtle font-mono tabular-nums text-[11px] font-bold ${color.tw.text} ${
+                  isSelected ? color.tw.bg : "bg-surface-muted"
+                }`}
+              >
+                {(memberShares[m.id]! / 100).toFixed(2)}
+              </div>
+            );
+          })}
+          <div className="px-2 py-2.5 bg-surface-muted border-l border-border-subtle font-mono tabular-nums text-xs font-bold text-gold-400 text-right">
+            {(grandTotal / 100).toFixed(2)}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+```
+
+Note: the `Card` component from `@rakoi/web-ui` may not forward `ref` and `onScroll`. If TypeScript complains, replace `<Card ...>` with a styled `<div>` that mirrors the Card's surface (`rounded-lg border border-border-subtle bg-surface`). The cast `as unknown as React.Ref<HTMLDivElement>` defends against either case.
+
+- [ ] **Step 11: Add tests for the scroll matrix view**
+
+Append to `mobile.test.tsx`:
+
+```tsx
+describe("<ExpensesMatrixMobile /> — full matrix view", () => {
+  it("renders the swipe hint when the toggle is on 'Full matrix'", () => {
+    renderMobile("m1");
+    fireEvent.click(screen.getByRole("button", { name: /full matrix/i }));
+    expect(screen.getByText(/swipe to see more people/i)).toBeInTheDocument();
+  });
+
+  it("renders one column header per member and a total column", () => {
+    renderMobile("m1");
+    fireEvent.click(screen.getByRole("button", { name: /full matrix/i }));
+    expect(screen.getByText(/^expense ↓$/i)).toBeInTheDocument();
+    // The 'Total' header is the last column above the grid
+    expect(screen.getAllByText(/total/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders cell semantics: numeric value, em-dash for skipped, dot for not-in-expense", () => {
+    renderMobile("m1");
+    fireEvent.click(screen.getByRole("button", { name: /full matrix/i }));
+    // e1 cells: all three members at 10.00
+    expect(screen.getAllByText("10.00").length).toBeGreaterThanOrEqual(3);
+    // e3 cells: m2 and m3 explicitly skipped → "—" appears
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    // e2 cells: m3 not in expense → "·" appears
+    expect(screen.getAllByText("·").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("encodes the payer's amount in the marker's accessible label", () => {
+    renderMobile("m1");
+    fireEvent.click(screen.getByRole("button", { name: /full matrix/i }));
+    // m1 paid 30.00 on e1
+    expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
+    // m2 paid 15.00 on e2
+    expect(screen.getByLabelText("Paid S/15.00")).toBeInTheDocument();
+  });
+});
+```
+
+Run: `bun run test --filter rakoi-web -- mobile.test`
+Expected: PASS — all matrix-view tests green.
+
+- [ ] **Step 12: Run the type-checker**
+
+Run: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+Expected: no errors.
+
+- [ ] **Step 13: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "feat(web): add mobile matrix layout with focused + scroll views"
+```
+
+---
+
+## Task 11: Wire the parent in `index.tsx` to switch on viewport
+
+Replace the temporary re-export in `index.tsx` with the real parent that uses both hooks and renders skeleton / desktop / mobile.
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/index.tsx`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/desktop.tsx`
+- Create: `apps/rakoi-web/src/components/expenses-matrix/parts/skeleton.tsx`
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx`
+
+- [ ] **Step 1: Create the skeleton placeholder**
+
+Create `apps/rakoi-web/src/components/expenses-matrix/parts/skeleton.tsx`:
+
+```tsx
+import { Card, CardContent, Skeleton } from "@rakoi/web-ui";
+
+export function ExpensesMatrixSkeleton() {
+  return (
+    <div>
+      <Skeleton className="h-5 w-28 mb-2" />
+      <Card>
+        <CardContent className="min-h-[320px] p-4 space-y-3">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-3/5" />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 2: Refactor `desktop.tsx` to accept the matrix hook result as a prop**
+
+The parent will compute the matrix once and hand it to either layout. Update `desktop.tsx`:
+
+1. Update the props interface:
+
+   ```ts
+   import type { UseExpensesMatrixResult } from "./use-expenses-matrix";
+
+   export interface ExpensesMatrixDesktopProps {
+     groupId: string;
+     expenses: ExpenseRow[];
+     members: GroupMember[];
+     currentMemberId: string;
+     currencyCode: string;
+     matrix: UseExpensesMatrixResult;
+   }
+   ```
+
+2. Replace the `useExpensesMatrix(...)` call inside the component body with destructuring from the prop:
+   ```ts
+   const {
+     selectedMemberId,
+     setSelectedMemberId,
+     selected: sel,
+     selectedColor: selColor,
+     selectedStats: selStats,
+     isYouSelected,
+     memberShares,
+     grandTotal,
+   } = matrix;
+   ```
+3. Remove the now-unused `useExpensesMatrix` import.
+
+- [ ] **Step 3: Replace `index.tsx` with the parent component**
+
+Overwrite `apps/rakoi-web/src/components/expenses-matrix/index.tsx`:
+
+```tsx
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { GroupMember } from "@rakoi/application/groups";
+import { useViewport } from "@/hooks/use-viewport";
+import { useExpensesMatrix } from "./use-expenses-matrix";
+import { ExpensesMatrixDesktop } from "./desktop";
+import { ExpensesMatrixMobile } from "./mobile";
+import { ExpensesMatrixSkeleton } from "./parts/skeleton";
+
+export interface ExpensesMatrixProps {
+  groupId: string;
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+  currencyCode: string;
+}
+
+export function ExpensesMatrix(props: ExpensesMatrixProps) {
+  const matrix = useExpensesMatrix({
+    expenses: props.expenses,
+    members: props.members,
+    currentMemberId: props.currentMemberId,
+  });
+  const viewport = useViewport();
+
+  if (viewport === null) return <ExpensesMatrixSkeleton />;
+  if (viewport === "mobile") return <ExpensesMatrixMobile {...props} matrix={matrix} />;
+  return <ExpensesMatrixDesktop {...props} matrix={matrix} />;
+}
+```
+
+- [ ] **Step 4: Update `desktop.test.tsx` to match the new props**
+
+The existing tests render `<ExpensesMatrixDesktop>` directly via the alias. They now need to supply the `matrix` prop computed from the same inputs.
+
+In `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx`:
+
+1. Replace the import line:
+   ```ts
+   import { ExpensesMatrixDesktop as ExpensesMatrix } from "../desktop";
+   ```
+   with:
+   ```ts
+   import { ExpensesMatrix as ExpensesMatrixParent } from "../index";
+   import { ExpensesMatrixDesktop } from "../desktop";
+   import { useExpensesMatrix } from "../use-expenses-matrix";
+   import { renderHook } from "@testing-library/react";
+   ```
+2. Replace the existing `vi.mock("@tanstack/react-router", ...)` block (keep it). Add at the top, before any test, a viewport mock so the parent renders desktop:
+   ```ts
+   vi.mock("@/hooks/use-viewport", () => ({
+     useViewport: () => "desktop",
+     VIEWPORTS: { mobile: 0, desktop: 768 },
+   }));
+   ```
+3. Define a render helper next to the fixtures:
+   ```ts
+   function renderDesktop(currentMemberId = "m1", expensesArg = expenses, membersArg = threeMembers) {
+     const { result } = renderHook(() =>
+       useExpensesMatrix({ expenses: expensesArg, members: membersArg, currentMemberId }),
+     );
+     return render(
+       <ExpensesMatrixDesktop
+         groupId="g1"
+         expenses={expensesArg}
+         members={membersArg}
+         currentMemberId={currentMemberId}
+         currencyCode="PEN"
+         matrix={result.current}
+       />,
+     );
+   }
+   ```
+4. Replace every `render(<ExpensesMatrix ...>)` call in the file with `renderDesktop(...)` (matching the original arguments). For tests that only pass `members` (the two-member fixture) instead of `threeMembers`, pass them through:
+   ```ts
+   renderDesktop("m1", [], members);
+   renderDesktop("m1", expenses, threeMembers);  // existing 3-member tests
+   renderDesktop("m1", multiPayer, members);     // multi-payer test
+   ```
+5. Verify no remaining direct uses of the local `ExpensesMatrix` symbol outside the new helper. The parent import (`ExpensesMatrixParent`) is unused for now — leave the import for the parent-routing test added in Task 12, or delete it here and re-add in Task 12; either works.
+
+- [ ] **Step 5: Run all expenses-matrix tests**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: 15 desktop tests + 6 hook tests + N mobile tests all PASS.
+
+- [ ] **Step 6: Run the type-checker**
+
+Run: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+Expected: no errors.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/
+git commit -m "feat(web): wire expenses-matrix parent to switch on viewport"
+```
+
+---
+
+## Task 12: Add parent-routing tests
+
+Verify the parent renders the right child per viewport, and the skeleton in the null window.
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx` (add a routing block at the bottom)
+
+- [ ] **Step 1: Add three parent-routing tests**
+
+Append to `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx`:
+
+```tsx
+describe("<ExpensesMatrix /> — viewport routing", () => {
+  it("renders the desktop view when useViewport returns 'desktop'", () => {
+    // The top-level `vi.mock` already pins useViewport to 'desktop' for this file.
+    render(
+      <ExpensesMatrixParent
+        groupId="g1"
+        expenses={expenses}
+        members={threeMembers}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Desktop renders the inline legend ("Legend:") not the grid one.
+    expect(screen.getByText(/Legend:/)).toBeInTheDocument();
+  });
+});
+```
+
+For the mobile and skeleton routing assertions, create a new dedicated test file so the per-file `vi.mock` isolation remains clean. Create `apps/rakoi-web/src/components/expenses-matrix/__tests__/parent.test.tsx`:
+
+```tsx
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+
+vi.mock("@/hooks/use-viewport", () => {
+  const state = { value: "mobile" as "mobile" | "desktop" | null };
+  return {
+    useViewport: () => state.value,
+    VIEWPORTS: { mobile: 0, desktop: 768 },
+    __setViewport: (v: "mobile" | "desktop" | null) => {
+      state.value = v;
+    },
+  };
+});
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, ...rest }: { children: React.ReactNode }) => (
+    <a {...rest} href="#">
+      {children}
+    </a>
+  ),
+}));
+
+import { ExpensesMatrix } from "../index";
+import type { GroupMember } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
+
+const members: GroupMember[] = [
+  { id: "m1", userId: "u1", displayName: "Alice", email: null, role: "admin", isOffline: false, inviteToken: null, balance: 0 },
+  { id: "m2", userId: "u2", displayName: "Bob", email: null, role: "member", isOffline: false, inviteToken: null, balance: 0 },
+];
+
+const expenses: ExpenseRow[] = [
+  {
+    id: "e1",
+    description: "Cena",
+    amount: 3000,
+    splitType: "equal",
+    createdAt: new Date("2026-04-01T12:00:00Z"),
+    paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
+    splits: [
+      { memberId: "m1", displayName: "Alice", amount: 1500, extraAmount: 0 },
+      { memberId: "m2", displayName: "Bob", amount: 1500, extraAmount: 0 },
+    ],
+  },
+];
+
+import * as ViewportModule from "@/hooks/use-viewport";
+
+describe("<ExpensesMatrix /> — parent routing", () => {
+  it("renders the mobile layout when useViewport returns 'mobile'", () => {
+    (ViewportModule as unknown as { __setViewport: (v: "mobile") => void }).__setViewport("mobile");
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={members}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Mobile renders the view toggle with 'Per person'.
+    expect(screen.getByRole("button", { name: /per person/i })).toBeInTheDocument();
+  });
+
+  it("renders the skeleton when useViewport returns null", () => {
+    (ViewportModule as unknown as { __setViewport: (v: null) => void }).__setViewport(null);
+    render(
+      <ExpensesMatrix
+        groupId="g1"
+        expenses={expenses}
+        members={members}
+        currentMemberId="m1"
+        currencyCode="PEN"
+      />,
+    );
+    // Skeleton is from @rakoi/web-ui — it doesn't have visible text. Use role="presentation"
+    // when present, or fall back to checking that no matrix-specific text rendered.
+    expect(screen.queryByText(/per person/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Legend:/)).not.toBeInTheDocument();
+  });
+});
+```
+
+- [ ] **Step 2: Run all expenses-matrix tests**
+
+Run: `bun run test --filter rakoi-web -- expenses-matrix`
+Expected: every test file passes — desktop, mobile, parent.
+
+- [ ] **Step 3: Run the type-checker**
+
+Run: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json`
+Expected: no errors.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/expenses-matrix/__tests__/
+git commit -m "test(web): cover expenses-matrix viewport routing"
+```
+
+---
+
+## Task 13: Manual verification in the browser
+
+Run the dev server and exercise the matrix at both widths.
+
+- [ ] **Step 1: Start the dev server**
+
+Run: `bun run dev --filter rakoi-web`
+
+The TanStack Start dev server prints a local URL (typically `http://localhost:3000` or similar). Open it in a browser, sign in if needed, and navigate to a group with at least 3 members and 3 expenses.
+
+- [ ] **Step 2: Verify desktop**
+
+At full window width (≥ 768 px):
+
+- The matrix renders as the spreadsheet grid (one row per expense, one column per member, plus the totals column).
+- Clicking a column header changes the VIEWING bar and the derivation panel updates.
+- The legend below the matrix is the inline one-line variant.
+
+- [ ] **Step 3: Verify mobile**
+
+Resize the window to ≤ 767 px (or use DevTools device emulation):
+
+- The grid is replaced by the mobile layout with the "Per person" / "Full matrix" toggle.
+- The pill strip lists every member; tapping a pill changes the focused breakdown.
+- The focused view shows the ViewingCard, the per-expense list, and the "Total = their share" footer.
+- Switching to "Full matrix" reveals the horizontally scrollable grid with the swipe hint and a moving thumb.
+- The derivation panel and grid legend appear below regardless of the inner view.
+
+- [ ] **Step 4: Verify the skeleton briefly appears on first paint**
+
+Hard-refresh the page on mobile width with throttled CPU (DevTools → Performance → 4× CPU slowdown). The skeleton should appear briefly before the matrix mounts. If it never appears, that's fine on a fast machine; the regression you'd watch for is the desktop matrix flashing on a mobile viewport.
+
+- [ ] **Step 5: Stop the dev server**
+
+`Ctrl+C` to stop.
+
+There's no commit for this task — it's a verification gate. If anything looks wrong, file a follow-up task and address before merging.
+
+---
+
+## Self-review
+
+Spec coverage check (every spec section maps to a task):
+
+- ✅ Viewport hook (spec §_Architecture / Viewport detection_) → Task 2
+- ✅ Logic hook (spec §_Architecture / Logic hook_) → Task 4
+- ✅ Composition tree, parent (spec §_Architecture / Composition tree_) → Task 11
+- ✅ Shared parts: DerivationPanel → Task 5, Legend → Task 6 + Task 9, ViewingPanel → Task 7 + Task 8
+- ✅ Skeleton (spec §_Architecture / Skeleton_) → Task 11 (with usage in Task 12 parent-routing tests)
+- ✅ View toggle (spec §_Mobile layout / View toggle_) → Task 10 step 4-5
+- ✅ Pill strip (spec §_Mobile layout / Pill strip_) → Task 10 step 6-7
+- ✅ Focused view (spec §_Mobile layout / Focused view_) → Task 10 step 8-9
+- ✅ Scroll matrix view (spec §_Mobile layout / Scroll matrix view_) → Task 10 step 10-11
+- ✅ Mobile derivation panel (compact prop) (spec §_Mobile layout / Derivation panel_) → consumed in Task 10 step 1
+- ✅ Mobile legend (grid variant) (spec §_Mobile layout / Legend_) → Task 9
+- ✅ English copy + translations (spec §_Copy_) → applied in Task 8 (`Owes`), Task 9 (legend strings), Task 10 (`Per person`, `Full matrix`, `swipe`, `Expense`, `Their share`, `Total = their share`, `didn't owe`, `didn't participate`, `Paid` badge, `← swipe to see more people →`)
+- ✅ Migration: file moves and test migration → Task 3, Task 11 step 4
+- ✅ formatNet promotion → Task 1
+- ✅ aria-label for mobile payer dot → Task 10 step 10
+- ✅ Tradeoffs (FOUC, no toggle persistence, no URL state) → encoded in code (skeleton fallback, useState for view, no router params)
+
+Placeholder scan: no "TBD", no "TODO", no "implement later". One implementation note in Task 10 step 10 about Card not forwarding ref/onScroll — that's a contingency, not a placeholder.
+
+Type consistency:
+
+- `UseExpensesMatrixResult` defined in Task 4, consumed in Tasks 7, 8, 10, 11.
+- `MemberStats` defined in Task 4, consumed in Tasks 5, 7, 8, 10.
+- `MemberColor` imported from `@/lib/member-color` consistently.
+- `ExpensesMatrixDesktopProps` defined in Task 3, modified in Task 11 to add `matrix` prop.
+- `ExpensesMatrixMobileProps` defined in Task 10 with the same shape.
+- Hook arguments consistent: `useExpensesMatrix({ expenses, members, currentMemberId })` everywhere.

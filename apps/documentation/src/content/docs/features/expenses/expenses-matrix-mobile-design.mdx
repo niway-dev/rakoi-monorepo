@@ -1,0 +1,384 @@
+---
+title: Expenses Matrix — Mobile Layout Design
+description: Design spec for the mobile-first expenses matrix layout with Per person and Full matrix views, and composition refactor into desktop/mobile subtrees.
+status: draft
+---
+
+# Expenses Matrix — mobile layout + composition refactor
+
+**Status:** Design
+**Date:** 2026-04-26
+**Branch:** `feat/improve-ui-settlements`
+**Scope:** `apps/rakoi-web/src/components/expenses-matrix.tsx` and its consumers; new viewport hook in `apps/rakoi-web/src/hooks/`.
+
+---
+
+## Problem
+
+`ExpensesMatrix` renders a single spreadsheet-style grid (rows = expenses, columns = members) using sticky positioning. The layout was designed for desktop and breaks on mobile (≤ 768 px):
+
+- The minimum column widths (`minmax(72px, 1fr)`) overflow the viewport, truncating member names and amounts.
+- The sticky first column overlays expense rows during horizontal scroll, hiding the description.
+- The `Viewing` panel and the legend are tuned for the desktop width and look cramped at 390 px.
+
+The component also packs all the matrix logic and presentation into one ~380-line file, making it hard to introduce a second layout cleanly.
+
+## Goal
+
+Ship a mobile-first layout for the expenses matrix that adapts to the viewport, and refactor the component into a composition pattern so that desktop and mobile share the pieces that should be shared (logic, derivation panel, legend) while owning their own layout-specific parts.
+
+The mobile experience exposes two views via a toggle:
+
+1. **Per person** (default) — vertical list of every expense scoped to a chosen member, with a stat card summarizing their paid / owes / net.
+2. **Full matrix** — a horizontally scrollable version of the grid with mobile-tuned column widths (no sticky), the same data the desktop view shows.
+
+A horizontal pill strip of members sits above both views as primary navigation; selecting a pill is equivalent to clicking a column header on desktop.
+
+## Non-goals
+
+- No copy translation: everything stays in English. The Spanish strings from the prototype mock are translated to their English equivalents (see _Copy_ below).
+- No persistence of the mobile view toggle (localStorage / URL). Resets to "Per person" on mount.
+- No focused view on desktop. On desktop the matrix already shows every column side-by-side; rendering a single column as rows there would duplicate the derivation panel without adding info. Reconsider only if a real use case appears (printable single-person breakdown, share-as-image, etc.).
+- No new server function, no new domain type, no API change.
+- No new design tokens.
+- No virtualization.
+
+---
+
+## Data
+
+Unchanged from the existing matrix. The component receives:
+
+```ts
+interface ExpensesMatrixProps {
+  groupId: string;
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+  currencyCode: string;
+}
+```
+
+`ExpenseRow` is the shape exported by `apps/rakoi-web/src/server-functions/get-group-balances.ts` and is consumed as-is.
+
+---
+
+## Architecture
+
+### Viewport detection
+
+A new hook `apps/rakoi-web/src/hooks/use-viewport.ts` exposes:
+
+```ts
+export const VIEWPORTS = {
+  mobile: 0,
+  desktop: 768,
+} as const;
+
+export type ViewportKey = keyof typeof VIEWPORTS;
+
+export function useViewport(): ViewportKey | null;
+```
+
+- The hook returns `null` on the server snapshot and during the first client render before the effect runs.
+- After mount, it subscribes to `window.matchMedia("(min-width: 768px)")` and returns `"desktop"` or `"mobile"` based on the match.
+- The constant is the single source of truth for breakpoint values; consumers do not hardcode the px value.
+
+The hook is intentionally JS-driven (not Tailwind responsive classes) so the parent decides which subtree to mount instead of rendering both and toggling visibility. Tradeoffs covered below in _Tradeoffs_.
+
+### Logic hook
+
+A new hook `apps/rakoi-web/src/components/expenses-matrix/use-expenses-matrix.ts` owns selection state and derivations:
+
+```ts
+interface UseExpensesMatrixInput {
+  expenses: ExpenseRow[];
+  members: GroupMember[];
+  currentMemberId: string;
+}
+
+interface UseExpensesMatrixResult {
+  selectedMemberId: string;
+  setSelectedMemberId: (id: string) => void;
+
+  selected: GroupMember;
+  selectedColor: ReturnType<typeof getMemberColor>;
+  selectedStats: { paid: number; share: number; net: number };
+  isYouSelected: boolean;
+
+  memberShares: Record<string, number>;
+  grandTotal: number;
+}
+
+export function useExpensesMatrix(input: UseExpensesMatrixInput): UseExpensesMatrixResult;
+```
+
+What it does:
+
+- `useState` for `selectedMemberId` (default = `currentMemberId`).
+- `useMemo` for `memberShares` (member → sum of splits across all expenses) and `grandTotal`.
+- `useMemo` for `selectedStats` (paid + share + net for the selected member, computed via the existing `computeStats` helper inlined into the hook).
+- Resolves `selected` (with fallback to `members[0]` if the selected id is missing) and `selectedColor` via the existing `getMemberColor` helper.
+
+What it does not do:
+
+- No knowledge of the mobile `view` state (focused vs matrix). That belongs to the mobile child.
+- No knowledge of viewport. The parent owns viewport branching.
+- No formatting. Components apply `formatAmount` / `formatNet` locally.
+- No side effects, no fetch.
+
+This makes the hook trivially unit-testable: feed inputs, assert outputs.
+
+### Composition tree
+
+```
+ExpensesMatrix                  (parent — index.tsx)
+│   matrix = useExpensesMatrix(...)
+│   viewport = useViewport()
+│
+├── viewport === null      → <ExpensesMatrixSkeleton />
+├── viewport === "desktop" → <ExpensesMatrixDesktop ... />
+└── viewport === "mobile"  → <ExpensesMatrixMobile ... />
+
+ExpensesMatrixDesktop           (desktop.tsx)
+├── <ViewingBar ... />              [parts/viewing-panel.tsx]
+├── <DesktopMatrixGrid ... />       (inline)
+├── <DerivationPanel ... />         [parts/derivation-panel.tsx]
+└── <Legend variant="inline" />     [parts/legend.tsx]
+
+ExpensesMatrixMobile            (mobile.tsx)
+│   const [view, setView] = useState<"focused" | "matrix">("focused")
+├── <ViewToggle ... />              (inline)
+├── <PillStrip ... />               (inline)
+│
+├── view === "focused"
+│     ├── <ViewingCard ... />       [parts/viewing-panel.tsx]
+│     └── <FocusedExpenseList ... />  (inline)
+│
+├── view === "matrix"
+│     └── <ScrollMatrixView ... />  (inline)
+│
+├── <DerivationPanel compact ... /> [parts/derivation-panel.tsx]
+└── <Legend variant="grid" />       [parts/legend.tsx]
+```
+
+Both layouts receive the full `UseExpensesMatrixResult` plus the original props (`groupId`, `expenses`, `members`, `currencyCode`, `currentMemberId`). Selection state changes in either layout persist when the viewport crosses the breakpoint.
+
+### Shared parts
+
+Three components live in `parts/` and are consumed by both layouts:
+
+- **`<DerivationPanel>`** — the math derivation card (`share = e1 + e2 + ... = X`, `net = paid X − share Y = ±Z`). Props: `expenses`, `selectedMember`, `selectedColor`, `selectedStats`, `currencyCode`, optional `compact?: boolean` (mobile uses tighter spacing). Logic is identical to the existing desktop derivation panel; the only addition is the `compact` flag.
+- **`<Legend>`** — the matrix legend. Single component with `variant: "inline" | "grid"`. Inline renders the existing one-line desktop legend. Grid renders a 2×2 card layout with the same four items. Items themselves are identical between variants: `2.50 = participated`, `— = explicitly skipped`, `· = not in this expense`, `$ = paid the bill`.
+- **`<ViewingBar>`** + **`<ViewingCard>`** — both exported from `parts/viewing-panel.tsx`. Same data inputs (`selectedMember`, `selectedColor`, `selectedStats`, `currencyCode`, `isYouSelected`), different presentations. ViewingBar is the existing horizontal desktop bar. ViewingCard is the new mobile vertical card with gradient background tinted by `selectedColor` and three stat blocks.
+
+A small `<StatBlock>` helper for the ViewingCard (label / value tile) lives inline in `viewing-panel.tsx` since it has no other consumer.
+
+### Skeleton
+
+`<ExpensesMatrixSkeleton>` in `parts/skeleton.tsx`. A `Card` with a heading-shaped bar at the top and 5 row-shaped placeholder bars below, fixed `min-h-[320px]`. Same component on every viewport — the skeleton is shown during the `viewport === null` window before the first effect resolves, which is too brief to justify viewport-tuned variants. No animation; the swap to the resolved layout happens within one or two paints.
+
+### What is deliberately not extracted
+
+- The cell renderer (has / skipped / notIncluded + payer indicator). The logic is five lines. Sharing it via a `<MatrixCell>` component would require flags like `payerStyle: "glyph" | "dot"` and `interactive: boolean`. Two copies are clearer than one prop-flagged abstraction at this size.
+- `PillStrip`, `ViewToggle`, `FocusedExpenseList`, `ScrollMatrixView` — only used in mobile. Live inline in `mobile.tsx`.
+- `DesktopMatrixGrid` — only used in desktop. Lives inline in `desktop.tsx`.
+
+---
+
+## File layout
+
+```
+apps/rakoi-web/src/
+├── hooks/
+│   └── use-viewport.ts                       NEW
+│
+└── components/
+    └── expenses-matrix/                      NEW folder, replaces expenses-matrix.tsx
+        ├── index.tsx                         <ExpensesMatrix> parent
+        ├── use-expenses-matrix.ts            logic hook
+        ├── desktop.tsx                       <ExpensesMatrixDesktop> + DesktopMatrixGrid
+        ├── mobile.tsx                        <ExpensesMatrixMobile> + sub-views
+        ├── parts/
+        │   ├── derivation-panel.tsx          shared (compact prop)
+        │   ├── legend.tsx                    shared (variant prop)
+        │   ├── viewing-panel.tsx             ViewingBar + ViewingCard exports
+        │   └── skeleton.tsx                  loading placeholder
+        └── __tests__/
+            ├── use-expenses-matrix.test.ts   hook unit tests
+            ├── desktop.test.tsx              migrated from current expenses-matrix.test.tsx
+            └── mobile.test.tsx               new
+```
+
+The existing `apps/rakoi-web/src/components/expenses-matrix.tsx` is deleted; the import in `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` (`@/components/expenses-matrix`) resolves to the new `index.tsx` without changing.
+
+The existing `apps/rakoi-web/src/components/__tests__/expenses-matrix.test.tsx` is migrated to `expenses-matrix/__tests__/desktop.test.tsx`. The new tests mock `useViewport` to return `"desktop"` so the desktop subtree mounts.
+
+---
+
+## Mobile layout — visual spec
+
+Anchors are the prototype mock; styling uses Tailwind + `@rakoi/web-ui` components.
+
+### View toggle
+
+Two buttons in a flex row above the pill strip, padded inside a rounded surface. Active button has filled `bg-surface` + inset border; inactive has transparent bg + muted text. Each button shows a label and a hint underneath:
+
+- "Per person" / "tap an avatar"
+- "Full matrix" / "swipe →"
+
+Built with two raw `<button>` elements styled with Tailwind. The existing `expenses-matrix.tsx` already uses raw `<button>` for its desktop column headers, and the stacked label / hint layout is not a use case the `@rakoi/web-ui` `Button` is designed for. Active state uses an inline border + filled surface; inactive state uses a transparent bg + muted text.
+
+### Pill strip
+
+Horizontal scroll row of all members. Each pill = `Avatar` + display name. The active pill has:
+
+- A 1.5 px border in the member's color.
+- Background `${memberColor}22` (member color at ~13% alpha).
+- Avatar slightly larger (26 px vs 22 px).
+- A second line below the name showing `+S/X.XX` / `−S/X.XX` in green / red, tabular-nums, font-mono.
+
+The strip auto-scrolls the active pill into view (smooth, inline center) when the selection changes. Implementation: `useEffect` watching `selectedMemberId`, query the pill node by `data-member-id`, call `scrollIntoView`.
+
+### Focused view
+
+Two stacked blocks:
+
+1. **ViewingCard** (top): vertical card, `Avatar` + "VIEWING" label + "Your breakdown" / "{Name}'s breakdown" title; below, a 3-column grid of `StatBlock`s for Paid / Owes / Net (Net is rendered larger and colored green/red based on sign). Background uses a subtle linear gradient from `${memberColor}10` to surface; border is `${memberColor}44`.
+2. **Expense list**: a card with a header row ("EXPENSE" / "THEIR SHARE"), one row per expense, and a tinted "TOTAL = THEIR SHARE" footer row in the member's color.
+
+Each expense row shows the emoji, description, date · total · optional "PAID" badge if the selected member paid this expense. The right side shows the member's share, or one of two italic placeholders:
+
+- `"didn't owe"` when `split.amount === 0` (explicit zero split).
+- `"didn't participate"` when no split entry exists.
+
+Rows where the member didn't participate get `opacity: 0.55` to fade them.
+
+### Scroll matrix view
+
+A header strip above the grid:
+
+- Left: `← swipe to see more people →` in muted mono text.
+- Right: a thin track with a moving cyan thumb whose `left` is bound to the container's `scrollLeft / (scrollWidth - clientWidth)`. Implementation: `onScroll` handler on the wrapper, `useState` for the percentage.
+
+The grid itself is the desktop matrix logic with mobile-tuned widths and no sticky:
+
+- Column template: `160px repeat(N, 64px) 72px`.
+- Wrapper: `overflow-x: auto` with `WebkitOverflowScrolling: touch`.
+- Payer indicator: a 6 px amber dot in the cell's top-right, instead of the desktop `$` glyph. Carries `aria-label="Paid {amount}"` for parity with the desktop indicator.
+- No hover effects (touch).
+
+The cell logic (has / skipped / notIncluded + payer) is duplicated from `DesktopMatrixGrid`; see _What is deliberately not extracted_.
+
+### Derivation panel (compact)
+
+Same content as desktop, with:
+
+- Tighter line-height (`leading-[2]` vs `leading-7`).
+- Smaller chips (`text-[11px]` vs `text-xs`).
+- Same dashed border in the selected member's color.
+
+### Legend (grid variant)
+
+A 2×2 grid of glyph + label tiles inside a rounded card:
+
+- Each tile is a flex row: a 22×22 box (with the glyph inside, surface background, subtle border) + a muted label.
+- Glyphs: `2.50` (mono numeric), `—`, `·`, amber dot.
+- Labels match the existing desktop legend wording so users see the same vocabulary across viewports: "participated", "explicitly skipped", "not in this expense", "paid the bill".
+
+---
+
+## Copy
+
+All strings are in English. Translations from the Spanish mock:
+
+| Mock (es)                                  | Spec (en)                                     |
+| ------------------------------------------ | --------------------------------------------- |
+| Por persona                                | Per person                                    |
+| Matriz completa                            | Full matrix                                   |
+| tap un avatar                              | tap an avatar                                 |
+| swipe →                                    | swipe →                                       |
+| ← desliza para ver más personas →          | ← swipe to see more people →                  |
+| VIENDO / Tu desglose                       | VIEWING / Your breakdown                      |
+| PAGÓ                                       | PAID                                          |
+| DEBE                                       | OWES                                          |
+| NET                                        | NET                                           |
+| GASTO ↓                                    | EXPENSE ↓                                     |
+| SU PARTE                                   | THEIR SHARE                                   |
+| SUMA = SU PARTE                            | TOTAL = THEIR SHARE                           |
+| no le tocó                                 | didn't owe                                    |
+| no participó                               | didn't participate                            |
+| // TU BALANCE — DERIVADO DE LA COLUMNA     | // YOUR BALANCE — derived from the column     |
+| // {NAME} BALANCE — DERIVADO DE LA COLUMNA | // {NAME}'s BALANCE — derived from the column |
+| parte =                                    | share =                                       |
+| net = pagó X − parte Y = Z                 | net = paid X − share Y = Z                    |
+| LEYENDA                                    | LEGEND                                        |
+| le tocó pagar                              | participated                                  |
+| pagó la cuenta                             | paid the bill                                 |
+| (mobile-only) no le tocó                   | explicitly skipped                            |
+| (mobile-only) no participó                 | not in this expense                           |
+
+The desktop layout's existing copy (`Viewing · click any column to switch`, `Your breakdown`, `Paid`, `Share`, `Net`, `Expense ↓ / Person →`, `Column sum (= share)`, `Total`, the inline legend, the derivation panel) does not change.
+
+---
+
+## Migration
+
+**File operations**:
+
+1. Create `apps/rakoi-web/src/hooks/use-viewport.ts`.
+2. Create `apps/rakoi-web/src/components/expenses-matrix/` directory and all files inside it.
+3. Move the bulk of the current `expenses-matrix.tsx` into `expenses-matrix/desktop.tsx` and `expenses-matrix/parts/*`, splitting per the architecture above.
+4. Delete `apps/rakoi-web/src/components/expenses-matrix.tsx`.
+5. Move `apps/rakoi-web/src/components/__tests__/expenses-matrix.test.tsx` to `apps/rakoi-web/src/components/expenses-matrix/__tests__/desktop.test.tsx`. Adjust imports and add `vi.mock("@/hooks/use-viewport", () => ({ useViewport: () => "desktop" }))`.
+6. Move the existing `formatNet` helper out of the matrix component and into `apps/rakoi-web/src/lib/format.ts` next to `formatAmount` and `formatDate`. Multiple parts (`ViewingBar`, `ViewingCard`, `DerivationPanel`, `PillStrip`) need it; promoting to a shared util avoids re-defining it per file.
+
+**Consumers**:
+
+- `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` imports `ExpensesMatrix` from `@/components/expenses-matrix`. Path resolves to the new `index.tsx`. No source change in the route.
+
+**Tests**:
+
+- `desktop.test.tsx` — existing 15 tests, all expected to pass after the import / mock adjustments.
+- `use-expenses-matrix.test.ts` — new. Covers selection state default, `setSelectedMemberId`, `memberShares`, `grandTotal`, `selectedStats`, `isYouSelected` resolution. Pure unit tests, no React tree.
+- `mobile.test.tsx` — new. Covers:
+  - Default view = focused.
+  - Toggle to matrix view shows the scroll wrapper.
+  - Pill strip renders one pill per member; clicking a pill changes the selection and the focused list updates.
+  - Focused list renders correct row content for has / skipped / not-included / payer cases.
+  - Selection persists when the toggle flips back to focused.
+  - The mobile derivation panel and the grid legend render.
+  - Mocks `useViewport` to return `"mobile"`.
+
+---
+
+## Tradeoffs
+
+### Why JS detection instead of Tailwind responsive
+
+A Tailwind responsive split (`hidden md:block` / `md:hidden`) would render both subtrees on every page load and rely on CSS to hide one. That has zero FOUC and doesn't need a hook, but it doubles the rendered DOM and ties the breakpoint to a Tailwind class string instead of a typed constant. The user explicitly preferred a JS-driven branch with a typed `VIEWPORTS` constant; this spec follows that.
+
+### FOUC handling
+
+With JS detection, the first server / pre-mount render returns `null` from `useViewport` and the parent renders the skeleton. When the effect runs (synchronously after the first commit), the hook updates and the parent swaps to the resolved layout. The cost is one extra paint of the skeleton.
+
+The matrix is rendered inside an authenticated route that already shows a route-level pending UI while the group data loads, so the skeleton window is short and overlaps the data fetch. If in practice the swap is jarring, fall back to defaulting `useViewport` to `"mobile"` on first render (worst case is a brief mobile paint on a desktop, which is the inverse of the current bug and far less visually broken).
+
+### Selection state lives in the hook, not URL
+
+`selectedMemberId` could be persisted in the URL (`?member=...`) so deep links to the matrix focus a specific person. This was considered and dropped: the selection is a local "browse" affordance, not a shareable view. Lifting it to the URL adds a TanStack Router `search` schema and re-renders on every change. If the use case appears (sharing "Newton's breakdown" via link), revisit.
+
+### View toggle does not persist
+
+The `view` state ("focused" vs "matrix") resets on every mount. localStorage was considered; rejected for v1 because the cost (cross-browser persistence, namespacing per group) outweighs the benefit (a user who toggles once per session). Add a key in `localStorage` later if usage data shows users alternating frequently.
+
+---
+
+## Out of scope (deliberately)
+
+- Switching the desktop matrix to also expose the focused view via toggle.
+- Adding tabs or virtualization.
+- Translating the desktop layout to Spanish or vice versa.
+- Persisting the mobile toggle.
+- Changing the data shape or any server function.
+- Reworking the settlements section below the matrix.

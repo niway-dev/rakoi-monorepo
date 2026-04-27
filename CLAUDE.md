@@ -139,7 +139,7 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Server functions instantiate repos inline: `const repo = new GroupRepository(db)` — no DI container
 - Business logic (split computation, debt simplification, validation) stays in server functions; repos only handle DB queries
 - Prefer deriving display-only values client-side from existing server data (e.g., split type from `splits` array) rather than adding new server fields or endpoints
-- `docs/middleware-refactor.md` contains a detailed plan for extracting auth + group membership boilerplate from server functions into TanStack Start middleware — read before refactoring server function auth patterns
+- `apps/documentation/src/content/docs/backend/middleware-refactor.mdx` contains a detailed plan for extracting auth + group membership boilerplate from server functions into TanStack Start middleware — read before refactoring server function auth patterns
 - Analytics events use `track()`, `identify()`, `reset()`, `captureException()` from `@/lib/analytics` — never import `posthog-js` directly in components
 - All custom analytics events are auto-prefixed with `rakoi-web:` by the wrapper — pass event names without prefix (e.g., `track("group_created")`)
 - `captureException()` attaches `app: "rakoi-web"` property — PostHog `$exception` is a reserved event name that cannot be prefixed
