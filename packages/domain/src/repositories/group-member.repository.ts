@@ -51,4 +51,9 @@ export interface IGroupMemberRepository {
   removeMember(memberId: string): Promise<void>;
   getGroupIdsForUser(userId: string): Promise<{ groupId: string; memberId: string }[]>;
   listUnclaimedOfflineMembers(groupId: string): Promise<Array<{ id: string; displayName: string }>>;
+  claimOfflineMember(input: {
+    groupId: string;
+    memberId: string;
+    userId: string;
+  }): Promise<{ memberId: string; groupId: string }>;
 }

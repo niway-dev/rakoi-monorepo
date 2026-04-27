@@ -12,17 +12,24 @@ import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
+type JoinGroupInput = {
+  inviteCode: string;
+  claimMemberId?: string;
+};
+
 export const joinGroup = createServerFn({ method: "POST" })
-  .inputValidator((input: { inviteCode: string }) => {
+  .inputValidator((input: JoinGroupInput) => {
     if (!input.inviteCode || input.inviteCode.trim().length === 0) {
       throw new Error("Invite code is required");
     }
-    return { inviteCode: input.inviteCode.trim().toUpperCase() };
+    return {
+      inviteCode: input.inviteCode.trim().toUpperCase(),
+      claimMemberId: input.claimMemberId,
+    };
   })
   .handler(
     withErrorHandling("joinGroup", async (ctx) => {
       const session = await requireAuth();
-
       const db = createDatabaseClient(env.DATABASE_URL);
       const userId = session.user.id;
       const inviteRepo = new GroupInviteRepository(db);
@@ -30,16 +37,30 @@ export const joinGroup = createServerFn({ method: "POST" })
       const memberRepo = new GroupMemberRepository(db);
 
       const invite = await inviteRepo.findActiveByCode(ctx.data.inviteCode);
-      if (!invite) {
-        throw Errors.notFound("Invite code");
-      }
+      if (!invite) throw Errors.notFound("Invite code");
 
       const group = await groupRepo.findById(invite.groupId);
-      if (!group) {
-        throw Errors.notFound("Group");
-      }
+      if (!group) throw Errors.notFound("Group");
 
       const existing = await memberRepo.findByGroupAndUser(group.id, userId);
+
+      if (ctx.data.claimMemberId) {
+        if (existing && !existing.leftAt) {
+          throw Errors.validation("You are already a member of this group");
+        }
+        try {
+          await memberRepo.claimOfflineMember({
+            groupId: group.id,
+            memberId: ctx.data.claimMemberId,
+            userId,
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Could not claim member";
+          throw Errors.conflict(message);
+        }
+        await inviteRepo.incrementUseCount(invite.id);
+        return { groupId: group.id, groupName: group.name };
+      }
 
       if (existing && !existing.leftAt) {
         return { groupId: group.id, groupName: group.name };
@@ -50,7 +71,6 @@ export const joinGroup = createServerFn({ method: "POST" })
       } else {
         await memberRepo.addMember(group.id, userId, session.user.name, "member");
       }
-
       await inviteRepo.incrementUseCount(invite.id);
 
       // Notify group admins about new member
