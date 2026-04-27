@@ -10,13 +10,16 @@ import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
-export type GroupPreview = {
-  id: string;
-  name: string;
-  description: string | null;
-  memberCount: number;
-  currencyCode: string;
-  isAlreadyMember: boolean;
+export type GroupInvitePreview = {
+  group: {
+    id: string;
+    name: string;
+    description: string | null;
+    memberCount: number;
+    currencyCode: string;
+  };
+  userMembershipStatus: "active" | "left" | "none";
+  offlineMembers: Array<{ id: string; displayName: string }>;
 };
 
 export const getGroupByInviteCode = createServerFn({ method: "GET" })
@@ -29,7 +32,6 @@ export const getGroupByInviteCode = createServerFn({ method: "GET" })
   .handler(
     withErrorHandling("getGroupByInviteCode", async (ctx) => {
       const session = await requireAuth();
-
       const db = createDatabaseClient(env.DATABASE_URL);
       const userId = session.user.id;
       const inviteRepo = new GroupInviteRepository(db);
@@ -37,27 +39,34 @@ export const getGroupByInviteCode = createServerFn({ method: "GET" })
       const memberRepo = new GroupMemberRepository(db);
 
       const invite = await inviteRepo.findActiveByCode(ctx.data.inviteCode);
-      if (!invite) {
-        throw Errors.notFound("Invite code");
-      }
+      if (!invite) throw Errors.notFound("Invite code");
 
       const group = await groupRepo.findById(invite.groupId);
-      if (!group) {
-        throw Errors.notFound("Group");
-      }
+      if (!group) throw Errors.notFound("Group");
 
       const memberCount = await memberRepo.getActiveMemberCount(group.id);
-      const membership = await memberRepo.verifyActiveMembership(group.id, userId);
+      const existing = await memberRepo.findByGroupAndUser(group.id, userId);
 
-      const preview: GroupPreview = {
-        id: group.id,
-        name: group.name,
-        description: group.description,
-        memberCount,
-        currencyCode: group.currencyCode,
-        isAlreadyMember: !!membership,
+      let userMembershipStatus: "active" | "left" | "none" = "none";
+      if (existing && !existing.leftAt) userMembershipStatus = "active";
+      else if (existing && existing.leftAt) userMembershipStatus = "left";
+
+      const offlineMembers =
+        userMembershipStatus === "none"
+          ? await memberRepo.listUnclaimedOfflineMembers(group.id)
+          : [];
+
+      const preview: GroupInvitePreview = {
+        group: {
+          id: group.id,
+          name: group.name,
+          description: group.description,
+          memberCount,
+          currencyCode: group.currencyCode,
+        },
+        userMembershipStatus,
+        offlineMembers,
       };
-
       return preview;
     }),
   );

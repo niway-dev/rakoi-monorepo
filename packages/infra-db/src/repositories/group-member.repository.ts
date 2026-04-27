@@ -194,6 +194,23 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       .where(eq(groupMemberTable.id, memberId));
   }
 
+  async listUnclaimedOfflineMembers(groupId: string) {
+    return this.db
+      .select({
+        id: groupMemberTable.id,
+        displayName: groupMemberTable.displayName,
+      })
+      .from(groupMemberTable)
+      .where(
+        and(
+          eq(groupMemberTable.groupId, groupId),
+          eq(groupMemberTable.isOffline, true),
+          isNull(groupMemberTable.userId),
+          isNull(groupMemberTable.leftAt),
+        ),
+      );
+  }
+
   async getGroupIdsForUser(userId: string) {
     return this.db
       .select({
