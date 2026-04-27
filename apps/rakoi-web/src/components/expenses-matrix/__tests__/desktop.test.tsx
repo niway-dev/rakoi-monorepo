@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, renderHook } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
@@ -18,7 +18,14 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-import { ExpensesMatrixDesktop as ExpensesMatrix } from "../desktop";
+vi.mock("@/hooks/use-viewport", () => ({
+  useViewport: () => "desktop",
+  VIEWPORTS: { mobile: 0, desktop: 768 },
+}));
+
+import { ExpensesMatrixDesktop } from "../desktop";
+import { ExpensesMatrix as ExpensesMatrixParent } from "../index";
+import { useExpensesMatrix } from "../use-expenses-matrix";
 
 const members: GroupMember[] = [
   {
@@ -42,34 +49,6 @@ const members: GroupMember[] = [
     balance: 0,
   },
 ];
-
-describe("<ExpensesMatrix /> — skeleton", () => {
-  it("renders the section heading", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={[]}
-        members={members}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
-    expect(screen.getByRole("heading", { name: /expenses/i })).toBeInTheDocument();
-  });
-
-  it("renders an empty-state card when there are no expenses", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={[]}
-        members={members}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
-    expect(screen.getByText(/no expenses yet/i)).toBeInTheDocument();
-  });
-});
 
 const expenses: ExpenseRow[] = [
   {
@@ -127,17 +106,61 @@ const threeMembers: GroupMember[] = [
   },
 ];
 
-describe("<ExpensesMatrix /> — grid", () => {
-  it("renders one row per expense with description and date · splitType", () => {
+function renderDesktop(currentMemberId = "m1", expensesArg = expenses, membersArg = threeMembers) {
+  const { result } = renderHook(() =>
+    useExpensesMatrix({ expenses: expensesArg, members: membersArg, currentMemberId }),
+  );
+  return render(
+    <ExpensesMatrixDesktop
+      groupId="g1"
+      expenses={expensesArg}
+      members={membersArg}
+      currentMemberId={currentMemberId}
+      currencyCode="PEN"
+      matrix={result.current}
+    />,
+  );
+}
+
+describe("<ExpensesMatrixDesktop /> — empty state", () => {
+  it("renders the section heading", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses: [], members, currentMemberId: "m1" }),
+    );
     render(
-      <ExpensesMatrix
+      <ExpensesMatrixDesktop
         groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
+        expenses={[]}
+        members={members}
         currentMemberId="m1"
         currencyCode="PEN"
+        matrix={result.current}
       />,
     );
+    expect(screen.getByRole("heading", { name: /expenses/i })).toBeInTheDocument();
+  });
+
+  it("renders an empty-state card when there are no expenses", () => {
+    const { result } = renderHook(() =>
+      useExpensesMatrix({ expenses: [], members, currentMemberId: "m1" }),
+    );
+    render(
+      <ExpensesMatrixDesktop
+        groupId="g1"
+        expenses={[]}
+        members={members}
+        currentMemberId="m1"
+        currencyCode="PEN"
+        matrix={result.current}
+      />,
+    );
+    expect(screen.getByText(/no expenses yet/i)).toBeInTheDocument();
+  });
+});
+
+describe("<ExpensesMatrix /> — grid", () => {
+  it("renders one row per expense with description and date · splitType", () => {
+    renderDesktop();
     expect(screen.getByText("Cena")).toBeInTheDocument();
     expect(screen.getByText("Taxi")).toBeInTheDocument();
     expect(screen.getByText("Cafe")).toBeInTheDocument();
@@ -148,15 +171,7 @@ describe("<ExpensesMatrix /> — grid", () => {
   });
 
   it("shows column headers for each member", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     // Current user shows as "You"
     expect(screen.getByRole("button", { name: /you/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /bob/i })).toBeInTheDocument();
@@ -164,15 +179,7 @@ describe("<ExpensesMatrix /> — grid", () => {
   });
 
   it("renders cell semantics: numeric value, em-dash for skipped, dot for not-in-expense", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
 
     // e1 cells: all three members participate at 10.00
     const tens = screen.getAllByText("10.00");
@@ -188,15 +195,7 @@ describe("<ExpensesMatrix /> — grid", () => {
   });
 
   it("renders the TOTAL column with each expense amount and the grand total", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     // Per-row totals
     expect(screen.getByText("30.00")).toBeInTheDocument();
     expect(screen.getByText("15.00")).toBeInTheDocument();
@@ -205,15 +204,7 @@ describe("<ExpensesMatrix /> — grid", () => {
   });
 
   it("renders the COLUMN SUM footer for each member", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     expect(screen.getByText(/column sum/i)).toBeInTheDocument();
     // m1 sum: 10 + 7.50 + 10 = 27.50
     expect(screen.getByText("27.50")).toBeInTheDocument();
@@ -225,15 +216,7 @@ describe("<ExpensesMatrix /> — grid", () => {
 
 describe("<ExpensesMatrix /> — VIEWING panel", () => {
   it("starts focused on the current user with PAID, SHARE, NET stats", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     expect(screen.getByText(/your breakdown/i)).toBeInTheDocument();
     expect(screen.getAllByText(/paid/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/share/i).length).toBeGreaterThanOrEqual(1);
@@ -247,8 +230,9 @@ describe("<ExpensesMatrix /> — VIEWING panel", () => {
   });
 
   it("switches to another member when their column header is clicked", () => {
+    // Use the parent so internal hook state updates on click
     render(
-      <ExpensesMatrix
+      <ExpensesMatrixParent
         groupId="g1"
         expenses={expenses}
         members={threeMembers}
@@ -267,15 +251,7 @@ describe("<ExpensesMatrix /> — VIEWING panel", () => {
 
 describe("<ExpensesMatrix /> — derivation panel", () => {
   it("renders the share = ... = total formula for the selected member", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     // Derivation kicker
     expect(screen.getByText(/your balance/i)).toBeInTheDocument();
     // Share chips for m1: 10.00 (Cena), 7.50 (Taxi), 10.00 (Cafe)
@@ -286,15 +262,7 @@ describe("<ExpensesMatrix /> — derivation panel", () => {
   });
 
   it("renders the legend with all four cell semantics", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     expect(screen.getByText(/legend/i)).toBeInTheDocument();
     expect(screen.getByText(/participated/i)).toBeInTheDocument();
     expect(screen.getByText(/explicitly skipped/i)).toBeInTheDocument();
@@ -305,15 +273,7 @@ describe("<ExpensesMatrix /> — derivation panel", () => {
 
 describe("<ExpensesMatrix /> — edit affordance", () => {
   it("renders an edit link per expense pointing to the expense edit page", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
 
     const editCena = screen.getByRole("link", { name: /edit cena/i });
     expect(editCena).toHaveAttribute("data-to", "/groups/$groupId/expenses/$expenseId/edit");
@@ -327,30 +287,14 @@ describe("<ExpensesMatrix /> — edit affordance", () => {
 
 describe("<ExpensesMatrix /> — payer indicator", () => {
   it("shows a payer marker in cells where the member is in paidBy", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     // Two payers in the fixture: m1 paid e1 and e3, m2 paid e2 → 3 payer markers.
     const markers = screen.getAllByLabelText(/paid s\//i);
     expect(markers.length).toBe(3);
   });
 
   it("encodes the per-cell paid amount in the marker's accessible label", () => {
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={expenses}
-        members={threeMembers}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop();
     // m1 paid 30.00 on e1
     expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
     // m2 paid 15.00 on e2
@@ -379,15 +323,7 @@ describe("<ExpensesMatrix /> — payer indicator", () => {
       },
     ];
 
-    render(
-      <ExpensesMatrix
-        groupId="g1"
-        expenses={multiPayer}
-        members={members}
-        currentMemberId="m1"
-        currencyCode="PEN"
-      />,
-    );
+    renderDesktop("m1", multiPayer, members);
     // m1's two paidBy rows summed: 2000 + 1000 = 30.00
     expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
     // m2 alone: 20.00
