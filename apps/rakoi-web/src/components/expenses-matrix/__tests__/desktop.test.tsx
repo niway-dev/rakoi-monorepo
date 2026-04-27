@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-import { ExpensesMatrix } from "../expenses-matrix";
+import { ExpensesMatrixDesktop as ExpensesMatrix } from "../desktop";
 
 const members: GroupMember[] = [
   {

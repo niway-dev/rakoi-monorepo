@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
-import { formatAmount, formatDate } from "@/lib/format";
+import { formatAmount, formatDate, formatNet } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
 
@@ -17,7 +17,7 @@ const STICKY_CORNER_TR = "sticky top-0 right-0 z-30 bg-surface-muted";
 const STICKY_CORNER_BL = "sticky bottom-0 left-0 z-30 bg-surface-muted";
 const STICKY_CORNER_BR = "sticky bottom-0 right-0 z-30 bg-surface-muted";
 
-interface ExpensesMatrixProps {
+export interface ExpensesMatrixDesktopProps {
   groupId: string;
   expenses: ExpenseRow[];
   members: GroupMember[];
@@ -41,19 +41,13 @@ function computeStats(memberId: string, expenses: ExpenseRow[]): MemberStats {
   return { paid, share, net: paid - share };
 }
 
-function formatNet(amount: number, currencyCode: string): string {
-  if (amount === 0) return formatAmount(0, currencyCode);
-  if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
-  return `−${formatAmount(Math.abs(amount), currencyCode)}`;
-}
-
-export function ExpensesMatrix({
+export function ExpensesMatrixDesktop({
   groupId,
   expenses,
   members,
   currentMemberId,
   currencyCode,
-}: ExpensesMatrixProps) {
+}: ExpensesMatrixDesktopProps) {
   const [selectedMemberId, setSelectedMemberId] = useState(currentMemberId);
 
   const memberShares = useMemo(() => {
