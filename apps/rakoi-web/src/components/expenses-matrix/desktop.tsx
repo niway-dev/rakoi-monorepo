@@ -6,7 +6,7 @@ import type { GroupMember } from "@rakoi/application/groups";
 import { formatAmount, formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
-import { useExpensesMatrix } from "./use-expenses-matrix";
+import type { UseExpensesMatrixResult } from "./use-expenses-matrix";
 import { DerivationPanel } from "./parts/derivation-panel";
 import { Legend } from "./parts/legend";
 import { ViewingBar } from "./parts/viewing-panel";
@@ -26,6 +26,7 @@ export interface ExpensesMatrixDesktopProps {
   members: GroupMember[];
   currentMemberId: string;
   currencyCode: string;
+  matrix: UseExpensesMatrixResult;
 }
 
 export function ExpensesMatrixDesktop({
@@ -34,6 +35,7 @@ export function ExpensesMatrixDesktop({
   members,
   currentMemberId,
   currencyCode,
+  matrix,
 }: ExpensesMatrixDesktopProps) {
   const {
     selectedMemberId,
@@ -44,7 +46,7 @@ export function ExpensesMatrixDesktop({
     isYouSelected,
     memberShares,
     grandTotal,
-  } = useExpensesMatrix({ expenses, members, currentMemberId });
+  } = matrix;
 
   if (expenses.length === 0) {
     return (
