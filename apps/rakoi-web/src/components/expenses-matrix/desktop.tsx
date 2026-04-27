@@ -8,6 +8,7 @@ import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
 import { useExpensesMatrix } from "./use-expenses-matrix";
 import { DerivationPanel } from "./parts/derivation-panel";
+import { Legend } from "./parts/legend";
 
 const STICKY_LEFT = "sticky left-0 z-10 bg-surface";
 const STICKY_RIGHT = "sticky right-0 z-10 bg-surface";
@@ -202,18 +203,7 @@ export function ExpensesMatrixDesktop({
         currencyCode={currencyCode}
       />
 
-      {/* Legend
-          "= paid the bill" is in its own <span> so the outer div's direct text nodes
-          don't contain "paid", preventing an extra match for getByText(/paid/i).
-          The <span> = paid the bill</span> becomes the single element matching /paid/i.
-      */}
-      <div className="px-3 py-2 rounded-md bg-surface-muted border border-border-subtle text-[11px] text-fg-muted leading-relaxed">
-        <strong className="text-accent">Legend:</strong> <span className="text-fg">2.50</span> =
-        participated · <span className="text-fg-muted">—</span> = explicitly skipped ·{" "}
-        <span className="text-fg-muted opacity-50">·</span> = not in this expense ·{" "}
-        <span className="text-gold-400">$</span>
-        <span> = paid the bill</span>
-      </div>
+      <Legend variant="inline" />
     </div>
   );
 }
