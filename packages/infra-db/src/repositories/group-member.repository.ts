@@ -1,5 +1,4 @@
 import { eq, sql, and, isNull, inArray } from "drizzle-orm";
-import { generateInviteCode } from "@rakoi/domain/constants";
 import type { IGroupMemberRepository } from "@rakoi/domain/repositories";
 import {
   groupMemberTable,
@@ -45,7 +44,6 @@ export class GroupMemberRepository implements IGroupMemberRepository {
         email: userTable.email,
         role: groupMemberTable.role,
         isOffline: groupMemberTable.isOffline,
-        inviteToken: groupMemberTable.inviteToken,
       })
       .from(groupMemberTable)
       .leftJoin(userTable, eq(groupMemberTable.userId, userTable.id))
@@ -144,42 +142,11 @@ export class GroupMemberRepository implements IGroupMemberRepository {
         userId: null,
         displayName,
         isOffline: true,
-        inviteToken: generateInviteCode(),
         invitedBy,
       })
       .returning();
     if (!member) throw new Error("Failed to add offline member");
     return member;
-  }
-
-  async findByInviteToken(token: string) {
-    const [member] = await this.db
-      .select()
-      .from(groupMemberTable)
-      .where(eq(groupMemberTable.inviteToken, token))
-      .limit(1);
-    return member ?? null;
-  }
-
-  async claimMember(memberId: string, userId: string) {
-    await this.db
-      .update(groupMemberTable)
-      .set({
-        userId,
-        isOffline: false,
-        claimedAt: new Date(),
-        inviteToken: null,
-      })
-      .where(eq(groupMemberTable.id, memberId));
-  }
-
-  async regenerateInviteToken(memberId: string) {
-    const newToken = generateInviteCode();
-    await this.db
-      .update(groupMemberTable)
-      .set({ inviteToken: newToken })
-      .where(eq(groupMemberTable.id, memberId));
-    return newToken;
   }
 
   async updateRole(memberId: string, role: string) {

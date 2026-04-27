@@ -30,11 +30,12 @@ export function mockMemberRepo(): IGroupMemberRepository {
     findById: vi.fn(),
     findByGroupAndUser: vi.fn(),
     addOfflineMember: vi.fn(),
-    findByInviteToken: vi.fn(),
-    claimMember: vi.fn(),
     updateRole: vi.fn(),
-    regenerateInviteToken: vi.fn(),
     rejoin: vi.fn(),
+    removeMember: vi.fn(),
+    hasExpenseHistory: vi.fn(),
+    listUnclaimedOfflineMembers: vi.fn(),
+    claimOfflineMember: vi.fn(),
   } as unknown as IGroupMemberRepository;
 }
 

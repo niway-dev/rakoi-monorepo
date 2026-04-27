@@ -21,7 +21,6 @@ export type GroupDetail = {
   memberCount: number;
   userBalance: number;
   type: string;
-  privacyMode: string;
 };
 
 export type GroupMember = {
@@ -31,7 +30,6 @@ export type GroupMember = {
   email: string | null;
   role: string;
   isOffline: boolean;
-  inviteToken: string | null;
   balance: number;
 };
 
@@ -86,7 +84,6 @@ export async function getGroupDetail(
       email: member.email,
       role: member.role,
       isOffline: member.isOffline,
-      inviteToken: member.inviteToken,
       balance: memberBalances[member.memberId]?.balance ?? 0,
     }));
 
@@ -104,26 +101,12 @@ export async function getGroupDetail(
       memberCount,
       userBalance: userBalance.balance,
       type: group.type,
-      privacyMode: group.privacyMode,
     };
-
-    // Privacy filtering: in private mode, non-admins see anonymised member names.
-    const isOwnerOrAdmin = group.createdById === userId || membership.role === "admin";
-    const isPrivate = group.privacyMode === "private";
-
-    let filteredMembers = members;
-    if (isPrivate && !isOwnerOrAdmin) {
-      filteredMembers = members.map((m) =>
-        m.id === membership.id
-          ? m
-          : { ...m, displayName: "Miembro", email: null, inviteToken: null },
-      );
-    }
 
     return {
       data: {
         group: detail,
-        members: filteredMembers,
+        members,
         currentMemberId: membership.id,
       },
       error: null,

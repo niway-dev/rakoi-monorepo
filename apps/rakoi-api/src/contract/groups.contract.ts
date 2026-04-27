@@ -189,7 +189,6 @@ const groupDetailSchema = z.object({
   memberCount: z.number(),
   userBalance: z.number(),
   type: z.string(),
-  privacyMode: z.string(),
 });
 
 const groupMemberDetailSchema = z.object({
@@ -199,7 +198,6 @@ const groupMemberDetailSchema = z.object({
   email: z.string().nullable(),
   role: z.string(),
   isOffline: z.boolean(),
-  inviteToken: z.string().nullable(),
   balance: z.number(),
 });
 
@@ -219,7 +217,6 @@ const groupSchema = z.object({
   createdById: z.string(),
   createdAt: z.date(),
   type: z.string(),
-  privacyMode: z.string(),
 });
 
 const createGroupInputSchema = z.object({

@@ -44,10 +44,6 @@ export const generateShareSummary = createServerFn({ method: "POST" })
       const group = await groupRepo.findById(groupId);
       if (!group) throw Errors.notFound("Group");
 
-      if (group.privacyMode === "private") {
-        throw Errors.forbidden("Sharing is not available for private groups");
-      }
-
       const activeMembers = await memberRepo.getActiveMembers(groupId);
       const memberIds = activeMembers.map((m) => m.memberId);
       const balances = await balanceRepo.getAllMemberBalances(groupId, memberIds);

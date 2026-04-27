@@ -7,7 +7,6 @@ export type Group = {
   createdAt: Date;
   updatedAt: Date;
   type: string;
-  privacyMode: string;
   category: string;
   pinnedAt: Date | null;
   importantAt: Date | null;
@@ -22,7 +21,6 @@ export type GroupMember = {
   role: string;
   nickname: string | null;
   isOffline: boolean;
-  inviteToken: string | null;
   invitedBy: string | null;
   claimedAt: Date | null;
   joinedAt: Date;

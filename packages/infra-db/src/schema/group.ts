@@ -23,7 +23,6 @@ export const groupTable = createTable(
       .$onUpdate(() => new Date())
       .notNull(),
     type: text("type").notNull().default("standard"),
-    privacyMode: text("privacy_mode").notNull().default("open"),
     category: text("category").notNull().default("other"),
     pinnedAt: timestamp("pinned_at"),
     importantAt: timestamp("important_at"),
@@ -48,7 +47,6 @@ export const groupMemberTable = createTable(
     role: text("role").notNull().default("member"),
     nickname: text("nickname"),
     isOffline: boolean("is_offline").notNull().default(false),
-    inviteToken: text("invite_token"),
     invitedBy: text("invited_by").references(() => userTable.id),
     claimedAt: timestamp("claimed_at"),
     joinedAt: timestamp("joined_at").defaultNow().notNull(),
@@ -56,7 +54,6 @@ export const groupMemberTable = createTable(
   },
   (table) => [
     uniqueIndex("groupMember_groupId_userId_idx").on(table.groupId, table.userId),
-    uniqueIndex("groupMember_inviteToken_idx").on(table.inviteToken),
     index("groupMember_groupId_idx").on(table.groupId),
     index("groupMember_userId_idx").on(table.userId),
   ],

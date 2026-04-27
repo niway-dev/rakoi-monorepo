@@ -18,7 +18,6 @@ export interface IGroupMemberRepository {
       email: string | null;
       role: string;
       isOffline: boolean;
-      inviteToken: string | null;
     }[]
   >;
   getActiveMemberCount(groupId: string): Promise<number>;
@@ -43,10 +42,7 @@ export interface IGroupMemberRepository {
     role: string,
   ): Promise<GroupMember>;
   addOfflineMember(groupId: string, displayName: string, invitedBy: string): Promise<GroupMember>;
-  findByInviteToken(token: string): Promise<GroupMember | null>;
-  claimMember(memberId: string, userId: string): Promise<void>;
   updateRole(memberId: string, role: string): Promise<void>;
-  regenerateInviteToken(memberId: string): Promise<string>;
   rejoin(membershipId: string): Promise<void>;
   removeMember(memberId: string): Promise<void>;
   hasExpenseHistory(memberId: string): Promise<boolean>;
