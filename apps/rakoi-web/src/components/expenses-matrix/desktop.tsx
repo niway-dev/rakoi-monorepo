@@ -233,7 +233,7 @@ function ExpenseGridRow({
               </span>
             )}
             {skipped && <span className="text-fg-muted">—</span>}
-            {!split && <span className="text-fg-muted opacity-50">·</span>}
+            {!split && <span className="text-fg-muted opacity-50">○</span>}
             {paid > 0 && (
               <span
                 aria-label={`Paid ${formatAmount(paid, currencyCode)}`}
