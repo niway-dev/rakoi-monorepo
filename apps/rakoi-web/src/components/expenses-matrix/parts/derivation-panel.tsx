@@ -6,7 +6,7 @@ import { formatAmount, formatNet } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import type { MemberStats } from "../use-expenses-matrix";
 
-interface DerivationPanelProps {
+export interface DerivationPanelProps {
   expenses: ExpenseRow[];
   selected: GroupMember;
   selectedColor: MemberColor;
