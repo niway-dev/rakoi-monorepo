@@ -1,0 +1,64 @@
+---
+title: Pure Payment Ledger (deferred concept)
+description: A redesign of the payments domain that drops Settlement entirely and treats payments as the only source of truth — evaluated 2026-04-27, deferred in favor of patching the existing model
+---
+
+# Pure Payment Ledger (deferred concept)
+
+## Status
+
+| Field          | Value                                                   |
+| -------------- | ------------------------------------------------------- |
+| Status         | 💭 Deferred / Concept only                              |
+| Evaluated      | 2026-04-27                                              |
+| Decision       | Patch the existing settlement+payment model (see below) |
+| Author         | Claude + Cristian                                       |
+| Parent Feature | [Payments](index)                                       |
+
+## The Idea
+
+Drop the `Settlement` entity. Payments become the only persisted artifact — immutable events with `groupId`, `fromMemberId`, `toMemberId`, `amount`, `method`, `status` (`pending`/`confirmed`/`disputed`). No `remainingAmount`, no per-pair status row.
+
+Debt for a pair `(A, B)` is derived: `expensesOwed(A→B) − sumConfirmedPayments(A→B) + sumConfirmedPayments(B→A)`. Reverse payments cancel symmetrically. Balance views compute this on read.
+
+Anti-duplicate is one write-time rule: reject unless `amount ≤ currentDebt − sumPendingPayments`. Confirmations/disputes mutate only the payment row. The domain collapses to one table and one invariant.
+
+## Why The Idea Has Merit
+
+- **Single source of truth.** Expenses + payments. Nothing derived is persisted, nothing can drift.
+- **Debt is always fresh.** Editing or deleting an expense auto-corrects every balance — no stale snapshots.
+- **Simpler validation.** One rule replaces the state machine, `remainingAmount` arithmetic, and resolved/deleted lifecycle.
+- **~30% less code surface.** No `SettlementRepository`, schema, `create-settlement` server fn, `SettlementCard`/progress UI, or settlement notifications.
+- **Closer to reality.** Money transfers are events. "Calculated debts you persist" is a smell.
+- **Eliminates a bug class.** Anything rooted in "settlement got out of sync" disappears by construction.
+
+## Why We Didn't Do It Now
+
+- The current bug (duplicate payments) is fixable with two targeted validations: idempotent `createSettlement` and in-flight pending tracking in `createPayment`.
+- Patch is ~6 files. Migration is ~30+ files across domain, infra-db, web, api, mobile DTOs.
+- The schema lives in a Neon DB with real data; migration needs a backfill from `settlement+payment` into a flat ledger.
+- Tests, docs, and a stable UI already shipped against the current model.
+- With idempotent settlement creation, the current model is functionally equivalent — the settlement row is just "the open ledger entry per pair". The semantic gap is almost nothing.
+
+## Conditions That Would Make It Worth Revisiting
+
+- We start the mobile app and want to expose a simpler domain over the wire.
+- We hit a second class of bug rooted in `Settlement` being a persisted derivation (e.g., stale settlements after expense edits, orphaned settlements after member removal).
+- We need cross-group settling or a "global ledger" feature that doesn't fit the per-pair model.
+- A new contributor finds the two-table model confusing enough to slow them down materially.
+- We rewrite balance calculation for performance and the `settlement → payment` join becomes a real bottleneck.
+
+## What We Patched Instead
+
+Keep the two-table model and harden it. `createSettlement` becomes idempotent — it reuses the open settlement per `(debtor, creditor)` pair. `createPayment` validates `amount ≤ remainingAmount − sumPendingPayments` so concurrent submissions can't overshoot. `OptimizedPayActions` gets a `hasPendingForCurrent` guard plus a custom amount input. See [Payment Confirmations](payment-confirmations).
+
+## Migration Sketch
+
+If we ever revisit, the touchpoints are:
+
+- Drop the `settlement` table; alter `payment` to add `groupId`, `fromMemberId`, `toMemberId`.
+- Rewrite `BalanceRepository` joins — debt becomes a direct aggregate over `expense_split` and `payment` per pair.
+- Collapse `SimplifiedDebtCard` and `OptimizedPayActions` into a single per-pair ledger view.
+- Update mobile DTOs and the rakoi-api contract to drop settlement shapes.
+- Update notifications: settlement-resolved goes away; only payment-submitted/confirmed/disputed remain.
+- Backfill: flatten existing `settlement → payment` rows into ledger rows, preserve confirmed payments, discard settlement metadata.
