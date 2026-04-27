@@ -189,8 +189,8 @@ describe("<ExpensesMatrix /> — grid", () => {
     const dashes = screen.getAllByText("—");
     expect(dashes.length).toBeGreaterThanOrEqual(2);
 
-    // e2 cells: m3 has no split entry → "·" appears for that cell
-    const dots = screen.getAllByText("·");
+    // e2 cells: m3 has no split entry → "○" appears for that cell
+    const dots = screen.getAllByText("○");
     expect(dots.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -264,9 +264,9 @@ describe("<ExpensesMatrix /> — derivation panel", () => {
   it("renders the legend with all four cell semantics", () => {
     renderDesktop();
     expect(screen.getByText(/legend/i)).toBeInTheDocument();
-    expect(screen.getByText(/participated/i)).toBeInTheDocument();
-    expect(screen.getByText(/explicitly skipped/i)).toBeInTheDocument();
-    expect(screen.getByText(/not in this expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/share amount/i)).toBeInTheDocument();
+    expect(screen.getByText(/skipped/i)).toBeInTheDocument();
+    expect(screen.getByText(/not included/i)).toBeInTheDocument();
     expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
   });
 });
@@ -343,7 +343,7 @@ describe("<ExpensesMatrix /> — viewport routing", () => {
         currencyCode="PEN"
       />,
     );
-    // Desktop renders the inline legend ("Legend:") not the grid one.
-    expect(screen.getByText(/Legend:/)).toBeInTheDocument();
+    // Desktop renders the inline legend ("LEGEND") not the grid one.
+    expect(screen.getByText(/^legend$/i)).toBeInTheDocument();
   });
 });

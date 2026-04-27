@@ -85,9 +85,9 @@ describe('<Legend variant="grid" />', () => {
   it("renders a LEGEND label and the four cell semantics", () => {
     render(<Legend variant="grid" />);
     expect(screen.getByText(/^legend$/i)).toBeInTheDocument();
-    expect(screen.getByText(/participated/i)).toBeInTheDocument();
-    expect(screen.getByText(/explicitly skipped/i)).toBeInTheDocument();
-    expect(screen.getByText(/not in this expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/share amount/i)).toBeInTheDocument();
+    expect(screen.getByText(/skipped/i)).toBeInTheDocument();
+    expect(screen.getByText(/not included/i)).toBeInTheDocument();
     expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
   });
 });
@@ -314,8 +314,8 @@ describe("<ExpensesMatrixMobile /> — full matrix view", () => {
     expect(screen.getAllByText("10.00").length).toBeGreaterThanOrEqual(3);
     // e3 cells: m2 and m3 explicitly skipped → "—" appears
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
-    // e2 cells: m3 not in expense → "·" appears
-    expect(screen.getAllByText("·").length).toBeGreaterThanOrEqual(1);
+    // e2 cells: m3 not in expense → "○" appears
+    expect(screen.getAllByText("○").length).toBeGreaterThanOrEqual(1);
   });
 
   it("encodes the payer's amount in the marker's accessible label", () => {
