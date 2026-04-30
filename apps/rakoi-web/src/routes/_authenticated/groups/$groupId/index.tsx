@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
-import { ArrowLeft, Lock, Plus, Repeat, SearchX, Users } from "lucide-react";
+import { ArrowLeft, Lock, Plus, SearchX, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
@@ -70,61 +70,51 @@ function GroupDetailPage() {
         </div>
       </div>
 
-      {/* Compact Stat Strip */}
-      <div className="grid grid-cols-2 gap-2.5 mb-4">
-        <Card>
-          <CardContent className="px-4 py-4">
-            <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-0.5">
+      {/* Summary Card */}
+      <div
+        className="rounded-xl border border-accent/30 bg-surface px-5 py-4 mb-4"
+        style={{ boxShadow: "0 0 28px oklch(0.80 0.13 212 / 6%)" }}
+      >
+        <div className="flex items-stretch gap-5">
+          <div className="flex-1">
+            <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-1">
               Total spent
             </p>
             <p className="font-display font-extrabold text-3xl text-gold-400 tracking-tight">
               {formatAmount(group.totalExpenses, group.currencyCode)}
             </p>
-            <p className="text-[10px] text-fg-muted">
+            <p className="text-[10px] text-fg-muted mt-0.5">
               {group.expenseCount} expense{group.expenseCount !== 1 ? "s" : ""}
             </p>
-          </CardContent>
-        </Card>
-        <Card
-          className="border-accent-border"
-          style={{ boxShadow: "inset 0 0 40px oklch(0.80 0.13 212 / 4%)" }}
-        >
-          <CardContent className="px-4 py-4">
-            <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-0.5">
+          </div>
+          <div className="w-px bg-border self-stretch" />
+          <div className="flex-1">
+            <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-1">
               Your part
             </p>
             <CompactBalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex flex-col gap-2 mb-6">
+      {/* Primary CTA */}
+      <div className="mb-4">
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
           <Button variant="secondary" className="w-full">
             <Plus />
             Add something I paid for
           </Button>
         </Link>
-        <Link to="/groups/$groupId/recurring" params={{ groupId }} className="no-underline">
-          <Button variant="outline" className="w-full">
-            <Repeat />
-            Recurring
-          </Button>
-        </Link>
       </div>
 
-      {/* Acciones */}
+      {/* Quick actions + Invite */}
       <section className="space-y-3 mb-6">
-        <p className="text-[11px] uppercase tracking-wider text-fg-muted font-semibold px-1">
-          Acciones
-        </p>
-        <InviteCard inviteCode={group.inviteCode ?? null} groupName={group.name} />
         <ActionsTiles
           groupId={groupId}
           onShareSummary={() => setShowShareSummary(true)}
           onMembers={() => setShowMembers(true)}
         />
+        <InviteCard inviteCode={group.inviteCode ?? null} groupName={group.name} />
       </section>
 
       <div className="flex flex-col gap-6 mb-6">
