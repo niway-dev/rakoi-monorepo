@@ -1,7 +1,7 @@
 ---
 title: Expense Matrix — Design
 description: Design spec for replacing the Recent Expenses section with a 2D matrix view showing every expense, member shares, and a derivation panel.
-status: draft
+status: complete
 ---
 
 # Expense Matrix — replaces "Recent Expenses" section
@@ -89,9 +89,7 @@ interface ExpensesMatrixProps {
 
 ### Internal state
 
-- `selectedMemberId: string` — initialised to `currentMemberId`.
-- `hoveredExpenseId: string | null`
-- `hoveredMemberId: string | null`
+- `selectedMemberId: string` — initialised to `currentMemberId`. (Hover state was considered but not implemented — cells have no hover highlight.)
 
 ### Sub-sections (top to bottom)
 
@@ -103,7 +101,7 @@ interface ExpensesMatrixProps {
    - First line: `share = <cell> + <cell> + … = <total>`. Each `<cell>` is a chip with the expense description and the member's share amount; chips with `amount === 0` rendered muted. The chip's background is tinted with the member's color when there is a non-zero share.
    - Second line: `net = paid <amount> − share <amount> = <net>`.
    - All numbers `tabular-nums` + `font-mono`.
-6. **Legend** — small caption row: `<value> = participated · — = explicitly skipped · · = not in this expense · $ = paid the bill`.
+6. **Legend** — three items: `—` = in split but owes nothing · `n/a` = not in this expense · colored swatch = paid this expense (via the "paid by" chip).
 
 ### Matrix layout
 
@@ -136,13 +134,11 @@ For each expense:
   - Top line: description (truncate with ellipsis).
   - Bottom line: `${formatDate(createdAt)} · ${splitType}` in muted/mono caption.
 - **Member columns (cells)** — three states:
-  - **Has share** (`split.amount > 0`): show `(amount/100).toFixed(2)`. When `selectedMemberId === m.id`, value is bolder and tinted with the member's colour.
+  - **Has share** (`split.amount > 0`): show `(amount/100).toFixed(2)`. When `selectedMemberId === m.id` or the member paid, value is bolder and tinted with the member's colour.
   - **Skipped** (split entry exists with `amount === 0`): show `—` in `text-fg-muted`.
-  - **Not in expense** (no split entry for that member): show `·` in `text-fg-muted` with reduced opacity.
-  - **Payer indicator**: if `m.id ∈ paidBy.map(p => p.memberId)`, render a small `$` glyph in the top-right corner of the cell, `text-gold-400`. Wrap the cell in a tooltip (hover/focus) that says `Paid S/X.XX` (using `formatAmount` and the matching `paidBy[].amount`). When the same member is in `paidBy` more than once, sum the amounts. Tooltip uses the same pattern as `PaidByAvatar` (CSS-only positioned span with `group-hover` opacity transition) — no new dependency.
-- **TOTAL column** — `(amount/100).toFixed(2)` in `text-gold-400`, mono, right-aligned. Background `bg-surface-muted` or similar to set it apart.
-
-Hovering a cell sets both `hoveredExpenseId` and `hoveredMemberId`, which highlight the entire row and column in `bg-surface-hover`.
+  - **Not in expense** (no split entry for that member): show `n/a` in `text-fg-muted` at 60% opacity, 10px mono.
+  - **Payer indicator**: if `m.id ∈ paidBy.map(p => p.memberId)`, the cell gets a more saturated colored background (`color.hex` + `'40'` opacity, `'59'` when also selected). Below the share amount, a tiny pill chip reading `paid by` appears in the member's color, with a translucent background (`color.hex + '26'`). The chip has no aria-label — the colored cell background and chip together convey payment visually. When the same member appears in `paidBy` more than once, amounts are summed to determine if the indicator shows.
+- **TOTAL column** — `(amount/100).toFixed(2)` in `text-gold-400`, mono, right-aligned. Background `bg-surface-muted/40` or similar to set it apart.
 
 #### Footer row
 
@@ -226,10 +222,22 @@ A small unit test file for `member-color.ts` covers the hash determinism and pal
 
 ### Create
 
-- `apps/rakoi-web/src/components/expenses-matrix.tsx` — the component.
+- `apps/rakoi-web/src/components/expenses-matrix/` — folder replacing the single file:
+  - `index.tsx` — parent with viewport routing (`useViewport` → desktop/mobile/skeleton)
+  - `desktop.tsx` — `<ExpensesMatrixDesktop>` + inline `ExpenseGridRow`
+  - `mobile.tsx` — `<ExpensesMatrixMobile>` with `FocusedView`, `ScrollMatrixView`, `PillStrip`, `ViewToggle`
+  - `use-expenses-matrix.ts` — selection state + memoised stats hook
+  - `parts/derivation-panel.tsx` — shared math derivation card (`compact` prop for mobile)
+  - `parts/legend.tsx` — shared legend (`variant: "inline" | "grid"`)
+  - `parts/viewing-panel.tsx` — `<ViewingBar>` (desktop) + `<ViewingCard>` (mobile)
+  - `parts/skeleton.tsx` — loading placeholder
+  - `__tests__/desktop.test.tsx` — desktop grid tests
+  - `__tests__/mobile.test.tsx` — mobile view tests
+  - `__tests__/use-expenses-matrix.test.ts` — hook unit tests
+- `apps/rakoi-web/src/lib/expense-emoji.ts` — keyword matching (100+ Spanish/English terms) + 32-entry hash-based fallback pool. Previously returned `💸` for all unmatched descriptions; now unrecognised expenses get a deterministic per-description emoji from the pool.
 - `apps/rakoi-web/src/lib/member-color.ts` — palette + hash helper.
-- `apps/rakoi-web/src/components/__tests__/expenses-matrix.test.tsx` — component tests.
 - `apps/rakoi-web/src/lib/__tests__/member-color.test.ts` — hash determinism test.
+- `apps/rakoi-web/src/lib/__tests__/expense-emoji.test.ts` — keyword + fallback tests.
 
 ### Modify
 
@@ -259,3 +267,12 @@ None directly, but if `formatDate` and `PaidByAvatar` lose their last consumer i
 - Virtualisation of the expense rows for groups with many (50+) expenses — defer until we see the regression.
 - A "compact" mode that collapses splits with `amount === 0` rows — defer.
 - Switching the matrix between absolute and percentage view — out of scope.
+
+---
+
+## Gotchas
+
+- **`bg-surface-muted` is undefined**: This token does not exist in the design system and resolves to transparent. Sticky cells MUST use `bg-surface` or `bg-surface-raised` for their background; otherwise scrolled content bleeds through.
+- **Hex opacity suffixes**: Inline `style={{ backgroundColor: color.hex + suffix }}` is required for per-member arbitrary opacities since Tailwind cannot generate them at compile time. Key suffixes: `'1a'`=10%, `'26'`=15%, `'33'`=20%, `'40'`=25%, `'59'`=35%.
+- **`getAllByText("paid by")` count**: The legend glyph must NOT use the text "paid by" or it will inflate payer chip counts in tests. Use a colored swatch `<span>` instead.
+- **Emoji keyword ordering**: More specific keywords must come before general ones (e.g., `"barco"` before `"bar"`, `"gaseosa"` before `"gas"`), otherwise partial substring matches fire too early.
