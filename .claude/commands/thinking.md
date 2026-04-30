@@ -12,10 +12,7 @@ A structured pre-build session. The goal is to clarify what you actually want be
 
 ## Step 1: Load project context
 
-Read these files to understand the current project state:
-
-1. `CLAUDE.md` — stack, constraints, product vision
-2. `.claude/skills/feature-docs/AGENT.md` — existing decisions, known gotchas, project map
+Read `CLAUDE.md` to understand stack, constraints, and product vision.
 
 Also run:
 
@@ -49,7 +46,7 @@ Based on the rough idea and project context, identify the 3–5 most important t
 - Ask about **scope** — what's in, what's explicitly out for this session
 - Ask about **user-facing behavior** — what does the user see / feel / do?
 - Ask about **known unknowns** — anything in the rough idea that is vague or contradictory
-- Skip questions whose answers are already obvious from CLAUDE.md or AGENT.md
+- Skip questions whose answers are already obvious from CLAUDE.md
 
 **Format for the questions:**
 
