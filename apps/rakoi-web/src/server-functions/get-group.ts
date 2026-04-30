@@ -42,7 +42,15 @@ export const getGroup = createServerFn({ method: "GET" })
       );
 
       if (result.error) {
-        throw Errors.notFound("Group");
+        switch (result.error.code) {
+          case "NOT_MEMBER":
+            throw Errors.forbidden("This group is private. Ask a member for an invite link.");
+          case "GROUP_NOT_FOUND":
+            throw Errors.notFound("Group");
+          case "INTERNAL_ERROR":
+          default:
+            throw Errors.internal(result.error.message);
+        }
       }
 
       return result.data;

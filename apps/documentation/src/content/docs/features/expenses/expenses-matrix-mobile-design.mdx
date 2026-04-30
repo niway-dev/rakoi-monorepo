@@ -1,7 +1,7 @@
 ---
 title: Expenses Matrix — Mobile Layout Design
 description: Design spec for the mobile-first expenses matrix layout with Per person and Full matrix views, and composition refactor into desktop/mobile subtrees.
-status: draft
+status: complete
 ---
 
 # Expenses Matrix — mobile layout + composition refactor
@@ -247,10 +247,10 @@ Two stacked blocks:
 1. **ViewingCard** (top): vertical card, `Avatar` + "VIEWING" label + "Your breakdown" / "[Name]'s breakdown" title; below, a 3-column grid of `StatBlock`s for Paid / Owes / Net (Net is rendered larger and colored green/red based on sign). Background uses a subtle linear gradient from `${memberColor}10` to surface; border is `${memberColor}44`.
 2. **Expense list**: a card with a header row ("EXPENSE" / "THEIR SHARE"), one row per expense, and a tinted "TOTAL = THEIR SHARE" footer row in the member's color.
 
-Each expense row shows the emoji, description, date · total · optional "PAID" badge if the selected member paid this expense. The right side shows the member's share, or one of two italic placeholders:
+Each expense row shows the emoji, description, date · total. The right side shows the member's share, or one of two italic placeholders:
 
 - `"didn't owe"` when `split.amount === 0` (explicit zero split).
-- `"didn't participate"` when no split entry exists.
+- `"didn't participate"` when no split entry exists (`n/a` in the scroll matrix, italic text in the focused list).
 
 Rows where the member didn't participate get `opacity: 0.55` to fade them.
 
@@ -265,7 +265,7 @@ The grid itself is the desktop matrix logic with mobile-tuned widths and no stic
 
 - Column template: `160px repeat(N, 64px) 72px`.
 - Wrapper: `overflow-x: auto` with `WebkitOverflowScrolling: touch`.
-- Payer indicator: a 6 px amber dot in the cell's top-right, instead of the desktop `$` glyph. Carries `aria-label="Paid {amount}"` for parity with the desktop indicator.
+- Payer indicator: same as desktop — colored cell background (`color.hex + '40'`/`'59'`) + a `paid by` chip below the share amount. No amber dot, no aria-label.
 - No hover effects (touch).
 
 The cell logic (has / skipped / notIncluded + payer) is duplicated from `DesktopMatrixGrid`; see _What is deliberately not extracted_.
@@ -283,8 +283,8 @@ Same content as desktop, with:
 A 2×2 grid of glyph + label tiles inside a rounded card:
 
 - Each tile is a flex row: a 22×22 box (with the glyph inside, surface background, subtle border) + a muted label.
-- Glyphs: `2.50` (mono numeric), `—`, `·`, amber dot.
-- Labels match the existing desktop legend wording so users see the same vocabulary across viewports: "participated", "explicitly skipped", "not in this expense", "paid the bill".
+- Glyphs: `—`, `n/a` (10px mono), colored swatch.
+- Labels match the desktop legend: "in split, owes nothing", "not in this expense", "paid this expense". The `#.##` share amount entry was removed as self-evident.
 
 ---
 
@@ -371,6 +371,13 @@ The matrix is rendered inside an authenticated route that already shows a route-
 ### View toggle does not persist
 
 The `view` state ("focused" vs "matrix") resets on every mount. localStorage was considered; rejected for v1 because the cost (cross-browser persistence, namespacing per group) outweighs the benefit (a user who toggles once per session). Add a key in `localStorage` later if usage data shows users alternating frequently.
+
+---
+
+## Gotchas
+
+- Non-sticky cells in `ScrollMatrixView` use `bg-surface-muted` which is transparent; this only causes bleed-through on sticky cells. Since `ScrollMatrixView` cells are not sticky, this is safe. Sticky cells in the desktop layout must use `bg-surface` or `bg-surface-raised`.
+- The `currencyCode` prop was removed from `ScrollMatrixView` when the `isPayer` aria-label (which needed it for formatting) was removed. Pass it only if you re-add formatted payer amounts.
 
 ---
 

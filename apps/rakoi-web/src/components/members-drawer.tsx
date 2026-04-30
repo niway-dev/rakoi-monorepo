@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, Badge, Button } from "@rakoi/web-ui";
-import { Loader2, MoreHorizontal, Trash2, UserPlus } from "lucide-react";
+import { Loader2, MoreHorizontal, Trash2, UserPlus, X } from "lucide-react";
 import { formatAmount } from "@/lib/format";
 import type { GroupMember } from "@/server-functions/get-group";
 import { addOfflineMember } from "@/server-functions/add-offline-member";
@@ -34,7 +34,7 @@ export function MembersDrawer({
   groupId,
   isAdmin: _isAdmin,
   groupName: _groupName,
-  onClose: _onClose,
+  onClose,
 }: MembersDrawerProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [offlineName, setOfflineName] = useState("");
@@ -48,12 +48,12 @@ export function MembersDrawer({
         toast.error(result.error.message);
         return;
       }
-      toast.success("Miembro eliminado");
+      toast.success("Member removed");
       queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
     },
     onError: (err: Error) => {
       captureException(err, { source: "remove_group_member", groupId });
-      toast.error("No se pudo eliminar el miembro");
+      toast.error("Couldn't remove the member");
     },
   });
 
@@ -67,13 +67,13 @@ export function MembersDrawer({
       if (result.error) {
         toast.error(result.error.message);
       } else {
-        toast.success(`Agregado ${offlineName.trim()}`);
+        toast.success(`${offlineName.trim()} added`);
         setOfflineName("");
         queryClient.invalidateQueries({ queryKey: ["group-detail", groupId] });
       }
     } catch (err) {
       captureException(err, { source: "add_offline_member" });
-      toast.error("No se pudo agregar el miembro");
+      toast.error("Couldn't add the member");
     } finally {
       setIsAdding(false);
     }
@@ -81,7 +81,12 @@ export function MembersDrawer({
 
   return (
     <>
-      <SectionLabel>Members</SectionLabel>
+      <div className="flex items-center justify-between px-5 pt-4 pb-2">
+        <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-wider">Members</p>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
       <div className="px-5">
         {members.map((member) => {
           const isMe = member.id === currentMemberId;
@@ -140,7 +145,7 @@ export function MembersDrawer({
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Eliminar a "${member.displayName}" del grupo? Esta acción no se puede deshacer.`,
+                          `Remove "${member.displayName}" from the group? This can't be undone.`,
                         )
                       ) {
                         removeMutation.mutate(member.id);
@@ -154,7 +159,7 @@ export function MembersDrawer({
                     ) : (
                       <Trash2 className="size-3.5" />
                     )}
-                    Borrar
+                    Remove
                   </button>
                 </div>
               )}
@@ -170,7 +175,7 @@ export function MembersDrawer({
         <div className="flex items-center gap-2">
           <input
             type="text"
-            placeholder="Nombre…"
+            placeholder="Name…"
             value={offlineName}
             maxLength={80}
             onChange={(e) => setOfflineName(e.target.value)}
@@ -184,7 +189,7 @@ export function MembersDrawer({
             disabled={!offlineName.trim() || isAdding}
           >
             {isAdding ? <Loader2 className="animate-spin" /> : <UserPlus className="size-3.5" />}
-            Agregar
+            Add
           </Button>
         </div>
       </div>

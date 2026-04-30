@@ -10,7 +10,7 @@ description: Group overview with total expenses, members drawer, and navigation 
 | Field          | Value                   |
 | -------------- | ----------------------- |
 | Status         | ✅ Complete             |
-| Completed      | 2026-02-20              |
+| Completed      | 2026-04-30              |
 | Author         | Claude + Cristian       |
 | Parent Feature | [Group Expenses](index) |
 | Related Issues | N/A                     |
@@ -33,44 +33,37 @@ The main view for a single group. Shows the group's total expenses prominently, 
 ├──────────────────────────────────────────────────┤
 │                                                   │
 │  ┌───────────────────────────────────────────┐    │
-│  │          Total Expenses                    │    │
-│  │          S/ 1,250.00                       │    │
-│  │          PEN · 4 members · 12 expenses     │    │
+│  │  Total expenses  │  Your balance           │    │
+│  │  S/ 1,250.00     │  You owe S/45.00 (red)  │    │
 │  └───────────────────────────────────────────┘    │
+│  (single flat card, cyan glow border, divider)    │
 │                                                   │
-│  ┌─────────────────┐  ┌──────────────────┐        │
-│  │  Your Balance    │  │  Invite Code     │        │
-│  │  You owe S/45.00 │  │  ABC12345        │        │
-│  │                  │  │  [Copy]          │        │
-│  └─────────────────┘  └──────────────────┘        │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐        │
+│  │  Share   │  │ Recurring│  │  Members │        │
+│  │  summary │  │          │  │          │        │
+│  └──────────┘  └──────────┘  └──────────┘        │
 │                                                   │
-│  ┌────────────────────────────────────────────┐   │
-│  │  [+ Add Expense]     [View Balance Details] │   │
-│  └────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────┐  │
+│  │  Invite to group  · rakoi.app/join/ABC123   │  │
+│  │  [Copy] [WhatsApp]                          │  │
+│  └─────────────────────────────────────────────┘  │
 │                                                   │
-│  Recent Expenses                                  │
+│  Expenses (N)   [+ Add Expense]                   │
 │  ─────────────────────────────────────────────    │
-│  Today                                            │
-│  ┌────────────────────────────────────────────┐   │
-│  │  🍕 Dinner         S/85.00    Paid by Juan  │   │
-│  │  🚕 Taxi           S/25.00    Paid by Maria │   │
-│  └────────────────────────────────────────────┘   │
+│  [Expense × Member matrix with sticky rows/cols]  │
 │                                                   │
-│  Yesterday                                        │
-│  ┌────────────────────────────────────────────┐   │
-│  │  🛒 Groceries      S/120.00   Paid by You  │   │
-│  └────────────────────────────────────────────┘   │
-│                                                   │
+│  Who owes who?                                    │
+│  [Settlements section]                            │
 └──────────────────────────────────────────────────┘
 ```
 
 ### Members Side Drawer
 
-Triggered by the members icon button in the header:
+Triggered by the members icon button in the header. Has a close `[X]` button in the header row.
 
 ```
                           ┌─────────────────────┐
-                          │  Members        [X]  │
+                          │  MEMBERS        [X]  │
                           │                      │
                           │  👤 Juan (admin)      │
                           │     Balance: +S/45   │
@@ -82,46 +75,39 @@ Triggered by the members icon button in the header:
                           │     Balance: -S/25   │
                           │                      │
                           │  ─────────────────── │
-                          │  Invite Code:        │
-                          │  ABC12345 [Copy]     │
-                          │                      │
-                          │  [Leave Group]       │
+                          │  ADD PEOPLE          │
+                          │  [Name…]  [Add]      │
                           └─────────────────────┘
 ```
 
 The drawer shows:
 
-- All active members with their names and roles
-- Each member's net balance (positive = owed money, negative = owes money)
-- The invite code with a copy button
-- A "Leave Group" action (only if not the last admin)
+- All active members with their names, roles, and net balance
+- Admin members have an action menu (⋯) that exposes a Remove option for other members
+- Offline members are badged with "offline"
+- An "Add people" section at the bottom for adding offline members by name
 
-### Summary Cards
+### Summary Card
 
-Two info cards below the total:
+A single flat card with a subtle cyan glow border (`border-accent/30`) containing two stat tiles separated by a vertical divider:
 
-1. **Your Balance** - Shows the user's personal net balance in the group
-   - Positive: "You're owed S/XX.XX" (green)
-   - Negative: "You owe S/XX.XX" (red)
-   - Zero: "All settled" (neutral)
+- **Left tile — Total expenses**: total amount across all group expenses in the group's currency.
+- **Right tile — Your balance**: positive = owed (green), negative = owes (red), zero = "Settled" (muted). Color comes from the numbers only; tile backgrounds are plain surface.
 
-2. **Invite Code** - Shows the group's invite code with a copy-to-clipboard button
+### Expense Matrix
 
-### Recent Expenses Feed
-
-A chronological list of the latest expenses (last 10), grouped by date:
-
-- Each row shows: description, amount, and who paid
-- Tapping an expense could show details (future enhancement)
-- "Show all" link at bottom navigates to the balance details page
+A 2D sticky grid (expenses × members) replaces the old recent expenses feed. See [Expense Matrix Design](expense-matrix-design) for details.
 
 ### Files Changed
 
-| Path                                                                         | Purpose                                                                 |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `apps/fullstack-fn-only/src/routes/_authenticated/groups/$groupId/index.tsx` | Group detail page                                                       |
-| `apps/fullstack-fn-only/src/hooks/use-group-detail.ts`                       | React Query hook for group detail                                       |
-| `apps/fullstack-fn-only/src/server-functions/get-group.ts`                   | Fetch group details, members, balances, and recent expenses in one call |
+| Path                                                                 | Purpose                                                   |
+| -------------------------------------------------------------------- | --------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Group detail page                                         |
+| `apps/rakoi-web/src/components/expenses-matrix/`                     | Expense matrix (folder — desktop, mobile, parts, tests)   |
+| `apps/rakoi-web/src/components/actions-tiles.tsx`                    | Share summary / Recurring / Members quick-action tiles    |
+| `apps/rakoi-web/src/components/invite-card.tsx`                      | Invite link card with copy + WhatsApp share               |
+| `apps/rakoi-web/src/components/members-drawer.tsx`                   | Members list with balance, remove, and add offline member |
+| `apps/rakoi-web/src/components/share-summary-modal.tsx`              | Share summary link modal (copy + regenerate)              |
 
 ### Key Logic
 
@@ -129,12 +115,12 @@ The page loads group metadata, computes aggregate totals server-side (total expe
 
 ## Decisions
 
-| Decision                                      | Why                                                      | Alternatives Considered                                       |
-| --------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
-| Side drawer for members (not a separate page) | Members are secondary info, drawer keeps user in context | Tab layout (splits attention), separate page (over-navigates) |
-| Two action buttons prominently placed         | Primary user actions: add expense and view balances      | FAB button (only supports one action), bottom nav (premature) |
-| Recent expenses as a feed                     | Gives immediate context of group activity                | No feed, only balance view (less engaging)                    |
-| Group by date in feed                         | Natural temporal grouping                                | Flat list (harder to scan)                                    |
+| Decision                                      | Why                                                                         | Alternatives Considered                                       |
+| --------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Side drawer for members (not a separate page) | Members are secondary info, drawer keeps user in context                    | Tab layout (splits attention), separate page (over-navigates) |
+| Expense matrix replaces recent expenses feed  | Matrix shows all members' shares at once; feed only showed last 10 expenses | Keep feed + add matrix below (too much vertical height)       |
+| Merged stat card (single card with divider)   | Reduces vertical height; two separate cards wasted space for two numbers    | Two separate cards (original design)                          |
+| ActionsTiles before InviteCard                | Share/Recurring/Members are primary actions; invite link is secondary       | Invite card first (prioritises onboarding over daily use)     |
 
 ## Gotchas & Warnings
 

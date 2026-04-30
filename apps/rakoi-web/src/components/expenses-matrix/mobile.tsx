@@ -71,7 +71,6 @@ export function ExpensesMatrixMobile(props: ExpensesMatrixMobileProps) {
           setSelectedMemberId={matrix.setSelectedMemberId}
           memberShares={matrix.memberShares}
           grandTotal={matrix.grandTotal}
-          currencyCode={currencyCode}
         />
       )}
 
@@ -248,7 +247,6 @@ function FocusedView({
           const has = split && split.amount > 0;
           const skipped = split && split.amount === 0;
           const notIncluded = !split;
-          const isPayer = paidByMember(e, selected.id) > 0;
           const last = i === expenses.length - 1;
           return (
             <div
@@ -262,15 +260,10 @@ function FocusedView({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-fg truncate">{e.description}</div>
-                <div className="text-[10px] text-fg-muted font-mono flex items-center gap-1.5 flex-wrap">
+                <div className="text-[10px] text-fg-muted font-mono flex items-center gap-1.5">
                   <span>{formatDate(e.createdAt)}</span>
                   <span>·</span>
                   <span>{formatAmount(e.amount, currencyCode)}</span>
-                  {isPayer && (
-                    <span className="px-1.5 py-0.5 rounded bg-gold-400/20 text-gold-400 font-bold text-[9px] uppercase tracking-wider">
-                      Paid
-                    </span>
-                  )}
                 </div>
               </div>
               <div className="text-right shrink-0">
@@ -318,7 +311,6 @@ function ScrollMatrixView({
   setSelectedMemberId,
   memberShares,
   grandTotal,
-  currencyCode,
 }: {
   expenses: ExpenseRow[];
   members: GroupMember[];
@@ -327,7 +319,6 @@ function ScrollMatrixView({
   setSelectedMemberId: (id: string) => void;
   memberShares: Record<string, number>;
   grandTotal: number;
-  currencyCode: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollPct, setScrollPct] = useState(0);
@@ -380,9 +371,8 @@ function ScrollMatrixView({
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedMemberId(m.id)}
-                className={`flex flex-col items-center gap-1 py-2 border-b border-l border-border-subtle ${
-                  isSelected ? color.tw.bg : "bg-surface-muted"
-                }`}
+                className={`flex flex-col items-center gap-1 py-2 border-b border-l border-border-subtle transition-colors ${isSelected ? "" : "bg-surface-muted"}`}
+                style={isSelected ? { backgroundColor: `${color.hex}33` } : undefined}
               >
                 <Avatar size="sm">
                   <AvatarFallback
@@ -404,7 +394,6 @@ function ScrollMatrixView({
           </div>
 
           {expenses.map((e) => {
-            const payerId = e.paidBy[0]?.memberId;
             return (
               <div key={`row-${e.id}`} className="contents">
                 <div className="px-2.5 py-2.5 border-b border-border-subtle flex items-center gap-2">
@@ -423,27 +412,44 @@ function ScrollMatrixView({
                   const isSelectedColumn = m.id === selectedMemberId;
                   const color = getMemberColor(m.id);
                   const paid = paidByMember(e, m.id);
-                  const isPayer = m.id === payerId && paid > 0;
                   return (
                     <div
                       key={`cell-${e.id}-${m.id}`}
-                      className={`relative px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-[11px] ${
-                        isSelectedColumn ? color.tw.bg : ""
-                      }`}
+                      className="relative px-1 py-2 text-center border-b border-l border-border-subtle font-mono tabular-nums text-[11px]"
+                      style={{
+                        backgroundColor:
+                          paid > 0
+                            ? `${color.hex}${isSelectedColumn ? "59" : "40"}`
+                            : isSelectedColumn
+                              ? `${color.hex}26`
+                              : undefined,
+                      }}
                     >
-                      {has && (
-                        <span className={isSelectedColumn ? `${color.tw.text} font-bold` : ""}>
-                          {(split!.amount / 100).toFixed(2)}
-                        </span>
-                      )}
-                      {skipped && <span className="text-fg-muted">—</span>}
-                      {!split && <span className="text-fg-muted opacity-50">○</span>}
-                      {isPayer && (
-                        <span
-                          aria-label={`Paid ${formatAmount(paid, currencyCode)}`}
-                          className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-gold-400 ring-2 ring-surface"
-                        />
-                      )}
+                      <div className="flex flex-col items-center gap-0.5">
+                        {has && (
+                          <span
+                            className={
+                              isSelectedColumn || paid > 0 ? `${color.tw.text} font-bold` : ""
+                            }
+                          >
+                            {(split!.amount / 100).toFixed(2)}
+                          </span>
+                        )}
+                        {skipped && <span className="text-fg-muted">—</span>}
+                        {!split && (
+                          <span className="text-fg-muted opacity-60 text-[10px] font-mono">
+                            n/a
+                          </span>
+                        )}
+                        {paid > 0 && (
+                          <span
+                            className={`text-[8px] font-mono uppercase tracking-wider px-1 rounded ${color.tw.text}`}
+                            style={{ backgroundColor: `${color.hex}26` }}
+                          >
+                            paid by
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -463,9 +469,8 @@ function ScrollMatrixView({
             return (
               <div
                 key={`sum-${m.id}`}
-                className={`px-1 py-2.5 text-center border-l border-border-subtle font-mono tabular-nums text-[11px] font-bold ${color.tw.text} ${
-                  isSelected ? color.tw.bg : "bg-surface-muted"
-                }`}
+                className={`px-1 py-2.5 text-center border-l border-border-subtle font-mono tabular-nums text-[11px] font-bold ${color.tw.text} ${isSelected ? "" : "bg-surface-muted"}`}
+                style={isSelected ? { backgroundColor: `${color.hex}33` } : undefined}
               >
                 {(memberShares[m.id]! / 100).toFixed(2)}
               </div>

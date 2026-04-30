@@ -3,7 +3,7 @@ import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
-import { formatAmount, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
 import type { UseExpensesMatrixResult } from "./use-expenses-matrix";
@@ -13,12 +13,12 @@ import { ViewingBar } from "./parts/viewing-panel";
 
 const STICKY_LEFT = "sticky left-0 z-10 bg-surface";
 const STICKY_RIGHT = "sticky right-0 z-10 bg-surface";
-const STICKY_TOP = "sticky top-0 z-20 bg-surface-muted";
-const STICKY_BOTTOM = "sticky bottom-0 z-20 bg-surface-muted";
-const STICKY_CORNER_TL = "sticky top-0 left-0 z-30 bg-surface-muted";
-const STICKY_CORNER_TR = "sticky top-0 right-0 z-30 bg-surface-muted";
-const STICKY_CORNER_BL = "sticky bottom-0 left-0 z-30 bg-surface-muted";
-const STICKY_CORNER_BR = "sticky bottom-0 right-0 z-30 bg-surface-muted";
+const STICKY_TOP = "sticky top-0 z-20 bg-surface-raised";
+const STICKY_BOTTOM = "sticky bottom-0 z-20 bg-surface-raised";
+const STICKY_CORNER_TL = "sticky top-0 left-0 z-30 bg-surface-raised";
+const STICKY_CORNER_TR = "sticky top-0 right-0 z-30 bg-surface-raised";
+const STICKY_CORNER_BL = "sticky bottom-0 left-0 z-30 bg-surface-raised";
+const STICKY_CORNER_BR = "sticky bottom-0 right-0 z-30 bg-surface-raised";
 
 export interface ExpensesMatrixDesktopProps {
   groupId: string;
@@ -96,9 +96,8 @@ export function ExpensesMatrixDesktop({
                   key={m.id}
                   type="button"
                   onClick={() => setSelectedMemberId(m.id)}
-                  className={`${STICKY_TOP} flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle ${
-                    isSelected ? color.tw.bg : "bg-surface-muted hover:bg-surface-hover"
-                  }`}
+                  className={`${STICKY_TOP} flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle transition-colors`}
+                  style={isSelected ? { backgroundColor: `${color.hex}33` } : undefined}
                 >
                   <Avatar size="sm">
                     <AvatarFallback
@@ -126,7 +125,6 @@ export function ExpensesMatrixDesktop({
                 members={members}
                 selectedMemberId={selectedMemberId}
                 groupId={groupId}
-                currencyCode={currencyCode}
               />
             ))}
 
@@ -141,9 +139,8 @@ export function ExpensesMatrixDesktop({
               return (
                 <div
                   key={m.id}
-                  className={`${STICKY_BOTTOM} px-1 py-2 text-center border-l border-border-subtle font-mono tabular-nums text-xs font-bold ${color.tw.text} ${
-                    isSelected ? color.tw.bg : "bg-surface-muted"
-                  }`}
+                  className={`${STICKY_BOTTOM} px-1 py-2 text-center border-l border-border-subtle font-mono tabular-nums text-xs font-bold ${color.tw.text} bg-surface-raised`}
+                  style={isSelected ? { backgroundColor: `${color.hex}33` } : undefined}
                 >
                   {(memberShares[m.id]! / 100).toFixed(2)}
                 </div>
@@ -183,13 +180,11 @@ function ExpenseGridRow({
   members,
   selectedMemberId,
   groupId,
-  currencyCode,
 }: {
   expense: ExpenseRow;
   members: GroupMember[];
   selectedMemberId: string;
   groupId: string;
-  currencyCode: string;
 }) {
   return (
     <>
@@ -223,26 +218,35 @@ function ExpenseGridRow({
         return (
           <div
             key={m.id}
-            className={`relative px-1 py-2.5 text-center border-b border-l border-border-subtle font-mono tabular-nums text-xs ${
-              isSelectedColumn ? color.tw.bg : ""
-            }`}
+            className="relative px-1 py-2 text-center border-b border-l border-border-subtle font-mono tabular-nums text-xs"
+            style={{
+              backgroundColor:
+                paid > 0
+                  ? `${color.hex}${isSelectedColumn ? "59" : "40"}`
+                  : isSelectedColumn
+                    ? `${color.hex}26`
+                    : undefined,
+            }}
           >
-            {has && (
-              <span className={isSelectedColumn ? `${color.tw.text} font-bold` : ""}>
-                {(split!.amount / 100).toFixed(2)}
-              </span>
-            )}
-            {skipped && <span className="text-fg-muted">—</span>}
-            {!split && <span className="text-fg-muted opacity-50">○</span>}
-            {paid > 0 && (
-              <span
-                aria-label={`Paid ${formatAmount(paid, currencyCode)}`}
-                title={`Paid ${formatAmount(paid, currencyCode)}`}
-                className="absolute top-0.5 right-0.5 text-[9px] text-gold-400 font-bold"
-              >
-                $
-              </span>
-            )}
+            <div className="flex flex-col items-center gap-0.5">
+              {has && (
+                <span className={isSelectedColumn || paid > 0 ? `${color.tw.text} font-bold` : ""}>
+                  {(split!.amount / 100).toFixed(2)}
+                </span>
+              )}
+              {skipped && <span className="text-fg-muted">—</span>}
+              {!split && (
+                <span className="text-fg-muted opacity-60 text-[10px] font-mono">n/a</span>
+              )}
+              {paid > 0 && (
+                <span
+                  className={`text-[8px] font-mono uppercase tracking-wider px-1 rounded ${color.tw.text}`}
+                  style={{ backgroundColor: `${color.hex}26` }}
+                >
+                  paid by
+                </span>
+              )}
+            </div>
           </div>
         );
       })}

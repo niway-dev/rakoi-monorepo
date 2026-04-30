@@ -6,20 +6,16 @@ interface LegendProps {
 
 const LEGEND_ITEMS: { glyph: React.ReactNode; label: string }[] = [
   {
-    glyph: <span className="font-mono text-[11px] text-fg-muted">#.##</span>,
-    label: "share amount",
-  },
-  {
     glyph: <span className="text-fg-muted text-sm">—</span>,
-    label: "skipped",
+    label: "in split, owes nothing",
   },
   {
-    glyph: <span className="text-fg-muted text-sm">○</span>,
-    label: "not included",
+    glyph: <span className="font-mono text-[9px] text-fg-muted">n/a</span>,
+    label: "not in this expense",
   },
   {
-    glyph: <span className="text-gold-400 text-[11px] font-bold">$</span>,
-    label: "paid the bill",
+    glyph: <span className="block w-3 h-3 rounded-sm bg-accent opacity-60" />,
+    label: "paid this expense",
   },
 ];
 

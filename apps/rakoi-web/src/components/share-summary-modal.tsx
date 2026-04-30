@@ -38,7 +38,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
     },
     onError: (err) => {
       captureException(err, { source: "share_summary_modal_generate" });
-      toast.error("No se pudo generar el link");
+      toast.error("Couldn't generate the link");
     },
   });
 
@@ -60,25 +60,25 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      toast.success("Link copiado");
+      toast.success("Link copied");
       track("share_summary_copied");
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       captureException(err, { source: "share_summary_modal_copy" });
-      toast.error("No se pudo copiar");
+      toast.error("Couldn't copy the link");
     }
   };
 
   const whatsappHref = shareUrl
     ? `https://wa.me/?text=${encodeURIComponent(
-        `Mira los gastos de *${groupName}* en Rakoi (sin cuenta): ${shareUrl}`,
+        `View expenses for *${groupName}* on Rakoi (no account needed): ${shareUrl}`,
       )}`
     : "#";
 
   const handleRegenerate = () => {
     if (
       typeof window !== "undefined" &&
-      !window.confirm("Esto invalidará el link anterior. ¿Continuar?")
+      !window.confirm("This will invalidate the previous link. Continue?")
     )
       return;
     generateMutation.mutate();
@@ -88,28 +88,30 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Compartir resumen del grupo</DialogTitle>
+          <DialogTitle>Share group summary</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <p className="text-xs text-fg-secondary">
-            Cualquiera con este link puede ver los gastos del grupo en modo solo lectura. No
-            requiere cuenta.
+            Anyone with this link can view the group's expenses in read-only mode. No account
+            required.
           </p>
 
           {linkQuery.isLoading || generateMutation.isPending ? (
             <p className="flex items-center gap-2 text-xs text-fg-muted">
-              <Loader2 className="animate-spin size-3.5" /> Generando link…
+              <Loader2 className="animate-spin size-3.5" /> Generating link…
             </p>
           ) : shareUrl ? (
-            <code className="block text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
-              {shareUrl}
-            </code>
+            <div className="overflow-hidden">
+              <code className="block text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
+                {shareUrl}
+              </code>
+            </div>
           ) : null}
 
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={handleCopy} disabled={!shareUrl}>
               {copied ? <Check className="text-positive" /> : <Copy className="size-3.5" />}
-              Copiar link
+              Copy link
             </Button>
             <a
               href={whatsappHref}
@@ -120,7 +122,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
             >
               <Button variant="outline" size="sm" type="button">
                 <MessageCircle className="size-3.5" />
-                Compartir WhatsApp
+                Share on WhatsApp
               </Button>
             </a>
           </div>
@@ -138,9 +140,9 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
                 ) : (
                   <RefreshCw className="size-3.5" />
                 )}
-                Regenerar link
+                Regenerate link
               </Button>
-              <p className="text-[11px] text-fg-muted">Esto invalida el link anterior.</p>
+              <p className="text-[11px] text-fg-muted">This invalidates the previous link.</p>
             </div>
           )}
         </div>
