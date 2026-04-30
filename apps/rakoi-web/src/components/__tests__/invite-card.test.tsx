@@ -36,7 +36,7 @@ describe("<InviteCard />", () => {
     // userEvent.setup() installs its own clipboard — re-install our spy after.
     installClipboard();
     render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
-    await user.click(screen.getByRole("button", { name: /copiar/i }));
+    await user.click(screen.getByRole("button", { name: /copy/i }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("/join/ABC123"));
   });
 
@@ -59,15 +59,15 @@ describe("<InviteCard /> — copy feedback", () => {
     const user = userEvent.setup();
     installClipboard();
     render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
-    await user.click(screen.getByRole("button", { name: /copiar/i }));
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Link copiado");
+    await user.click(screen.getByRole("button", { name: /copy/i }));
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Link copied");
   });
 
   it("calls track with 'invite_link_copied' on successful copy", async () => {
     const user = userEvent.setup();
     installClipboard();
     render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
-    await user.click(screen.getByRole("button", { name: /copiar/i }));
+    await user.click(screen.getByRole("button", { name: /copy/i }));
     expect(vi.mocked(track)).toHaveBeenCalledWith("invite_link_copied");
   });
 
@@ -76,7 +76,7 @@ describe("<InviteCard /> — copy feedback", () => {
     writeText.mockRejectedValueOnce(new Error("Clipboard denied"));
     installClipboard();
     render(<InviteCard inviteCode="ABC123" groupName="Trip" />);
-    await user.click(screen.getByRole("button", { name: /copiar/i }));
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("No se pudo copiar el link");
+    await user.click(screen.getByRole("button", { name: /copy/i }));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("Couldn't copy the link");
   });
 });

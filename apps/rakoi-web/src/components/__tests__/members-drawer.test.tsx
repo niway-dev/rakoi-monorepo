@@ -87,8 +87,8 @@ describe("<MembersDrawer />", () => {
         onClose={() => {}}
       />,
     );
-    expect(screen.getByPlaceholderText(/nombre/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /agregar/i })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/name…/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add/i })).toBeInTheDocument();
   });
 
   it("calls addOfflineMember when the Agregar button is clicked", async () => {
@@ -105,8 +105,8 @@ describe("<MembersDrawer />", () => {
       />,
     );
     const user = userEvent.setup();
-    await user.type(screen.getByPlaceholderText(/nombre/i), "Pedro");
-    await user.click(screen.getByRole("button", { name: /agregar/i }));
+    await user.type(screen.getByPlaceholderText(/name…/i), "Pedro");
+    await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() =>
       expect(addOfflineMember).toHaveBeenCalledWith({
         data: { groupId: "g1", displayName: "Pedro" },
@@ -186,7 +186,7 @@ describe("<MembersDrawer /> — remove flow", () => {
     // Open the action menu for the offline member
     await user.click(screen.getByRole("button", { name: /acciones/i }));
     // Click the "Borrar" button that appears in the expanded menu
-    await user.click(screen.getByRole("button", { name: /borrar/i }));
+    await user.click(screen.getByRole("button", { name: /remove/i }));
     await waitFor(() =>
       expect(removeGroupMember).toHaveBeenCalledWith({
         data: { groupId: "g1", memberId: "off1" },
@@ -210,7 +210,7 @@ describe("<MembersDrawer /> — remove flow", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /acciones/i }));
-    await user.click(screen.getByRole("button", { name: /borrar/i }));
+    await user.click(screen.getByRole("button", { name: /remove/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });
@@ -229,9 +229,9 @@ describe("<MembersDrawer /> — add offline — success/error paths", () => {
       />,
     );
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText(/nombre/i);
+    const input = screen.getByPlaceholderText(/name…/i);
     await user.type(input, "Ana");
-    await user.click(screen.getByRole("button", { name: /agregar/i }));
+    await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     // Input should be cleared after success
     expect(input).toHaveValue("");
@@ -250,9 +250,9 @@ describe("<MembersDrawer /> — add offline — success/error paths", () => {
       />,
     );
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText(/nombre/i);
+    const input = screen.getByPlaceholderText(/name…/i);
     await user.type(input, "Carlos");
-    await user.click(screen.getByRole("button", { name: /agregar/i }));
+    await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed"));
     // Input should NOT be cleared — form stays open for correction
     expect(input).toHaveValue("Carlos");
@@ -271,7 +271,7 @@ describe("<MembersDrawer /> — add offline — success/error paths", () => {
     );
     const user = userEvent.setup();
     // Button is disabled when input is empty — clicking it should have no effect
-    await user.click(screen.getByRole("button", { name: /agregar/i }));
+    await user.click(screen.getByRole("button", { name: /add/i }));
     expect(addOfflineMember).not.toHaveBeenCalled();
   });
 });

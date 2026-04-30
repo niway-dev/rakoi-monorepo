@@ -28,12 +28,12 @@ export function InviteCard({ inviteCode, groupName }: Props) {
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
-      toast.success("Link copiado");
+      toast.success("Link copied");
       track("invite_link_copied");
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       captureException(err, { source: "invite_card_copy" });
-      toast.error("No se pudo copiar el link");
+      toast.error("Couldn't copy the link");
     }
   };
 
@@ -42,7 +42,7 @@ export function InviteCard({ inviteCode, groupName }: Props) {
       <CardContent className="p-4 space-y-3">
         <div>
           <p className="text-[11px] uppercase tracking-wider text-fg-muted font-semibold">
-            Invita al grupo
+            Invite to group
           </p>
           <code className="block mt-1.5 text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
             {inviteUrl}
@@ -51,7 +51,7 @@ export function InviteCard({ inviteCode, groupName }: Props) {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={handleCopy} className="flex-1">
             {copied ? <Check className="text-positive" /> : <Copy className="size-3.5" />}
-            {copied ? "Copiado" : "Copiar"}
+            {copied ? "Copied" : "Copy"}
           </Button>
           <a
             href={whatsappHref}

@@ -51,14 +51,14 @@ describe("<ShareSummaryModal />", () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(/\/s\/abc-trip/)).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: /regenerar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /regenerate/i })).not.toBeInTheDocument();
   });
 
   it("shows Regenerate button for admins", async () => {
     getGroupShareLink.mockResolvedValue({ data: { slug: "abc-trip" }, error: null });
     wrap(<ShareSummaryModal groupId="g1" groupName="Trip" isAdmin open onOpenChange={() => {}} />);
     await waitFor(() => expect(screen.getByText(/\/s\/abc-trip/)).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /regenerar/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /regenerate/i })).toBeInTheDocument();
   });
 
   it("lazily generates a slug when none exists", async () => {
@@ -93,7 +93,7 @@ describe("<ShareSummaryModal /> — copy actions", () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(/\/s\/test-slug/)).toBeInTheDocument());
-    getByRole("button", { name: /copiar link/i }).click();
+    getByRole("button", { name: /copy link/i }).click();
     await waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
         expect.stringContaining("test-slug"),
@@ -117,7 +117,7 @@ describe("<ShareSummaryModal /> — copy actions", () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(/\/s\/test-slug/)).toBeInTheDocument());
-    getByRole("button", { name: /copiar link/i }).click();
+    getByRole("button", { name: /copy link/i }).click();
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
   });
 });
