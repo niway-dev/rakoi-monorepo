@@ -59,6 +59,23 @@ The `generateShareSummary` server function takes a snapshot of all active member
 
 The shared page now detects whether the visitor is logged in and shows different CTA states. Not-logged-in users see "See details" button (opens dialog) and a signup card. All auth links pass `?redirect=/s/{slug}` so users return after login. Logged-in non-members see "Ask to join group". Pending requesters see a disabled status. Members see "View group" linking to the authenticated group page. The `getShareSummary` response now includes `group_id` to support the join request flow.
 
+## Share Page Visual Refresh (2026-04-30)
+
+The public share page was redesigned to convert unauthenticated visitors into signups rather than just display data.
+
+**What changed:**
+
+- Member Breakdown table removed — reduces scroll, keeps page focused on key data
+- Expense Breakdown teaser added between Total Expenses and Settlements — a fake grid with real member initials/colors (from the snapshot) but hash-derived fake amounts, overlaid with a full blur + lock icon + signup CTA
+- Settlements Needed compacted from individual cards per row into a single card with `divide-y` separators — 7 settlements now take the space of ~2 old cards
+
+**New files:** `components/share-page/expense-teaser.tsx`, `components/share-page/settlements-needed.tsx`, `lib/fake-amount.ts`
+
+**Key decisions:**
+
+- No expense-level data is sent from the server — the teaser is purely cosmetic. Only member names (already in the snapshot) are used; amounts come from `fakeAmount(memberId, row)`, a djb2-style hash that is deterministic (same member = same fake number every render, no hydration flicker).
+- `MemberBreakdown` component was built and tested but removed from the route after UX review — too much scroll for a conversion-focused page.
+
 ## Dependencies
 
 - `join_request` DB table (see [Join Requests](join-requests))

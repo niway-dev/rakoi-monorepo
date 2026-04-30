@@ -11,19 +11,15 @@ import {
   DialogTitle,
   DialogTrigger,
   Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from "@rakoi/web-ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Eye, ListFilter, Lock, LogIn, Receipt, UserPlus } from "lucide-react";
+import { Eye, ListFilter, Lock, LogIn, Receipt, UserPlus } from "lucide-react";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { getShareSummary } from "@/server-functions/share-summary";
+import { ExpenseBreakdownTeaser } from "@/components/share-page/expense-teaser";
+import { SettlementsNeeded } from "@/components/share-page/settlements-needed";
 
 interface ShareMember {
   member_id: string;
@@ -124,6 +120,7 @@ function ShareSummaryPage() {
   }
 
   const data = response.data as ShareSummaryData;
+  const currentPath = `/s/${slug}`;
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
@@ -153,74 +150,18 @@ function ShareSummaryPage() {
         </CardContent>
       </Card>
 
-      {/* Member Breakdown */}
-      <section className="mb-6">
-        <h2 className="font-display font-bold text-base text-fg mb-3">Member Breakdown</h2>
-        <Card>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead className="text-right">Paid</TableHead>
-                <TableHead className="text-right">Owed</TableHead>
-                <TableHead className="text-right">Balance</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.members.map((member) => (
-                <TableRow key={member.member_id}>
-                  <TableCell className="text-fg font-medium">{member.display_name}</TableCell>
-                  <TableCell className="text-right text-fg-secondary">
-                    {formatAmount(member.total_paid, data.currency)}
-                  </TableCell>
-                  <TableCell className="text-right text-fg-secondary">
-                    {formatAmount(member.total_owed, data.currency)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <BalanceText balance={member.balance} currencyCode={data.currency} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
-      </section>
+      {/* Expense Breakdown teaser — blurred fake grid to entice signup */}
+      <ExpenseBreakdownTeaser
+        members={data.members}
+        currency={data.currency}
+        redirectPath={currentPath}
+      />
 
       {/* Simplified Settlements */}
-      <section className="mb-6">
-        <h2 className="font-display font-bold text-base text-fg mb-3">Settlements Needed</h2>
-        {data.settlements.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <p className="text-fg-secondary text-xs">All settled!</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-3">
-            {data.settlements.map((settlement, i) => (
-              <Card key={`settlement-${i}`}>
-                <CardContent className="p-4 flex items-center gap-2">
-                  <span className="size-7 rounded-md bg-negative-muted border border-negative-border flex items-center justify-center text-negative text-xs font-bold shrink-0">
-                    {settlement.from_name.charAt(0).toUpperCase()}
-                  </span>
-                  <span className="text-xs font-medium text-fg">{settlement.from_name}</span>
-                  <ArrowRight className="size-3.5 text-accent shrink-0" />
-                  <span className="size-7 rounded-md bg-positive-muted border border-positive-border flex items-center justify-center text-positive text-xs font-bold shrink-0">
-                    {settlement.to_name.charAt(0).toUpperCase()}
-                  </span>
-                  <span className="text-xs font-medium text-fg">{settlement.to_name}</span>
-                  <span className="ml-auto font-display font-bold text-base text-gold-400 shrink-0">
-                    {formatAmount(settlement.amount, data.currency)}
-                  </span>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </section>
+      <SettlementsNeeded settlements={data.settlements} currency={data.currency} />
 
       {/* CTA Card — only for unauthenticated viewers */}
-      {!isAuthenticated && <SignupCTACard />}
+      {!isAuthenticated && <SignupCTACard redirectPath={currentPath} />}
 
       {/* Footer */}
       <div className="flex items-center justify-between text-xs text-fg-muted pt-4 border-t border-border">
@@ -302,9 +243,7 @@ function SeeDetailsDialog() {
   );
 }
 
-function SignupCTACard() {
-  const currentPath = useLocation({ select: (l) => l.pathname });
-
+function SignupCTACard({ redirectPath }: { redirectPath: string }) {
   return (
     <Card className="mb-6 border-accent/30 bg-accent/[0.03]">
       <CardContent className="p-5">
@@ -317,13 +256,13 @@ function SignupCTACard() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <Link to="/auth/signup" search={{ redirect: currentPath }} className="flex-1">
+            <Link to="/auth/signup" search={{ redirect: redirectPath }} className="flex-1">
               <Button className="w-full" size="sm">
                 <UserPlus className="size-3.5" />
                 Sign up free
               </Button>
             </Link>
-            <Link to="/auth/login" search={{ redirect: currentPath }} className="flex-1">
+            <Link to="/auth/login" search={{ redirect: redirectPath }} className="flex-1">
               <Button variant="outline" className="w-full" size="sm">
                 <LogIn className="size-3.5" />I have an account
               </Button>
@@ -332,22 +271,6 @@ function SignupCTACard() {
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function BalanceText({ balance, currencyCode }: { balance: number; currencyCode: string }) {
-  if (balance === 0) return <span className="text-fg-muted">Settled</span>;
-  if (balance > 0) {
-    return (
-      <span className="text-positive font-display font-bold">
-        +{formatAmount(balance, currencyCode)}
-      </span>
-    );
-  }
-  return (
-    <span className="text-negative font-display font-bold">
-      {formatAmount(balance, currencyCode)}
-    </span>
   );
 }
 
