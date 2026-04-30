@@ -23,30 +23,31 @@ Replaces the original single-column `/groups` card grid with a two-pane desktop 
 
 ### Files Changed
 
-| Path                                                                   | Purpose                                                                                   |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/rakoi-web/src/routes/_authenticated/groups/index.tsx`            | Thin route (80 LOC) owning selection/filter/search state; wires shell + sidebar + preview |
-| `apps/rakoi-web/src/components/groups/groups-shell.tsx`                | Responsive two-pane primitive; conditional-render overlay on mobile                       |
-| `apps/rakoi-web/src/components/groups/use-groups-shell.ts`             | Context + hook: `{ isMobile, open, close, openSidebar }`                                  |
-| `apps/rakoi-web/src/components/groups/groups-sidebar.tsx`              | Composes full left panel                                                                  |
-| `apps/rakoi-web/src/components/groups/groups-sidebar-header.tsx`       | Title + active count + Create/Join dialog triggers                                        |
-| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx`        | Two toggleable filter tiles (You owe / Owed to you)                                       |
-| `apps/rakoi-web/src/components/groups/groups-search.tsx`               | Controlled input with ⌘K hint                                                             |
-| `apps/rakoi-web/src/components/groups/groups-segment.tsx`              | Colored section header (dot + title + count)                                              |
-| `apps/rakoi-web/src/components/groups/groups-list-row.tsx`             | Category emoji + name + member count + signed balance per group                           |
-| `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`         | Right pane; mobile sticky header with back arrow                                          |
-| `apps/rakoi-web/src/components/groups/groups-preview-header.tsx`       | Group icon + name + stats + "Open group" button                                           |
-| `apps/rakoi-web/src/components/groups/groups-preview-balance-hero.tsx` | 3-state balance card (owe / owed / settled) with contextual CTA                           |
-| `apps/rakoi-web/src/components/groups/groups-preview-members.tsx`      | Per-member avatar + "You" substitution + signed balance                                   |
-| `apps/rakoi-web/src/components/groups/groups-preview-empty-state.tsx`  | Placeholder shown when no group is selected                                               |
-| `apps/rakoi-web/src/components/groups/create-group-dialog.tsx`         | Extracted from old route; accepts custom trigger via `cloneElement`                       |
-| `apps/rakoi-web/src/components/groups/join-group-dialog.tsx`           | Same pattern as CreateGroupDialog                                                         |
-| `apps/rakoi-web/src/hooks/use-group-balances.ts`                       | On-demand query hook; disabled when `groupId` is null                                     |
-| `apps/rakoi-web/src/lib/groups/group-category.ts`                      | `getCategoryIcon(category)` with emoji + bg-color per category                            |
-| `apps/rakoi-web/src/lib/groups/groups-segments.ts`                     | `segmentGroups` + `applyGroupsFilter` — pure, side-effect-free                            |
-| `apps/rakoi-web/src/lib/groups/groups-summary.ts`                      | `computeGroupsSummary` — aggregates owe/owed totals client-side                           |
-| `packages/application/src/groups/list-groups.ts`                       | Added `expenseCount` to `GroupSummary`                                                    |
-| `packages/web-ui/src/styles.css`                                       | Added `--color-warning` / `-muted` / `-border` tokens (amber)                             |
+| Path                                                                   | Purpose                                                                                                                                                                      |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/groups/index.tsx`            | Thin route (80 LOC) owning selection/filter/search state; wires shell + sidebar + preview                                                                                    |
+| `apps/rakoi-web/src/components/groups/groups-shell.tsx`                | Responsive two-pane primitive; desktop uses `100dvh - --app-header-height`; mobile overlay scoped below the header, content div is a proper overflow-y-auto scroll container |
+| `apps/rakoi-web/src/components/groups/use-groups-shell.ts`             | Context + hook: `{ isMobile, open, close, openSidebar }`                                                                                                                     |
+| `apps/rakoi-web/src/components/groups/groups-sidebar.tsx`              | Composes full left panel                                                                                                                                                     |
+| `apps/rakoi-web/src/components/groups/groups-sidebar-header.tsx`       | Title + active count + Create/Join dialog triggers                                                                                                                           |
+| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx`        | Two toggleable filter tiles (You owe / Owed to you)                                                                                                                          |
+| `apps/rakoi-web/src/components/groups/groups-search.tsx`               | Controlled input with ⌘K hint                                                                                                                                                |
+| `apps/rakoi-web/src/components/groups/groups-segment.tsx`              | Colored section header (dot + title + count)                                                                                                                                 |
+| `apps/rakoi-web/src/components/groups/groups-list-row.tsx`             | Category emoji + name + member count + signed balance per group                                                                                                              |
+| `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`         | Right pane; passes `onBack=openSidebar` to header on mobile (no separate sticky bar)                                                                                         |
+| `apps/rakoi-web/src/components/groups/groups-preview-header.tsx`       | Group icon + name + stats + "Open group" button; optional `onBack` renders `<` left of icon                                                                                  |
+| `apps/rakoi-web/src/components/groups/groups-preview-balance-hero.tsx` | 3-state balance card (owe / owed / settled); CTAs commented out pending implementation                                                                                       |
+| `apps/rakoi-web/src/components/groups/groups-preview-members.tsx`      | Per-member avatar + "You" substitution + signed balance; structured skeleton while loading                                                                                   |
+| `apps/rakoi-web/src/components/groups/groups-preview-empty-state.tsx`  | Placeholder shown when no group is selected                                                                                                                                  |
+| `apps/rakoi-web/src/components/groups/create-group-dialog.tsx`         | Extracted from old route; navigates to `/groups/$groupId` on success instead of staying                                                                                      |
+| `apps/rakoi-web/src/components/groups/join-group-dialog.tsx`           | Same pattern as CreateGroupDialog                                                                                                                                            |
+| `apps/rakoi-web/src/hooks/use-group-balances.ts`                       | On-demand query hook; disabled when `groupId` is null                                                                                                                        |
+| `apps/rakoi-web/src/lib/groups/group-category.ts`                      | `getCategoryIcon(category)` with emoji + bg-color per category                                                                                                               |
+| `apps/rakoi-web/src/lib/groups/groups-segments.ts`                     | `segmentGroups` + `applyGroupsFilter` — pure, side-effect-free                                                                                                               |
+| `apps/rakoi-web/src/lib/groups/groups-summary.ts`                      | `computeGroupsSummary` — aggregates owe/owed totals client-side                                                                                                              |
+| `packages/application/src/groups/list-groups.ts`                       | Added `expenseCount` to `GroupSummary`                                                                                                                                       |
+| `packages/web-ui/src/styles.css`                                       | Added `--color-warning` / `-muted` / `-border` tokens (amber)                                                                                                                |
+| `apps/rakoi-web/src/index.css`                                         | `--app-header-height: 3.5rem` CSS var; global thin scrollbar styles                                                                                                          |
 
 ### Key Logic
 
@@ -54,13 +55,18 @@ Row selection is state-only (`selectedId` in the route) — no URL change on cli
 
 ## Decisions
 
-| Decision                                                   | Why                                                                                                                        | Alternatives Considered                                                           |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| State-only selection (no URL change)                       | Navigating routes on every row click forces a full refetch chain and kills two-pane feel                                   | URL-based selection (rejected: over-engineered for a preview pane)                |
-| Conditional-render overlay for mobile (not base-ui Dialog) | base-ui Dialog traps focus and assumes ephemeral content; the sidebar is a persistent panel                                | base-ui Dialog Sheet (rejected: focus-trap incompatible with persistent nav pane) |
-| `useGroupBalances` disabled when `groupId` is null         | Avoids a network request on load before any group is selected                                                              | Eager fetch on page load (rejected: wasteful, not needed for empty state)         |
-| `cloneElement` for dialog triggers                         | Lets `CreateGroupDialog` / `JoinGroupDialog` accept any button as trigger without prop-drilling `onOpen` into every caller | Render prop / context (overkill for two call sites)                               |
-| `computeGroupsSummary` client-side                         | O(N) over ≤50 items; no extra DB hit; totals are derived from `userBalance` already on `GroupSummary`                      | Server-side aggregation (unnecessary round-trip)                                  |
+| Decision                                                      | Why                                                                                                                                           | Alternatives Considered                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| State-only selection (no URL change)                          | Navigating routes on every row click forces a full refetch chain and kills two-pane feel                                                      | URL-based selection (rejected: over-engineered for a preview pane)                |
+| Conditional-render overlay for mobile (not base-ui Dialog)    | base-ui Dialog traps focus and assumes ephemeral content; the sidebar is a persistent panel                                                   | base-ui Dialog Sheet (rejected: focus-trap incompatible with persistent nav pane) |
+| `useGroupBalances` disabled when `groupId` is null            | Avoids a network request on load before any group is selected                                                                                 | Eager fetch on page load (rejected: wasteful, not needed for empty state)         |
+| `cloneElement` for dialog triggers                            | Lets `CreateGroupDialog` / `JoinGroupDialog` accept any button as trigger without prop-drilling `onOpen` into every caller                    | Render prop / context (overkill for two call sites)                               |
+| `computeGroupsSummary` client-side                            | O(N) over ≤50 items; no extra DB hit; totals are derived from `userBalance` already on `GroupSummary`                                         | Server-side aggregation (unnecessary round-trip)                                  |
+| `--app-header-height: 3.5rem` in `index.css`                  | Shell uses `calc(100dvh - var(--app-header-height))` — single source of truth; updating the header height only requires changing the variable | Hardcoding `3.5rem` in the shell class (would need updates in two places)         |
+| Mobile overlay `top-[var(--app-header-height)]` not `inset-0` | `fixed inset-0` hides the first 56px of sidebar content behind the app header; the overlay should start where visible content starts          | `inset-0` with `pt-14` inside (padding doesn't prevent the invisible scroll zone) |
+| Mobile content div: `h-[calc(100dvh-...)] overflow-y-auto`    | Mirrors the desktop right pane — both are self-contained scroll containers; `min-h-dvh` inside `main.pt-14` caused a 56px body-level scroll   | `min-h-dvh` (causes body scroll); `overflow: hidden` (clips content)              |
+| Post-creation redirect to `/groups/$groupId`                  | A new group has no members, expenses, or category — landing on the detail page lets the user customize immediately                            | Stay on `/groups` and scroll to the new row (user still needs to open the group)  |
+| `onBack` prop on `GroupsPreviewHeader` (optional)             | Keeps back navigation inline with the header row on mobile — one fewer DOM element (no separate sticky bar); omit on desktop                  | Separate sticky back-nav bar (added vertical space and a full-width border)       |
 
 ## Gotchas & Warnings
 
@@ -68,6 +74,9 @@ Row selection is state-only (`selectedId` in the route) — no URL change on cli
 - ⚠️ Tests for components that render dialogs (e.g., `GroupsSidebarHeader`) must `vi.mock` the dialog hooks (`useCreateGroup`, `useJoinGroup`) because those hooks call server functions that import neon() at module load.
 - ⚠️ `useGroupsShell` throws if used outside `<GroupsShellProvider>` — always render components under the provider in tests.
 - ⚠️ Warning color tokens (`--color-warning`, etc.) were added to `packages/web-ui/src/styles.css`, not to a consuming app — rebuild `web-ui` if classes don't resolve.
+- ⚠️ `min-h-dvh` (or `min-h-screen`) inside `<main class="pt-14">` creates a body-level scroll — the page height becomes `56px + 100dvh`. Always use `h-[calc(100dvh-var(--app-header-height))]` + `overflow-y-auto` for full-height scroll containers on mobile.
+- ⚠️ Members skeleton uses `bg-fg/10` for visibility — `bg-surface` on `bg-surface` is invisible. Always use a non-zero opacity relative to the card background.
+- ⚠️ Settle now / Request CTAs in `groups-preview-balance-hero.tsx` are commented out — do not remove the comment block, it contains the implementation for when settlements are built.
 
 ## Dependencies
 
