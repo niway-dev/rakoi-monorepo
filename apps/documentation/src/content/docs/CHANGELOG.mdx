@@ -7,12 +7,12 @@ description: All notable feature work documented in this project.
 
 | Date | Feature | Type | Summary |
 | 2026-04-30 | [Sharing](features/social/sharing) | 💄 UI | Share page visual refresh — blurred expense grid teaser + compact settlements card to drive unauthenticated signups |
-| 2026-03-24 | [listGroups Optimization](backend/list-groups-optimization) | ⚡ Performance | Eliminated N+1 query problem: 2+7N queries → 6 constant batch queries. Reduces listGroups latency and prevents Neon HTTP timeouts |
+| 2026-03-24 | [listGroups Optimization](architecture/backend/list-groups-optimization) | ⚡ Performance | Eliminated N+1 query problem: 2+7N queries → 6 constant batch queries. Reduces listGroups latency and prevents Neon HTTP timeouts |
 | 2026-03-18 | [Custom Drawer](architecture/frontend/custom-drawer) | 🔄 Refactor | Replaced vaul-based Drawer with zero-dependency custom implementation — fixes nested Dialog conflicts, adds enter/exit slide animations, drops ~134KB from bundle |
 | 2026-03-18 | [Settlement Components](architecture/frontend/settlement-components) | 💄 UI | MembersDrawer refactored to sectioned layout (Members, Add People, Share, Group Settings), skeleton fallbacks for lazy-loaded drawers |
-| 2026-03-18 | [Group Detail Consolidation](features/payments/group-detail-consolidation) | 🐛 Fix | Fixed balance formula signs in BalanceRepository, preloaded balances in route loader, added Settled column, removed redundant Settlement History |
+| 2026-03-18 | [Group Detail Consolidation](features/settlements/group-detail-consolidation) | 🐛 Fix | Fixed balance formula signs in BalanceRepository, preloaded balances in route loader, added Settled column, removed redundant Settlement History |
 | 2026-03-18 | [Settlement Components](architecture/frontend/settlement-components) | 💄 UI | DetailsDrawer changed to bottom sheet, lazy-loaded both drawers, added Settled column to Member Breakdown |
-| 2026-03-18 | [Group Detail Consolidation](features/payments/group-detail-consolidation) | 🔄 Refactor | Deleted /balances page — Details opens a drawer, settlements + actions + history all on group home page |
+| 2026-03-18 | [Group Detail Consolidation](features/settlements/group-detail-consolidation) | 🔄 Refactor | Deleted /balances page — Details opens a drawer, settlements + actions + history all on group home page |
 | 2026-03-18 | [Settlement Components](architecture/frontend/settlement-components) | 🔄 Refactor | Extracted SettlementCard, DetailsDrawer, PendingPaymentCard, AccumulatedDebts into standalone components |
 | 2026-03-18 | N/A | 💄 UI | Bumped financial numbers to text-2xl, non-collapsible Recent Expenses, two-column desktop grid, privacy toggle moved to Members Drawer |
 | 2026-03-18 | [Join Requests](features/social/join-requests) | ✨ Feature | Admin approve/reject in MembersDrawer with role picker + offline member linking, cancel request, notifications for full lifecycle |
@@ -21,10 +21,10 @@ description: All notable feature work documented in this project.
 | 2026-03-18 | [Notifications](features/social/notifications) | 💄 UI | Notification bell dropdown with last 5 unread, per-item mark-as-read, time-ago formatting |
 | 2026-03-18 | N/A | 💄 UI | Group detail actions refactored to 2-column grid layout |
 | 2026-03-16 | [Proxy Infrastructure](features/api-proxy/proxy-infrastructure) | 🔄 Refactor | Eliminated VITE*SERVER_URL — Service Bindings work locally via Miniflare; get-auth-session uses getRequestUrl().origin; Better Auth trustedOrigins includes CORS_ORIGIN |
-| 2026-03-16 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Avatar component in web-ui; UserMenu + MembersDrawer use Avatar+AvatarFallback; paid-by section shows stacked avatars with CSS hover tooltip |
-| 2026-03-16 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Font migration: Space Grotesk Variable (display/amounts) + Inter Variable (body), self-hosted via Fontsource; real SVG logo + favicon replacing gradient placeholder |
-| 2026-03-15 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Add Gold as second brand color: OKLch tokens, badge variant, totals + settlement amounts |
-| 2026-03-15 | [Rakoi Design System](frontend/rakoi-design-system) | 💄 UI | Full UI refactor: OKLch tokens, Cyan accent, Bricolage Grotesque + DM Sans, all pages migrated |
+| 2026-03-16 | [Rakoi Design System](architecture/frontend/rakoi-design-system) | 💄 UI | Avatar component in web-ui; UserMenu + MembersDrawer use Avatar+AvatarFallback; paid-by section shows stacked avatars with CSS hover tooltip |
+| 2026-03-16 | [Rakoi Design System](architecture/frontend/rakoi-design-system) | 💄 UI | Font migration: Space Grotesk Variable (display/amounts) + Inter Variable (body), self-hosted via Fontsource; real SVG logo + favicon replacing gradient placeholder |
+| 2026-03-15 | [Rakoi Design System](architecture/frontend/rakoi-design-system) | 💄 UI | Add Gold as second brand color: OKLch tokens, badge variant, totals + settlement amounts |
+| 2026-03-15 | [Rakoi Design System](architecture/frontend/rakoi-design-system) | 💄 UI | Full UI refactor: OKLch tokens, Cyan accent, Bricolage Grotesque + DM Sans, all pages migrated |
 | ---------- | ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
 | 2026-02-27 | [Env Validation](features/api-proxy/env-validation) | 🔄 Refactor | App-specific Zod env schemas with URL validation for rakoi-web and rakoi-api |
 | 2026-02-27 | [Groups Module](features/api-proxy/groups-module) | ✨ Feature | oRPC contract and router for group balances and settlements, replacing todo boilerplate |
@@ -34,17 +34,17 @@ description: All notable feature work documented in this project.
 | 2026-02-21 | [Domain Layer Contracts](architecture/domain-layer-contracts) | 🔄 Refactor | Repository interfaces, entity types, and invite code extracted into domain package |
 | 2026-02-21 | [Edit Expense](features/expenses/edit-expense) | ✨ Feature | Update expense server function completes the edit flow end-to-end |
 | 2026-02-21 | N/A | 🔄 Refactor | Removed todo boilerplate from all layers (hooks, routes, server fns, application, domain, infra-db) |
-| 2026-02-21 | [Balance Details](features/expenses/balance-details) | 💄 UI | "Divided by" column with split type detection and split detail dialog |
+| 2026-02-21 | [Balance Details](features/settlements/balance-details) | 💄 UI | "Divided by" column with split type detection and split detail dialog |
 | 2026-02-21 | [Group & Expense Repositories](architecture/group-expense-repositories) | 🔄 Refactor | Moved drizzle-orm queries from 9 server functions into 5 infra-db repository classes |
 | 2026-02-21 | [Edit Expense](features/expenses/edit-expense) | 🔄 Refactor | Shared ExpenseForm component, pre-filled edit form with split mode auto-detection |
 | 2026-02-21 | [Edit Expense](features/expenses/edit-expense) | 💄 UI | Edit button in expenses table with placeholder edit route |
 | 2026-02-21 | [Expense Splitting](features/expenses/expense-splitting) | ✨ Feature | Three split modes: equal-all, equal-select members, and custom per-member amounts |
-| 2026-02-20 | [Balance Details](features/expenses/balance-details) | 💄 UI | Expense detail dialog showing per-payer amounts and split breakdown |
-| 2026-02-20 | [Balance Details](features/expenses/balance-details) | 💄 UI | "You" substitution in expenses Paid By column and settlement history From/To |
-| 2026-02-20 | [Shareable Invite Link](features/expenses/shareable-invite-link) | 🐛 Fix | Idempotent join endpoint, redirect-after-login for unauthenticated invite visitors |
-| 2026-02-20 | [Shareable Invite Link](features/expenses/shareable-invite-link) | ✨ Feature | Full URL-based group invites via /join route, moved into members drawer |
-| 2026-02-20 | [Balance Details](features/expenses/balance-details) | ✨ Feature | Expenses table, member breakdown, minimum transfers debts, settlement tracking |
+| 2026-02-20 | [Balance Details](features/settlements/balance-details) | 💄 UI | Expense detail dialog showing per-payer amounts and split breakdown |
+| 2026-02-20 | [Balance Details](features/settlements/balance-details) | 💄 UI | "You" substitution in expenses Paid By column and settlement history From/To |
+| 2026-02-20 | [Shareable Invite Link](features/groups/shareable-invite-link) | 🐛 Fix | Idempotent join endpoint, redirect-after-login for unauthenticated invite visitors |
+| 2026-02-20 | [Shareable Invite Link](features/groups/shareable-invite-link) | ✨ Feature | Full URL-based group invites via /join route, moved into members drawer |
+| 2026-02-20 | [Balance Details](features/settlements/balance-details) | ✨ Feature | Expenses table, member breakdown, minimum transfers debts, settlement tracking |
 | 2026-02-20 | [Add Expense](features/expenses/add-expense) | ✨ Feature | Expense form with amount, description, multi-payer, equal split |
-| 2026-02-20 | [Group Detail](features/expenses/group-detail) | ✨ Feature | Group overview with total expenses, balance card, members drawer, recent expenses |
-| 2026-02-20 | [Home Page](features/expenses/home-page) | ✨ Feature | Groups list page with cards, empty state, create/join dialogs |
+| 2026-02-20 | [Group Detail](features/groups/group-detail) | ✨ Feature | Group overview with total expenses, balance card, members drawer, recent expenses |
+| 2026-02-20 | [Home Page](features/groups/home-page) | ✨ Feature | Groups list page with cards, empty state, create/join dialogs |
 | 2026-02-20 | [Database Schema](features/expenses/database-schema) | ✨ Feature | 6 Drizzle tables: group, group_member, expense, expense_payer, expense_split, settlement |

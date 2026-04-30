@@ -1,0 +1,19 @@
+---
+title: Settlements
+description: Settlements, balances, and payment lifecycle
+---
+
+# Settlements
+
+Balance calculations, debt simplification, settlement lifecycle, and payment confirmations.
+
+## Features
+
+| Feature                                                      | Status      | Date       | Summary                                                                                  |
+| ------------------------------------------------------------ | ----------- | ---------- | ---------------------------------------------------------------------------------------- |
+| [Balance Details](balance-details)                           | ✅          | 2026-02-20 | Expense table, member spending summaries, minimum-transfer debt settlement               |
+| [Settlements Refactor — Design](settlements-refactor-design) | 📋 Design   | —          | Single auditable per-pair view replacing SettlementCard + AccumulatedDebts + Pending     |
+| [Payments](payments)                                         | ✅          | 2026-03-18 | Settlement lifecycle and confirmation system for actual money transfers                  |
+| [Payment Confirmations](payment-confirmations)               | ✅          | 2026-03-18 | Two-table model, debtor-submit/creditor-confirm lifecycle, partial payments, disputes    |
+| [Group Detail Consolidation](group-detail-consolidation)     | ✅          | 2026-03-18 | Balance Details merged into Group Detail with drawer-based UI                            |
+| [Ledger Concept](ledger-concept)                             | ⏸️ Deferred | 2026-04-27 | Pure-payment model evaluated and deferred in favor of patching existing Settlement model |

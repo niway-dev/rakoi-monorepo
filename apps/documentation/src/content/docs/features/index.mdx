@@ -1,0 +1,25 @@
+---
+title: Features
+description: User-facing features grouped by bounded context
+---
+
+# Features
+
+User-facing features grouped by bounded context. Each context owns its own vocabulary, aggregates, and workflows.
+
+## Contexts
+
+| Context                        | Purpose                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| [Groups](groups)               | Group lifecycle, members, privacy modes, recurring billing, and shareable invites |
+| [Expenses](expenses)           | Expense tracking, splitting modes, and the expense matrix                         |
+| [Settlements](settlements)     | Balances, debt simplification, settlement lifecycle, and payment confirmations    |
+| [Social](social)               | Friends, sharing, notifications, join requests, offline members, and collections  |
+| [Landing](landing)             | Marketing landing page and brand story                                            |
+| [Analytics](analytics)         | PostHog event tracking and exception capture                                      |
+| [API Proxy](api-proxy)         | rakoi-web → rakoi-api proxy via Cloudflare Service Bindings and oRPC modules      |
+| [Observability](observability) | Error handling and observability surface                                          |
+
+## Cross-context
+
+- [App Design Brief](app-design-brief) — Product brief covering Rakoi's vision, core flows, and design principles
