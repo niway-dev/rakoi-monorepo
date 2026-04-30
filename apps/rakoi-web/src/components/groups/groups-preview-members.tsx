@@ -27,9 +27,16 @@ export function GroupsPreviewMembers({
         Members
       </div>
       {loading || !members ? (
-        <div data-testid="members-loading" className="space-y-2">
+        <div data-testid="members-loading" className="flex flex-col gap-2">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-5 rounded bg-surface animate-pulse" />
+            <div key={i} className="flex items-center gap-2.5">
+              <div className="size-5 rounded-full bg-fg/10 animate-pulse shrink-0" />
+              <div
+                className="h-3 rounded-full bg-fg/10 animate-pulse flex-1"
+                style={{ maxWidth: `${55 + (i % 3) * 15}%` }}
+              />
+              <div className="h-3 w-12 rounded-full bg-fg/10 animate-pulse shrink-0" />
+            </div>
           ))}
         </div>
       ) : (

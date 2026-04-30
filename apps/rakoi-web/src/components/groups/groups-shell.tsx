@@ -39,16 +39,20 @@ export function GroupsShell({ sidebar, content }: GroupsShellProps) {
     return (
       <GroupsShellContext.Provider value={value}>
         {open && (
-          <div className="fixed inset-0 z-40 flex flex-col bg-bg overflow-y-auto">{sidebar}</div>
+          <div className="fixed inset-x-0 top-[var(--app-header-height)] bottom-0 z-40 flex flex-col bg-bg overflow-y-auto">
+            {sidebar}
+          </div>
         )}
-        <div className="min-h-screen w-full">{content}</div>
+        <div className="h-[calc(100dvh-var(--app-header-height))] overflow-y-auto w-full">
+          {content}
+        </div>
       </GroupsShellContext.Provider>
     );
   }
 
   return (
     <GroupsShellContext.Provider value={value}>
-      <div className="flex h-[calc(100vh-var(--app-header-height,0px))] w-full">
+      <div className="flex h-[calc(100dvh-var(--app-header-height,0px))] w-full">
         <aside className="w-[360px] shrink-0 border-r border-border bg-bg flex flex-col overflow-hidden">
           {sidebar}
         </aside>

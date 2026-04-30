@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft } from "lucide-react";
 import { Button } from "@rakoi/web-ui";
 import { formatAmount } from "@/lib/format";
 import { getCategoryIcon } from "@/lib/groups/group-category";
@@ -16,12 +16,23 @@ export type GroupsPreviewHeaderGroup = {
 export type GroupsPreviewHeaderProps = {
   group: GroupsPreviewHeaderGroup;
   onOpen: (id: string) => void;
+  onBack?: () => void;
 };
 
-export function GroupsPreviewHeader({ group, onOpen }: GroupsPreviewHeaderProps) {
+export function GroupsPreviewHeader({ group, onOpen, onBack }: GroupsPreviewHeaderProps) {
   const icon = getCategoryIcon(group.category);
   return (
-    <div className="flex items-center gap-3.5 mb-4">
+    <div className="flex items-center gap-2.5 mb-4">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to groups"
+          className="size-8 -ml-1 rounded-lg flex items-center justify-center text-fg-muted bg-transparent border-none cursor-pointer shrink-0 hover:bg-fg/8 transition-colors"
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+      )}
       <div
         className={`size-12 rounded-xl flex items-center justify-center text-2xl shrink-0 ${icon.bg}`}
       >

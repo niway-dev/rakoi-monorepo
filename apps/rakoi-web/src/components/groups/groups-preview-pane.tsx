@@ -1,4 +1,3 @@
-import { ChevronLeft } from "lucide-react";
 import { useGroupsShell } from "./use-groups-shell";
 import { useGroupBalances } from "@/hooks/use-group-balances";
 import { GroupsPreviewEmptyState } from "./groups-preview-empty-state";
@@ -27,22 +26,12 @@ export function GroupsPreviewPane({ group, onOpenGroup }: GroupsPreviewPaneProps
 
   return (
     <div className="min-h-full">
-      {isMobile && (
-        <header className="sticky top-0 z-10 flex items-center gap-2 px-3 h-12 border-b border-border bg-bg-deep">
-          <button
-            type="button"
-            onClick={openSidebar}
-            className="size-8 -ml-1 rounded-md flex items-center justify-center text-fg-muted bg-transparent border-none cursor-pointer"
-            aria-label="Back to groups"
-          >
-            <ChevronLeft className="size-5" />
-          </button>
-          <span className="text-sm font-semibold truncate">{group.name}</span>
-        </header>
-      )}
-
       <div className="px-7 py-6">
-        <GroupsPreviewHeader group={group} onOpen={onOpenGroup} />
+        <GroupsPreviewHeader
+          group={group}
+          onOpen={onOpenGroup}
+          onBack={isMobile ? openSidebar : undefined}
+        />
         <GroupsPreviewBalanceHero balance={group.userBalance} currencyCode={group.currencyCode} />
 
         <GroupsPreviewMembers

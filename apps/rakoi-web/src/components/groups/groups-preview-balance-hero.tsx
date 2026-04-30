@@ -34,6 +34,7 @@ export function GroupsPreviewBalanceHero({ balance, currencyCode }: GroupsPrevie
           {display}
         </div>
       </div>
+      {/* TODO: settle / request actions — not yet implemented
       {!settled && (
         <button
           type="button"
@@ -45,6 +46,7 @@ export function GroupsPreviewBalanceHero({ balance, currencyCode }: GroupsPrevie
           {owe ? "Settle now" : "Request"}
         </button>
       )}
+      */}
     </div>
   );
 }

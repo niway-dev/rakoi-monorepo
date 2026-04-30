@@ -1,5 +1,6 @@
 import { cloneElement, useState } from "react";
 import { toast } from "sonner";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Button,
   Dialog,
@@ -22,6 +23,7 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const createGroup = useCreateGroup();
+  const navigate = useNavigate();
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -30,11 +32,11 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
     createGroup.mutate(
       { name: name.trim(), description: description.trim() || undefined },
       {
-        onSuccess: () => {
-          toast.success("Group created");
+        onSuccess: (group) => {
           setOpen(false);
           setName("");
           setDescription("");
+          navigate({ to: "/groups/$groupId", params: { groupId: group!.id } });
         },
         onError: (err) => {
           captureException(err, { source: "create_group_dialog" });
