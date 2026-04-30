@@ -20,6 +20,7 @@ export type GroupSummary = {
   category: string;
   memberCount: number;
   totalExpenses: number;
+  expenseCount: number;
   userBalance: number;
   pinnedAt: Date | null;
   importantAt: Date | null;
@@ -81,6 +82,7 @@ export async function listGroups(
         category: group.category,
         memberCount: memberCounts[group.id] ?? 0,
         totalExpenses: allStats[group.id]?.totalExpenses ?? 0,
+        expenseCount: allStats[group.id]?.expenseCount ?? 0,
         userBalance: allBalances[group.id]?.balance ?? 0,
         pinnedAt: group.pinnedAt,
         importantAt: group.importantAt,
