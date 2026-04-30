@@ -30,23 +30,38 @@ export default defineConfig({
           autogenerate: { directory: "architecture" },
         },
         {
-          label: "Authentication",
+          label: "Testing",
           collapsed: true,
-          autogenerate: { directory: "authentication" },
-        },
-        {
-          label: "Backend",
-          collapsed: true,
-          autogenerate: { directory: "backend" },
-        },
-        {
-          label: "Frontend",
-          collapsed: true,
-          autogenerate: { directory: "frontend" },
+          autogenerate: { directory: "testing" },
         },
         {
           label: "Features",
           items: [
+            {
+              label: "Groups",
+              collapsed: true,
+              autogenerate: { directory: "features/groups" },
+            },
+            {
+              label: "Expenses",
+              collapsed: true,
+              autogenerate: { directory: "features/expenses" },
+            },
+            {
+              label: "Settlements",
+              collapsed: true,
+              autogenerate: { directory: "features/settlements" },
+            },
+            {
+              label: "Social",
+              collapsed: true,
+              autogenerate: { directory: "features/social" },
+            },
+            {
+              label: "Landing",
+              collapsed: true,
+              autogenerate: { directory: "features/landing" },
+            },
             {
               label: "Analytics",
               collapsed: true,
@@ -58,11 +73,16 @@ export default defineConfig({
               autogenerate: { directory: "features/api-proxy" },
             },
             {
-              label: "Expenses",
+              label: "Observability",
               collapsed: true,
-              autogenerate: { directory: "features/expenses" },
+              autogenerate: { directory: "features/observability" },
             },
           ],
+        },
+        {
+          label: "Plans",
+          collapsed: true,
+          autogenerate: { directory: "plans" },
         },
       ],
     }),
