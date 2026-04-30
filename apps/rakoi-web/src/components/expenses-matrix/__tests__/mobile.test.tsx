@@ -81,13 +81,12 @@ describe("<ViewingCard />", () => {
 });
 
 describe('<Legend variant="grid" />', () => {
-  it("renders a LEGEND label and the four cell semantics", () => {
+  it("renders a LEGEND label and the cell semantics", () => {
     render(<Legend variant="grid" />);
     expect(screen.getByText(/^legend$/i)).toBeInTheDocument();
-    expect(screen.getByText(/share amount/i)).toBeInTheDocument();
-    expect(screen.getByText(/skipped/i)).toBeInTheDocument();
-    expect(screen.getByText(/not included/i)).toBeInTheDocument();
-    expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
+    expect(screen.getByText(/in split, owes nothing/i)).toBeInTheDocument();
+    expect(screen.getByText(/not in this expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/paid this expense/i)).toBeInTheDocument();
   });
 });
 
@@ -275,10 +274,11 @@ describe("<ExpensesMatrixMobile /> — focused view", () => {
     expect(screen.getByText(/didn't participate/i)).toBeInTheDocument();
   });
 
-  it("shows a 'Paid' badge for expenses the selected member paid", () => {
+  it("renders the selected member's share amount for each expense they participated in", () => {
     renderMobile("m1");
-    // m1 paid Cena and Cafe → at least two badges
-    expect(screen.getAllByText(/^paid$/i).length).toBeGreaterThanOrEqual(2);
+    // m1 participates in all 3 — share amounts appear in the focused list
+    expect(screen.getAllByText("S/10.00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("S/7.50")).toBeInTheDocument();
   });
 
   it("renders the 'Total = their share' footer with the share total", () => {
@@ -310,16 +310,15 @@ describe("<ExpensesMatrixMobile /> — full matrix view", () => {
     expect(screen.getAllByText("10.00").length).toBeGreaterThanOrEqual(3);
     // e3 cells: m2 and m3 explicitly skipped → "—" appears
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
-    // e2 cells: m3 not in expense → "○" appears
-    expect(screen.getAllByText("○").length).toBeGreaterThanOrEqual(1);
+    // e2 cells: m3 not in expense → "n/a" appears
+    expect(screen.getAllByText("n/a").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("encodes the payer's amount in the marker's accessible label", () => {
+  it("shows a 'paid' chip in cells where the member is in paidBy", () => {
     renderMobile("m1");
     fireEvent.click(screen.getByRole("button", { name: /full matrix/i }));
-    // m1 paid 30.00 on e1
-    expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
-    // m2 paid 15.00 on e2
-    expect(screen.getByLabelText("Paid S/15.00")).toBeInTheDocument();
+    // m1 paid e1 and e3, m2 paid e2 → 3 paid chips (focused view is hidden in matrix mode)
+    const chips = screen.getAllByText("paid by");
+    expect(chips.length).toBeGreaterThanOrEqual(3);
   });
 });

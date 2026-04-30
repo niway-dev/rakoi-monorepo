@@ -186,9 +186,9 @@ describe("<ExpensesMatrix /> — grid", () => {
     const dashes = screen.getAllByText("—");
     expect(dashes.length).toBeGreaterThanOrEqual(2);
 
-    // e2 cells: m3 has no split entry → "○" appears for that cell
-    const dots = screen.getAllByText("○");
-    expect(dots.length).toBeGreaterThanOrEqual(1);
+    // e2 cells: m3 has no split entry → "n/a" appears for that cell
+    const nas = screen.getAllByText("n/a");
+    expect(nas.length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders the TOTAL column with each expense amount and the grand total", () => {
@@ -258,13 +258,12 @@ describe("<ExpensesMatrix /> — derivation panel", () => {
     expect(screen.getAllByText(/net =/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders the legend with all four cell semantics", () => {
+  it("renders the legend with all cell semantics", () => {
     renderDesktop();
     expect(screen.getByText(/legend/i)).toBeInTheDocument();
-    expect(screen.getByText(/share amount/i)).toBeInTheDocument();
-    expect(screen.getByText(/skipped/i)).toBeInTheDocument();
-    expect(screen.getByText(/not included/i)).toBeInTheDocument();
-    expect(screen.getByText(/paid the bill/i)).toBeInTheDocument();
+    expect(screen.getByText(/in split, owes nothing/i)).toBeInTheDocument();
+    expect(screen.getByText(/not in this expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/paid this expense/i)).toBeInTheDocument();
   });
 });
 
@@ -283,24 +282,14 @@ describe("<ExpensesMatrix /> — edit affordance", () => {
 });
 
 describe("<ExpensesMatrix /> — payer indicator", () => {
-  it("shows a payer marker in cells where the member is in paidBy", () => {
+  it("shows a 'paid' chip in cells where the member is in paidBy", () => {
     renderDesktop();
-    // Two payers in the fixture: m1 paid e1 and e3, m2 paid e2 → 3 payer markers.
-    const markers = screen.getAllByLabelText(/paid s\//i);
-    expect(markers.length).toBe(3);
+    // Two payers in the fixture: m1 paid e1 and e3, m2 paid e2 → 3 paid chips.
+    const chips = screen.getAllByText("paid by");
+    expect(chips.length).toBe(3);
   });
 
-  it("encodes the per-cell paid amount in the marker's accessible label", () => {
-    renderDesktop();
-    // m1 paid 30.00 on e1
-    expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
-    // m2 paid 15.00 on e2
-    expect(screen.getByLabelText("Paid S/15.00")).toBeInTheDocument();
-    // m1 paid 10.00 on e3
-    expect(screen.getByLabelText("Paid S/10.00")).toBeInTheDocument();
-  });
-
-  it("sums multiple paidBy entries for the same member into a single marker amount", () => {
+  it("shows paid chips only for members who are in paidBy", () => {
     const multiPayer: ExpenseRow[] = [
       {
         id: "e-multi",
@@ -321,10 +310,9 @@ describe("<ExpensesMatrix /> — payer indicator", () => {
     ];
 
     renderDesktop("m1", multiPayer, members);
-    // m1's two paidBy rows summed: 2000 + 1000 = 30.00
-    expect(screen.getByLabelText("Paid S/30.00")).toBeInTheDocument();
-    // m2 alone: 20.00
-    expect(screen.getByLabelText("Paid S/20.00")).toBeInTheDocument();
+    // m1 and m2 both paid → 2 chips
+    const chips = screen.getAllByText("paid by");
+    expect(chips.length).toBe(2);
   });
 });
 
