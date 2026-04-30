@@ -1,0 +1,91 @@
+---
+title: Groups Page Refactor (Two-Pane SPA)
+description: Rewrite of /groups as a two-pane SPA with segmented sidebar and group preview pane
+---
+
+# Groups Page Refactor (Two-Pane SPA)
+
+## Status
+
+| Field          | Value             |
+| -------------- | ----------------- |
+| Status         | ✅ Complete       |
+| Completed      | 2026-04-30        |
+| Author         | Claude + Cristian |
+| Parent Feature | [Groups](index)   |
+| Related Issues | N/A               |
+
+## What It Does
+
+Replaces the original single-column `/groups` card grid with a two-pane desktop layout: a fixed 360px sidebar (group list with search, balance filter tiles, and auto-segmentation by debt status) and a right pane that shows a preview of the selected group — balance hero, member breakdown, and an "Open group" CTA. On mobile, the sidebar becomes a full-screen overlay; selecting a group hides it and shows the preview with a back arrow to restore the sidebar.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                   | Purpose                                                                                   |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/groups/index.tsx`            | Thin route (80 LOC) owning selection/filter/search state; wires shell + sidebar + preview |
+| `apps/rakoi-web/src/components/groups/groups-shell.tsx`                | Responsive two-pane primitive; conditional-render overlay on mobile                       |
+| `apps/rakoi-web/src/components/groups/use-groups-shell.ts`             | Context + hook: `{ isMobile, open, close, openSidebar }`                                  |
+| `apps/rakoi-web/src/components/groups/groups-sidebar.tsx`              | Composes full left panel                                                                  |
+| `apps/rakoi-web/src/components/groups/groups-sidebar-header.tsx`       | Title + active count + Create/Join dialog triggers                                        |
+| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx`        | Two toggleable filter tiles (You owe / Owed to you)                                       |
+| `apps/rakoi-web/src/components/groups/groups-search.tsx`               | Controlled input with ⌘K hint                                                             |
+| `apps/rakoi-web/src/components/groups/groups-segment.tsx`              | Colored section header (dot + title + count)                                              |
+| `apps/rakoi-web/src/components/groups/groups-list-row.tsx`             | Category emoji + name + member count + signed balance per group                           |
+| `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`         | Right pane; mobile sticky header with back arrow                                          |
+| `apps/rakoi-web/src/components/groups/groups-preview-header.tsx`       | Group icon + name + stats + "Open group" button                                           |
+| `apps/rakoi-web/src/components/groups/groups-preview-balance-hero.tsx` | 3-state balance card (owe / owed / settled) with contextual CTA                           |
+| `apps/rakoi-web/src/components/groups/groups-preview-members.tsx`      | Per-member avatar + "You" substitution + signed balance                                   |
+| `apps/rakoi-web/src/components/groups/groups-preview-empty-state.tsx`  | Placeholder shown when no group is selected                                               |
+| `apps/rakoi-web/src/components/groups/create-group-dialog.tsx`         | Extracted from old route; accepts custom trigger via `cloneElement`                       |
+| `apps/rakoi-web/src/components/groups/join-group-dialog.tsx`           | Same pattern as CreateGroupDialog                                                         |
+| `apps/rakoi-web/src/hooks/use-group-balances.ts`                       | On-demand query hook; disabled when `groupId` is null                                     |
+| `apps/rakoi-web/src/lib/groups/group-category.ts`                      | `getCategoryIcon(category)` with emoji + bg-color per category                            |
+| `apps/rakoi-web/src/lib/groups/groups-segments.ts`                     | `segmentGroups` + `applyGroupsFilter` — pure, side-effect-free                            |
+| `apps/rakoi-web/src/lib/groups/groups-summary.ts`                      | `computeGroupsSummary` — aggregates owe/owed totals client-side                           |
+| `packages/application/src/groups/list-groups.ts`                       | Added `expenseCount` to `GroupSummary`                                                    |
+| `packages/web-ui/src/styles.css`                                       | Added `--color-warning` / `-muted` / `-border` tokens (amber)                             |
+
+### Key Logic
+
+Row selection is state-only (`selectedId` in the route) — no URL change on click. This keeps the two-pane feel snappy and avoids TanStack Router refetch chains on every row click. "Open group" navigates to `/groups/$groupId`. Per-member balances are fetched on-demand via `useGroupBalances(groupId | null)`, disabled when nothing is selected, so no network hit on initial load. Sidebar segmentation (`segmentGroups`) is a pure client-side pass over the already-loaded list.
+
+## Decisions
+
+| Decision                                                   | Why                                                                                                                        | Alternatives Considered                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| State-only selection (no URL change)                       | Navigating routes on every row click forces a full refetch chain and kills two-pane feel                                   | URL-based selection (rejected: over-engineered for a preview pane)                |
+| Conditional-render overlay for mobile (not base-ui Dialog) | base-ui Dialog traps focus and assumes ephemeral content; the sidebar is a persistent panel                                | base-ui Dialog Sheet (rejected: focus-trap incompatible with persistent nav pane) |
+| `useGroupBalances` disabled when `groupId` is null         | Avoids a network request on load before any group is selected                                                              | Eager fetch on page load (rejected: wasteful, not needed for empty state)         |
+| `cloneElement` for dialog triggers                         | Lets `CreateGroupDialog` / `JoinGroupDialog` accept any button as trigger without prop-drilling `onOpen` into every caller | Render prop / context (overkill for two call sites)                               |
+| `computeGroupsSummary` client-side                         | O(N) over ≤50 items; no extra DB hit; totals are derived from `userBalance` already on `GroupSummary`                      | Server-side aggregation (unnecessary round-trip)                                  |
+
+## Gotchas & Warnings
+
+- ⚠️ All hooks (`useGroupsShell`, `useGroupBalances`) must be called before any early return in preview-pane components — React hook rules. `groups-preview-pane.tsx` calls `useGroupBalances` unconditionally then guards the render.
+- ⚠️ Tests for components that render dialogs (e.g., `GroupsSidebarHeader`) must `vi.mock` the dialog hooks (`useCreateGroup`, `useJoinGroup`) because those hooks call server functions that import neon() at module load.
+- ⚠️ `useGroupsShell` throws if used outside `<GroupsShellProvider>` — always render components under the provider in tests.
+- ⚠️ Warning color tokens (`--color-warning`, etc.) were added to `packages/web-ui/src/styles.css`, not to a consuming app — rebuild `web-ui` if classes don't resolve.
+
+## Dependencies
+
+- `--color-warning` / `--color-warning-muted` / `--color-warning-border` added to `@rakoi/web-ui` design tokens
+
+## Testing
+
+```bash
+# Component + lib tests
+bun run test:web
+
+# Application layer unit tests
+bun run test:unit
+```
+
+All 343 web tests + 44 unit tests pass.
+
+## Related
+
+- [Home Page](home-page) — superseded by this refactor; old card-grid layout replaced
+- [Group Detail](group-detail) — navigation target when "Open group" is clicked
