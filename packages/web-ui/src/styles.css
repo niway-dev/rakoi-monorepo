@@ -76,6 +76,11 @@
   --color-negative-muted: oklch(0.71 0.17 22 / 12%);
   --color-negative-border: oklch(0.71 0.17 22 / 25%);
 
+  /* ── Semantic: Warning — Amber #FBBF24 ── */
+  --color-warning: oklch(0.83 0.16 86);
+  --color-warning-muted: oklch(0.83 0.16 86 / 12%);
+  --color-warning-border: oklch(0.83 0.16 86 / 25%);
+
   /* ── Semantic aliases used by components ── */
   --color-destructive: oklch(0.71 0.17 22);
   --color-destructive-foreground: oklch(0.94 0 0);
