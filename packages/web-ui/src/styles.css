@@ -116,6 +116,67 @@
   --radius-2xl: 16px;
 }
 
+/* ── Light theme — overrides all color tokens when .light is on <html> ── */
+.light {
+  /* Surfaces */
+  --color-bg: oklch(0.97 0 0);
+  --color-surface: oklch(0.93 0 0);
+  --color-surface-raised: oklch(0.91 0 0);
+  --color-surface-hover: oklch(0.87 0 0);
+
+  /* Borders */
+  --color-border: oklch(0.83 0 0);
+  --color-border-subtle: oklch(0.88 0 0);
+
+  /* Foreground / Text */
+  --color-fg: oklch(0.18 0 0);
+  --color-fg-secondary: oklch(0.4 0 0);
+  --color-fg-muted: oklch(0.55 0 0);
+
+  /* Accent — Cyan (darkened for contrast on light bg) */
+  --color-accent: oklch(0.55 0.15 212);
+  --color-accent-light: oklch(0.45 0.15 207);
+  --color-accent-dim: oklch(0.4 0.12 221);
+  --color-accent-muted: oklch(0.55 0.15 212 / 10%);
+  --color-accent-border: oklch(0.55 0.15 212 / 18%);
+  --color-accent-glow: oklch(0.55 0.15 212 / 6%);
+
+  /* Semantic: Positive */
+  --color-positive: oklch(0.5 0.15 163);
+  --color-positive-muted: oklch(0.5 0.15 163 / 12%);
+  --color-positive-border: oklch(0.5 0.15 163 / 25%);
+
+  /* Semantic: Negative */
+  --color-negative: oklch(0.5 0.17 22);
+  --color-negative-muted: oklch(0.5 0.17 22 / 12%);
+  --color-negative-border: oklch(0.5 0.17 22 / 25%);
+
+  /* Semantic: Warning */
+  --color-warning: oklch(0.55 0.16 86);
+  --color-warning-muted: oklch(0.55 0.16 86 / 12%);
+  --color-warning-border: oklch(0.55 0.16 86 / 25%);
+
+  /* Semantic aliases */
+  --color-destructive: oklch(0.5 0.17 22);
+  --color-destructive-foreground: oklch(0.97 0 0);
+  --color-ring: oklch(0.55 0.15 212);
+
+  /* Shadcn-compat aliases */
+  --color-background: oklch(0.97 0 0);
+  --color-foreground: oklch(0.18 0 0);
+  --color-card: oklch(0.93 0 0);
+  --color-card-foreground: oklch(0.18 0 0);
+  --color-popover: oklch(0.93 0 0);
+  --color-popover-foreground: oklch(0.18 0 0);
+  --color-primary: oklch(0.55 0.15 212);
+  --color-primary-foreground: oklch(0.97 0 0);
+  --color-secondary: oklch(0.91 0 0);
+  --color-secondary-foreground: oklch(0.18 0 0);
+  --color-muted: oklch(0.91 0 0);
+  --color-muted-foreground: oklch(0.4 0 0);
+  --color-input: oklch(0.83 0 0);
+}
+
 /* ── Drawer animations — enter ── */
 @keyframes drawer-fade-in {
   from {
