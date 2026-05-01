@@ -185,6 +185,7 @@ function RootDocument() {
                 isAuthenticated={isAuthenticated}
                 userName={session?.user?.name ?? ""}
                 userEmail={session?.user?.email ?? ""}
+                theme={theme}
               />
               <main className="pt-14">
                 <Outlet />
