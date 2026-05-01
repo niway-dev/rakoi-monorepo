@@ -10,6 +10,9 @@ vi.mock("@/hooks/use-groups", () => ({
   useCreateGroup: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useJoinGroup: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
 }));
+vi.mock("@/hooks/use-pin-group", () => ({
+  usePinGroup: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+}));
 vi.mock("@/lib/analytics", () => ({
   captureException: vi.fn(),
   track: vi.fn(),
@@ -23,6 +26,7 @@ const groups = [
     memberCount: 3,
     userBalance: 8220,
     currencyCode: "PEN",
+    pinnedAt: null,
   },
   {
     id: "g2",
@@ -31,6 +35,7 @@ const groups = [
     memberCount: 3,
     userBalance: -33336,
     currencyCode: "PEN",
+    pinnedAt: null,
   },
   {
     id: "g3",
@@ -39,8 +44,32 @@ const groups = [
     memberCount: 3,
     userBalance: 0,
     currencyCode: "PEN",
+    pinnedAt: null,
   },
 ];
+
+function renderSidebar(props: Partial<React.ComponentProps<typeof GroupsSidebar>> = {}) {
+  const qc = new QueryClient();
+  return render(
+    <QueryClientProvider client={qc}>
+      <GroupsShell
+        sidebar={
+          <GroupsSidebar
+            groups={groups}
+            filter="all"
+            onFilterChange={() => {}}
+            search=""
+            onSearchChange={() => {}}
+            selectedId={null}
+            onSelectGroup={() => {}}
+            {...props}
+          />
+        }
+        content={<div />}
+      />
+    </QueryClientProvider>,
+  );
+}
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (q: string) => ({
@@ -56,57 +85,30 @@ beforeEach(() => {
 });
 
 describe("GroupsSidebar", () => {
-  it("renders all three segments with the right counts", () => {
-    const qc = new QueryClient();
-    render(
-      <QueryClientProvider client={qc}>
-        <GroupsShell
-          sidebar={
-            <GroupsSidebar
-              groups={groups}
-              currencyCode="PEN"
-              filter="all"
-              onFilterChange={() => {}}
-              search=""
-              onSearchChange={() => {}}
-              selectedId={null}
-              onSelectGroup={() => {}}
-            />
-          }
-          content={<div />}
-        />
-      </QueryClientProvider>,
-    );
-    expect(screen.getByText("Action needed")).toBeInTheDocument();
-    expect(screen.getByText("They owe you")).toBeInTheDocument();
-    expect(screen.getByText("Settled up")).toBeInTheDocument();
+  it("renders all groups when filter is all", () => {
+    renderSidebar();
     expect(screen.getByText("salida a playa")).toBeInTheDocument();
+    expect(screen.getByText("prueba 2")).toBeInTheDocument();
     expect(screen.getByText("depa miraflores")).toBeInTheDocument();
   });
 
-  it("hides the settled segment when a non-all filter is active", () => {
-    const qc = new QueryClient();
-    render(
-      <QueryClientProvider client={qc}>
-        <GroupsShell
-          sidebar={
-            <GroupsSidebar
-              groups={groups}
-              currencyCode="PEN"
-              filter="owe"
-              onFilterChange={() => {}}
-              search=""
-              onSearchChange={() => {}}
-              selectedId={null}
-              onSelectGroup={() => {}}
-            />
-          }
-          content={<div />}
-        />
-      </QueryClientProvider>,
-    );
-    expect(screen.queryByText("Settled up")).not.toBeInTheDocument();
-    expect(screen.queryByText("They owe you")).not.toBeInTheDocument();
-    expect(screen.getByText("Action needed")).toBeInTheDocument();
+  it("renders badge filter buttons", () => {
+    renderSidebar();
+    expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "📌 Pinned" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "You Owe" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Owed to You" })).toBeInTheDocument();
+  });
+
+  it("shows only groups matching the owe filter", () => {
+    renderSidebar({ filter: "owe" });
+    expect(screen.getByText("prueba 2")).toBeInTheDocument();
+    expect(screen.queryByText("salida a playa")).not.toBeInTheDocument();
+    expect(screen.queryByText("depa miraflores")).not.toBeInTheDocument();
+  });
+
+  it("shows no-match message when search yields no results", () => {
+    renderSidebar({ search: "zzznomatch" });
+    expect(screen.getByText("No groups match your search.")).toBeInTheDocument();
   });
 });
