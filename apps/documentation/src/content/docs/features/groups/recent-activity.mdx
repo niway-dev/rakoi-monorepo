@@ -1,0 +1,74 @@
+---
+title: Recent Activity
+description: Last 3 movements (expenses + settlements) shown in the /groups preview pane alongside the members card
+---
+
+# Recent Activity
+
+## Status
+
+| Field          | Value                                                                         |
+| -------------- | ----------------------------------------------------------------------------- |
+| Status         | ✅ Complete                                                                   |
+| Completed      | 2026-04-30                                                                    |
+| Author         | Claude + Cristian                                                             |
+| Parent Feature | [Groups](index)                                                               |
+| Plan           | [Recent Activity — Plan](../../plans/archive/2026-04-30-recent-activity-plan) |
+
+## What It Does
+
+Shows the 3 most recent group movements (expenses and settlements) in the `/groups` two-pane preview pane, alongside the existing members card. Items are sorted newest-first and derived entirely client-side from data already fetched by `useGroupBalances` — no additional server call.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                               | Purpose                                                            |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `apps/rakoi-web/src/lib/format.ts`                                 | Added `formatTimeAgo(date: Date \| string): string`                |
+| `apps/rakoi-web/src/lib/__tests__/format.test.ts`                  | 7 tests for `formatTimeAgo`                                        |
+| `apps/rakoi-web/src/components/notification-bell.tsx`              | Replaced inline `formatTimeAgo` copy with import from `lib/format` |
+| `apps/rakoi-web/src/lib/groups/groups-activity.ts`                 | `ActivityItem` type + `deriveRecentActivity` pure function         |
+| `apps/rakoi-web/src/lib/groups/__tests__/groups-activity.test.ts`  | 12 unit tests for label rules and sort/slice behavior              |
+| `apps/rakoi-web/src/components/groups/groups-preview-activity.tsx` | Activity card with skeleton, empty state, and item rows            |
+| `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`     | Two-column grid layout + wires `GroupsPreviewActivity`             |
+
+### Key Logic
+
+`deriveRecentActivity(expenses, settlements, currentMemberId, limit = 3)` maps each expense and settlement to an `ActivityItem` with a pre-formatted human label, merges both arrays, sorts descending by `createdAt`, and slices to the limit. The label rules use `currentMemberId` to substitute "You" and "you" where applicable. Multi-payer expenses (`paidBy.length > 1`) are labeled "Multiple paid '...'" before the single-payer check to avoid a false "You added" match.
+
+## Decisions
+
+| Decision                                     | Why                                                                                                                     | Alternatives                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Client-side derivation, no new server call   | `useGroupBalances` already returns all expenses and settlements; second fetch adds latency for data already in memory   | New server function (extra round-trip, no benefit) |
+| Neutral amount color                         | Direction is already in the label ("You settled with", "paid"); color-coding amounts would double-encode and look noisy | Color-coded amounts (redundant)                    |
+| `formatTimeAgo` extracted to `lib/format.ts` | Needed in both `notification-bell` and the activity card; single source of truth                                        | Inline duplicate in each file                      |
+| Private input types in `groups-activity.ts`  | Avoids importing server function types which pull in `neon()` and crash in test environments                            | Import from server functions directly              |
+
+## Gotchas
+
+- ⚠️ `deriveRecentActivity` receives arrays from `balancesPayload?.expenses ?? []` and `balancesPayload?.settlements ?? []` — always guard with `?? []`, both can be `undefined` before the query resolves.
+- ⚠️ `createdAt` fields from TanStack Start server functions may be serialized as strings; both `ActivityExpenseInput` and `ActivitySettlementInput` type `createdAt` as `Date | string` and call `new Date(createdAt)` internally.
+- ⚠️ Check `paidBy.length > 1` before checking sole-payer identity — otherwise a multi-payer expense where one payer is the current user would incorrectly label as "You added".
+
+## Dependencies
+
+None — uses only existing data from `useGroupBalances`.
+
+## Testing
+
+```bash
+# formatTimeAgo tests (7)
+bun run test:web --reporter=verbose 2>&1 | grep -A5 "formatTimeAgo"
+
+# deriveRecentActivity tests (12)
+bun run test:web --reporter=verbose 2>&1 | grep -A5 "groups-activity"
+
+# Full suite
+bun run test:web
+```
+
+## Related
+
+- [Groups Page Refactor](groups-page-refactor) — the two-pane shell this feature extends

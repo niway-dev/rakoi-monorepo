@@ -1,0 +1,649 @@
+---
+title: Recent Activity — Implementation Plan
+description: 4-task TDD plan for the last-3-movements activity feed in the /groups preview pane
+---
+
+# Recent Activity — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Show the 3 most recent group movements (expenses + settlements) in the `/groups` two-pane preview pane alongside the members card, derived entirely client-side from data already fetched by `useGroupBalances`.
+
+**Architecture:** A pure `deriveRecentActivity` function in `lib/groups/groups-activity.ts` merges, sorts, and slices the existing expense and settlement arrays. A new `GroupsPreviewActivity` display component renders the result. The preview pane switches its card area to a two-column grid. No new server calls.
+
+**Tech Stack:** React 19, Tailwind v4, Vitest, TypeScript. All tests run with `bun run test:web`.
+
+---
+
+## File map
+
+| File                                                               | Action                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------- |
+| `apps/rakoi-web/src/lib/format.ts`                                 | Add `formatTimeAgo`                                 |
+| `apps/rakoi-web/src/lib/__tests__/format.test.ts`                  | Add `formatTimeAgo` tests                           |
+| `apps/rakoi-web/src/components/notification-bell.tsx`              | Import `formatTimeAgo` from lib, remove inline copy |
+| `apps/rakoi-web/src/lib/groups/groups-activity.ts`                 | New — `ActivityItem` type + `deriveRecentActivity`  |
+| `apps/rakoi-web/src/lib/groups/__tests__/groups-activity.test.ts`  | New — unit tests                                    |
+| `apps/rakoi-web/src/components/groups/groups-preview-activity.tsx` | New — activity card component                       |
+| `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`     | Grid layout + wire activity                         |
+
+---
+
+## Task 1: Add `formatTimeAgo` to `lib/format.ts`
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/lib/format.ts`
+- Modify: `apps/rakoi-web/src/lib/__tests__/format.test.ts`
+- Modify: `apps/rakoi-web/src/components/notification-bell.tsx`
+
+The function already exists inline in `notification-bell.tsx` (line 27). Extract it to `lib/format.ts` so both the notification bell and the upcoming activity component share one copy.
+
+- [ ] **Step 1: Write the failing tests**
+
+Append to `apps/rakoi-web/src/lib/__tests__/format.test.ts`:
+
+```ts
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { formatTimeAgo } from "../format";
+
+describe("formatTimeAgo", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-30T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns 'just now' for < 60 seconds ago", () => {
+    expect(formatTimeAgo(new Date("2026-04-30T11:59:30Z"))).toBe("just now");
+  });
+
+  it("returns 'Nm ago' for < 60 minutes", () => {
+    expect(formatTimeAgo(new Date("2026-04-30T11:30:00Z"))).toBe("30m ago");
+  });
+
+  it("returns 'Nh ago' for < 24 hours", () => {
+    expect(formatTimeAgo(new Date("2026-04-30T09:00:00Z"))).toBe("3h ago");
+  });
+
+  it("returns 'yesterday' for exactly 1 day ago", () => {
+    expect(formatTimeAgo(new Date("2026-04-29T12:00:00Z"))).toBe("yesterday");
+  });
+
+  it("returns 'Nd ago' for 2–6 days ago", () => {
+    expect(formatTimeAgo(new Date("2026-04-27T12:00:00Z"))).toBe("3d ago");
+  });
+
+  it("returns a formatted month/day string for >= 7 days ago", () => {
+    const result = formatTimeAgo(new Date("2026-04-22T12:00:00Z"));
+    expect(result.toLowerCase()).toContain("apr");
+    expect(result).toContain("22");
+  });
+
+  it("accepts a string date input", () => {
+    expect(formatTimeAgo("2026-04-30T11:59:30Z")).toBe("just now");
+  });
+});
+```
+
+- [ ] **Step 2: Run tests — verify they fail**
+
+```bash
+cd /path/to/monorepo
+bun run test:web --reporter=verbose 2>&1 | grep -A3 "formatTimeAgo"
+```
+
+Expected: `formatTimeAgo is not a function` or `Cannot find module`.
+
+- [ ] **Step 3: Add `formatTimeAgo` to `lib/format.ts`**
+
+Append to the bottom of `apps/rakoi-web/src/lib/format.ts`:
+
+```ts
+export function formatTimeAgo(dateInput: Date | string): string {
+  const now = Date.now();
+  const date = new Date(dateInput).getTime();
+  const diffMs = now - date;
+  const diffSeconds = Math.floor(diffMs / 1000);
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  const diffHours = Math.floor(diffMinutes / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffSeconds < 60) return "just now";
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return "yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(dateInput).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+```
+
+- [ ] **Step 4: Update the import in `format.test.ts`**
+
+The test file already imports from `"../format"`. Add `formatTimeAgo` to the import at the top of the file:
+
+```ts
+import { formatDate, formatNet, formatTimeAgo } from "../format";
+```
+
+- [ ] **Step 5: Run tests — verify they pass**
+
+```bash
+bun run test:web --reporter=verbose 2>&1 | grep -A3 "formatTimeAgo"
+```
+
+Expected: all 7 `formatTimeAgo` tests pass.
+
+- [ ] **Step 6: Remove the inline copy from `notification-bell.tsx`**
+
+In `apps/rakoi-web/src/components/notification-bell.tsx`:
+
+1. Add `formatTimeAgo` to the import from `@/lib/format`:
+
+```ts
+import { formatTimeAgo } from "@/lib/format";
+```
+
+2. Delete the local `function formatTimeAgo(...)` definition (lines 27–42 in the current file).
+
+The function signature in `lib/format.ts` accepts `Date | string`, identical to the original, so every call site in `notification-bell.tsx` keeps working unchanged.
+
+- [ ] **Step 7: Run the full web test suite**
+
+```bash
+bun run test:web
+```
+
+Expected: all tests pass (count unchanged — the notification bell has no dedicated tests).
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add \
+  apps/rakoi-web/src/lib/format.ts \
+  apps/rakoi-web/src/lib/__tests__/format.test.ts \
+  apps/rakoi-web/src/components/notification-bell.tsx
+git commit -m "refactor: extract formatTimeAgo to lib/format — shared by bell + activity"
+```
+
+---
+
+## Task 2: `deriveRecentActivity` pure function
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/lib/groups/groups-activity.ts`
+- Create: `apps/rakoi-web/src/lib/groups/__tests__/groups-activity.test.ts`
+
+- [ ] **Step 1: Create the test file**
+
+Create `apps/rakoi-web/src/lib/groups/__tests__/groups-activity.test.ts`:
+
+```ts
+import { describe, it, expect } from "vitest";
+import { deriveRecentActivity } from "../groups-activity";
+
+// ── Minimal fixture factories ─────────────────────────────────────────────────
+
+type MinExpense = Parameters<typeof deriveRecentActivity>[0][number];
+type MinSettlement = Parameters<typeof deriveRecentActivity>[1][number];
+
+const expense = (
+  id: string,
+  description: string,
+  paidBy: { memberId: string; displayName: string }[],
+  createdAt: Date,
+  amount = 10000,
+): MinExpense => ({ id, description, amount, createdAt, paidBy });
+
+const settlement = (
+  id: string,
+  debtorId: string,
+  debtorName: string,
+  creditorId: string,
+  creditorName: string,
+  createdAt: Date,
+  originalAmount = 5000,
+): MinSettlement => ({ id, debtorId, debtorName, creditorId, creditorName, originalAmount, createdAt });
+
+const ME = "member-me";
+const OTHER = "member-other";
+const d = (iso: string) => new Date(iso);
+
+// ── Expense label rules ───────────────────────────────────────────────────────
+
+describe("deriveRecentActivity — expense labels", () => {
+  it("labels 'You added' when current member is the sole payer", () => {
+    const items = deriveRecentActivity(
+      [expense("e1", "Lunch", [{ memberId: ME, displayName: "Me" }], d("2026-04-28T10:00:00Z"))],
+      [],
+      ME,
+    );
+    expect(items[0]?.label).toBe("You added 'Lunch'");
+  });
+
+  it("labels '{name} paid' when someone else is the sole payer", () => {
+    const items = deriveRecentActivity(
+      [expense("e1", "Hotel", [{ memberId: OTHER, displayName: "Alice" }], d("2026-04-28T10:00:00Z"))],
+      [],
+      ME,
+    );
+    expect(items[0]?.label).toBe("Alice paid 'Hotel'");
+  });
+
+  it("labels 'Multiple paid' when there are multiple payers", () => {
+    const items = deriveRecentActivity(
+      [
+        expense(
+          "e1",
+          "Dinner",
+          [
+            { memberId: ME, displayName: "Me" },
+            { memberId: OTHER, displayName: "Alice" },
+          ],
+          d("2026-04-28T10:00:00Z"),
+        ),
+      ],
+      [],
+      ME,
+    );
+    expect(items[0]?.label).toBe("Multiple paid 'Dinner'");
+  });
+
+  it("maps expense type correctly", () => {
+    const items = deriveRecentActivity(
+      [expense("e1", "Lunch", [{ memberId: ME, displayName: "Me" }], d("2026-04-28T10:00:00Z"))],
+      [],
+      ME,
+    );
+    expect(items[0]?.type).toBe("expense");
+  });
+});
+
+// ── Settlement label rules ────────────────────────────────────────────────────
+
+describe("deriveRecentActivity — settlement labels", () => {
+  it("labels 'You settled with' when current member is the debtor", () => {
+    const items = deriveRecentActivity(
+      [],
+      [settlement("s1", ME, "Me", OTHER, "Alice", d("2026-04-29T10:00:00Z"))],
+      ME,
+    );
+    expect(items[0]?.label).toBe("You settled with Alice");
+  });
+
+  it("labels '{name} settled with you' when current member is the creditor", () => {
+    const items = deriveRecentActivity(
+      [],
+      [settlement("s1", OTHER, "Bob", ME, "Me", d("2026-04-29T10:00:00Z"))],
+      ME,
+    );
+    expect(items[0]?.label).toBe("Bob settled with you");
+  });
+
+  it("labels '{debtor} settled with {creditor}' when current member is neither", () => {
+    const items = deriveRecentActivity(
+      [],
+      [settlement("s1", "m-bob", "Bob", "m-alice", "Alice", d("2026-04-29T10:00:00Z"))],
+      ME,
+    );
+    expect(items[0]?.label).toBe("Bob settled with Alice");
+  });
+
+  it("maps settlement type correctly", () => {
+    const items = deriveRecentActivity(
+      [],
+      [settlement("s1", OTHER, "Bob", ME, "Me", d("2026-04-29T10:00:00Z"))],
+      ME,
+    );
+    expect(items[0]?.type).toBe("settlement");
+  });
+});
+
+// ── Merge, sort, slice ────────────────────────────────────────────────────────
+
+describe("deriveRecentActivity — ordering and limit", () => {
+  it("returns items sorted newest first", () => {
+    const items = deriveRecentActivity(
+      [expense("e1", "Old", [{ memberId: OTHER, displayName: "Alice" }], d("2026-04-26T10:00:00Z"))],
+      [settlement("s1", OTHER, "Bob", ME, "Me", d("2026-04-29T10:00:00Z"))],
+      ME,
+    );
+    expect(items[0]?.id).toBe("s1");
+    expect(items[1]?.id).toBe("e1");
+  });
+
+  it("slices to the default limit of 3", () => {
+    const expenses = Array.from({ length: 5 }, (_, i) =>
+      expense(`e${i}`, `E${i}`, [{ memberId: OTHER, displayName: "Alice" }], d(`2026-04-${20 + i}T10:00:00Z`)),
+    );
+    const items = deriveRecentActivity(expenses, [], ME);
+    expect(items).toHaveLength(3);
+  });
+
+  it("respects a custom limit", () => {
+    const expenses = Array.from({ length: 5 }, (_, i) =>
+      expense(`e${i}`, `E${i}`, [{ memberId: OTHER, displayName: "Alice" }], d(`2026-04-${20 + i}T10:00:00Z`)),
+    );
+    const items = deriveRecentActivity(expenses, [], ME, 2);
+    expect(items).toHaveLength(2);
+  });
+
+  it("returns empty array when both inputs are empty", () => {
+    expect(deriveRecentActivity([], [], ME)).toEqual([]);
+  });
+
+  it("works when currentMemberId is null", () => {
+    const items = deriveRecentActivity(
+      [expense("e1", "Lunch", [{ memberId: OTHER, displayName: "Alice" }], d("2026-04-28T10:00:00Z"))],
+      [],
+      null,
+    );
+    expect(items[0]?.label).toBe("Alice paid 'Lunch'");
+  });
+});
+```
+
+- [ ] **Step 2: Run tests — verify they fail**
+
+```bash
+bun run test:web --reporter=verbose 2>&1 | grep -A3 "groups-activity"
+```
+
+Expected: `Cannot find module '../groups-activity'`.
+
+- [ ] **Step 3: Create `groups-activity.ts`**
+
+Create `apps/rakoi-web/src/lib/groups/groups-activity.ts`:
+
+```ts
+export type ActivityItem = {
+  id: string;
+  type: "expense" | "settlement";
+  label: string;
+  amount: number;
+  date: Date;
+};
+
+type ActivityExpenseInput = {
+  id: string;
+  description: string;
+  amount: number;
+  createdAt: Date | string;
+  paidBy: readonly { memberId: string; displayName: string }[];
+};
+
+type ActivitySettlementInput = {
+  id: string;
+  debtorId: string;
+  debtorName: string;
+  creditorId: string;
+  creditorName: string;
+  originalAmount: number;
+  createdAt: Date | string;
+};
+
+export function deriveRecentActivity(
+  expenses: readonly ActivityExpenseInput[],
+  settlements: readonly ActivitySettlementInput[],
+  currentMemberId: string | null,
+  limit = 3,
+): ActivityItem[] {
+  const expenseItems: ActivityItem[] = expenses.map((e) => {
+    let label: string;
+    if (e.paidBy.length > 1) {
+      label = `Multiple paid '${e.description}'`;
+    } else {
+      const payer = e.paidBy[0];
+      if (payer?.memberId === currentMemberId) {
+        label = `You added '${e.description}'`;
+      } else {
+        label = `${payer?.displayName ?? "Someone"} paid '${e.description}'`;
+      }
+    }
+    return { id: e.id, type: "expense", label, amount: e.amount, date: new Date(e.createdAt) };
+  });
+
+  const settlementItems: ActivityItem[] = settlements.map((s) => {
+    let label: string;
+    if (s.debtorId === currentMemberId) {
+      label = `You settled with ${s.creditorName}`;
+    } else if (s.creditorId === currentMemberId) {
+      label = `${s.debtorName} settled with you`;
+    } else {
+      label = `${s.debtorName} settled with ${s.creditorName}`;
+    }
+    return {
+      id: s.id,
+      type: "settlement",
+      label,
+      amount: s.originalAmount,
+      date: new Date(s.createdAt),
+    };
+  });
+
+  return [...expenseItems, ...settlementItems]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, limit);
+}
+```
+
+- [ ] **Step 4: Run tests — verify they pass**
+
+```bash
+bun run test:web --reporter=verbose 2>&1 | grep -A3 "groups-activity"
+```
+
+Expected: all 12 tests pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add \
+  apps/rakoi-web/src/lib/groups/groups-activity.ts \
+  apps/rakoi-web/src/lib/groups/__tests__/groups-activity.test.ts
+git commit -m "feat: add deriveRecentActivity pure function with tests"
+```
+
+---
+
+## Task 3: `GroupsPreviewActivity` component
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/components/groups/groups-preview-activity.tsx`
+
+No tests for this component — it is a pure display component with no logic. The logic is covered by Task 2 tests.
+
+- [ ] **Step 1: Create the component**
+
+Create `apps/rakoi-web/src/components/groups/groups-preview-activity.tsx`:
+
+```tsx
+import { formatTimeAgo, formatAmount } from "@/lib/format";
+import type { ActivityItem } from "@/lib/groups/groups-activity";
+
+export type GroupsPreviewActivityProps = {
+  items: readonly ActivityItem[] | null;
+  currencyCode: string;
+  loading?: boolean;
+};
+
+export function GroupsPreviewActivity({
+  items,
+  currencyCode,
+  loading,
+}: GroupsPreviewActivityProps) {
+  return (
+    <div className="bg-surface border border-border rounded-xl px-3.5 py-3">
+      <div className="text-[9px] font-mono text-fg-muted tracking-wider uppercase mb-2.5">
+        Recent Activity
+      </div>
+
+      {loading || !items ? (
+        <div data-testid="activity-loading" className="flex flex-col gap-2.5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <div className="size-2 rounded-full bg-fg/10 animate-pulse shrink-0" />
+              <div className="flex-1 space-y-1">
+                <div
+                  className="h-2.5 rounded-full bg-fg/10 animate-pulse"
+                  style={{ maxWidth: `${55 + (i % 3) * 15}%` }}
+                />
+                <div className="h-2 w-10 rounded-full bg-fg/10 animate-pulse" />
+              </div>
+              <div className="h-2.5 w-12 rounded-full bg-fg/10 animate-pulse shrink-0" />
+            </div>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <p className="text-xs text-fg-muted text-center py-2">No activity yet</p>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {items.map((item) => (
+            <div key={item.id} className="flex items-start gap-2">
+              <div
+                className={[
+                  "size-2 rounded-full shrink-0 mt-[3px]",
+                  item.type === "expense" ? "bg-accent" : "bg-positive",
+                ].join(" ")}
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs leading-tight truncate">{item.label}</p>
+                <p className="text-[10px] text-fg-muted mt-0.5">{formatTimeAgo(item.date)}</p>
+              </div>
+              <span className="text-[11px] font-mono tabular-nums font-bold text-fg-muted shrink-0">
+                {formatAmount(item.amount, currencyCode)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+- [ ] **Step 2: Run the full web test suite — no regressions**
+
+```bash
+bun run test:web
+```
+
+Expected: all tests pass (same count as before Task 3).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/groups/groups-preview-activity.tsx
+git commit -m "feat: add GroupsPreviewActivity card component"
+```
+
+---
+
+## Task 4: Wire into `GroupsPreviewPane`
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`
+
+- [ ] **Step 1: Update the pane**
+
+Replace the full content of `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx` with:
+
+```tsx
+import { useGroupsShell } from "./use-groups-shell";
+import { useGroupBalances } from "@/hooks/use-group-balances";
+import { GroupsPreviewEmptyState } from "./groups-preview-empty-state";
+import { GroupsPreviewHeader, type GroupsPreviewHeaderGroup } from "./groups-preview-header";
+import { GroupsPreviewBalanceHero } from "./groups-preview-balance-hero";
+import { GroupsPreviewMembers } from "./groups-preview-members";
+import { GroupsPreviewActivity } from "./groups-preview-activity";
+import { deriveRecentActivity } from "@/lib/groups/groups-activity";
+
+export type GroupsPreviewPaneGroup = GroupsPreviewHeaderGroup & { userBalance: number };
+
+export type GroupsPreviewPaneProps = {
+  group: GroupsPreviewPaneGroup | null;
+  onOpenGroup: (id: string) => void;
+};
+
+export function GroupsPreviewPane({ group, onOpenGroup }: GroupsPreviewPaneProps) {
+  const { isMobile, openSidebar } = useGroupsShell();
+  const balances = useGroupBalances(group?.id ?? null);
+
+  if (!group) {
+    return <GroupsPreviewEmptyState />;
+  }
+
+  const balancesPayload = balances.data?.data;
+  const memberBreakdown = balancesPayload?.memberBreakdown ?? null;
+  const currentMemberId = balancesPayload?.currentMemberId ?? null;
+  const recentActivity = deriveRecentActivity(
+    balancesPayload?.expenses ?? [],
+    balancesPayload?.settlements ?? [],
+    currentMemberId,
+  );
+
+  return (
+    <div className="min-h-full">
+      <div className="px-7 py-6">
+        <GroupsPreviewHeader
+          group={group}
+          onOpen={onOpenGroup}
+          onBack={isMobile ? openSidebar : undefined}
+        />
+        <GroupsPreviewBalanceHero balance={group.userBalance} currencyCode={group.currencyCode} />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <GroupsPreviewMembers
+            members={
+              memberBreakdown
+                ? memberBreakdown.map((m) => ({
+                    memberId: m.memberId,
+                    displayName: m.displayName,
+                    balance: m.balance,
+                    isOffline: m.isOffline,
+                  }))
+                : null
+            }
+            currentMemberId={currentMemberId}
+            currencyCode={group.currencyCode}
+            loading={balances.isPending}
+          />
+          <GroupsPreviewActivity
+            items={balances.isPending ? null : recentActivity}
+            currencyCode={group.currencyCode}
+            loading={balances.isPending}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 2: Run the full web test suite**
+
+```bash
+bun run test:web
+```
+
+Expected: all tests pass. The pane has no dedicated component tests (logic is tested via Task 2 unit tests).
+
+- [ ] **Step 3: Type-check**
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json 2>&1 | head -30
+```
+
+Expected: no errors.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/groups/groups-preview-pane.tsx
+git commit -m "feat(web): add recent activity to /groups preview pane"
+```
