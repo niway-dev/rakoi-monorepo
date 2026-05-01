@@ -9,6 +9,7 @@ const baseGroup = {
   memberCount: 3,
   userBalance: 8220,
   currencyCode: "PEN",
+  pinnedAt: null,
 };
 
 describe("GroupsListRow", () => {
