@@ -8,6 +8,10 @@ vi.mock("@/server-functions/get-group-balances", () => ({
   getGroupBalances: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
+vi.mock("@/server-functions/toggle-group-pin", () => ({
+  toggleGroupPin: vi.fn().mockResolvedValue({ data: null, error: null }),
+}));
+
 const group = {
   id: "g1",
   name: "salida a playa",
@@ -17,6 +21,7 @@ const group = {
   totalExpenses: 48200,
   currencyCode: "PEN",
   userBalance: 8220,
+  pinnedAt: null,
 };
 
 beforeEach(() => {
@@ -43,19 +48,25 @@ function withProviders(ui: React.ReactElement) {
 
 describe("GroupsPreviewPane", () => {
   it("renders empty state when no group is selected", () => {
-    render(withProviders(<GroupsPreviewPane group={null} onOpenGroup={() => {}} />));
+    render(
+      withProviders(<GroupsPreviewPane group={null} isAdmin={false} onOpenGroup={() => {}} />),
+    );
     expect(screen.getByText(/Select a group/i)).toBeInTheDocument();
   });
 
   it("renders preview content when a group is selected", () => {
-    render(withProviders(<GroupsPreviewPane group={group} onOpenGroup={() => {}} />));
+    render(
+      withProviders(<GroupsPreviewPane group={group} isAdmin={false} onOpenGroup={() => {}} />),
+    );
     expect(screen.getByText("salida a playa")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Open group/i })).toBeInTheDocument();
   });
 
   it("clicking Open group fires onOpenGroup with the group id", () => {
     const onOpenGroup = vi.fn();
-    render(withProviders(<GroupsPreviewPane group={group} onOpenGroup={onOpenGroup} />));
+    render(
+      withProviders(<GroupsPreviewPane group={group} isAdmin={false} onOpenGroup={onOpenGroup} />),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Open group/i }));
     expect(onOpenGroup).toHaveBeenCalledWith("g1");
   });

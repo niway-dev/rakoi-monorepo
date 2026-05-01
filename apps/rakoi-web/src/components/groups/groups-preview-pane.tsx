@@ -11,10 +11,17 @@ export type GroupsPreviewPaneGroup = GroupsPreviewHeaderGroup & { userBalance: n
 
 export type GroupsPreviewPaneProps = {
   group: GroupsPreviewPaneGroup | null;
+  isAdmin: boolean;
   onOpenGroup: (id: string) => void;
+  onOpenSettings?: () => void;
 };
 
-export function GroupsPreviewPane({ group, onOpenGroup }: GroupsPreviewPaneProps) {
+export function GroupsPreviewPane({
+  group,
+  isAdmin,
+  onOpenGroup,
+  onOpenSettings,
+}: GroupsPreviewPaneProps) {
   const { isMobile, openSidebar } = useGroupsShell();
   const balances = useGroupBalances(group?.id ?? null);
 
@@ -36,8 +43,10 @@ export function GroupsPreviewPane({ group, onOpenGroup }: GroupsPreviewPaneProps
       <div className="px-7 py-6">
         <GroupsPreviewHeader
           group={group}
+          isAdmin={isAdmin}
           onOpen={onOpenGroup}
           onBack={isMobile ? openSidebar : undefined}
+          onOpenSettings={onOpenSettings}
         />
         <GroupsPreviewBalanceHero balance={group.userBalance} currencyCode={group.currencyCode} />
 

@@ -64,7 +64,9 @@ function GroupsPage() {
               totalExpenses: selected.totalExpenses,
               currencyCode: selected.currencyCode,
               userBalance: selected.userBalance,
+              pinnedAt: selected.pinnedAt,
             }}
+            isAdmin={false}
             onOpenGroup={handleOpenGroup}
           />
         ) : (
