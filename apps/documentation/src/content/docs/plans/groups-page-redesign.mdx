@@ -1,0 +1,321 @@
+---
+title: Groups Page Redesign — Implementation Plan
+description: Step-by-step tasks for badge filters, per-user pinning, settings drawer, and delete modal
+---
+
+# Groups Page Redesign — Implementation Plan
+
+> For agentic workers: use `superpowers:subagent-driven-development` or `superpowers:executing-plans` to implement task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+## Status
+
+| Field   | Value          |
+| ------- | -------------- |
+| Status  | 🚧 In Progress |
+| Started | 2026-05-01     |
+| Target  | 2026-05-01     |
+| Owner   | Cristian       |
+
+## Goal
+
+Replace balance-based group segments and summary tiles with a badge filter row, add per-user group pinning via right-click/long-press, and add an admin-only group settings drawer with type-to-confirm deletion.
+
+**Architecture:** Per-user pinning stored as `pinnedAt` on `groupMemberTable` (one new column, no new table). Badge filtering entirely client-side from already-fetched `listGroups` data. Group settings accessible from the group detail header, admin-only.
+
+**Tech Stack:** TanStack Start server functions, TanStack Query mutations, `@rakoi/web-ui` (Base UI — `Dialog`, `Drawer`), Drizzle ORM, Vitest, React Testing Library.
+
+## Scope
+
+**In:** `pinnedAt` column on membership, badge filter row, balance pills, context menu, settings drawer, delete modal, updated use cases and domain interfaces
+**Out:** custom badge labels, bulk management, archiving UI, admin transfer
+
+## Phases
+
+### Phase 1: Data layer
+
+- [x] Task 1: Add `pinnedAt` to `GroupMember` entity, DB schema, domain interfaces, infra repos, and mock repos
+- [x] Task 1b: Add `category` and `userPinnedAt` to `GroupDetail` use case
+- [x] Task 2: Update `listGroups` use case to source `pinnedAt` from membership instead of group
+
+### Phase 2: Server functions
+
+- [x] Task 3: New server functions — `toggleGroupPin`, `updateGroup`, `deleteGroup`
+
+### Phase 3: Hooks
+
+- [x] Task 4: New mutation hooks — `usePinGroup`, `useUpdateGroup`, `useDeleteGroup`
+
+### Phase 4: UI logic
+
+- [x] Task 5: `groups-badge-filters.ts` lib + tests (TDD)
+- [x] Task 6: `GroupsBadgeFilters` component
+
+### Phase 5: Component updates
+
+- [x] Task 7: Update `GroupsListRow` — balance pill, pin indicator, context menu
+- [x] Task 8: Replace `GroupsSidebar` — badge filters, delete summary tiles and segment components
+- [x] Task 9: Update `GroupsPreviewHeader` — pin button + gear icon (admin only)
+- [x] Task 10: `GroupSettingsDrawer` component
+- [x] Task 11: `GroupDeleteModal` component
+- [x] Task 12: Wire settings drawer + delete modal into group detail route
+
+### Phase 6: Verification
+
+- [ ] Task 13: Final type check + test run
+
+## File Map
+
+**Created:**
+
+| Path                                                                   | Purpose                                                    |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `packages/domain/src/types/entities.ts`                                | Add `pinnedAt` to `GroupMember`                            |
+| `packages/domain/src/repositories/group-member.repository.ts`          | Add `setPinnedAt`, update `getGroupIdsForUser` return type |
+| `packages/domain/src/repositories/group.repository.ts`                 | Add `delete`                                               |
+| `packages/infra-db/src/schema/group.ts`                                | Add `pinnedAt` column to `groupMemberTable`                |
+| `packages/infra-db/src/repositories/group-member.repository.ts`        | Implement `setPinnedAt`, update `getGroupIdsForUser`       |
+| `packages/infra-db/src/repositories/group.repository.ts`               | Implement `delete`                                         |
+| `packages/application/src/__tests__/mocks/repos.ts`                    | Add `setPinnedAt` and `delete` mocks                       |
+| `apps/rakoi-web/src/server-functions/toggle-group-pin.ts`              | Toggle `pinnedAt` on current user's membership             |
+| `apps/rakoi-web/src/server-functions/update-group.ts`                  | Update group name + category (admin only)                  |
+| `apps/rakoi-web/src/server-functions/delete-group.ts`                  | Hard-delete group (admin only)                             |
+| `apps/rakoi-web/src/hooks/use-pin-group.ts`                            | Mutation hook for toggling pin                             |
+| `apps/rakoi-web/src/hooks/use-update-group.ts`                         | Mutation hook for updating group                           |
+| `apps/rakoi-web/src/hooks/use-delete-group.ts`                         | Mutation hook for deleting group                           |
+| `apps/rakoi-web/src/lib/groups/groups-badge-filters.ts`                | Filter logic replacing `groups-segments.ts`                |
+| `apps/rakoi-web/src/lib/groups/__tests__/groups-badge-filters.test.ts` | TDD tests for filter logic                                 |
+| `apps/rakoi-web/src/components/groups/groups-badge-filters.tsx`        | Badge filter row component                                 |
+| `apps/rakoi-web/src/components/groups/group-settings-drawer.tsx`       | Admin settings drawer                                      |
+| `apps/rakoi-web/src/components/groups/group-delete-modal.tsx`          | Type-to-confirm delete modal                               |
+
+**Modified:**
+
+| Path                                                                 | Change                                                |
+| -------------------------------------------------------------------- | ----------------------------------------------------- |
+| `packages/application/src/groups/list-groups.ts`                     | Use membership `pinnedAt` instead of group `pinnedAt` |
+| `packages/application/src/groups/__tests__/list-groups.test.ts`      | Add `pinnedAt` from membership test                   |
+| `packages/application/src/groups/get-group-detail.ts`                | Add `category` and `userPinnedAt` to `GroupDetail`    |
+| `apps/rakoi-web/src/components/groups/groups-list-row.tsx`           | Balance pill, pin indicator, context menu             |
+| `apps/rakoi-web/src/components/groups/groups-sidebar.tsx`            | Replace segments + tiles with badge filters           |
+| `apps/rakoi-web/src/components/groups/groups-preview-header.tsx`     | Pin button + gear icon (admin)                        |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Wire settings drawer + delete modal                   |
+
+**Deleted:**
+
+| Path                                                            | Reason                    |
+| --------------------------------------------------------------- | ------------------------- |
+| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx` | Replaced by badge filters |
+| `apps/rakoi-web/src/components/groups/groups-segment.tsx`       | Replaced by badge filters |
+
+---
+
+## Task 1: Data layer — pinnedAt on GroupMember
+
+Add `pinnedAt` (nullable timestamp) to the `GroupMember` domain entity, `IGroupMemberRepository` interface, `IGroupRepository` interface, `groupMemberTable` DB schema, and both infra repo implementations. Update mock repos.
+
+**Steps:**
+
+- [x] Add `pinnedAt: Date | null` to `GroupMember` entity in `packages/domain/src/types/entities.ts`
+- [x] Add `setPinnedAt(memberId, pinnedAt)` and update `getGroupIdsForUser` return type to include `pinnedAt` in `IGroupMemberRepository`
+- [x] Add `delete(groupId)` to `IGroupRepository`
+- [x] Add `pinnedAt: timestamp("pinned_at")` column to `groupMemberTable` in infra-db schema
+- [x] Implement `setPinnedAt` and update `getGroupIdsForUser` in `GroupMemberRepository`
+- [x] Implement `delete` in `GroupRepository`
+- [x] Add `setPinnedAt: vi.fn()` to `mockMemberRepo` and `delete: vi.fn()` to `mockGroupRepo` in `packages/application/src/__tests__/mocks/repos.ts`
+- [x] Type check — no TS errors on new fields
+- [x] Ask user to run `bun run db:push` to add `pinned_at` column
+
+---
+
+## Task 1b: Add category and userPinnedAt to GroupDetail
+
+`GroupDetail` was missing `category` (needed by `GroupSettingsDrawer`) and `userPinnedAt` (needed by the pin button in group detail header). The `membership` object from `verifyActiveMembership` already holds `pinnedAt` after Task 1.
+
+**Steps:**
+
+- [x] Add `category: string` and `userPinnedAt: Date | null` to the `GroupDetail` type
+- [x] Map `group.category` and `membership.pinnedAt` into the returned `detail` object
+- [x] Type check — no TS errors
+
+---
+
+## Task 2: listGroups — use membership pinnedAt
+
+Build a membership lookup map inside `listGroups` and set `pinnedAt` from the membership record (not `group.pinnedAt`). Keep existing tests green and add a new test that verifies membership `pinnedAt` is used.
+
+**Steps:**
+
+- [x] Write failing test — membership `pinnedAt` is returned, not group `pinnedAt`
+- [x] Run test to confirm failure
+- [x] Update `listGroups` to build `membershipByGroupId` map and use `membership?.pinnedAt`
+- [x] Update existing test mocks to return `{ groupId, memberId, pinnedAt }` from `getGroupIdsForUser`
+- [x] All tests pass
+
+---
+
+## Task 3: Server functions — toggleGroupPin, updateGroup, deleteGroup
+
+Three new server functions, each using `withErrorHandling`, `requireAuth`, and a fresh `DatabaseClient`. All instantiate repos inline.
+
+**Steps:**
+
+- [x] Create `toggle-group-pin.ts` — verify membership, toggle `pinnedAt`, return `{ pinnedAt }`
+- [x] Create `update-group.ts` — verify admin role, update `name` and `category`
+- [x] Create `delete-group.ts` — verify admin role, hard-delete group
+- [x] Type check — no errors on new files
+
+---
+
+## Task 4: Mutation hooks — usePinGroup, useUpdateGroup, useDeleteGroup
+
+**Steps:**
+
+- [x] `use-pin-group.ts` — calls `toggleGroupPin`, invalidates `groupKeys.all`, `captureException` on error
+- [x] `use-update-group.ts` — calls `updateGroup`, success toast, invalidates groups, `captureException` + `toast.error` on error
+- [x] `use-delete-group.ts` — calls `deleteGroup`, `track("group_deleted")`, navigates to `/groups`, success toast; `captureException` + `toast.error` on error
+- [x] Type check — no errors
+
+---
+
+## Task 5: groups-badge-filters.ts lib + tests (TDD)
+
+Pure functions for badge filtering and sort logic. TDD — tests first.
+
+**Exports:** `FIXED_BADGES`, `computeDynamicBadges`, `applyBadgeFilter`, `sortWithPinnedFirst`, types `BadgeFilter`, `BadgeFilterable`, `FixedBadge`, `CategoryBadge`.
+
+**Steps:**
+
+- [x] Write failing tests covering: `computeDynamicBadges` (unique categories, excludes `other`), `applyBadgeFilter` (all, pinned, owe, owed, category, search), `sortWithPinnedFirst`
+- [x] Confirm tests fail (module not found)
+- [x] Create `groups-badge-filters.ts` implementing all exports
+- [x] All tests pass
+
+---
+
+## Task 6: GroupsBadgeFilters component
+
+Stateless presentational component. Receives `fixedBadges`, `categoryBadges`, `active`, `onChange`. Clicking an already-active badge resets to `"all"`.
+
+**Steps:**
+
+- [x] Create `groups-badge-filters.tsx` with `BadgeButton` subcomponent supporting `default`, `negative`, `positive` variants
+- [x] Type check — no errors
+
+---
+
+## Task 7: Update GroupsListRow
+
+Add balance pill, pinned indicator (📌 prefix + yellow left border), and right-click/long-press context menu for pin toggle and view members.
+
+**Steps:**
+
+- [x] Add `pinnedAt: Date | null` to `GroupsListRowGroup` type
+- [x] Add `balancePill()` helper rendering colored pill based on `userBalance`
+- [x] Add `menuOpen`, `menuPos` state + `longPressTimer` ref for context menu
+- [x] Implement `handleContextMenu` (right-click) and `handleTouchStart`/`handleTouchEnd` (long-press)
+- [x] Render pinned indicator and left border when `isPinned`
+- [x] Render context menu with pin toggle and optional view members
+- [x] Type check — no errors
+
+---
+
+## Task 8: Replace GroupsSidebar
+
+Remove `GroupsSummaryTiles` and `GroupsSegment`. Replace with `GroupsBadgeFilters`. Move filter + sort logic into sidebar using `useMemo`.
+
+**Steps:**
+
+- [x] Delete `groups-summary-tiles.tsx` and `groups-segment.tsx`
+- [x] Rewrite `groups-sidebar.tsx` — props accept `filter`, `onFilterChange`, `search`, `onSearchChange`; compute `categoryBadges` + visible list with `useMemo`
+- [x] Update `groups/index.tsx` — add `filter` and `search` state, remove old segment props, pass `pinnedAt` to preview pane
+- [x] Type check — no errors
+
+---
+
+## Task 9: Update GroupsPreviewHeader
+
+Add pin toggle button (all members) and admin-only gear icon that calls `onOpenSettings`.
+
+**Steps:**
+
+- [x] Add `isAdmin: boolean` and `onOpenSettings?: () => void` to `GroupsPreviewHeaderProps`
+- [x] Add `usePinGroup` hook; render `Pin`/`PinOff` icon button
+- [x] Render `Settings` icon button when `isAdmin && onOpenSettings`
+- [x] Type check — no errors
+
+---
+
+## Task 10: GroupSettingsDrawer component
+
+Admin-only drawer (direction="right") with name input, category pill toggle, save button, and danger zone delete trigger.
+
+**Steps:**
+
+- [x] Create `group-settings-drawer.tsx` with `open`, `onOpenChange`, `groupId`, `initialName`, `initialCategory`, `onDeleteRequest` props
+- [x] Local state for `name` and `category`; `isDirty` flag gates Save button
+- [x] Save calls `useUpdateGroup(groupId).mutateAsync`, closes drawer on success
+- [x] Danger zone renders `Delete group…` button that calls `onDeleteRequest`
+- [x] Type check — no errors
+
+---
+
+## Task 11: GroupDeleteModal component
+
+Dialog with stats summary, type-to-confirm input, and destructive delete button. Delete disabled until `confirmText === groupName`.
+
+**Steps:**
+
+- [x] Create `group-delete-modal.tsx` with `groupId`, `groupName`, `stats: GroupDeleteStats`, `open`, `onOpenChange` props
+- [x] Local `confirmText` state; `isMatch = confirmText === groupName`
+- [x] Stats block shows member count, expense count + total, pending settlements, balance history
+- [x] Delete calls `useDeleteGroup().mutateAsync(groupId)`, closes modal on success
+- [x] Type check — no errors
+
+---
+
+## Task 12: Wire into group detail route
+
+Add `showSettings` and `showDeleteConfirm` state to `GroupDetailPage`. Render `GroupSettingsDrawer` and `GroupDeleteModal` for admins. Add `PinButtonInline` helper using `group.userPinnedAt`.
+
+**Steps:**
+
+- [x] Import `GroupSettingsDrawer`, `GroupDeleteModal`, `usePinGroup`; add `Settings`, `Pin`, `PinOff` from lucide
+- [x] Add `showSettings`, `showDeleteConfirm` state
+- [x] Compute `deleteStats` from already-loaded route data (no new server call)
+- [x] Replace header with pin button + settings gear icon (admin only)
+- [x] Render `GroupSettingsDrawer` and `GroupDeleteModal` conditionally for admins
+- [x] `onDeleteRequest` callback closes drawer then opens delete modal
+- [x] Add `PinButtonInline` helper at bottom of file
+- [x] Type check — no errors
+
+---
+
+## Task 13: Final type check + test run
+
+- [ ] Full type check: `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json 2>&1 | grep -v "node_modules"`
+- [ ] Full test run: `bun run test`
+- [ ] All tests pass; zero new TS errors
+
+---
+
+## Risks & Open Questions
+
+| Risk / Q                                                      | Owner / Mitigation                       |
+| ------------------------------------------------------------- | ---------------------------------------- |
+| DB migration — `pinned_at` column must exist before app works | User runs `bun run db:push` after Task 1 |
+
+## Success Criteria
+
+- Badge filter row renders above group list with correct counts
+- Pinned groups float to top in all filter views
+- Right-click/long-press context menu toggles pin
+- Pin button in group detail header works
+- Admin gear icon opens settings drawer
+- Delete modal requires exact group name match before enabling delete button
+- All tests pass; no TS errors
+
+## Related
+
+- [Groups Page Redesign — Design](groups-page-redesign-design)
+- [Groups Feature](../features/groups/index)
+- [Groups Page Refactor (archived)](archive/2026-04-30-groups-page-refactor-plan)

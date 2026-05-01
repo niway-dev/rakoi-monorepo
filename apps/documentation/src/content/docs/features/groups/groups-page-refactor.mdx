@@ -30,9 +30,9 @@ Replaces the original single-column `/groups` card grid with a two-pane desktop 
 | `apps/rakoi-web/src/components/groups/use-groups-shell.ts`             | Context + hook: `{ isMobile, open, close, openSidebar }`                                                                                                                     |
 | `apps/rakoi-web/src/components/groups/groups-sidebar.tsx`              | Composes full left panel                                                                                                                                                     |
 | `apps/rakoi-web/src/components/groups/groups-sidebar-header.tsx`       | Title + active count + Create/Join dialog triggers                                                                                                                           |
-| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx`        | Two toggleable filter tiles (You owe / Owed to you)                                                                                                                          |
+| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx`        | Two toggleable filter tiles (You owe / Owed to you) — **deleted in 2026-05-01 redesign**                                                                                     |
 | `apps/rakoi-web/src/components/groups/groups-search.tsx`               | Controlled input with ⌘K hint                                                                                                                                                |
-| `apps/rakoi-web/src/components/groups/groups-segment.tsx`              | Colored section header (dot + title + count)                                                                                                                                 |
+| `apps/rakoi-web/src/components/groups/groups-segment.tsx`              | Colored section header (dot + title + count) — **deleted in 2026-05-01 redesign**                                                                                            |
 | `apps/rakoi-web/src/components/groups/groups-list-row.tsx`             | Category emoji + name + member count + signed balance per group                                                                                                              |
 | `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`         | Right pane; passes `onBack=openSidebar` to header on mobile (no separate sticky bar)                                                                                         |
 | `apps/rakoi-web/src/components/groups/groups-preview-header.tsx`       | Group icon + name + stats + "Open group" button; optional `onBack` renders `<` left of icon                                                                                  |
@@ -98,3 +98,4 @@ All 343 web tests + 44 unit tests pass.
 
 - [Home Page](home-page) — superseded by this refactor; old card-grid layout replaced
 - [Group Detail](group-detail) — navigation target when "Open group" is clicked
+- [Groups Page Redesign](groups-page-redesign) — 2026-05-01 layer on top: badge filters replace `groups-summary-tiles` + `groups-segment`, adds per-user pinning and admin management

@@ -1,0 +1,259 @@
+---
+title: Groups Page Redesign — Design
+description: Badge filter row, per-user pinning, settings drawer, type-to-confirm deletion
+---
+
+# Groups Page Redesign — Design
+
+## Status
+
+| Field   | Value          |
+| ------- | -------------- |
+| Status  | 🚧 In Progress |
+| Started | 2026-05-01     |
+| Target  | 2026-05-01     |
+| Owner   | Cristian       |
+
+## Goal
+
+Redesign the groups list page to be cleaner, faster to scan, and more actionable. Replace balance-based segment headers and summary tiles with a badge filter row. Add per-user group pinning, a group settings drawer, and admin-only group deletion with type-to-confirm. The redesign adds zero extra server queries — all filtering is client-side from the already-fetched `listGroups` response.
+
+## Scope
+
+**In:**
+
+- Badge filter row replacing segment headers and summary tiles
+- Per-user pinning via `pinnedAt` on `groupMemberTable` (one new column, no new table)
+- Balance pill per group row (replaces segment classification)
+- Context menu on group row (right-click / long-press) for pinning and member viewing
+- Group settings drawer (name, category, delete trigger) — admin only
+- Type-to-confirm delete modal — admin only
+
+**Out:**
+
+- User-defined custom badge labels (future iteration once categories prove insufficient)
+- Bulk group management
+- Group archiving UI (column exists in DB, not exposed)
+- Transfer admin role
+
+---
+
+## What's Being Removed
+
+| Element                                                         | Reason                                                               |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Summary tiles ("You owe" / "Owed to you")                       | Redundant — same info now lives in badge filters and group row pills |
+| Segment headers ("ACTION NEEDED", "THEY OWE YOU", "SETTLED UP") | Replaced by badge filter row                                         |
+| `groups-summary-tiles.tsx`                                      | Deleted entirely                                                     |
+| `groups-segment.tsx`                                            | Deleted entirely                                                     |
+
+---
+
+## 1. Badge Filter Row
+
+Replaces the segment headers at the top of the sidebar.
+
+### Fixed badges (always present)
+
+| Badge       | Filter logic                      |
+| ----------- | --------------------------------- |
+| All         | Show all groups (no filter)       |
+| 📌 Pinned   | `membership.pinnedAt IS NOT NULL` |
+| You Owe     | `groupSummary.userBalance < 0`    |
+| Owed to You | `groupSummary.userBalance > 0`    |
+
+### Dynamic category badges
+
+One badge per category that has at least one of the user's groups. Derived client-side — zero extra DB queries.
+
+| Value     | Emoji |
+| --------- | ----- |
+| `home`    | 🏠    |
+| `travel`  | ✈️    |
+| `food`    | 🍽️    |
+| `beach`   | 🏖️    |
+| `grocery` | 🛒    |
+| `other`   | 💰    |
+
+A category badge only renders if at least one of the user's groups has that category. `other` is excluded from dynamic badges.
+
+### Filtering behavior
+
+- Single-select — only one badge active at a time
+- Filtering is entirely client-side from the already-fetched `listGroups` response
+- Active badge highlighted; others muted
+- Badges scroll horizontally on narrow viewports
+
+---
+
+## 2. Group Row — Balance Pill
+
+Each group row shows a colored pill on the second line (below the group name):
+
+| State            | Copy                  | Style                                         |
+| ---------------- | --------------------- | --------------------------------------------- |
+| Negative balance | `you owe S/ {amount}` | Red pill (`bg-red-950`, `text-red-400`)       |
+| Positive balance | `you get S/ {amount}` | Green pill (`bg-green-950`, `text-green-400`) |
+| Zero balance     | `settled`             | Muted pill (`bg-zinc-900`, `text-zinc-500`)   |
+
+Amount is formatted with the group's `currencyCode` via `formatAmount()`.
+
+### Pinned group indicator
+
+Pinned groups float to the top of the list regardless of active badge filter:
+
+- 📌 prefix in the group name
+- Yellow left border (`border-l-2 border-yellow-400/70`)
+- Sorted before non-pinned groups in all filter views
+
+---
+
+## 3. Pinning
+
+Pinning is per-user per-membership — one user pinning a group does not affect other members.
+
+### DB change
+
+Add `pinnedAt` (nullable timestamp) to `groupMemberTable`:
+
+```
+pinnedAt: timestamp("pinned_at"),
+```
+
+### Trigger points
+
+| Surface                  | Interaction                                                |
+| ------------------------ | ---------------------------------------------------------- |
+| Groups sidebar row       | Right-click (desktop) / long-press (mobile) → context menu |
+| Group detail page header | Pin icon button — visible to all members                   |
+
+### Context menu (sidebar row)
+
+- 📌 Pin group / Unpin group (toggles)
+- 👥 View members
+- — divider —
+- 🚪 Leave group
+
+### Server function
+
+`toggleGroupPin({ groupId })` — sets `pinnedAt = now()` if null, sets `pinnedAt = null` if already set. Scoped to the current user's membership record.
+
+### Data flow
+
+`listGroups` fetches memberships — `pinnedAt` added to the SELECT. `GroupSummary` gains a `pinnedAt: Date | null` field sourced from the membership (not the group). Client sorts pinned groups to the top before rendering.
+
+---
+
+## 4. Group Settings Drawer (admin only)
+
+Accessible via gear icon ⚙ in the group detail page header. Visible only to members with `role === "admin"`.
+
+### Fields
+
+| Field      | Input type                         | Validation                 |
+| ---------- | ---------------------------------- | -------------------------- |
+| Group name | Text input                         | Required, max 100 chars    |
+| Category   | Inline pill toggle (single-select) | One of the 6 static values |
+
+### Actions
+
+- **Save changes** — calls `updateGroup({ groupId, name, category })`. Invalidates `groupDetail` and `groups` queries.
+- **Delete group…** — opens the delete confirmation modal on top of the drawer.
+
+### Server function
+
+`updateGroup({ groupId, name, category })` — verifies `role === "admin"`, updates `group.name` and `group.category`. Throws `FORBIDDEN` if not admin.
+
+---
+
+## 5. Delete Group (admin only)
+
+Modal layered on top of the settings drawer. Only reachable from the settings drawer danger zone.
+
+### Modal content
+
+1. **Header:** `⚠ Delete "{groupName}"?` in red
+2. **Stats block** (from already-loaded route data — no new server call):
+   - Member count (from `groupDetail.memberCount`)
+   - Expense count + total amount formatted with currency
+   - Pending settlement count (from `groupBalances.simplifiedDebts` with non-zero amount)
+   - "All balance history"
+3. **Type-to-confirm input:** User must type the exact group name (case-sensitive). Delete button disabled until match.
+4. **Warning:** "This action is irreversible. All members will immediately lose access."
+5. **Actions:** Cancel (secondary) · Delete group (destructive red)
+
+### Server function
+
+`deleteGroup({ groupId })` — verifies `role === "admin"`, hard-deletes the group. Cascade on `groupTable` handles expenses, members, invites, balances. Throws `FORBIDDEN` if not admin.
+
+### Post-deletion
+
+- Invalidate all `groups` queries
+- Navigate to `/groups`
+- Show toast: "Group deleted"
+- Track analytics: `track("group_deleted")`
+
+---
+
+## DB Changes Summary
+
+| Table              | Change                              |
+| ------------------ | ----------------------------------- |
+| `groupMemberTable` | Add `pinnedAt` (nullable timestamp) |
+
+No new tables required. Category filtering uses the existing `group.category` column.
+
+---
+
+## New Frontend Components
+
+| Component                   | Purpose                                                       |
+| --------------------------- | ------------------------------------------------------------- |
+| `groups-badge-filters.tsx`  | Horizontal scrollable badge filter row                        |
+| `group-settings-drawer.tsx` | Admin-only settings drawer (name + category + delete trigger) |
+| `group-delete-modal.tsx`    | Type-to-confirm deletion modal                                |
+
+## Modified Frontend Components
+
+| Component                   | Change                                                                  |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `groups-sidebar.tsx`        | Remove summary tiles + segments, add badge filter row                   |
+| `groups-list-row.tsx`       | Add balance pill, pinned indicator, right-click/long-press context menu |
+| `groups-preview-header.tsx` | Add pin toggle button (all members) + gear icon (admin only)            |
+
+## New Hooks
+
+| Hook               | Purpose                                                      |
+| ------------------ | ------------------------------------------------------------ |
+| `usePinGroup()`    | Mutation: toggle `pinnedAt` on the current user's membership |
+| `useUpdateGroup()` | Mutation: update group name + category, invalidate queries   |
+| `useDeleteGroup()` | Mutation: delete group, navigate to `/groups` on success     |
+
+## New Server Functions
+
+| File                  | Purpose                                        |
+| --------------------- | ---------------------------------------------- |
+| `toggle-group-pin.ts` | Toggle `pinnedAt` on current user's membership |
+| `update-group.ts`     | Update group name and category (admin only)    |
+| `delete-group.ts`     | Hard-delete group (admin only)                 |
+
+## Modified Server Functions / Use Cases
+
+| File                             | Change                                               |
+| -------------------------------- | ---------------------------------------------------- |
+| `list-groups.ts` (use case)      | Include `pinnedAt` from membership in `GroupSummary` |
+| `get-group-detail.ts` (use case) | Add `category` and `userPinnedAt` to `GroupDetail`   |
+
+---
+
+## Risks & Open Questions
+
+| Risk / Q                                   | Owner / Mitigation                                       |
+| ------------------------------------------ | -------------------------------------------------------- |
+| DB migration required (`pinned_at` column) | User runs `bun run db:push` manually after schema change |
+
+## Related
+
+- [Groups Page Redesign — Plan](groups-page-redesign)
+- [Groups Feature](../features/groups/index)
+- [Groups Page Refactor (archived)](archive/2026-04-30-groups-page-refactor-design)
