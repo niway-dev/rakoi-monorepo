@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { formatDate, formatNet } from "../format";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { formatDate, formatNet, formatTimeAgo } from "../format";
 
 describe("formatDate", () => {
   it("formats a date in es-PE locale: short month + numeric day", () => {
@@ -27,5 +27,45 @@ describe("formatNet", () => {
   it("formats large amounts with thousand separators", () => {
     expect(formatNet(12345678, "PEN")).toBe("+S/123,456.78");
     expect(formatNet(-12345678, "PEN")).toBe("−S/123,456.78");
+  });
+});
+
+describe("formatTimeAgo", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-30T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns 'just now' for < 60 seconds ago", () => {
+    expect(formatTimeAgo(new Date("2026-04-30T11:59:30Z"))).toBe("just now");
+  });
+
+  it("returns 'Nm ago' for < 60 minutes", () => {
+    expect(formatTimeAgo(new Date("2026-04-30T11:30:00Z"))).toBe("30m ago");
+  });
+
+  it("returns 'Nh ago' for < 24 hours", () => {
+    expect(formatTimeAgo(new Date("2026-04-30T09:00:00Z"))).toBe("3h ago");
+  });
+
+  it("returns 'yesterday' for exactly 1 day ago", () => {
+    expect(formatTimeAgo(new Date("2026-04-29T12:00:00Z"))).toBe("yesterday");
+  });
+
+  it("returns 'Nd ago' for 2–6 days ago", () => {
+    expect(formatTimeAgo(new Date("2026-04-27T12:00:00Z"))).toBe("3d ago");
+  });
+
+  it("returns a formatted month/day string for >= 7 days ago", () => {
+    const result = formatTimeAgo(new Date("2026-04-22T12:00:00Z"));
+    expect(result.toLowerCase()).toContain("apr");
+    expect(result).toContain("22");
+  });
+
+  it("accepts a string date input", () => {
+    expect(formatTimeAgo("2026-04-30T11:59:30Z")).toBe("just now");
   });
 });
