@@ -68,4 +68,32 @@ describe("listGroups", () => {
     });
     expect(summary.memberPreviews[2]!.initials).toBe("CA");
   });
+
+  it("includes pinnedAt from membership, not from group", async () => {
+    const groupRepo = mockGroupRepo();
+    const memberRepo = mockMemberRepo();
+    const balanceRepo = mockBalanceRepo();
+    const expenseRepo = mockExpenseRepo();
+
+    const group = makeGroup({ id: "g1", name: "Viaje", pinnedAt: null });
+    const memberPinnedAt = new Date("2026-01-15T10:00:00Z");
+
+    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([
+      { groupId: "g1", memberId: "m1", pinnedAt: memberPinnedAt },
+    ]);
+    vi.mocked(groupRepo.findByIds).mockResolvedValue([group]);
+    vi.mocked(memberRepo.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 1 });
+    vi.mocked(expenseRepo.getStatsByGroupIds).mockResolvedValue({
+      g1: { totalExpenses: 0, expenseCount: 0 },
+    });
+    vi.mocked(balanceRepo.getBalancesForMembers).mockResolvedValue({
+      g1: makeMemberBalance({ balance: 0 }),
+    });
+    vi.mocked(memberRepo.getActiveMembersByGroupIds).mockResolvedValue({ g1: [] });
+
+    const result = await listGroups({ groupRepo, memberRepo, balanceRepo, expenseRepo }, "user-1");
+
+    expect(result.error).toBeNull();
+    expect(result.data![0]!.pinnedAt).toEqual(memberPinnedAt);
+  });
 });

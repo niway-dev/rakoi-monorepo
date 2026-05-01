@@ -57,6 +57,7 @@ export async function listGroups(
 
     const groupIds = memberships.map((m) => m.groupId);
     const balanceEntries = memberships.map((m) => ({ groupId: m.groupId, memberId: m.memberId }));
+    const membershipByGroupId = Object.fromEntries(memberships.map((m) => [m.groupId, m]));
 
     const [groups, memberCounts, allStats, allBalances, allMembers] = await Promise.all([
       repos.groupRepo.findByIds(groupIds),
@@ -67,6 +68,7 @@ export async function listGroups(
     ]);
 
     const summaries: GroupSummary[] = groups.map((group) => {
+      const membership = membershipByGroupId[group.id];
       const members = allMembers[group.id] ?? [];
       const memberPreviews: MemberPreview[] = members.slice(0, MAX_MEMBER_PREVIEWS).map((m) => ({
         memberId: m.memberId,
@@ -84,7 +86,7 @@ export async function listGroups(
         totalExpenses: allStats[group.id]?.totalExpenses ?? 0,
         expenseCount: allStats[group.id]?.expenseCount ?? 0,
         userBalance: allBalances[group.id]?.balance ?? 0,
-        pinnedAt: group.pinnedAt,
+        pinnedAt: membership?.pinnedAt ?? null,
         importantAt: group.importantAt,
         archivedAt: group.archivedAt,
         memberPreviews,
