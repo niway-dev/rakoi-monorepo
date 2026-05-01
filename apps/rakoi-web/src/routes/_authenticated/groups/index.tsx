@@ -4,7 +4,7 @@ import { GroupsShell } from "@/components/groups/groups-shell";
 import { GroupsSidebar } from "@/components/groups/groups-sidebar";
 import { GroupsPreviewPane } from "@/components/groups/groups-preview-pane";
 import { GroupsPreviewEmptyState } from "@/components/groups/groups-preview-empty-state";
-import type { GroupsFilter } from "@/lib/groups/groups-segments";
+import type { BadgeFilter } from "@/lib/groups/groups-badge-filters";
 import { useGroups, groupsQueryOptions } from "@/hooks/use-groups";
 
 export const Route = createFileRoute("/_authenticated/groups/")({
@@ -18,7 +18,7 @@ function GroupsPage() {
   const navigate = useNavigate();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<GroupsFilter>("all");
+  const [filter, setFilter] = useState<BadgeFilter>("all");
   const [search, setSearch] = useState("");
 
   const visibleGroups = useMemo(() => groups.filter((g) => g.archivedAt === null), [groups]);
@@ -44,7 +44,6 @@ function GroupsPage() {
       sidebar={
         <GroupsSidebar
           groups={visibleGroups}
-          currencyCode={visibleGroups[0]?.currencyCode ?? "PEN"}
           filter={filter}
           onFilterChange={setFilter}
           search={search}
@@ -65,7 +64,9 @@ function GroupsPage() {
               totalExpenses: selected.totalExpenses,
               currencyCode: selected.currencyCode,
               userBalance: selected.userBalance,
+              pinnedAt: selected.pinnedAt,
             }}
+            isAdmin={false}
             onOpenGroup={handleOpenGroup}
           />
         ) : (

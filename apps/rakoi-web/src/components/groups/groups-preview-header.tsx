@@ -1,7 +1,8 @@
-import { ArrowRight, ChevronLeft } from "lucide-react";
+import { ArrowRight, ChevronLeft, Pin, PinOff, Settings } from "lucide-react";
 import { Button } from "@rakoi/web-ui";
 import { formatAmount } from "@/lib/format";
 import { getCategoryIcon } from "@/lib/groups/group-category";
+import { usePinGroup } from "@/hooks/use-pin-group";
 
 export type GroupsPreviewHeaderGroup = {
   id: string;
@@ -11,16 +12,28 @@ export type GroupsPreviewHeaderGroup = {
   expenseCount: number;
   totalExpenses: number;
   currencyCode: string;
+  pinnedAt: Date | null;
 };
 
 export type GroupsPreviewHeaderProps = {
   group: GroupsPreviewHeaderGroup;
+  isAdmin: boolean;
   onOpen: (id: string) => void;
   onBack?: () => void;
+  onOpenSettings?: () => void;
 };
 
-export function GroupsPreviewHeader({ group, onOpen, onBack }: GroupsPreviewHeaderProps) {
+export function GroupsPreviewHeader({
+  group,
+  isAdmin,
+  onOpen,
+  onBack,
+  onOpenSettings,
+}: GroupsPreviewHeaderProps) {
   const icon = getCategoryIcon(group.category);
+  const isPinned = !!group.pinnedAt;
+  const pinGroup = usePinGroup();
+
   return (
     <div className="flex items-center gap-2.5 mb-4">
       {onBack && (
@@ -45,14 +58,33 @@ export function GroupsPreviewHeader({ group, onOpen, onBack }: GroupsPreviewHead
           {formatAmount(group.totalExpenses, group.currencyCode)} total
         </div>
       </div>
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => onOpen(group.id)}
-        className="rounded-full shrink-0"
-      >
-        Open group <ArrowRight className="size-3.5" />
-      </Button>
+      <div className="flex items-center gap-1 shrink-0">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => pinGroup.mutate(group.id)}
+          aria-label={isPinned ? "Unpin group" : "Pin group"}
+          title={isPinned ? "Unpin group" : "Pin group"}
+        >
+          {isPinned ? <PinOff className="size-4 text-yellow-400" /> : <Pin className="size-4" />}
+        </Button>
+        {isAdmin && onOpenSettings && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onOpenSettings}
+            aria-label="Group settings"
+            title="Group settings"
+          >
+            <Settings className="size-4" />
+          </Button>
+        )}
+        <Button type="button" size="sm" onClick={() => onOpen(group.id)} className="rounded-full">
+          Open group <ArrowRight className="size-3.5" />
+        </Button>
+      </div>
     </div>
   );
 }

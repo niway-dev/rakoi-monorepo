@@ -2,6 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { GroupsListRow } from "../groups-list-row";
 
+vi.mock("@/hooks/use-pin-group", () => ({
+  usePinGroup: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
 const baseGroup = {
   id: "g1",
   name: "salida a playa",
@@ -9,6 +13,7 @@ const baseGroup = {
   memberCount: 3,
   userBalance: 8220,
   currencyCode: "PEN",
+  pinnedAt: null,
 };
 
 describe("GroupsListRow", () => {

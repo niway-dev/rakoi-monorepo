@@ -25,6 +25,7 @@ export type GroupMember = {
   claimedAt: Date | null;
   joinedAt: Date;
   leftAt: Date | null;
+  pinnedAt: Date | null;
 };
 
 export type Expense = {

@@ -7,17 +7,17 @@ description: Group overview with total expenses, members drawer, and navigation 
 
 ## Status
 
-| Field          | Value                   |
-| -------------- | ----------------------- |
-| Status         | ✅ Complete             |
-| Completed      | 2026-04-30              |
-| Author         | Claude + Cristian       |
-| Parent Feature | [Group Expenses](index) |
-| Related Issues | N/A                     |
+| Field          | Value             |
+| -------------- | ----------------- |
+| Status         | 🚧 In Progress    |
+| Completed      | 2026-05-01        |
+| Author         | Claude + Cristian |
+| Parent Feature | [Groups](index)   |
+| Related Issues | N/A               |
 
 ## What It Does
 
-The main view for a single group. Shows the group's total expenses prominently, a recent expenses feed, quick access to members via a side drawer, and navigation to add expenses or view the full balance breakdown.
+The main view for a single group. Shows the group's total expenses prominently, a recent expenses feed, quick access to members via a side drawer, and navigation to add expenses or view the full balance breakdown. Admins also have access to a settings drawer (edit name and category) and a type-to-confirm deletion modal. All members have a pin/unpin toggle in the header.
 
 ## Implementation
 
@@ -29,7 +29,7 @@ The main view for a single group. Shows the group's total expenses prominently, 
 
 ```
 ┌──────────────────────────────────────────────────┐
-│  < Back          Group Name          [Members 👥] │
+│  < Back  Group Name  [👥]  [📌 pin]  [⚙ admin]  │
 ├──────────────────────────────────────────────────┤
 │                                                   │
 │  ┌───────────────────────────────────────────┐    │
@@ -100,18 +100,43 @@ A 2D sticky grid (expenses × members) replaces the old recent expenses feed. Se
 
 ### Files Changed
 
-| Path                                                                 | Purpose                                                   |
-| -------------------------------------------------------------------- | --------------------------------------------------------- |
-| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Group detail page                                         |
-| `apps/rakoi-web/src/components/expenses-matrix/`                     | Expense matrix (folder — desktop, mobile, parts, tests)   |
-| `apps/rakoi-web/src/components/actions-tiles.tsx`                    | Share summary / Recurring / Members quick-action tiles    |
-| `apps/rakoi-web/src/components/invite-card.tsx`                      | Invite link card with copy + WhatsApp share               |
-| `apps/rakoi-web/src/components/members-drawer.tsx`                   | Members list with balance, remove, and add offline member |
-| `apps/rakoi-web/src/components/share-summary-modal.tsx`              | Share summary link modal (copy + regenerate)              |
+| Path                                                                 | Purpose                                                              |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Group detail page (pin button, settings drawer, delete modal wiring) |
+| `apps/rakoi-web/src/components/groups/group-settings-drawer.tsx`     | Admin settings drawer — name, category, delete trigger               |
+| `apps/rakoi-web/src/components/groups/group-delete-modal.tsx`        | Type-to-confirm deletion modal with stats summary                    |
+| `apps/rakoi-web/src/components/expenses-matrix/`                     | Expense matrix (folder — desktop, mobile, parts, tests)              |
+| `apps/rakoi-web/src/components/actions-tiles.tsx`                    | Share summary / Recurring / Members quick-action tiles               |
+| `apps/rakoi-web/src/components/invite-card.tsx`                      | Invite link card with copy + WhatsApp share                          |
+| `apps/rakoi-web/src/components/members-drawer.tsx`                   | Members list with balance, remove, and add offline member            |
+| `apps/rakoi-web/src/components/share-summary-modal.tsx`              | Share summary link modal (copy + regenerate)                         |
+| `apps/rakoi-web/src/hooks/use-pin-group.ts`                          | Mutation hook: toggle `pinnedAt` on membership                       |
+| `apps/rakoi-web/src/hooks/use-update-group.ts`                       | Mutation hook: update group name + category                          |
+| `apps/rakoi-web/src/hooks/use-delete-group.ts`                       | Mutation hook: delete group, navigate on success                     |
+| `apps/rakoi-web/src/server-functions/toggle-group-pin.ts`            | Server fn: toggle membership `pinnedAt`                              |
+| `apps/rakoi-web/src/server-functions/update-group.ts`                | Server fn: update group name + category (admin only)                 |
+| `apps/rakoi-web/src/server-functions/delete-group.ts`                | Server fn: hard-delete group (admin only)                            |
+
+### Pin Button (all members)
+
+A `Pin`/`PinOff` icon button in the header calls `usePinGroup()` — a `toggleGroupPin` server function that sets `pinnedAt = now()` on the current user's `groupMember` row if null, or `null` if already pinned. Pinning here is the same action as pinning from the groups sidebar context menu; both invalidate `groupKeys.all`.
+
+### Settings Drawer (admin only)
+
+Triggered by the gear ⚙ icon in the header, only rendered when `isAdmin`. `GroupSettingsDrawer` is a right-side drawer (`direction="right"`) with:
+
+- **Group name** — text input, required, max 100 chars
+- **Category** — inline pill toggle (6 categories: home, travel, food, beach, grocery, other)
+- **Save changes** — calls `useUpdateGroup(groupId)`, closes drawer on success
+- **Danger zone** — "Delete group…" button that closes the drawer and opens `GroupDeleteModal`
+
+### Delete Group (admin only)
+
+`GroupDeleteModal` opens on top of the settings drawer. It shows a stats summary (member count, expense count + total, pending settlement count, balance history) and requires the user to type the exact group name (case-sensitive) before the destructive delete button enables. Deletion calls `useDeleteGroup()`, which hard-deletes the group, navigates to `/groups`, shows a toast, and tracks `track("group_deleted")`. DB cascade handles all child records.
 
 ### Key Logic
 
-The page loads group metadata, computes aggregate totals server-side (total expenses, member count, expense count), and fetches the current user's net balance. The recent expenses feed is a simple paginated query sorted by created_at DESC, limited to 10. The members drawer fetches all active members with their computed balances.
+The page loads group metadata (including `category` and `userPinnedAt` via `getGroupDetail`), computes aggregate totals server-side (total expenses, member count, expense count), and fetches the current user's net balance. The expense matrix shows all expenses × members. The members drawer fetches all active members with their computed balances. Delete stats are derived from already-loaded route data — no additional server call.
 
 ## Decisions
 
@@ -127,6 +152,10 @@ The page loads group metadata, computes aggregate totals server-side (total expe
 - Verify the current user is a member of the group before rendering. Return 404 (not 403) for non-members to avoid leaking group existence
 - The "Leave Group" action must check that at least one admin remains. If the user is the last admin, they must transfer admin role first or delete the group
 - Balance calculations in the drawer and summary card must be consistent (use the same server function)
+- ⚠️ `Route.useRouteContext()` and all hooks must be called before any early return — React hook rules. The group detail route has multiple early return guards; restructure to call hooks first
+- ⚠️ `group.category` and `group.userPinnedAt` are now returned by `getGroupDetail` — these fields did not exist before the 2026-05-01 update; old cached data will lack them
+- ⚠️ `GroupSettingsDrawer` uses `mutateAsync` — the drawer only closes on save success. Errors are caught and surfaced via toast; the drawer stays open for retry
+- ⚠️ Delete modal must close the settings drawer first before opening, otherwise z-index stacking causes both to be visible simultaneously — use `setShowSettings(false)` then `setShowDeleteConfirm(true)` in `onDeleteRequest`
 
 ## Dependencies
 

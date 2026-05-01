@@ -21,6 +21,8 @@ export type GroupDetail = {
   memberCount: number;
   userBalance: number;
   type: string;
+  category: string;
+  userPinnedAt: Date | null;
 };
 
 export type GroupMember = {
@@ -101,6 +103,8 @@ export async function getGroupDetail(
       memberCount,
       userBalance: userBalance.balance,
       type: group.type,
+      category: group.category,
+      userPinnedAt: membership.pinnedAt,
     };
 
     return {

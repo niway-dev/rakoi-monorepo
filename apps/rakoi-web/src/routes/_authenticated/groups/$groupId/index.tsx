@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
-import { ArrowLeft, Lock, Plus, SearchX, Users } from "lucide-react";
+import { ArrowLeft, Lock, Pin, PinOff, Plus, SearchX, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
@@ -8,6 +8,9 @@ import { formatAmount } from "@/lib/format";
 import { InviteCard } from "@/components/invite-card";
 import { ActionsTiles } from "@/components/actions-tiles";
 import { ShareSummaryModal } from "@/components/share-summary-modal";
+import { GroupSettingsDrawer } from "@/components/groups/group-settings-drawer";
+import { GroupDeleteModal, type GroupDeleteStats } from "@/components/groups/group-delete-modal";
+import { usePinGroup } from "@/hooks/use-pin-group";
 
 const MembersDrawer = lazy(() =>
   import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
@@ -36,6 +39,8 @@ function GroupDetailPage() {
   const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
   const [showMembers, setShowMembers] = useState(false);
   const [showShareSummary, setShowShareSummary] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Compute isAdmin before early returns so we can use it in the hook
   const isAdmin = response?.data
@@ -49,6 +54,15 @@ function GroupDetailPage() {
 
   const { group, members, currentMemberId } = response.data;
   const expenses = balancesResponse?.data?.expenses ?? [];
+
+  const deleteStats: GroupDeleteStats = {
+    memberCount: group.memberCount,
+    expenseCount: group.expenseCount,
+    totalExpenses: group.totalExpenses,
+    currencyCode: group.currencyCode,
+    pendingSettlementCount:
+      balancesResponse?.data?.simplifiedDebts?.filter((d) => d.amount > 0).length ?? 0,
+  };
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -67,6 +81,19 @@ function GroupDetailPage() {
             <Users className="mr-1" />
             {group.memberCount}
           </Badge>
+        </div>
+        <div className="flex items-center gap-1">
+          <PinButtonInline groupId={groupId} pinnedAt={group.userPinnedAt} />
+          {isAdmin && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setShowSettings(true)}
+              aria-label="Group settings"
+            >
+              <Settings className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -172,6 +199,29 @@ function GroupDetailPage() {
           <Plus className="h-6 w-6" />
         </Button>
       </Link>
+
+      {isAdmin && (
+        <GroupSettingsDrawer
+          open={showSettings}
+          onOpenChange={setShowSettings}
+          groupId={groupId}
+          initialName={group.name}
+          initialCategory={group.category}
+          onDeleteRequest={() => {
+            setShowSettings(false);
+            setShowDeleteConfirm(true);
+          }}
+        />
+      )}
+      {isAdmin && (
+        <GroupDeleteModal
+          open={showDeleteConfirm}
+          onOpenChange={setShowDeleteConfirm}
+          groupId={groupId}
+          groupName={group.name}
+          stats={deleteStats}
+        />
+      )}
     </div>
   );
 }
@@ -283,6 +333,21 @@ function CompactBalanceDisplay({
       </p>
       <p className="text-[10px] text-negative">You owe</p>
     </div>
+  );
+}
+
+function PinButtonInline({ groupId, pinnedAt }: { groupId: string; pinnedAt: Date | null }) {
+  const pinGroup = usePinGroup();
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      onClick={() => pinGroup.mutate(groupId)}
+      aria-label={pinnedAt ? "Unpin group" : "Pin group"}
+      title={pinnedAt ? "Unpin group" : "Pin group"}
+    >
+      {pinnedAt ? <PinOff className="size-4 text-yellow-400" /> : <Pin className="size-4" />}
+    </Button>
   );
 }
 

@@ -1,0 +1,107 @@
+---
+title: Groups Page Redesign (Badge Filters & Pinning)
+description: Badge filter row replacing segments, per-user group pinning, admin settings drawer, and type-to-confirm deletion
+---
+
+# Groups Page Redesign (Badge Filters & Pinning)
+
+## Status
+
+| Field     | Value                                                           |
+| --------- | --------------------------------------------------------------- |
+| Status    | 🚧 In Progress                                                  |
+| Completed | 2026-05-01                                                      |
+| Context   | [Groups](index)                                                 |
+| Plan      | [Groups Page Redesign — Plan](../../plans/groups-page-redesign) |
+
+## What It Does
+
+Refines the two-pane groups layout (introduced in the 2026-04-30 refactor) with three major additions: a horizontal badge filter row that replaces the old balance segment headers and summary tiles, per-user group pinning so individual members can float their most-used groups to the top, and admin-only group management — a settings drawer for editing name and category plus a type-to-confirm deletion modal.
+
+## Implementation
+
+**Files changed:**
+
+| Path                                                                   | Purpose                                                             |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `packages/domain/src/types/entities.ts`                                | Add `pinnedAt: Date \| null` to `GroupMember` entity                |
+| `packages/domain/src/repositories/group-member.repository.ts`          | Add `setPinnedAt`, extend `getGroupIdsForUser` to return `pinnedAt` |
+| `packages/domain/src/repositories/group.repository.ts`                 | Add `delete(groupId)`                                               |
+| `packages/infra-db/src/schema/group.ts`                                | Add `pinnedAt` column to `groupMemberTable`                         |
+| `packages/infra-db/src/repositories/group-member.repository.ts`        | Implement `setPinnedAt`, update `getGroupIdsForUser` SELECT         |
+| `packages/infra-db/src/repositories/group.repository.ts`               | Implement `delete`                                                  |
+| `packages/application/src/groups/list-groups.ts`                       | Source `pinnedAt` from membership, not group                        |
+| `packages/application/src/groups/get-group-detail.ts`                  | Add `category` and `userPinnedAt` to `GroupDetail`                  |
+| `apps/rakoi-web/src/server-functions/toggle-group-pin.ts`              | Toggle `pinnedAt` on current user's membership                      |
+| `apps/rakoi-web/src/server-functions/update-group.ts`                  | Update group name + category (admin only)                           |
+| `apps/rakoi-web/src/server-functions/delete-group.ts`                  | Hard-delete group (admin only)                                      |
+| `apps/rakoi-web/src/hooks/use-pin-group.ts`                            | Mutation: toggle pin, invalidate groups                             |
+| `apps/rakoi-web/src/hooks/use-update-group.ts`                         | Mutation: update group, toast on success/error                      |
+| `apps/rakoi-web/src/hooks/use-delete-group.ts`                         | Mutation: delete group, navigate to `/groups` on success            |
+| `apps/rakoi-web/src/lib/groups/groups-badge-filters.ts`                | Pure filter + sort functions (replaces `groups-segments.ts`)        |
+| `apps/rakoi-web/src/lib/groups/__tests__/groups-badge-filters.test.ts` | TDD tests for filter logic                                          |
+| `apps/rakoi-web/src/components/groups/groups-badge-filters.tsx`        | Horizontal badge filter row component                               |
+| `apps/rakoi-web/src/components/groups/group-settings-drawer.tsx`       | Admin settings drawer (name, category, delete trigger)              |
+| `apps/rakoi-web/src/components/groups/group-delete-modal.tsx`          | Type-to-confirm deletion modal                                      |
+| `apps/rakoi-web/src/components/groups/groups-sidebar.tsx`              | Replace segments + tiles with badge filter row                      |
+| `apps/rakoi-web/src/components/groups/groups-list-row.tsx`             | Add balance pill, pin indicator, context menu                       |
+| `apps/rakoi-web/src/components/groups/groups-preview-header.tsx`       | Add pin button + admin gear icon                                    |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx`   | Wire settings drawer + delete modal                                 |
+
+**Deleted:**
+
+| Path                                                            | Reason                       |
+| --------------------------------------------------------------- | ---------------------------- |
+| `apps/rakoi-web/src/components/groups/groups-summary-tiles.tsx` | Replaced by badge filter row |
+| `apps/rakoi-web/src/components/groups/groups-segment.tsx`       | Replaced by badge filter row |
+
+**Domain touchpoints:** `GroupMember` (pinnedAt), `IGroupMemberRepository` (setPinnedAt, getGroupIdsForUser), `IGroupRepository` (delete), `GroupSummary` (pinnedAt), `GroupDetail` (category, userPinnedAt).
+
+**Key logic:**
+
+Badge filtering is entirely client-side from the already-fetched `listGroups` response. `computeDynamicBadges` derives one badge per non-`other` category present in the user's groups (zero extra queries). `applyBadgeFilter` handles fixed filters (`all`, `pinned`, `owe`, `owed`) and category strings. `sortWithPinnedFirst` moves groups with `pinnedAt !== null` to the top of any filtered view.
+
+Pinning is per-user per-membership — the `pinnedAt` column lives on `groupMemberTable`, not `groupTable`. `listGroups` builds a `membershipByGroupId` lookup map and reads `membership?.pinnedAt` when constructing `GroupSummary`. The toggle server function reads the existing value, sets to `new Date()` if null or to `null` if already set.
+
+The delete flow is guarded at every layer: server function checks `role === "admin"`, modal disables the button until `confirmText === groupName` (case-sensitive), and the Drizzle cascade on `groupTable` handles cleanup of expenses, members, invites, and balances.
+
+## Decisions
+
+| Decision                                             | Why                                                                                                                    | Alternatives                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `pinnedAt` on membership, not group                  | Pinning is per-user — one user's pin must not affect others                                                            | `pinnedAt` on group (rejects multi-user ownership)           |
+| Client-side badge filtering                          | Group count is small (≤50 typical); zero extra network round-trips                                                     | Server-side filtering per chip click (adds latency)          |
+| Category badges derived from user's groups           | Only show categories the user actually has — avoids showing empty `travel` badge when no travel groups exist           | Show all 6 categories always (confusing when most are empty) |
+| Delete uses hard delete + DB cascade                 | Cascade on `groupTable` already covers all child records; simpler than soft-delete for an intentional permanent action | Soft delete — leaves orphan data visible to nobody           |
+| Stats block in delete modal from already-loaded data | Group detail route already has member count, expense count, and balance data — no new server call                      | Dedicated `/group-stats` endpoint (unnecessary round-trip)   |
+
+## Gotchas
+
+- ⚠️ `groupMemberTable.pinnedAt` must exist in the DB before deploying — run `bun run db:push` after the schema change
+- ⚠️ `listGroups` now reads `pinnedAt` from the **membership**, not the group — never use `group.pinnedAt` in `GroupSummary` context
+- ⚠️ `applyBadgeFilter` expects a `name` property on items — ensure `GroupSummary` includes `name` when passed to this function
+- ⚠️ `GroupSettingsDrawer` uses `mutateAsync` so the drawer only closes after a successful save — errors surface via toast, drawer stays open for retry
+- ⚠️ The delete modal only opens from the settings drawer's danger zone button (`onDeleteRequest`), not directly — the drawer must close before the modal opens to avoid z-index stacking issues
+
+## Dependencies
+
+- One new DB column: `pinned_at` (nullable timestamp) on `group_member` table — requires `bun run db:push`
+
+## Testing
+
+```bash
+# Badge filter unit tests
+bunx vitest run apps/rakoi-web/src/lib/groups/__tests__/groups-badge-filters.test.ts
+
+# Application layer — listGroups with membership pinnedAt
+bunx vitest run packages/application/src/groups/__tests__/list-groups.test.ts
+
+# All tests
+bun run test
+```
+
+## Related
+
+- [Groups Page Refactor](groups-page-refactor) — two-pane SPA base that this builds on top of
+- [Group Detail](group-detail) — settings drawer and delete modal live here
+- [Recent Activity](recent-activity) — also lives in the preview pane

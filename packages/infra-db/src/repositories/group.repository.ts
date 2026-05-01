@@ -43,4 +43,8 @@ export class GroupRepository implements IGroupRepository {
   async update(groupId: string, data: Partial<Omit<Group, "id" | "createdAt">>) {
     await this.db.update(groupTable).set(data).where(eq(groupTable.id, groupId));
   }
+
+  async delete(groupId: string) {
+    await this.db.delete(groupTable).where(eq(groupTable.id, groupId));
+  }
 }

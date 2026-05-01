@@ -46,7 +46,10 @@ export interface IGroupMemberRepository {
   rejoin(membershipId: string): Promise<void>;
   removeMember(memberId: string): Promise<void>;
   hasExpenseHistory(memberId: string): Promise<boolean>;
-  getGroupIdsForUser(userId: string): Promise<{ groupId: string; memberId: string }[]>;
+  getGroupIdsForUser(
+    userId: string,
+  ): Promise<{ groupId: string; memberId: string; pinnedAt: Date | null }[]>;
+  setPinnedAt(memberId: string, pinnedAt: Date | null): Promise<void>;
   listUnclaimedOfflineMembers(groupId: string): Promise<Array<{ id: string; displayName: string }>>;
   claimOfflineMember(input: {
     groupId: string;
