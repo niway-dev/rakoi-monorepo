@@ -67,20 +67,20 @@ export function GroupsListRow({ group, selected, onSelect, onViewMembers }: Grou
   const balancePill = () => {
     if (group.userBalance < 0) {
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-950/60 text-red-400 text-[9px] font-semibold">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-red-950/60 text-red-400 text-[11px] font-semibold">
           you owe {formatAmount(Math.abs(group.userBalance), group.currencyCode)}
         </span>
       );
     }
     if (group.userBalance > 0) {
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-green-950/60 text-green-400 text-[9px] font-semibold">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-green-950/60 text-green-400 text-[11px] font-semibold">
           you get {formatAmount(group.userBalance, group.currencyCode)}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-500 text-[9px]">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-zinc-900 text-zinc-500 text-[11px]">
         settled
       </span>
     );
@@ -116,15 +116,13 @@ export function GroupsListRow({ group, selected, onSelect, onViewMembers }: Grou
           {icon.emoji}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 mb-1">
+          <div className="flex items-center gap-1.5 mb-0.5">
             {isPinned && <span className="text-yellow-400 text-[10px]">📌</span>}
             <span className="text-[13px] font-semibold truncate flex-1">{group.name}</span>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] text-fg-muted">{group.memberCount} members</span>
-            {balancePill()}
-          </div>
+          <span className="text-[10px] text-fg-muted">{group.memberCount} members</span>
         </div>
+        <div className="shrink-0 self-center pl-2">{balancePill()}</div>
       </button>
 
       {menuOpen && (
