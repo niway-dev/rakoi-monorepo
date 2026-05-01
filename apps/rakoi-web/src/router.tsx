@@ -12,7 +12,7 @@ export const getRouter = () => {
       routeTree,
       scrollRestoration: true,
       defaultPreloadStaleTime: 0,
-      context: { queryClient, isAuthenticated: false, session: null },
+      context: { queryClient, isAuthenticated: false, session: null, theme: "dark" as const },
       defaultPendingComponent: () => <Loader />,
       defaultNotFoundComponent: () => <div>Not Found</div>,
     }),
