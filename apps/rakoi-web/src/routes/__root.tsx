@@ -77,8 +77,8 @@ const criticalStyles = `
     padding: 0;
   }
   html.light, html.light body {
-    background-color: oklch(0.97 0 0);
-    color: oklch(0.18 0 0);
+    background-color: oklch(0.984 0.003 247);
+    color: oklch(0.30 0.015 260);
     margin: 0;
     padding: 0;
   }

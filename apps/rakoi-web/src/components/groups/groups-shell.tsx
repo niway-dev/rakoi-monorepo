@@ -56,7 +56,7 @@ export function GroupsShell({ sidebar, content }: GroupsShellProps) {
         <aside className="w-[360px] shrink-0 border-r border-border bg-bg flex flex-col overflow-hidden">
           {sidebar}
         </aside>
-        <div className="flex-1 overflow-y-auto bg-bg-deep">{content}</div>
+        <div className="flex-1 overflow-y-auto bg-bg">{content}</div>
       </div>
     </GroupsShellContext.Provider>
   );
