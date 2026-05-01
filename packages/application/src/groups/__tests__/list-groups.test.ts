@@ -31,7 +31,9 @@ describe("listGroups", () => {
     const expenseRepo = mockExpenseRepo();
 
     const group = makeGroup({ id: "g1", name: "Viaje" });
-    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([{ groupId: "g1", memberId: "m1" }]);
+    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([
+      { groupId: "g1", memberId: "m1", pinnedAt: null },
+    ]);
     vi.mocked(groupRepo.findByIds).mockResolvedValue([group]);
     vi.mocked(memberRepo.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 3 });
     vi.mocked(expenseRepo.getStatsByGroupIds).mockResolvedValue({

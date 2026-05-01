@@ -15,6 +15,7 @@ export function mockGroupRepo(): IGroupRepository {
     findById: vi.fn(),
     findByIds: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
   } as unknown as IGroupRepository;
 }
 
@@ -37,6 +38,7 @@ export function mockMemberRepo(): IGroupMemberRepository {
     hasExpenseHistory: vi.fn(),
     listUnclaimedOfflineMembers: vi.fn(),
     claimOfflineMember: vi.fn(),
+    setPinnedAt: vi.fn(),
   } as unknown as IGroupMemberRepository;
 }
 

@@ -51,6 +51,7 @@ export const groupMemberTable = createTable(
     claimedAt: timestamp("claimed_at"),
     joinedAt: timestamp("joined_at").defaultNow().notNull(),
     leftAt: timestamp("left_at"),
+    pinnedAt: timestamp("pinned_at"),
   },
   (table) => [
     uniqueIndex("groupMember_groupId_userId_idx").on(table.groupId, table.userId),

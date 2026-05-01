@@ -40,6 +40,7 @@ export function makeMember(overrides: Partial<GroupMember> = {}): GroupMember {
     claimedAt: null,
     joinedAt: new Date(),
     leftAt: null,
+    pinnedAt: null,
     ...overrides,
   };
 }

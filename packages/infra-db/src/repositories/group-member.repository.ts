@@ -280,8 +280,16 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       .select({
         groupId: groupMemberTable.groupId,
         memberId: groupMemberTable.id,
+        pinnedAt: groupMemberTable.pinnedAt,
       })
       .from(groupMemberTable)
       .where(and(eq(groupMemberTable.userId, userId), isNull(groupMemberTable.leftAt)));
+  }
+
+  async setPinnedAt(memberId: string, pinnedAt: Date | null) {
+    await this.db
+      .update(groupMemberTable)
+      .set({ pinnedAt })
+      .where(eq(groupMemberTable.id, memberId));
   }
 }

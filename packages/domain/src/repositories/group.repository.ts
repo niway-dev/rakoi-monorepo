@@ -10,4 +10,5 @@ export interface IGroupRepository {
     createdById: string;
   }): Promise<Group>;
   update(groupId: string, data: Partial<Omit<Group, "id" | "createdAt">>): Promise<void>;
+  delete(groupId: string): Promise<void>;
 }
