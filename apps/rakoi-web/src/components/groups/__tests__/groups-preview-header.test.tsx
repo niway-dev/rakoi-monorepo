@@ -3,8 +3,8 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroupsPreviewHeader } from "../groups-preview-header";
 
-vi.mock("@/server-functions/toggle-group-pin", () => ({
-  toggleGroupPin: vi.fn().mockResolvedValue({ data: null, error: null }),
+vi.mock("@/hooks/use-pin-group", () => ({
+  usePinGroup: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const group = {

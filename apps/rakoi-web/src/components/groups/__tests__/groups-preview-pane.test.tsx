@@ -4,12 +4,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroupsShell } from "../groups-shell";
 import { GroupsPreviewPane } from "../groups-preview-pane";
 
-vi.mock("@/server-functions/get-group-balances", () => ({
-  getGroupBalances: vi.fn().mockResolvedValue({ data: null, error: null }),
+vi.mock("@/hooks/use-pin-group", () => ({
+  usePinGroup: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/server-functions/toggle-group-pin", () => ({
-  toggleGroupPin: vi.fn().mockResolvedValue({ data: null, error: null }),
+vi.mock("@/hooks/use-group-balances", () => ({
+  useGroupBalances: () => ({ data: null, isPending: false }),
 }));
 
 const group = {
