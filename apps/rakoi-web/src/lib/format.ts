@@ -37,3 +37,20 @@ export function formatNet(amount: number, currencyCode: string): string {
   if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
   return `−${formatAmount(Math.abs(amount), currencyCode)}`;
 }
+
+export function formatTimeAgo(dateInput: Date | string): string {
+  const now = Date.now();
+  const date = new Date(dateInput).getTime();
+  const diffMs = now - date;
+  const diffSeconds = Math.floor(diffMs / 1000);
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  const diffHours = Math.floor(diffMinutes / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffSeconds < 60) return "just now";
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return "yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(dateInput).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}

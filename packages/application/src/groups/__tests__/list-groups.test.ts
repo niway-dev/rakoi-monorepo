@@ -56,6 +56,7 @@ describe("listGroups", () => {
     const summary = result.data![0]!;
     expect(summary.memberCount).toBe(3);
     expect(summary.totalExpenses).toBe(9000);
+    expect(summary.expenseCount).toBe(3);
     expect(summary.userBalance).toBe(-500);
     expect(summary.memberPreviews).toHaveLength(3);
     expect(summary.memberPreviews[0]).toEqual({

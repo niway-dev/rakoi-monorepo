@@ -1,0 +1,141 @@
+---
+title: Recent Activity — Design
+description: Last 3 movements (expenses + settlements) shown in the /groups preview pane alongside the members card
+---
+
+# Recent Activity — Design
+
+## Status
+
+| Field   | Value             |
+| ------- | ----------------- |
+| Status  | 🚧 In Progress    |
+| Started | 2026-04-30        |
+| Owner   | Claude + Cristian |
+
+## Goal
+
+Show the 3 most recent group movements (expenses and settlements, any status) inside the `/groups` two-pane preview pane, alongside the existing members card. No new server call — the data is already fetched by `useGroupBalances`.
+
+## Scope
+
+**In:**
+
+- `ActivityItem` type + `deriveRecentActivity` pure function
+- `GroupsPreviewActivity` card component with skeleton and empty state
+- Two-column grid layout in the preview pane (Members | Recent Activity)
+- Extract `formatTimeAgo` from `notification-bell.tsx` into `lib/format.ts`
+
+**Out:**
+
+- Filtering by status (show all expenses and settlements)
+- Pagination or "view all" link
+- Real-time updates (activity refreshes when `useGroupBalances` re-fetches, which is on staleTime expiry)
+- Click-through to expense/settlement detail
+
+## Data Model
+
+### ActivityItem
+
+```
+{
+  id: string
+  type: "expense" | "settlement"
+  label: string       // pre-formatted human sentence
+  amount: number      // raw integer (smallest currency unit)
+  date: Date
+}
+```
+
+### Label Rules
+
+| Scenario                                   | Label                                        |
+| ------------------------------------------ | -------------------------------------------- |
+| Expense — current user is sole payer       | `"You added '{description}'"`                |
+| Expense — someone else paid (single payer) | `"{name} paid '{description}'"`              |
+| Expense — multiple payers                  | `"Multiple paid '{description}'"`            |
+| Settlement — current user is debtor        | `"You settled with {creditorName}"`          |
+| Settlement — current user is creditor      | `"{debtorName} settled with you"`            |
+| Settlement — neither party is current user | `"{debtorName} settled with {creditorName}"` |
+
+### Derivation Algorithm
+
+`deriveRecentActivity(expenses, settlements, currentMemberId, limit = 3)`
+
+1. Map each expense → ActivityItem using label rules above; use `expense.createdAt` as date
+2. Map each settlement → ActivityItem using label rules above; use `settlement.createdAt` as date
+3. Concat both arrays
+4. Sort descending by `date`
+5. Slice to `limit`
+6. Return
+
+Pure function — no side effects, fully unit-testable.
+
+## UI
+
+### Layout
+
+Current preview pane: single-column stack (header → balance hero → members).
+
+After: header → balance hero → **two-column grid** (members card | activity card).
+
+```
+[ GroupsPreviewMembers ] [ GroupsPreviewActivity ]
+```
+
+Grid: `grid grid-cols-1 md:grid-cols-2 gap-3.5`  
+On mobile: stacked (members above, activity below).
+
+### GroupsPreviewActivity card
+
+Same card shell as GroupsPreviewMembers:
+
+- `bg-surface border border-border rounded-xl px-3.5 py-3`
+- `"RECENT ACTIVITY"` header label — same `text-[9px] font-mono text-fg-muted tracking-wider uppercase mb-2.5` style as `"MEMBERS"`
+
+**Activity row (one per item):**
+
+- Colored dot left: accent for expense, positive for settlement
+- Label `text-xs` — truncated with `truncate`
+- Time-ago `text-[10px] text-fg-muted` below the label
+- Amount right-aligned `text-[11px] font-mono tabular-nums font-bold`, signed color (neutral — just `text-fg-muted` since direction is already in the label)
+
+**Loading skeleton (while `balances.isPending`):**
+
+- 3 rows, each: `size-2 rounded-full bg-fg/10 animate-pulse` dot + two stacked bars (label + time-ago) + amount bar — same visible-on-dark pattern as members skeleton
+
+**Empty state (no expenses and no settlements):**
+
+- `"No activity yet"` centered in `text-xs text-fg-muted py-2`
+
+### formatTimeAgo
+
+Extracted from `notification-bell.tsx` → `lib/format.ts`.
+
+Buckets: `< 1 min → "just now"`, `< 60 min → "{N}m ago"`, `< 24 h → "{N}h ago"`, `< 7 d → "{N}d ago"`, else → `"{N}w ago"`.
+
+## Files
+
+| File                                                               | Change                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------- |
+| `apps/rakoi-web/src/lib/format.ts`                                 | Add `formatTimeAgo(date: Date): string`             |
+| `apps/rakoi-web/src/components/notification-bell.tsx`              | Replace inline time-ago with `formatTimeAgo` import |
+| `apps/rakoi-web/src/lib/groups/groups-activity.ts`                 | New — `ActivityItem` type + `deriveRecentActivity`  |
+| `apps/rakoi-web/src/lib/groups/__tests__/groups-activity.test.ts`  | New — unit tests                                    |
+| `apps/rakoi-web/src/components/groups/groups-preview-activity.tsx` | New — activity card component                       |
+| `apps/rakoi-web/src/components/groups/groups-preview-pane.tsx`     | Grid layout + wire activity component               |
+
+## Decisions
+
+| Decision                                     | Why                                                                                                                                                                  | Alternatives                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Client-side derivation, no new server call   | `useGroupBalances` already fetches all expenses + settlements; adding a second fetch would add latency for data already in memory                                    | New `getGroupRecentActivity` server fn (extra round-trip, no benefit) |
+| `settlement.createdAt` as activity date      | Simple, consistent; payment confirmation dates would require traversing nested payments array and choosing the latest confirmed one — over-engineering for a preview | Latest `payment.confirmedAt` (more accurate but complex)              |
+| Neutral amount color in activity rows        | Direction is already conveyed by the label ("You settled with", "paid"); coloring the amount red/green would double-encode and look noisy                            | Color-coded amounts (redundant with label text)                       |
+| `formatTimeAgo` extracted to `lib/format.ts` | It's needed in both `notification-bell` and the new activity component; DRY                                                                                          | Duplicate inline (two copies to maintain)                             |
+
+## Gotchas
+
+- ⚠️ `deriveRecentActivity` receives `expenses` and `settlements` from the `balances.data?.data` payload — both can be `undefined` if the query hasn't resolved yet; always guard with `?? []` before passing.
+- ⚠️ Multi-payer expenses: `expense.paidBy` can have more than one entry. Check `paidBy.length > 1` first and label as `"Multiple paid '...'"` before checking if the sole payer is the current user.
+- ⚠️ `GroupsPreviewActivity` must call no hooks itself — it's a pure display component receiving derived data and a `loading` boolean. Hook rules enforcement stays in the parent pane.

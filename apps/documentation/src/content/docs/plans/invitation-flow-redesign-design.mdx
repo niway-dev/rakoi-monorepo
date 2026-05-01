@@ -1,3 +1,8 @@
+---
+title: Invitation Flow Redesign — Design Spec
+description: Approved design spec for collapsing 4 invite paths into a single group invite link
+---
+
 # Invitation Flow Redesign — Design
 
 **Date:** 2026-04-26
@@ -79,7 +84,7 @@ The route handles five mutually exclusive cases based on the requesting user's a
 
 Click on an offline member tile → confirmation step: "¿Confirmas que eres Newton? Vas a heredar el historial asignado a ese nombre" → confirm → `joinGroup({ code, claimMemberId })` → redirect to `/groups/:groupId`.
 
-Click on the secondary escape hatch → confirmation step: "Agregarme como nuevo a {Group}" → confirm → `joinGroup({ code })` → redirect.
+Click on the secondary escape hatch → confirmation step: "Agregarme como nuevo a \{Group\}" → confirm → `joinGroup({ code })` → redirect.
 
 The escape hatch is intentionally less prominent (link-style, not button) to keep claim as the dominant action while not trapping legitimately new members.
 

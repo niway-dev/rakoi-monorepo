@@ -1,6 +1,30 @@
 @import "@rakoi/web-ui/styles.css";
 @source "../../";
 
+:root {
+  --app-header-height: 3.5rem;
+}
+
+/* Custom scrollbar — thin, theme-matched, no OS chrome */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.35 0 0) transparent;
+}
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: oklch(0.35 0 0);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.45 0 0);
+}
+
 @keyframes loading-bar {
   0% {
     transform: translateX(-150%);

@@ -6,6 +6,9 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-04-30 | [Recent Activity](features/groups/recent-activity) | ✨ Feature | Last 3 movements (expenses + settlements) in /groups preview pane — client-side derivation, two-column grid with members card |
+| 2026-04-30 | [Groups Page Refactor](features/groups/groups-page-refactor) | 💄 UI | UX polish — scroll fixes (desktop + mobile), custom scrollbars, members skeleton, post-creation redirect to group page, inline back button, Settle now CTA commented out |
+| 2026-04-30 | [Groups Page Refactor](features/groups/groups-page-refactor) | 🔄 Refactor | /groups rewritten as two-pane SPA — segmented sidebar, group preview pane, on-demand balance fetch; exposeCount added to GroupSummary; warning color tokens added |
 | 2026-04-30 | [Sharing](features/social/sharing) | 💄 UI | Share page visual refresh — blurred expense grid teaser + compact settlements card to drive unauthenticated signups |
 | 2026-03-24 | [listGroups Optimization](architecture/backend/list-groups-optimization) | ⚡ Performance | Eliminated N+1 query problem: 2+7N queries → 6 constant batch queries. Reduces listGroups latency and prevents Neon HTTP timeouts |
 | 2026-03-18 | [Custom Drawer](architecture/frontend/custom-drawer) | 🔄 Refactor | Replaced vaul-based Drawer with zero-dependency custom implementation — fixes nested Dialog conflicts, adds enter/exit slide animations, drops ~134KB from bundle |
