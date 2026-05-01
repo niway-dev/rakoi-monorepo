@@ -19,6 +19,7 @@ import Header from "../components/header";
 import appCss from "../index.css?url";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import type { AuthSession } from "@/lib/auth/types";
+import { getTheme, type Theme } from "@/server-functions/theme";
 import { clientEnv } from "@/env/client";
 import { identify } from "@/lib/analytics";
 
@@ -26,6 +27,7 @@ export interface RouterAppContext {
   queryClient: QueryClient;
   isAuthenticated: boolean;
   session: AuthSession | null;
+  theme: Theme;
 }
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
@@ -57,19 +59,26 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootDocument,
   staleTime: 10 * 60 * 1000, // 10 minutes
   beforeLoad: async () => {
-    const session = await getAuthSession();
+    const [session, theme] = await Promise.all([getAuthSession(), getTheme()]);
     return {
       session: session ?? null,
       isAuthenticated: !!session,
+      theme,
     };
   },
 });
 
 // Critical inline styles to prevent flash of unstyled content
 const criticalStyles = `
-  html, body {
+  html.dark, html.dark body {
     background-color: oklch(0.18 0 0);
     color: oklch(0.94 0 0);
+    margin: 0;
+    padding: 0;
+  }
+  html.light, html.light body {
+    background-color: oklch(0.984 0.003 247);
+    color: oklch(0.30 0.015 260);
     margin: 0;
     padding: 0;
   }
@@ -147,7 +156,7 @@ function ErrorFallback({ error }: { error: unknown }) {
 
 function RootDocument() {
   const context = Route.useRouteContext();
-  const { isAuthenticated, session } = context;
+  const { isAuthenticated, session, theme } = context;
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -159,7 +168,7 @@ function RootDocument() {
   }, [session?.user?.id]);
 
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className={theme} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: criticalStyles }} />
         <HeadContent />
@@ -176,6 +185,7 @@ function RootDocument() {
                 isAuthenticated={isAuthenticated}
                 userName={session?.user?.name ?? ""}
                 userEmail={session?.user?.email ?? ""}
+                theme={theme}
               />
               <main className="pt-14">
                 <Outlet />

@@ -67,20 +67,20 @@ export function GroupsListRow({ group, selected, onSelect, onViewMembers }: Grou
   const balancePill = () => {
     if (group.userBalance < 0) {
       return (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-red-950/60 text-red-400 text-[11px] font-semibold">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-negative-muted border border-negative-border text-negative text-[11px] font-semibold">
           you owe {formatAmount(Math.abs(group.userBalance), group.currencyCode)}
         </span>
       );
     }
     if (group.userBalance > 0) {
       return (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-green-950/60 text-green-400 text-[11px] font-semibold">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-positive-muted border border-positive-border text-positive text-[11px] font-semibold">
           you get {formatAmount(group.userBalance, group.currencyCode)}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-zinc-900 text-zinc-500 text-[11px]">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-raised border border-border text-fg-muted text-[11px]">
         settled
       </span>
     );

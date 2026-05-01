@@ -1,0 +1,42 @@
+---
+title: Settings
+description: User preferences and application configuration — theme, future notification prefs, account settings
+---
+
+# Settings
+
+## Purpose
+
+Settings owns user-scoped preferences that persist across sessions and affect the entire application shell. It does not own account data (that belongs to Auth) or group-scoped configuration (that belongs to Groups). Currently the only live preference is light/dark theme.
+
+## Ubiquitous language
+
+- **Theme** — the active visual mode (`light` or `dark`); defaults to `dark`.
+- **Theme cookie** — `rakoi:theme`; server-readable so the HTML class is stamped before React hydrates.
+
+## Domain model
+
+No domain aggregates — preferences are stored as cookies and read server-side on every navigation.
+
+## Features
+
+| Feature                      | Status | Date       | Summary                                                                 |
+| ---------------------------- | ------ | ---------- | ----------------------------------------------------------------------- |
+| [Theme Toggle](theme-toggle) | ✅     | 2026-05-01 | Binary light/dark toggle persisted in a cookie; zero FOUC via SSR class |
+
+## Relationships
+
+| Other context                           | Relationship | Notes                                           |
+| --------------------------------------- | ------------ | ----------------------------------------------- |
+| [App Design Brief](../app-design-brief) | downstream   | Theme affects the entire shell and all contexts |
+
+## Shared decisions
+
+| Decision                       | Why                                                  |
+| ------------------------------ | ---------------------------------------------------- |
+| Cookie storage for preferences | Server-readable — avoids FOUC without inline scripts |
+| Dark as default                | Existing users see no surprise flip on first load    |
+
+## Shared gotchas
+
+- ⚠️ Preferences stored in cookies are cleared when the user clears site data — there is no server-side persistence yet.

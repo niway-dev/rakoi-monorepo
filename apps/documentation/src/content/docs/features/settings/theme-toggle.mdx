@@ -1,0 +1,68 @@
+---
+title: Theme Toggle
+description: Binary light/dark theme switcher persisted in a cookie and applied server-side to prevent flash of unstyled content
+---
+
+# Theme Toggle
+
+## Status
+
+| Field     | Value                                                                    |
+| --------- | ------------------------------------------------------------------------ |
+| Status    | ✅ Complete                                                              |
+| Completed | 2026-05-01                                                               |
+| Context   | [Settings](index)                                                        |
+| Plan      | [Theme Toggler (archived)](../../plans/archive/2026-05-01-theme-toggler) |
+
+## What it does
+
+Users can switch between light and dark mode from the user menu. The selected theme persists across sessions via a cookie and is applied server-side — the correct HTML class is set before React renders, so there is never a flash of the wrong theme.
+
+## Implementation
+
+**Files changed:**
+
+| Path                                                          | Purpose                                                                                                                                                        |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/server-functions/theme.ts`                | `getTheme` (GET, reads cookie, defaults to `'dark'`) and `setTheme` (POST, Zod-validated, writes cookie)                                                       |
+| `apps/rakoi-web/src/server-functions/__tests__/theme.test.ts` | 7 unit tests covering defaults, valid values, and invalid value rejection                                                                                      |
+| `apps/rakoi-web/src/routes/__root.tsx`                        | `theme: Theme` added to `RouterAppContext`; `getTheme()` called in `beforeLoad`; `className={theme}` on `<html>`; `criticalStyles` uses per-theme OKLch values |
+| `apps/rakoi-web/src/router.tsx`                               | `theme: 'dark' as const` added to initial context to satisfy TypeScript                                                                                        |
+| `apps/rakoi-web/src/components/header.tsx`                    | `theme: Theme` prop added and forwarded to `UserMenu`                                                                                                          |
+| `apps/rakoi-web/src/components/user-menu.tsx`                 | `DropdownMenuItem` with Sun/Moon icon calls `setTheme` + `router.invalidate()`                                                                                 |
+| `packages/web-ui/src/styles.css`                              | Light palette as `@theme` defaults; `.dark {}` block overrides for dark mode                                                                                   |
+
+**Domain touchpoints:** None — purely presentational.
+
+**Key logic:** `beforeLoad` in `__root.tsx` calls `getTheme()` in parallel with `getAuthSession()`. The resolved theme string is injected into `RouterAppContext` and applied as a class on `<html>` before hydration. Toggling calls `setTheme()` then `router.invalidate()`, which re-runs `beforeLoad` and flips the HTML class. The CSS system reads `.dark` on `<html>` to activate the dark token overrides.
+
+## Decisions
+
+| Decision                       | Why                                                                                                                                                                                    | Alternatives                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Cookie (`rakoi:theme`)         | Server-readable; enables SSR class; zero FOUC with no inline script                                                                                                                    | `localStorage` (client-only, causes FOUC); `next-themes` (Next.js specific)     |
+| `router.invalidate()` to apply | Re-runs `beforeLoad`, which re-reads the cookie and updates `RouterAppContext`                                                                                                         | Full page reload (works but slower)                                             |
+| Binary toggle only             | Simpler; tri-state (system preference) adds complexity for marginal gain on web                                                                                                        | Tri-state with `prefers-color-scheme` (deferred)                                |
+| Dark as default                | Existing users see no change; the original app was dark-only                                                                                                                           | Light default (would surprise current users)                                    |
+| `@theme` not `@theme inline`   | `@theme inline` inlines literal values into utility classes — `.dark {}` CSS variable overrides have no effect on them. `@theme` outputs `var()` references so `.dark {}` can override | `@theme inline` + `dark:` prefix everywhere (requires touching every component) |
+
+## Gotchas
+
+- ⚠️ `@theme inline` (Tailwind v4) inlines literal color values into utility class CSS rules. `.dark { --color-bg: ... }` overrides CSS custom properties but NOT inlined utility classes. Use `@theme` (without `inline`) so utility classes use `var()` references that `.dark {}` can override.
+- ⚠️ Vitest hoisting TDZ: mock factories in `vi.mock()` cannot directly reference outer `vi.fn()` variables (TDZ error). Use lambda forwarders: `getCookie: (...a) => mockGetCookie(...a)`.
+- ⚠️ Never use an undefined Tailwind token (e.g., `bg-bg-deep`). With `@theme`, undefined tokens generate `var(--color-bg-deep)` which resolves invalid → `transparent`, making the element invisible against whatever is behind it.
+
+## Dependencies
+
+None new — `lucide-react` (Sun, Moon icons) and `@tanstack/react-start/server` (cookie utils) were already project dependencies.
+
+## Testing
+
+```bash
+bun run test:web -- --run
+# 7 tests in src/server-functions/__tests__/theme.test.ts
+```
+
+## Related
+
+- [Rakoi Design System](../../architecture/frontend/rakoi-design-system) — token system and theming architecture

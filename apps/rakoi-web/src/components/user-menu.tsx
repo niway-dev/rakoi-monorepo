@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { Sun, Moon } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -13,16 +14,24 @@ import {
   AvatarFallback,
 } from "@rakoi/web-ui";
 import { useSignOut } from "@/hooks/use-session";
+import { setTheme, type Theme } from "@/server-functions/theme";
 import type { AuthSession } from "@/lib/auth/types";
 
 interface UserMenuProps {
   userName: AuthSession["user"]["name"];
   userEmail: AuthSession["user"]["email"];
   isAuthenticated: boolean;
+  theme: Theme;
 }
 
-export default function UserMenu({ userName, userEmail, isAuthenticated }: UserMenuProps) {
+export default function UserMenu({ userName, userEmail, isAuthenticated, theme }: UserMenuProps) {
   const signOut = useSignOut();
+  const router = useRouter();
+
+  const handleToggleTheme = async () => {
+    await setTheme({ data: theme === "dark" ? "light" : "dark" });
+    router.invalidate();
+  };
 
   if (!isAuthenticated) {
     return (
@@ -66,6 +75,17 @@ export default function UserMenu({ userName, userEmail, isAuthenticated }: UserM
           <Link to="/collections" className="no-underline">
             <DropdownMenuItem>Collections</DropdownMenuItem>
           </Link>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={handleToggleTheme} className="gap-2">
+            {theme === "dark" ? (
+              <Sun className="size-4 shrink-0" />
+            ) : (
+              <Moon className="size-4 shrink-0" />
+            )}
+            {theme === "dark" ? "Light mode" : "Dark mode"}
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

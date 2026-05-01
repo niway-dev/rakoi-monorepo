@@ -1,0 +1,40 @@
+---
+title: Theme Toggler (Archived)
+description: Shipped 2026-05-01
+---
+
+# Theme Toggler
+
+## Outcome
+
+| Field              | Value                                                |
+| ------------------ | ---------------------------------------------------- |
+| Outcome            | ✅ Shipped                                           |
+| Closed             | 2026-05-01                                           |
+| Resulting features | [Theme Toggle](../../features/settings/theme-toggle) |
+
+## What actually happened
+
+The binary light/dark toggle shipped as planned: cookie storage, `getTheme`/`setTheme` server functions, `beforeLoad` context injection, and a `DropdownMenuItem` in the user menu. The light palette required more iteration than expected — the initial approach used `@theme inline` (which inlines literal values into utility classes, making `.dark {}` overrides no-ops) and had to be corrected to `@theme`. Several components had hardcoded dark-only Tailwind classes (`bg-red-950/60`, `bg-zinc-900`, `bg-bg-deep`) that broke in light mode and were fixed by migrating to semantic tokens. The scrollbar required the W3C `scrollbar-color` API (hex, not OKLch) since Chrome 121+ ignores `::-webkit-scrollbar` when the standard API is present.
+
+## Lessons
+
+- `@theme inline` in Tailwind v4 inlines literal values — `.dark {}` CSS variable overrides cannot change them. Always use `@theme`.
+- The standard `scrollbar-color` property takes precedence over `::-webkit-scrollbar` in Chrome 121+. Use both; use hex colors for scrollbar properties.
+- Components must use defined design tokens only. Undefined tokens (`bg-bg-deep`, `text-fg-inverse` without declaration) silently render as transparent/invisible.
+- Vitest hoisting moves `vi.mock()` factories before `vi.fn()` variable declarations — use lambda forwarders in mock factories to avoid TDZ errors.
+
+## Original plan
+
+**Goal:** Add a binary light/dark theme toggle to the user menu, persisted in a cookie and applied server-side to prevent any flash of unstyled content.
+
+**Architecture:** Theme preference stored in `rakoi:theme` cookie. `beforeLoad` calls `getTheme()`, injects result into `RouterAppContext`, applies as class on `<html>`. Toggle calls `setTheme()` + `router.invalidate()`.
+
+**Files:**
+
+- `apps/rakoi-web/src/server-functions/theme.ts` — `getTheme` + `setTheme`
+- `apps/rakoi-web/src/server-functions/__tests__/theme.test.ts` — 7 unit tests
+- `apps/rakoi-web/src/routes/__root.tsx` — context, html class, criticalStyles
+- `apps/rakoi-web/src/components/header.tsx` — theme prop forwarding
+- `apps/rakoi-web/src/components/user-menu.tsx` — toggle menu item
+- `packages/web-ui/src/styles.css` — light/dark palette, scrollbar
