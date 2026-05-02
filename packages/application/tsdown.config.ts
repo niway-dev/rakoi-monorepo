@@ -6,6 +6,7 @@ export default defineConfig({
     expenses: "src/expenses/index.ts",
     settlements: "src/settlements/index.ts",
     payments: "src/payments/index.ts",
+    recurring: "src/recurring/index.ts",
     services: "src/services.ts",
     errors: "src/errors/index.ts",
   },
