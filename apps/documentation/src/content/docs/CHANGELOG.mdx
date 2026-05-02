@@ -6,6 +6,7 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-05-01 | [Custom Drawer](architecture/frontend/custom-drawer) | 🐛 Fix | Release body scroll lock on `closing=true` (start of animation) instead of `visible=false` — prevents Base UI Dialog from capturing stale `"hidden"` overflow as original state when Settings Drawer closes and DeleteModal opens in the same React batch |
 | 2026-05-01 | [Delete Group](features/groups/delete-group) | ✨ Feature | Soft-delete groups via deleted_at — eliminates FK cascade failures, repository-level IS NULL filter covers all paths automatically |
 | 2026-05-01 | [Delete Group](features/groups/delete-group) | 🐛 Fix | useDeleteGroup mutationFn now throws on server error response so React Query routes to onError instead of silently succeeding |
 | 2026-05-01 | [Theme Toggle](features/settings/theme-toggle) | ✨ Feature | Binary light/dark toggler — cookie persistence, SSR class on `<html>`, zero FOUC, Sun/Moon toggle in user menu |

@@ -59,15 +59,17 @@ function Drawer({ open, onOpenChange, direction = "right", children }: DrawerPro
     return () => document.removeEventListener("keydown", handler);
   }, [visible, closing, onOpenChange]);
 
-  // Prevent body scroll when open
+  // Prevent body scroll when open.
+  // Release early (on closing=true) so any Dialog that opens concurrently
+  // captures the correct pre-lock overflow value instead of "hidden".
   React.useEffect(() => {
-    if (!visible) return;
+    if (!visible || closing) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [visible]);
+  }, [visible, closing]);
 
   if (!visible) return null;
 
