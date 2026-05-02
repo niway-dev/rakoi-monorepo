@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 import { AppError, Errors } from "@/lib/server/errors";
 
-export async function runUseCase<T>(
-  program: Effect.Effect<T, { _tag: string; [k: string]: unknown }, never>,
+export async function runUseCase<T, E extends { readonly _tag: string }>(
+  program: Effect.Effect<T, E, never>,
 ): Promise<T> {
   return Effect.runPromise(program.pipe(Effect.mapError(toAppError)));
 }
 
-function toAppError(e: { _tag: string; [k: string]: unknown }): AppError {
+function toAppError(e: { readonly _tag: string }): AppError {
   switch (e._tag) {
     case "PaymentNotFound":
       return Errors.notFound("Payment");
