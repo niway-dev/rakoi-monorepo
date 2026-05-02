@@ -1,0 +1,67 @@
+---
+title: Delete Group
+description: Soft-delete a group so it disappears for all members without destroying audit data
+---
+
+# Delete Group
+
+## Status
+
+| Field     | Value           |
+| --------- | --------------- |
+| Status    | ✅ Complete     |
+| Completed | 2026-05-01      |
+| Context   | [Groups](index) |
+
+## What it does
+
+Admins can permanently delete a group from the settings drawer. The group and all its data disappear immediately for every member — the groups list, group detail, invite links, and share preview all return nothing. Data is preserved in the database via a soft delete (`deleted_at` timestamp) rather than a hard DELETE.
+
+## Implementation
+
+**Files changed:**
+
+| Path                                                             | Purpose                                                                                        |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/group.ts`                          | Added nullable `deleted_at` column to `groupTable`                                             |
+| `packages/infra-db/src/repositories/group.repository.ts`         | `delete()` sets `deleted_at = now()`; `findById`/`findByIds` filter `WHERE deleted_at IS NULL` |
+| `apps/rakoi-web/src/hooks/use-delete-group.ts`                   | `mutationFn` now throws on server error response so React Query routes to `onError`            |
+| `apps/rakoi-web/src/server-functions/delete-group.ts`            | Unchanged — calls `groupRepo.delete()` after verifying admin membership                        |
+| `apps/rakoi-web/src/components/groups/group-delete-modal.tsx`    | Type-to-confirm modal (name must match exactly)                                                |
+| `apps/rakoi-web/src/components/groups/group-settings-drawer.tsx` | Danger zone button wired to modal                                                              |
+
+**Domain touchpoints:** `Group` aggregate (soft delete, no cascade). `GroupMember`, `Expense`, `Settlement` records are untouched — all historical data preserved.
+
+**Key logic:** The `deleted_at IS NULL` filter lives exclusively in `GroupRepository.findById()` and `findByIds()`. Because every server function that reads a group uses one of these two methods, the filter covers the entire app automatically — groups list, group detail, invite join, share preview — without touching any individual server function.
+
+## Decisions
+
+| Decision                                              | Why                                                                                                                            | Alternatives                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Soft delete via `deleted_at` column                   | Avoids FK cascade failures from hard DELETE; preserves audit data; consistent with `expense.deletedAt`, `settlement.deletedAt` | Hard DELETE (FK cascade chain too fragile in production) |
+| Filter at repository layer, not server-function layer | Single enforcement point — new server functions automatically exclude deleted groups                                           | Per-server-function checks (error-prone, easy to forget) |
+| `IGroupRepository.delete()` signature unchanged       | Soft/hard distinction is an infrastructure detail; domain interface stays clean                                                | Rename to `softDelete()` (unnecessary API churn)         |
+
+## Gotchas
+
+- ⚠️ `db:push` must be run after deploying — the `deleted_at` column is added as a nullable migration and won't exist in prod until pushed.
+- ⚠️ `GroupRepository.update()` has no `deleted_at IS NULL` guard — a stale client can still mutate a soft-deleted group via a direct update call. Follow-up required.
+- ⚠️ The `Group` domain type (`packages/domain/src/types/entities.ts`) does not include `deletedAt`. TypeScript structural typing still works (the field is filtered before returning), but the schema and domain type are out of sync. Follow-up required.
+- ⚠️ `withErrorHandling` returns `{ data: null, error: {...} }` as a resolved promise — mutation hooks must explicitly check `result.error` and throw; otherwise React Query always calls `onSuccess`. This was the root cause of the production "delete appears to succeed but group still exists" bug.
+
+## Dependencies
+
+None new. `deleted_at` is a nullable timestamp column — no default, no migration script required beyond `db:push`.
+
+## Testing
+
+```bash
+bun run test:web
+```
+
+Covers: auth failure, missing groupId validation, non-member FORBIDDEN, non-admin FORBIDDEN, admin success path, mutation error propagation, mutation success path.
+
+## Related
+
+- [Shareable Invite Link](shareable-invite-link) — invite links to deleted groups now return NOT_FOUND
+- [Groups Page Redesign](groups-page-redesign) — delete modal UI (type-to-confirm) was built as part of this plan
