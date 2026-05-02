@@ -26,6 +26,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
     "drizzle-orm": "^0.45.1",
+    "effect": "catalog:",
     "ws": "^8.18.3",
     "zod": "catalog:"
   },
