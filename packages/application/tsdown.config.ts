@@ -8,7 +8,6 @@ export default defineConfig({
     payments: "src/payments/index.ts",
     services: "src/services.ts",
     errors: "src/errors/index.ts",
-    recurring: "src/recurring/index.ts",
   },
 
   exports: {

@@ -6,6 +6,7 @@ export default defineConfig({
     schemas: "src/schema/index.ts",
     client: "src/client/index.ts",
     repositories: "src/repositories/index.ts",
+    layers: "src/layers.ts",
   },
 
   exports: {

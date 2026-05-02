@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
+    "@rakoi/application": "workspace:*",
     "drizzle-orm": "^0.45.1",
     "effect": "catalog:",
     "ws": "^8.18.3",
