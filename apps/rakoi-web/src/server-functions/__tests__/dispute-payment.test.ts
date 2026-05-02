@@ -44,6 +44,9 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   PaymentRepository: vi.fn(() => paymentRepoMock),
   NotificationRepository: vi.fn(() => notificationRepoMock),
   GroupRepository: vi.fn(() => groupRepoMock),
+  ExpenseRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { disputePayment } from "../dispute-payment";
@@ -88,14 +91,14 @@ describe("disputePayment", () => {
   it("returns error when payment not found", async () => {
     paymentRepoMock.findById.mockResolvedValue(null);
     const res = await disputePayment({ data: { paymentId: "p1" } });
-    expect(res.error?.message).toMatch(/payment not found/i);
+    expect(res.error?.code).toBe("NOT_FOUND");
     expect(paymentRepoMock.updateStatus).not.toHaveBeenCalled();
   });
 
   it("returns error when payment is not in submitted status", async () => {
     paymentRepoMock.findById.mockResolvedValue({ ...BASE_PAYMENT, status: "confirmed" });
     const res = await disputePayment({ data: { paymentId: "p1" } });
-    expect(res.error?.message).toMatch(/submitted/i);
+    expect(res.error?.code).toBe("VALIDATION");
     expect(paymentRepoMock.updateStatus).not.toHaveBeenCalled();
   });
 
@@ -105,7 +108,7 @@ describe("disputePayment", () => {
     // membership.id !== settlement.creditorId → different member id
     memberRepoMock.verifyActiveMembership.mockResolvedValue({ ...BASE_MEMBERSHIP, id: "m99" });
     const res = await disputePayment({ data: { paymentId: "p1" } });
-    expect(res.error?.message).toMatch(/creditor/i);
+    expect(res.error?.code).toBe("FORBIDDEN");
     expect(paymentRepoMock.updateStatus).not.toHaveBeenCalled();
   });
 
@@ -117,6 +120,7 @@ describe("disputePayment", () => {
     const res = await disputePayment({ data: { paymentId: "p1", reason: "Wrong amount" } });
 
     expect(res.error).toBeNull();
+    expect(res.data).toMatchObject({ disputed: true });
     expect(paymentRepoMock.updateStatus).toHaveBeenCalledWith(
       "p1",
       "disputed",
