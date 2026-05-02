@@ -1,3 +1,8 @@
 import { defineWorkspace } from "vitest/config";
 
-export default defineWorkspace(["packages/domain", "packages/application", "apps/rakoi-web"]);
+export default defineWorkspace([
+  "packages/domain",
+  "packages/application",
+  "apps/rakoi-web",
+  "apps/rakoi-api",
+]);
