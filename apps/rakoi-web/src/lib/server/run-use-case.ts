@@ -27,6 +27,7 @@ function toAppError(e: { readonly _tag: string }): AppError {
       return Errors.conflict("Payment exceeds remaining settlement amount");
     case "ConfigInactive":
       return Errors.validation("This recurring payment is paused");
+    case "InternalError":
     default:
       return Errors.internal();
   }
