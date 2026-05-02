@@ -9,7 +9,11 @@ export function useDeleteGroup() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: (groupId: string) => deleteGroup({ data: { groupId } }),
+    mutationFn: async (groupId: string) => {
+      const result = await deleteGroup({ data: { groupId } });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
     onSuccess: () => {
       track("group_deleted");
       queryClient.invalidateQueries({ queryKey: groupKeys.all });

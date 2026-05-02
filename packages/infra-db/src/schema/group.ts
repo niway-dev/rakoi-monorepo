@@ -27,6 +27,7 @@ export const groupTable = createTable(
     pinnedAt: timestamp("pinned_at"),
     importantAt: timestamp("important_at"),
     archivedAt: timestamp("archived_at"),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [index("group_createdById_idx").on(table.createdById)],
 );

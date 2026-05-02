@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, and, isNull, inArray } from "drizzle-orm";
 import type { Group } from "@rakoi/domain/types";
 import type { IGroupRepository } from "@rakoi/domain/repositories";
 import { groupTable } from "../schema";
@@ -11,14 +11,17 @@ export class GroupRepository implements IGroupRepository {
     const [group] = await this.db
       .select()
       .from(groupTable)
-      .where(eq(groupTable.id, groupId))
+      .where(and(eq(groupTable.id, groupId), isNull(groupTable.deletedAt)))
       .limit(1);
     return group ?? null;
   }
 
   async findByIds(groupIds: string[]) {
     if (groupIds.length === 0) return [];
-    return this.db.select().from(groupTable).where(sql`${groupTable.id} IN ${groupIds}`);
+    return this.db
+      .select()
+      .from(groupTable)
+      .where(and(inArray(groupTable.id, groupIds), isNull(groupTable.deletedAt)));
   }
 
   async create(data: {
@@ -45,6 +48,9 @@ export class GroupRepository implements IGroupRepository {
   }
 
   async delete(groupId: string) {
-    await this.db.delete(groupTable).where(eq(groupTable.id, groupId));
+    await this.db
+      .update(groupTable)
+      .set({ deletedAt: new Date() })
+      .where(eq(groupTable.id, groupId));
   }
 }
