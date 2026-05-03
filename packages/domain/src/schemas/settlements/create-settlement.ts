@@ -23,12 +23,16 @@ export const settlementSchema = z.object({
 });
 export type SettlementSchema = z.infer<typeof settlementSchema>;
 
-export const createSettlementInputSchema = z.object({
-  groupId: z.string().min(1),
-  debtorId: z.string().min(1),
-  creditorId: z.string().min(1),
-  amount: z.number().int().positive(),
-});
+export const createSettlementInputSchema = z
+  .object({
+    groupId: z.string().min(1),
+    debtorId: z.string().min(1),
+    creditorId: z.string().min(1),
+    amount: z.number().int().positive("Amount must be greater than 0"),
+  })
+  .refine((d) => d.debtorId !== d.creditorId, {
+    message: "Cannot settle with yourself",
+  });
 export type CreateSettlementInput = z.infer<typeof createSettlementInputSchema>;
 
 export const createSettlementOutputSchema = z.discriminatedUnion("code", [

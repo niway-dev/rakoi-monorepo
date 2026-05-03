@@ -6,6 +6,7 @@ import type {
   Settlement,
   MemberBalance,
   Payment,
+  RecurringConfig,
 } from "../types/entities";
 
 export function makeGroup(overrides: Partial<Group> = {}): Group {
@@ -110,6 +111,27 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+    ...overrides,
+  };
+}
+
+export function makeRecurringConfig(overrides: Partial<RecurringConfig> = {}): RecurringConfig {
+  const now = new Date();
+  return {
+    id: faker.string.uuid(),
+    groupId: faker.string.uuid(),
+    name: faker.word.words({ count: { min: 1, max: 3 } }),
+    amount: faker.number.int({ min: 100, max: 100000 }),
+    frequency: "monthly",
+    billingDay: 1,
+    splitMode: "even",
+    customSplits: null,
+    payerId: faker.string.uuid(),
+    memberIds: null,
+    startDate: now,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
     ...overrides,
   };
 }

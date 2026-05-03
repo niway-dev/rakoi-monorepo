@@ -29,8 +29,8 @@ export type PaymentSchema = z.infer<typeof paymentSchema>;
 
 export const createPaymentInputSchema = z.object({
   settlementId: z.string().min(1),
-  amount: z.number().int().positive(),
-  method: z.enum(PAYMENT_METHOD_VALUES),
+  amount: z.number().int().positive("Amount must be greater than 0"),
+  method: z.string().min(1, "Payment method is required"),
   note: z.string().optional(),
 });
 export type CreatePaymentInput = z.infer<typeof createPaymentInputSchema>;
