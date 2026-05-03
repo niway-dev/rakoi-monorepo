@@ -1,7 +1,6 @@
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listGroups } from "@/server-functions/list-groups";
-import { createGroup } from "@/server-functions/create-group";
 import { joinGroup } from "@/server-functions/join-group";
+import { api } from "@/lib/api-client";
 import { track, captureException } from "@/lib/analytics";
 
 export const groupKeys = {
@@ -12,7 +11,7 @@ export const groupKeys = {
 export const groupsQueryOptions = () =>
   queryOptions({
     queryKey: groupKeys.list(),
-    queryFn: () => listGroups(),
+    queryFn: () => api.groups.listGroups({}),
   });
 
 export function useGroups() {
@@ -23,7 +22,7 @@ export function useCreateGroup() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (data: { name: string; description?: string; currencyCode?: string }) => {
-      const result = await createGroup({ data });
+      const result = await api.groups.createGroup(data);
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

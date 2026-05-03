@@ -24,7 +24,7 @@ import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
-import { getGroupBalances } from "@/server-functions/get-group-balances";
+import { api } from "@/lib/api-client";
 import { updateExpense } from "@/server-functions/update-expense";
 import { deleteExpense } from "@/server-functions/delete-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
@@ -34,7 +34,7 @@ import { captureException } from "@/lib/analytics";
 const balancesQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: ["group-balances", groupId],
-    queryFn: () => getGroupBalances({ data: { groupId } }),
+    queryFn: () => api.groups.getBalances({ groupId }),
   });
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/expenses/$expenseId/edit")({

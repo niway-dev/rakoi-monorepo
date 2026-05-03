@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 
-const errorSchema = z.object({ message: z.string() });
+const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
 const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({
@@ -15,9 +15,17 @@ const expenseRowSchema = z.object({
   id: z.string(),
   description: z.string(),
   amount: z.number(),
+  splitType: z.string(),
   createdAt: z.date(),
   paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
-  splits: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
+  splits: z.array(
+    z.object({
+      memberId: z.string(),
+      displayName: z.string(),
+      amount: z.number(),
+      extraAmount: z.number(),
+    }),
+  ),
 });
 
 const memberBreakdownSchema = z.object({
@@ -26,6 +34,8 @@ const memberBreakdownSchema = z.object({
   isOffline: z.boolean(),
   totalPaid: z.number(),
   totalOwed: z.number(),
+  totalSent: z.number(),
+  totalReceived: z.number(),
   balance: z.number(),
 });
 
@@ -65,6 +75,7 @@ const settlementRowSchema = z.object({
 });
 
 const balancesDataSchema = z.object({
+  currentMemberId: z.string(),
   currencyCode: z.string(),
   totalExpenses: z.number(),
   expenses: z.array(expenseRowSchema),
@@ -166,6 +177,7 @@ const groupSummarySchema = z.object({
   category: z.string(),
   memberCount: z.number(),
   totalExpenses: z.number(),
+  expenseCount: z.number(),
   userBalance: z.number(),
   pinnedAt: z.coerce.date().nullable(),
   importantAt: z.coerce.date().nullable(),
@@ -189,6 +201,8 @@ const groupDetailSchema = z.object({
   memberCount: z.number(),
   userBalance: z.number(),
   type: z.string(),
+  category: z.string(),
+  userPinnedAt: z.coerce.date().nullable(),
 });
 
 const groupMemberDetailSchema = z.object({
