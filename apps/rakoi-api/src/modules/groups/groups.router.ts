@@ -1,6 +1,6 @@
 import { implement, ORPCError } from "@orpc/server";
 import { Effect, Layer } from "effect";
-import { groupsContract } from "../../contract/groups.contract";
+import { groupsContract } from "@rakoi/api-contract";
 import { logError } from "../../utils/log";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {

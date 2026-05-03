@@ -1,5 +1,5 @@
 import { implement } from "@orpc/server";
-import { contract } from "./contract";
+import { contract } from "@rakoi/api-contract";
 import { groupsRouter } from "./modules/groups/groups.router";
 
 const impl = implement(contract).$context<{ headers: Headers }>();
