@@ -54,7 +54,7 @@ Adopt **Effect-TS v4** (`effect@4.x`) for all application use cases:
 
 ## Alternatives considered
 
-### Keep async Result<T, E>
+### Keep async `Result<T, E>`
 
 The existing pattern. Works for simple cases but the `repos` parameter grows with the repo count and there is no structural guarantee that all error cases are handled. Rejected because the dual-consumer requirement made the wiring duplication worse over time.
 
