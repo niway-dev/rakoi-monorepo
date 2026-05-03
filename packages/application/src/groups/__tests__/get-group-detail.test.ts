@@ -138,9 +138,8 @@ describe("getGroupDetail", () => {
       expiresAt: null,
       groupId,
       createdBy: userId,
-      isActive: true,
+      deactivatedAt: null,
       createdAt: new Date(),
-      updatedAt: new Date(),
     });
 
     const result = await run(getGroupDetail(groupId, userId), overrides.layer);

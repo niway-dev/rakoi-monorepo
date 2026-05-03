@@ -72,8 +72,8 @@ function run<T, E>(
 const defaultMembership = makeMember({ id: membershipId, groupId, userId });
 const defaultGroup = makeGroup({ id: groupId, currencyCode: "PEN" });
 const defaultMembers = [
-  { memberId: "m1", displayName: "Alice", isOffline: false },
-  { memberId: "m2", displayName: "Bob", isOffline: false },
+  { memberId: "m1", userId: null, displayName: "Alice", isOffline: false },
+  { memberId: "m2", userId: null, displayName: "Bob", isOffline: false },
 ];
 const defaultBalances = {
   m1: makeMemberBalance({ totalPaid: 1000, totalOwed: 500, balance: 500 }),

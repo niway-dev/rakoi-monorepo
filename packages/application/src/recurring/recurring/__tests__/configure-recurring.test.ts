@@ -196,7 +196,7 @@ describe("createRecurringConfig", () => {
   });
 
   it("returns the created config on success", async () => {
-    const { layer, config } = setupCreate();
+    const { layer } = setupCreate();
 
     const result = await Effect.runPromise(
       createRecurringConfig(validCreateInput, "actor1").pipe(Effect.provide(layer)),
