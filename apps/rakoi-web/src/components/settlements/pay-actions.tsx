@@ -21,7 +21,6 @@ import { Bell, MessageCircle } from "lucide-react";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { api } from "@/lib/api-client";
-import { sendReminder } from "@/server-functions/send-reminder";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
@@ -79,9 +78,7 @@ export function PayActions(props: PayActionsProps) {
 
   const remindMutation = useMutation({
     mutationFn: async () => {
-      const result = await sendReminder({
-        data: { groupId, debtorMemberId: debtorId, amount },
-      });
+      const result = await api.payments.sendReminder({ groupId, debtorMemberId: debtorId, amount });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

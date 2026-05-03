@@ -21,8 +21,7 @@ import { Check, X } from "lucide-react";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import type { PaymentRow, SettlementRow } from "@rakoi/application/groups";
-import { confirmPayment } from "@/server-functions/confirm-payment";
-import { disputePayment } from "@/server-functions/dispute-payment";
+import { api } from "@/lib/api-client";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
@@ -87,7 +86,7 @@ function PendingRow({
 
   const confirmMutation = useMutation({
     mutationFn: async () => {
-      const r = await confirmPayment({ data: { paymentId: payment.id } });
+      const r = await api.payments.confirmPayment({ paymentId: payment.id });
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
@@ -104,8 +103,9 @@ function PendingRow({
 
   const disputeMutation = useMutation({
     mutationFn: async () => {
-      const r = await disputePayment({
-        data: { paymentId: payment.id, reason: reason || undefined },
+      const r = await api.payments.disputePayment({
+        paymentId: payment.id,
+        reason: reason || undefined,
       });
       if (r.error) throw new Error(r.error.message);
       return r.data;
