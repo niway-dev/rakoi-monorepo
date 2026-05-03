@@ -1,14 +1,23 @@
 import { implement, ORPCError } from "@orpc/server";
+import { Effect, Layer } from "effect";
 import { groupsContract } from "../../contract/groups.contract";
 import { logError } from "../../utils/log";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
-  GroupRepository,
+  MemberRepoLive,
+  PaymentRepoLive,
+  SettlementRepoLive,
+  GroupRepoLive,
+  GroupInviteRepoLive,
+  ExpenseRepoLive,
+  BalanceRepoLive,
+} from "@rakoi/infra-db/layers";
+import {
   GroupMemberRepository,
-  GroupInviteRepository,
+  GroupRepository,
   ExpenseRepository,
-  SettlementRepository,
   BalanceRepository,
+  SettlementRepository,
   PaymentRepository,
 } from "@rakoi/infra-db/repositories";
 import { authMiddleware } from "../../middleware/auth";
@@ -25,74 +34,87 @@ import {
 } from "@rakoi/application/expenses";
 import { createSettlement as createSettlementUseCase } from "@rakoi/application/settlements";
 import { createPayment as createPaymentUseCase } from "@rakoi/application/payments";
-import { generateInviteCode } from "@rakoi/domain/constants";
+import {
+  NotMember,
+  GroupNotFound,
+  SelfSettlement,
+  NotParty,
+  ExpenseNotFound,
+  NotExpenseOwner,
+  InvalidPayers,
+  InvalidSplits,
+  InvalidExtras,
+  SettlementNotFound,
+  SettlementOverpaid,
+  AlreadySettled,
+} from "@rakoi/application/errors";
 
 const db = createDatabaseClient(env.DATABASE_URL);
-const groupRepo = new GroupRepository(db);
+
+const appLayer = Layer.mergeAll(
+  MemberRepoLive(db),
+  PaymentRepoLive(db),
+  SettlementRepoLive(db),
+  GroupRepoLive(db),
+  GroupInviteRepoLive(db),
+  ExpenseRepoLive(db),
+  BalanceRepoLive(db),
+);
+
+// Direct repo instances for getBalances (inline, no use case)
 const memberRepo = new GroupMemberRepository(db);
-const inviteRepo = new GroupInviteRepository(db);
+const groupRepo = new GroupRepository(db);
 const expenseRepo = new ExpenseRepository(db);
-const settlementRepo = new SettlementRepository(db);
 const balanceRepo = new BalanceRepository(db);
+const settlementRepo = new SettlementRepository(db);
 const paymentRepo = new PaymentRepository(db);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function run<T>(effect: Effect.Effect<T, any, never>): Promise<T> {
+  return Effect.runPromise(effect);
+}
 
 const impl = implement(groupsContract).$context<{ headers: Headers }>();
 
 export const groupsRouter = impl.router({
   createGroup: impl.createGroup.use(authMiddleware).handler(async ({ input, context }) => {
-    const result = await createGroupUseCase(
-      { groupRepo, memberRepo },
-      input,
-      context.user.id,
-      context.user.name,
-    );
-
-    if (result.error) {
-      logError("api:createGroup", result.error.message, { userId: context.user.id });
+    const { id: userId, name: userName } = context.user;
+    let group;
+    try {
+      group = await run(createGroupUseCase(input, userId, userName).pipe(Effect.provide(appLayer)));
+    } catch (e) {
+      logError("api:createGroup", String(e), { userId });
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create group" });
     }
-
-    await inviteRepo.create({
-      groupId: result.data.id,
-      code: generateInviteCode(),
-      createdBy: context.user.id,
-    });
-
-    return { data: result.data, error: null };
+    return { data: group, error: null };
   }),
 
   listGroups: impl.listGroups.use(authMiddleware).handler(async ({ context }) => {
     const userId = context.user.id;
-
-    const result = await listGroupsUseCase(
-      { groupRepo, memberRepo, balanceRepo, expenseRepo },
-      userId,
-    );
-
-    if (result.error) {
-      logError("api:listGroups", result.error.message, { userId: context.user.id });
+    let groups;
+    try {
+      groups = await run(listGroupsUseCase(userId).pipe(Effect.provide(appLayer)));
+    } catch (e) {
+      logError("api:listGroups", String(e), { userId });
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to load groups" });
     }
-
-    return { data: result.data, error: null };
+    return { data: groups, error: null };
   }),
 
   getGroupDetail: impl.getGroupDetail.use(authMiddleware).handler(async ({ input, context }) => {
     const { groupId } = input;
     const userId = context.user.id;
-
-    const result = await getGroupDetailUseCase(
-      { groupRepo, memberRepo, balanceRepo, expenseRepo, inviteRepo },
-      groupId,
-      userId,
-    );
-
-    if (result.error) {
-      logError("api:getGroupDetail", result.error.message, { userId: context.user.id, groupId });
-      throw new ORPCError("NOT_FOUND", { message: "Not found" });
+    let detail;
+    try {
+      detail = await run(getGroupDetailUseCase(groupId, userId).pipe(Effect.provide(appLayer)));
+    } catch (e) {
+      if (e instanceof NotMember || e instanceof GroupNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Not found" });
+      }
+      logError("api:getGroupDetail", String(e), { userId, groupId });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to load group" });
     }
-
-    return { data: result.data, error: null };
+    return { data: detail, error: null };
   }),
 
   getBalances: impl.getBalances.use(authMiddleware).handler(async ({ input, context }) => {
@@ -199,115 +221,118 @@ export const groupsRouter = impl.router({
     .handler(async ({ input, context }) => {
       const { groupId, debtorId, creditorId, amount } = input;
       const userId = context.user.id;
-
-      const result = await createSettlementUseCase(
-        { memberRepo, settlementRepo },
-        { groupId, debtorId, creditorId, amount },
-        userId,
-      );
-
-      if (result.error) {
-        const code = result.error.code;
-        logError("api:createSettlement", result.error.message, { userId: context.user.id, code });
-        if (code === "SELF_SETTLEMENT") {
+      let settlement;
+      try {
+        settlement = await run(
+          createSettlementUseCase({ groupId, debtorId, creditorId, amount }, userId).pipe(
+            Effect.provide(appLayer),
+          ),
+        );
+      } catch (e) {
+        if (e instanceof SelfSettlement) {
           throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
         }
-        if (code === "NOT_MEMBER" || code === "NOT_PARTY") {
+        if (e instanceof NotMember || e instanceof NotParty) {
           throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
         }
+        logError("api:createSettlement", String(e), { userId });
         throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create settlement" });
       }
-
-      return { data: result.data, error: null };
+      return { data: settlement, error: null };
     }),
 
   createExpense: impl.createExpense.use(authMiddleware).handler(async ({ input, context }) => {
     const { groupId, splitType, ...rest } = input;
     const userId = context.user.id;
-
-    const result = await createExpenseUseCase(
-      { groupRepo, memberRepo, expenseRepo },
-      { groupId, splitType: splitType ?? "even", ...rest },
-      userId,
-    );
-
-    if (result.error) {
-      logError("api:createExpense", result.error.message, { userId: context.user.id });
+    let expense;
+    try {
+      expense = await run(
+        createExpenseUseCase({ groupId, splitType: splitType ?? "even", ...rest }, userId).pipe(
+          Effect.provide(appLayer),
+        ),
+      );
+    } catch (e) {
+      if (e instanceof NotMember || e instanceof GroupNotFound) {
+        throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
+      }
+      if (e instanceof InvalidPayers || e instanceof InvalidSplits || e instanceof InvalidExtras) {
+        throw new ORPCError("BAD_REQUEST", { message: String(e) });
+      }
+      logError("api:createExpense", String(e), { userId });
       throw new ORPCError("BAD_REQUEST", { message: "Failed to create expense" });
     }
-
-    return { data: result.data, error: null };
+    return { data: expense, error: null };
   }),
 
   updateExpense: impl.updateExpense.use(authMiddleware).handler(async ({ input, context }) => {
     const { groupId, expenseId, splitType, ...rest } = input;
     const userId = context.user.id;
-
-    const result = await updateExpenseUseCase(
-      { memberRepo, expenseRepo },
-      { groupId, expenseId, splitType: splitType ?? "even", ...rest },
-      userId,
-    );
-
-    if (result.error) {
-      logError("api:updateExpense", result.error.message, { userId: context.user.id });
+    let expense;
+    try {
+      expense = await run(
+        updateExpenseUseCase(
+          { groupId, expenseId, splitType: splitType ?? "even", ...rest },
+          userId,
+        ).pipe(Effect.provide(appLayer)),
+      );
+    } catch (e) {
+      if (e instanceof NotMember || e instanceof ExpenseNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Not found" });
+      }
+      if (e instanceof InvalidPayers || e instanceof InvalidSplits || e instanceof InvalidExtras) {
+        throw new ORPCError("BAD_REQUEST", { message: String(e) });
+      }
+      logError("api:updateExpense", String(e), { userId });
       throw new ORPCError("BAD_REQUEST", { message: "Failed to update expense" });
     }
-
-    return { data: result.data, error: null };
+    return { data: expense, error: null };
   }),
 
   deleteExpense: impl.deleteExpense.use(authMiddleware).handler(async ({ input, context }) => {
     const { groupId, expenseId } = input;
     const userId = context.user.id;
-
-    const result = await deleteExpenseUseCase(
-      { memberRepo, expenseRepo },
-      { expenseId, groupId },
-      userId,
-    );
-
-    if (result.error) {
-      const code = result.error.code;
-      logError("api:deleteExpense", result.error.message, { userId: context.user.id, code });
-      if (code === "NOT_MEMBER" || code === "EXPENSE_NOT_FOUND") {
+    let result;
+    try {
+      result = await run(
+        deleteExpenseUseCase(expenseId, groupId, userId).pipe(Effect.provide(appLayer)),
+      );
+    } catch (e) {
+      if (e instanceof NotMember || e instanceof ExpenseNotFound) {
         throw new ORPCError("NOT_FOUND", { message: "Not found" });
       }
-      if (code === "FORBIDDEN") {
+      if (e instanceof NotExpenseOwner) {
         throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
       }
+      logError("api:deleteExpense", String(e), { userId });
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete expense" });
     }
-
-    return { data: result.data, error: null };
+    return { data: result, error: null };
   }),
 
   createPayment: impl.createPayment.use(authMiddleware).handler(async ({ input, context }) => {
     const { settlementId, amount, method, note } = input;
     const userId = context.user.id;
-
-    const result = await createPaymentUseCase(
-      { memberRepo, settlementRepo, paymentRepo },
-      { settlementId, amount, method, note },
-      userId,
-    );
-
-    if (result.error) {
-      const code = result.error.code;
-      logError("api:createPayment", result.error.message, { userId: context.user.id, code });
-      if (code === "SETTLEMENT_NOT_FOUND" || code === "SETTLEMENT_DELETED") {
+    let payment;
+    try {
+      payment = await run(
+        createPaymentUseCase({ settlementId, amount, method, note }, userId).pipe(
+          Effect.provide(appLayer),
+        ),
+      );
+    } catch (e) {
+      if (e instanceof SettlementNotFound) {
         throw new ORPCError("NOT_FOUND", { message: "Not found" });
       }
-      if (code === "ALREADY_SETTLED" || code === "AMOUNT_EXCEEDS_REMAINING") {
+      if (e instanceof AlreadySettled || e instanceof SettlementOverpaid) {
         throw new ORPCError("BAD_REQUEST", { message: "Failed to create payment" });
       }
-      if (code === "NOT_MEMBER" || code === "NOT_PARTY") {
+      if (e instanceof NotMember || e instanceof NotParty) {
         throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
       }
+      logError("api:createPayment", String(e), { userId });
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create payment" });
     }
-
-    return { data: result.data, error: null };
+    return { data: payment, error: null };
   }),
 });
 
