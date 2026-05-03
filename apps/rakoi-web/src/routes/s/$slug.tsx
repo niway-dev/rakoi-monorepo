@@ -17,7 +17,7 @@ import { Eye, ListFilter, Lock, LogIn, Receipt, UserPlus } from "lucide-react";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
-import { getShareSummary } from "@/server-functions/get-share-summary";
+import { api } from "@/lib/api-client";
 import { ExpenseBreakdownTeaser } from "@/components/share-page/expense-teaser";
 import { SettlementsNeeded } from "@/components/share-page/settlements-needed";
 
@@ -53,7 +53,29 @@ interface ShareSummaryData {
 const shareSummaryQueryOptions = (slug: string) =>
   queryOptions({
     queryKey: ["share-summary", slug],
-    queryFn: () => getShareSummary({ data: { slug } }),
+    queryFn: async () => {
+      const res = await api.sharing.getShareSummary({ slug });
+      if (!res.data) return res;
+      // Parse snapshot and reconstruct ShareSummaryData
+      let parsed: Omit<ShareSummaryData, "group_id" | "created_at" | "view_count">;
+      try {
+        parsed = JSON.parse(res.data.snapshot);
+      } catch {
+        return { data: null, error: { message: "Invalid summary data" } };
+      }
+      return {
+        data: {
+          ...parsed,
+          group_id: "",
+          created_at:
+            res.data.createdAt instanceof Date
+              ? res.data.createdAt.toISOString()
+              : String(res.data.createdAt),
+          view_count: res.data.viewCount,
+        } as ShareSummaryData,
+        error: null,
+      };
+    },
   });
 
 export const Route = createFileRoute("/s/$slug")({

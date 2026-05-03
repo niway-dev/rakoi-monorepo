@@ -4,11 +4,13 @@ import { groupsContract } from "./groups.contract";
 import { paymentsContract } from "./payments.contract";
 import { notificationsContract } from "./notifications.contract";
 import { friendsContract } from "./friends.contract";
+import { sharingContract } from "./sharing.contract";
 
 export { groupsContract };
 export { paymentsContract };
 export { notificationsContract };
 export { friendsContract };
+export { sharingContract };
 export type { ContractRouterClient };
 
 export const contract = oc.router({
@@ -16,6 +18,7 @@ export const contract = oc.router({
   payments: paymentsContract,
   notifications: notificationsContract,
   friends: friendsContract,
+  sharing: sharingContract,
 });
 
 export type Contract = typeof contract;

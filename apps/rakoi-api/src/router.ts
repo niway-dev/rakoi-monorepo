@@ -4,6 +4,7 @@ import { groupsRouter } from "./modules/groups/groups.router";
 import { paymentsRouter } from "./modules/payments/payments.router";
 import { notificationsRouter } from "./modules/notifications/notifications.router";
 import { friendsRouter } from "./modules/friends/friends.router";
+import { sharingRouter } from "./modules/sharing/sharing.router";
 
 const impl = implement(contract).$context<{ headers: Headers }>();
 
@@ -12,6 +13,7 @@ export const appRouter = impl.router({
   payments: paymentsRouter,
   notifications: notificationsRouter,
   friends: friendsRouter,
+  sharing: sharingRouter,
 });
 
 export type AppRouter = typeof appRouter;
