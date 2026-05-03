@@ -1,9 +1,5 @@
 // apps/rakoi-web/src/lib/balances/types.ts
-import type {
-  ExpenseRow,
-  MemberBreakdown,
-  SimplifiedDebt,
-} from "@/server-functions/get-group-balances";
+import type { ExpenseRow, MemberBreakdown, SimplifiedDebt } from "@rakoi/application/groups";
 
 export type { ExpenseRow, MemberBreakdown, SimplifiedDebt };
 

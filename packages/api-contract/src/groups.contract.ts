@@ -239,6 +239,36 @@ const createGroupInputSchema = z.object({
   currencyCode: z.string().optional(),
 });
 
+// --- New schemas for expanded routes ---
+
+const groupInvitePreviewSchema = z.object({
+  group: z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    memberCount: z.number(),
+    currencyCode: z.string(),
+  }),
+  userMembershipStatus: z.enum(["active", "left", "none"]),
+  offlineMembers: z.array(z.object({ id: z.string(), displayName: z.string() })),
+});
+
+const joinGroupOutputSchema = z.object({ groupId: z.string(), groupName: z.string() });
+
+const updateInviteSettingsInputSchema = z.object({
+  groupId: z.string().min(1),
+  maxUses: z.number().int().min(1).nullable(),
+  expiresInDays: z.number().int().min(1).nullable(),
+});
+
+const markAsPaidInputSchema = z.object({
+  groupId: z.string().min(1),
+  debtorId: z.string().min(1),
+  creditorId: z.string().min(1),
+  amount: z.number().int().positive(),
+  method: z.string().min(1),
+});
+
 // --- Contract ---
 
 export const groupsContract = {
@@ -294,4 +324,68 @@ export const groupsContract = {
     })
     .input(createPaymentInputSchema)
     .output(apiResponseSchema(paymentSchema)),
+
+  getGroupByInviteCode: oc
+    .route({ method: "GET", path: "/groups/invite/{code}" })
+    .input(z.object({ code: z.string() }))
+    .output(apiResponseSchema(groupInvitePreviewSchema)),
+
+  joinGroup: oc
+    .route({ method: "POST", path: "/groups/join", successStatus: 201 })
+    .input(
+      z.object({
+        inviteCode: z
+          .string()
+          .min(1)
+          .transform((v) => v.trim().toUpperCase()),
+        claimMemberId: z.string().optional(),
+      }),
+    )
+    .output(apiResponseSchema(joinGroupOutputSchema)),
+
+  deleteGroup: oc
+    .route({ method: "DELETE", path: "/groups/{groupId}" })
+    .input(z.object({ groupId: z.string().min(1) }))
+    .output(apiResponseSchema(z.object({ deleted: z.boolean() }))),
+
+  updateGroup: oc
+    .route({ method: "PATCH", path: "/groups/{groupId}" })
+    .input(
+      z.object({
+        groupId: z.string().min(1),
+        name: z.string().min(1).max(100),
+        category: z.string(),
+      }),
+    )
+    .output(apiResponseSchema(z.object({ updated: z.boolean() }))),
+
+  addOfflineMember: oc
+    .route({ method: "POST", path: "/groups/{groupId}/members/offline", successStatus: 201 })
+    .input(z.object({ groupId: z.string().min(1), displayName: z.string().min(1).max(80) }))
+    .output(apiResponseSchema(z.object({ memberId: z.string() }))),
+
+  removeGroupMember: oc
+    .route({ method: "DELETE", path: "/groups/{groupId}/members/{memberId}" })
+    .input(z.object({ groupId: z.string().min(1), memberId: z.string().min(1) }))
+    .output(apiResponseSchema(z.object({ removed: z.boolean() }))),
+
+  toggleGroupPin: oc
+    .route({ method: "POST", path: "/groups/{groupId}/pin" })
+    .input(z.object({ groupId: z.string().min(1) }))
+    .output(apiResponseSchema(z.object({ pinned: z.boolean() }))),
+
+  regenerateInviteCode: oc
+    .route({ method: "POST", path: "/groups/{groupId}/invite/regenerate" })
+    .input(z.object({ groupId: z.string().min(1) }))
+    .output(apiResponseSchema(z.object({ code: z.string() }))),
+
+  updateInviteSettings: oc
+    .route({ method: "PATCH", path: "/groups/{groupId}/invite/settings" })
+    .input(updateInviteSettingsInputSchema)
+    .output(apiResponseSchema(z.object({ success: z.boolean() }))),
+
+  markAsPaid: oc
+    .route({ method: "POST", path: "/groups/{groupId}/mark-as-paid", successStatus: 201 })
+    .input(markAsPaidInputSchema)
+    .output(apiResponseSchema(z.object({ settlementId: z.string() }))),
 };

@@ -1,5 +1,4 @@
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { joinGroup } from "@/server-functions/join-group";
 import { api } from "@/lib/api-client";
 import { track, captureException } from "@/lib/analytics";
 
@@ -41,7 +40,7 @@ export function useJoinGroup() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { inviteCode: string; claimMemberId?: string }) => {
-      const result = await joinGroup({ data: input });
+      const result = await api.groups.joinGroup(input);
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

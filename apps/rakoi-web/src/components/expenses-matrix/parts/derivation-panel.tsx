@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@rakoi/web-ui";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { ExpenseRow } from "@rakoi/application/groups";
 import type { GroupMember } from "@rakoi/application/groups";
 import type { MemberColor } from "@/lib/member-color";
 import { formatAmount, formatNet } from "@/lib/format";

@@ -25,8 +25,6 @@ import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detai
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { api } from "@/lib/api-client";
-import { updateExpense } from "@/server-functions/update-expense";
-import { deleteExpense } from "@/server-functions/delete-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
 import { MembersDrawer } from "@/components/members-drawer";
 import { captureException } from "@/lib/analytics";
@@ -63,7 +61,7 @@ function EditExpensePage() {
 
   const deleteExpenseMutation = useMutation({
     mutationFn: async () => {
-      const result = await deleteExpense({ data: { expenseId, groupId } });
+      const result = await api.groups.deleteExpense({ expenseId, groupId });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
@@ -90,7 +88,10 @@ function EditExpensePage() {
       payers: { memberId: string; amount: number }[];
       splits: { memberId: string; amount: number; extraAmount?: number }[];
     }) => {
-      const result = await updateExpense({ data });
+      const result = await api.groups.updateExpense({
+        ...data,
+        splitType: data.splitType as "even" | "amounts" | "extras" | undefined,
+      });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
