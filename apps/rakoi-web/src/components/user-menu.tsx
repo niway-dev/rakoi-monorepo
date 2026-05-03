@@ -14,7 +14,8 @@ import {
   AvatarFallback,
 } from "@rakoi/web-ui";
 import { useSignOut } from "@/hooks/use-session";
-import { setTheme, type Theme } from "@/server-functions/theme";
+import { setTheme } from "@/server-functions/set-theme";
+import type { Theme } from "@/server-functions/get-theme";
 import type { AuthSession } from "@/lib/auth/types";
 
 interface UserMenuProps {
@@ -71,9 +72,6 @@ export default function UserMenu({ userName, userEmail, isAuthenticated, theme }
         <DropdownMenuGroup>
           <Link to="/friends" className="no-underline">
             <DropdownMenuItem>Friends</DropdownMenuItem>
-          </Link>
-          <Link to="/collections" className="no-underline">
-            <DropdownMenuItem>Collections</DropdownMenuItem>
           </Link>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

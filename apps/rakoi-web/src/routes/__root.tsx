@@ -19,7 +19,7 @@ import Header from "../components/header";
 import appCss from "../index.css?url";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import type { AuthSession } from "@/lib/auth/types";
-import { getTheme, type Theme } from "@/server-functions/theme";
+import { getTheme, type Theme } from "@/server-functions/get-theme";
 import { clientEnv } from "@/env/client";
 import { identify } from "@/lib/analytics";
 

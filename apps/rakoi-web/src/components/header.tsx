@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import UserMenu from "./user-menu";
 import { NotificationBell } from "./notification-bell";
 import type { AuthSession } from "@/lib/auth/types";
-import type { Theme } from "@/server-functions/theme";
+import type { Theme } from "@/server-functions/get-theme";
 
 interface HeaderProps {
   isAuthenticated: boolean;

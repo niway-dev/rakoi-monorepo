@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const generateShareSummary = vi.fn();
 const getGroupShareLink = vi.fn();
-vi.mock("@/server-functions/share-summary", () => ({
+vi.mock("@/server-functions/generate-share-summary", () => ({
   generateShareSummary: (...a: unknown[]) => generateShareSummary(...a),
+}));
+vi.mock("@/server-functions/get-group-share-link", () => ({
   getGroupShareLink: (...a: unknown[]) => getGroupShareLink(...a),
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));

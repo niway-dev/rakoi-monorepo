@@ -4,11 +4,9 @@ import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
-import {
-  getNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-} from "@/server-functions/notifications";
+import { getNotifications } from "@/server-functions/get-notifications";
+import { markNotificationAsRead } from "@/server-functions/mark-notification-as-read";
+import { markAllNotificationsAsRead } from "@/server-functions/mark-all-notifications-as-read";
 
 const notificationsQueryOptions = () =>
   queryOptions({

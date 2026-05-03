@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@rakoi/web-ui";
 import { Copy, Check, MessageCircle, RefreshCw, Loader2 } from "lucide-react";
-import { generateShareSummary, getGroupShareLink } from "@/server-functions/share-summary";
+import { generateShareSummary } from "@/server-functions/generate-share-summary";
+import { getGroupShareLink } from "@/server-functions/get-group-share-link";
 import { captureException, track } from "@/lib/analytics";
 
 type Props = {

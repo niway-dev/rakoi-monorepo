@@ -17,7 +17,7 @@ import { Eye, ListFilter, Lock, LogIn, Receipt, UserPlus } from "lucide-react";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
-import { getShareSummary } from "@/server-functions/share-summary";
+import { getShareSummary } from "@/server-functions/get-share-summary";
 import { ExpenseBreakdownTeaser } from "@/components/share-page/expense-teaser";
 import { SettlementsNeeded } from "@/components/share-page/settlements-needed";
 
