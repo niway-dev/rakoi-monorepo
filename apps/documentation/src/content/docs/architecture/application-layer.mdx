@@ -97,6 +97,18 @@ packages/infra-db/src/
   evaluations/
 ```
 
+## Effect v4 (Current Pattern)
+
+As of 2026-05-02, all use cases in `packages/application/` use **Effect-TS v4** instead of the async `Result<T, E>` pattern shown in the examples below. The layer architecture and dependency rules are unchanged — what changes is how use cases express dependencies and errors:
+
+| Aspect          | Old pattern                        | Effect v4                                                 |
+| --------------- | ---------------------------------- | --------------------------------------------------------- |
+| Dependencies    | `repos` object parameter           | `Context.Service` tags, injected via `createAppLayer(db)` |
+| Errors          | `Result<T, E>` discriminated union | `Data.TaggedError` in the Effect error channel            |
+| Consumer bridge | Manual mapping per consumer        | `runUseCase` helper per consumer                          |
+
+See [Effect v4 Use Cases](effect-use-cases) for patterns, test strategy, and gotchas. See [ADR-0001](decisions/0001-effect-v4-use-cases) for the decision rationale.
+
 ## Package Details
 
 ### `@rakoi/domain` — Pure, Mobile-Safe
@@ -306,9 +318,11 @@ Keep it in the route when:
 5. Add the entry to `packages/application/tsdown.config.ts` — tsdown auto-updates `package.json` exports on next build (never edit `exports`/`publishConfig` manually)
 6. Wire it in each consumer that needs it (route, serverFn, worker)
 
-## Real Rakoi Examples
+## Real Rakoi Examples (Legacy — pre-Effect)
 
-These are the migrated use cases in this project, serving as the reference pattern.
+> These examples use the old async `Result<T>` pattern. All use cases have since been migrated to Effect v4. See [Effect v4 Use Cases](effect-use-cases) for the current approach.
+
+These were the migrated use cases serving as the reference pattern before the Effect migration.
 
 ### `createGroup` — simple use case, no domain errors
 

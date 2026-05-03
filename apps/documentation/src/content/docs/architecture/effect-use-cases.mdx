@@ -1,0 +1,83 @@
+---
+title: Effect v4 Use Cases
+description: How Effect-TS v4 orchestrates application use cases via Context.Service DI, Data.TaggedError errors, and Layer composition
+---
+
+# Effect v4 Use Cases
+
+## Purpose
+
+All application use cases in `packages/application/` use Effect-TS v4 for orchestration. Effect replaces the old async `Result<T, E>` pattern, providing a typed error channel, dependency injection via `Context.Service`, and composable layers that the compiler enforces end-to-end.
+
+## How it works
+
+### Use case shape
+
+Each use case is a function returning `Effect.Effect<Output, ErrorUnion, Dependencies>`. The three type parameters are: the success type, the union of tagged errors, and the `Context.Service` tags the use case requires.
+
+Key files:
+
+| Path                                                  | Role                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------ |
+| `packages/application/src/{context}/{use-case}.ts`    | Use case implementation                                |
+| `packages/application/src/services.ts`                | `Context.Service` tag definitions for all repositories |
+| `packages/application/src/errors/{context}.errors.ts` | Tagged error classes per context                       |
+| `packages/application/src/layer.ts`                   | `createAppLayer(db)` — merges all 10 repo layers       |
+| `apps/rakoi-web/src/lib/server/run-use-case.ts`       | Bridges Effect to server function result               |
+| `apps/rakoi-api/src/utils/run-use-case.ts`            | Same bridge for oRPC/Hono                              |
+
+### Errors
+
+All domain errors extend `Data.TaggedError`. Each context has an errors file under `packages/application/src/errors/`. The `_tag` string is what `run-use-case.ts` switches on to map to `ORPCError` or server function error codes.
+
+`NotMember` and `InternalError` live in `payment.errors.ts`, not `groups.errors.ts` — this is historical; check the import location before adding new `NotMember` usages.
+
+### Layer composition
+
+`createAppLayer(db)` instantiates all 10 repository `Context.Service` layers and merges them with `Layer.mergeAll`. Repository constructors are synchronous and trivial — no I/O at construction time. Every use case gets a fully wired layer regardless of how many repos it actually needs.
+
+### Consumer wiring
+
+`runUseCase` bridges Effect to each consumer's error format:
+
+```typescript
+return runUseCase(
+  useCase(ctx.data, session.user.id).pipe(Effect.provide(createAppLayer(db)))
+);
+```
+
+Server functions are thin wrappers that call `requireAuth`, create `db`, and delegate entirely to `runUseCase`. No business logic in the handler.
+
+## Patterns
+
+### Testing application use cases
+
+Build a test layer from `Layer.succeed(ServiceTag, mockImpl)` composed with `Layer.mergeAll`. Run via `Effect.runPromise(useCase.pipe(Effect.provide(testLayer)))`. For failure assertions, use `.rejects.toBeInstanceOf(ErrorClass)` — `Effect.either` is not available as a pipe argument in v4 beta.
+
+Mock repository helpers live in `packages/application/src/__tests__/mocks/repos.ts`.
+
+### Testing server functions
+
+Server function tests mock `@rakoi/infra-db/repositories` with `vi.mock` (returning plain objects for each repo constructor) and mock the use case module to return `Effect.succeed(...)` or `Effect.fail(...)`. They do **not** mock `@rakoi/infra-db/layers` — that causes "layer.build is not a function" because `createAppLayer` calls real Layer methods on the mock's return value.
+
+All 10 repository classes must appear in the `@rakoi/infra-db/repositories` mock object or `createAppLayer` crashes with "No X export is defined on the mock."
+
+## Constraints
+
+- `packages/application` must never import from `packages/infra-db` — use `Context.Service` tags defined in `services.ts`
+- Error `_tag` strings must match switch cases in both `run-use-case.ts` files exactly, or unmapped errors fall through to `INTERNAL_SERVER_ERROR`
+- The `recurring/recurring/` subdirectory needs `../../` to reach `src/errors/` and `src/services.ts` — one extra level due to the nested folder structure
+
+## Gotchas
+
+- ⚠️ `Effect.either` is removed in Effect v4 beta — do not use it in tests; use `.rejects.toBeInstanceOf(ErrorClass)` instead
+- ⚠️ `vi.mock("@rakoi/infra-db/layers")` returning plain `{}` objects → "layer.build is not a function" — only mock `@rakoi/infra-db/repositories`
+- ⚠️ `z.record(z.unknown())` is Zod v3 API; Zod v4 requires `z.record(z.string(), z.unknown())` where the first arg is the key schema
+- ⚠️ Adding a new tagged error requires updating the `switch` in both `run-use-case.ts` files or the error silently becomes `INTERNAL_SERVER_ERROR`
+- ⚠️ `Data.TaggedError` subclasses with no required fields still need an object argument — `new SettlementOverpaid()` is a TypeScript error; use `new SettlementOverpaid({})` even when all fields are optional
+- ⚠️ `z.ZodIssueCode.custom` is deprecated in Zod v4 (project uses 4.x) — use the string literal `"custom"` in `ctx.addIssue({ code: "custom", message: "..." })` inside `superRefine`
+
+## Related
+
+- [Application Layer](application-layer) — Overall use case architecture and dependency rules
+- [ADR-0001: Effect v4 Adoption](decisions/0001-effect-v4-use-cases) — Why Effect was chosen over async `Result<T>`

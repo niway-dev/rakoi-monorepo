@@ -139,6 +139,24 @@ Repository interfaces and entity types extracted into the domain package for hex
 
 ---
 
+#### [Server Functions](/docs/architecture/server-functions)
+
+Conventions for `apps/rakoi-web/src/server-functions/` — one-per-file rule (why extra exports crash the client bundle), Zod `schema.parse(input)` validation pattern, inline vs domain schemas, `withErrorHandling` and `runUseCase` wiring.
+
+---
+
+#### [Effect v4 Use Cases](/docs/architecture/effect-use-cases) ⭐
+
+**Current pattern for all application use cases.** How Effect-TS v4 is used for orchestration: `Context.Service` DI, `Data.TaggedError` errors, `createAppLayer`, `runUseCase` bridge, and test strategy for both the application layer and server functions.
+
+---
+
+#### [ADR-0001: Effect v4 Adoption](/docs/architecture/decisions/0001-effect-v4-use-cases)
+
+Why Effect-TS v4 was chosen over async `Result<T, E>` — dependency injection problem, error propagation, dual-consumer wiring, and alternatives considered.
+
+---
+
 #### [Application Layer](/docs/architecture/application-layer)
 
 Guide to the Application layer pattern — use cases, commands, and queries in the layer-first structure.

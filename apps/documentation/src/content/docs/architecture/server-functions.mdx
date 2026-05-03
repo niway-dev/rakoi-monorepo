@@ -1,0 +1,116 @@
+---
+title: Server Functions
+description: Conventions for TanStack Start server functions in apps/rakoi-web — one-per-file rule, Zod validation, withErrorHandling/runUseCase wiring
+---
+
+# Server Functions
+
+## Purpose
+
+Server functions live at `apps/rakoi-web/src/server-functions/` and are the primary way the web app calls server-side logic. Each file exports exactly one `createServerFn` call and nothing else at runtime.
+
+## How it works
+
+### One function per file
+
+Each file must only export the `createServerFn` value at runtime. Any additional top-level runtime exports (helpers, constants, plain objects) cause `@rakoi/infra-db/client` to be included in the client bundle — `neon()` crashes on module load in the browser.
+
+Shared server-side helpers belong in `apps/rakoi-web/src/lib/server/`.
+
+TypeScript `export type` declarations are safe because types are erased at compile time and do not affect the client bundle. Export `type` aliases (e.g., `export type ExpenseRow`) freely when frontend components need them for props.
+
+### Input validation
+
+All server functions validate input with Zod via `.inputValidator((input: unknown) => schema.parse(input))`. Manual `if (!x) throw new Error(...)` checks are not used.
+
+Schemas live in one of two places:
+
+- **Domain schemas** (`packages/domain/src/schemas/`) — for schemas shared across web and API consumers (e.g., `createPaymentInputSchema`, `createSettlementInputSchema`, `getGroupBalancesInputSchema`)
+- **Inline schemas** — defined at the top of the server function file when the schema is used only there
+
+Cross-field validations use `.superRefine()`. See `create-expense.ts` and `update-expense.ts` for the payer/split arithmetic checks.
+
+### withErrorHandling
+
+All handlers wrap their logic in `withErrorHandling(name, handler)` from `@/lib/server/with-error-handling`. This provides structured error responses, logging, and a consistent `AppError` shape on the client.
+
+### runUseCase
+
+Handlers that call Effect use cases delegate entirely to `runUseCase` from `@/lib/server/run-use-case`:
+
+```typescript
+return runUseCase(
+  useCase(ctx.data, session.user.id).pipe(Effect.provide(createAppLayer(db)))
+);
+```
+
+The handler does only: `requireAuth`, create `db`, call `runUseCase`. No business logic in the handler.
+
+## Key files
+
+| Path                                                   | Role                                               |
+| ------------------------------------------------------ | -------------------------------------------------- |
+| `apps/rakoi-web/src/server-functions/`                 | All server function files, one per function        |
+| `apps/rakoi-web/src/lib/server/with-error-handling.ts` | `withErrorHandling` wrapper                        |
+| `apps/rakoi-web/src/lib/server/run-use-case.ts`        | Effect-to-AppError bridge                          |
+| `apps/rakoi-web/src/lib/server/errors.ts`              | `Errors` factory (forbidden, notFound, validation) |
+| `packages/domain/src/schemas/`                         | Shared Zod input schemas                           |
+
+## Patterns
+
+### Simple inline schema
+
+For schemas used in exactly one server function, define them inline at the top of the file:
+
+```typescript
+const inputSchema = z.object({
+  groupId: z.string().min(1, "Group ID is required"),
+});
+
+export const myFn = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => inputSchema.parse(input))
+  .handler(
+    withErrorHandling("myFn", async (ctx) => {
+      const session = await requireAuth();
+      // ...
+    }),
+  );
+```
+
+### Domain schema import
+
+When a schema is shared across web and API consumers, import it from domain:
+
+```typescript
+import { createPaymentInputSchema } from "@rakoi/domain/schemas";
+
+export const createPayment = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => createPaymentInputSchema.parse(input))
+  .handler(...);
+```
+
+### Exporting types for frontend components
+
+TypeScript `export type` is safe — erased at compile time:
+
+```typescript
+export type ExpenseRow = Awaited<ReturnType<typeof getExpenses>>[number];
+```
+
+## Constraints
+
+- One `createServerFn` per file; no additional runtime exports
+- No `drizzle-orm` or `@rakoi/infra-db/schemas` imports — use repository classes from `@rakoi/infra-db/repositories`
+- Repositories are instantiated inline: `const repo = new GroupRepository(db)` — no DI container in server functions
+- Business logic stays in use cases; handlers only wire auth, db, and `runUseCase`
+
+## Gotchas
+
+- ⚠️ Any runtime export beyond the server function (even a plain `export const config = {}`) leaks `@rakoi/infra-db/client` to the client bundle and causes a `neon()` crash on load
+- ⚠️ `z.string().min(1)` accepts whitespace-only strings (length > 0) — chain `.trim()` before `.min(1)` for all user-facing text fields
+- ⚠️ `z.ZodIssueCode.custom` is deprecated in Zod v4 — use the string literal `"custom"` in `ctx.addIssue({ code: "custom", message: "..." })` inside `superRefine`
+
+## Related
+
+- [Effect v4 Use Cases](effect-use-cases) — The use case layer that server functions delegate to via `runUseCase`
+- [Application Layer](application-layer) — Use case structure and Layer composition
