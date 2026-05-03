@@ -1,10 +1,14 @@
-import type {
-  IGroupMemberRepository,
-  ISettlementRepository,
-  IPaymentRepository,
-} from "@rakoi/domain/repositories";
-import type { Payment, Result } from "@rakoi/domain/types";
+import { Effect } from "effect";
+import type { Payment } from "@rakoi/domain/types";
 import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
+import { MemberRepo, SettlementRepo, PaymentRepo } from "../services";
+import {
+  SettlementNotFound,
+  NotMember,
+  SettlementOverpaid,
+  InternalError,
+} from "../errors/payment.errors";
+import { NotParty, AlreadySettled } from "../errors/settlements.errors";
 
 export type CreatePaymentInput = {
   settlementId: string;
@@ -13,80 +17,72 @@ export type CreatePaymentInput = {
   note?: string;
 };
 
-export type CreatePaymentError =
-  | { code: "SETTLEMENT_NOT_FOUND"; message: string }
-  | { code: "SETTLEMENT_DELETED"; message: string }
-  | { code: "ALREADY_SETTLED"; message: string }
-  | { code: "NOT_MEMBER"; message: string }
-  | { code: "NOT_PARTY"; message: string }
-  | { code: "AMOUNT_EXCEEDS_REMAINING"; message: string }
-  | { code: "INTERNAL_ERROR"; message: string };
-
-export type PaymentResult = Payment;
-
-export async function createPayment(
-  repos: {
-    memberRepo: IGroupMemberRepository;
-    settlementRepo: ISettlementRepository;
-    paymentRepo: IPaymentRepository;
-  },
+export const createPayment = (
   data: CreatePaymentInput,
   userId: string,
-): Promise<Result<PaymentResult, CreatePaymentError>> {
-  const { settlementId, amount, method, note } = data;
+): Effect.Effect<
+  Payment,
+  SettlementNotFound | NotMember | NotParty | SettlementOverpaid | AlreadySettled | InternalError,
+  MemberRepo | SettlementRepo | PaymentRepo
+> =>
+  Effect.gen(function* () {
+    const memberRepo = yield* MemberRepo;
+    const settlementRepo = yield* SettlementRepo;
+    const paymentRepo = yield* PaymentRepo;
 
-  try {
-    const settlement = await repos.settlementRepo.findById(settlementId);
+    const { settlementId, amount, method, note } = data;
+
+    const settlement = yield* Effect.tryPromise({
+      try: () => settlementRepo.findById(settlementId),
+      catch: () => new InternalError({ operation: "createPayment.findById" }),
+    });
+
     if (!settlement) {
-      return {
-        data: null,
-        error: { code: "SETTLEMENT_NOT_FOUND", message: "Settlement not found" },
-      };
-    }
-    if (settlement.deletedAt) {
-      return {
-        data: null,
-        error: { code: "SETTLEMENT_DELETED", message: "Settlement was deleted" },
-      };
-    }
-    if (settlement.status === SETTLEMENT_STATUSES.SETTLED) {
-      return {
-        data: null,
-        error: { code: "ALREADY_SETTLED", message: "Settlement is already fully paid" },
-      };
+      yield* Effect.fail(new SettlementNotFound());
+      return undefined as never;
     }
 
-    const membership = await repos.memberRepo.verifyActiveMembership(settlement.groupId, userId);
+    if (settlement.deletedAt) {
+      yield* Effect.fail(new SettlementNotFound());
+      return undefined as never;
+    }
+
+    if (settlement.status === SETTLEMENT_STATUSES.SETTLED) {
+      yield* Effect.fail(new AlreadySettled());
+      return undefined as never;
+    }
+
+    const membership = yield* Effect.tryPromise({
+      try: () => memberRepo.verifyActiveMembership(settlement.groupId, userId),
+      catch: () => new InternalError({ operation: "createPayment.verifyMembership" }),
+    });
+
     if (!membership) {
-      return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
+      yield* Effect.fail(new NotMember());
+      return undefined as never;
     }
 
     const isDebtor = membership.id === settlement.debtorId;
     const isCreditor = membership.id === settlement.creditorId;
+
     if (!isDebtor && !isCreditor) {
-      return {
-        data: null,
-        error: { code: "NOT_PARTY", message: "You are not a party to this settlement" },
-      };
+      yield* Effect.fail(new NotParty());
+      return undefined as never;
     }
 
-    const existingPayments = await repos.paymentRepo.findBySettlementId(settlementId);
+    const existingPayments = yield* Effect.tryPromise({
+      try: () => paymentRepo.findBySettlementId(settlementId),
+      catch: () => new InternalError({ operation: "createPayment.findBySettlementId" }),
+    });
+
     const pendingSum = existingPayments
       .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
       .reduce((sum, p) => sum + p.amount, 0);
     const effectiveRemaining = settlement.remainingAmount - pendingSum;
 
     if (amount > effectiveRemaining) {
-      return {
-        data: null,
-        error: {
-          code: "AMOUNT_EXCEEDS_REMAINING",
-          message:
-            pendingSum > 0
-              ? "Amount exceeds remaining balance after pending payments"
-              : "Amount exceeds remaining balance",
-        },
-      };
+      yield* Effect.fail(new SettlementOverpaid({ pendingSum }));
+      return undefined as never;
     }
 
     const isAutoConfirmed = isCreditor;
@@ -94,40 +90,35 @@ export async function createPayment(
       ? PAYMENT_STATUSES.CONFIRMED
       : PAYMENT_STATUSES.PAYMENT_SUBMITTED;
 
-    const payment = await repos.paymentRepo.create({
-      settlementId,
-      amount,
-      method,
-      status: paymentStatus,
-      submittedBy: membership.id,
-      note: note ?? null,
-      confirmedAt: isAutoConfirmed ? new Date() : null,
+    const payment = yield* Effect.tryPromise({
+      try: () =>
+        paymentRepo.create({
+          settlementId,
+          amount,
+          method,
+          status: paymentStatus,
+          submittedBy: membership.id,
+          note: note ?? null,
+          confirmedAt: isAutoConfirmed ? new Date() : null,
+        }),
+      catch: () => new InternalError({ operation: "createPayment.create" }),
     });
 
     if (isAutoConfirmed) {
       const newRemaining = settlement.remainingAmount - amount;
       const newStatus =
         newRemaining === 0 ? SETTLEMENT_STATUSES.SETTLED : SETTLEMENT_STATUSES.PARTIALLY_PAID;
-      await repos.settlementRepo.updateRemainingAmount(
-        settlementId,
-        newRemaining,
-        newStatus,
-        newRemaining === 0 ? new Date() : undefined,
-      );
+      yield* Effect.tryPromise({
+        try: () =>
+          settlementRepo.updateRemainingAmount(
+            settlementId,
+            newRemaining,
+            newStatus,
+            newRemaining === 0 ? new Date() : undefined,
+          ),
+        catch: () => new InternalError({ operation: "createPayment.updateRemainingAmount" }),
+      });
     }
 
-    return { data: payment, error: null };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:createPayment",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to create payment" },
-    };
-  }
-}
+    return payment;
+  });

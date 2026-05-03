@@ -1,5 +1,8 @@
-import type { IGroupRepository, IGroupMemberRepository } from "@rakoi/domain/repositories";
-import type { Group, Result } from "@rakoi/domain/types";
+import { Effect } from "effect";
+import type { Group } from "@rakoi/domain/types";
+import { generateInviteCode } from "@rakoi/domain/constants";
+import { GroupRepo, MemberRepo, GroupInviteRepo } from "../services";
+import { InternalError } from "../errors";
 
 export type CreateGroupInput = {
   name: string;
@@ -7,39 +10,41 @@ export type CreateGroupInput = {
   currencyCode?: string;
 };
 
-export type CreateGroupError = { code: "INTERNAL_ERROR"; message: string };
-
-export async function createGroup(
-  repos: {
-    groupRepo: IGroupRepository;
-    memberRepo: IGroupMemberRepository;
-  },
+export const createGroup = (
   data: CreateGroupInput,
   userId: string,
   userName: string,
-): Promise<Result<Group, CreateGroupError>> {
-  try {
-    const group = await repos.groupRepo.create({
-      name: data.name.trim(),
-      description: data.description?.trim() || null,
-      currencyCode: data.currencyCode || "PEN",
-      createdById: userId,
+): Effect.Effect<Group, InternalError, GroupRepo | MemberRepo | GroupInviteRepo> =>
+  Effect.gen(function* () {
+    const groupRepo = yield* GroupRepo;
+    const memberRepo = yield* MemberRepo;
+    const inviteRepo = yield* GroupInviteRepo;
+
+    const group = yield* Effect.tryPromise({
+      try: () =>
+        groupRepo.create({
+          name: data.name.trim(),
+          description: data.description?.trim() || null,
+          currencyCode: data.currencyCode || "PEN",
+          createdById: userId,
+        }),
+      catch: () => new InternalError({ operation: "createGroup" }),
     });
 
-    await repos.memberRepo.addMember(group.id, userId, userName, "admin");
+    yield* Effect.tryPromise({
+      try: () => memberRepo.addMember(group.id, userId, userName, "admin"),
+      catch: () => new InternalError({ operation: "createGroup" }),
+    });
 
-    return { data: group, error: null };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:createGroup",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to create group" },
-    };
-  }
-}
+    yield* Effect.tryPromise({
+      try: () =>
+        inviteRepo.create({
+          groupId: group.id,
+          code: generateInviteCode(),
+          createdBy: userId,
+        }),
+      catch: () => new InternalError({ operation: "createGroup" }),
+    });
+
+    return group;
+  });

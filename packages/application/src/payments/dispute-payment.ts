@@ -47,13 +47,7 @@ export const disputePayment = (
     const settlement = yield* Effect.tryPromise({
       try: () => settlementRepo.findById(payment.settlementId),
       catch: () => new InternalError({ operation: "findSettlement" }),
-    }).pipe(
-      Effect.flatMap((s) =>
-        s
-          ? Effect.succeed(s)
-          : Effect.fail(new SettlementNotFound({ settlementId: payment.settlementId })),
-      ),
-    );
+    }).pipe(Effect.flatMap((s) => (s ? Effect.succeed(s) : Effect.fail(new SettlementNotFound()))));
 
     const membership = yield* Effect.tryPromise({
       try: () => memberRepo.verifyActiveMembership(settlement.groupId, actorId),

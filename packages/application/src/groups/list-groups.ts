@@ -1,10 +1,6 @@
-import type {
-  IGroupRepository,
-  IGroupMemberRepository,
-  IBalanceRepository,
-  IExpenseRepository,
-} from "@rakoi/domain/repositories";
-import type { Result } from "@rakoi/domain/types";
+import { Effect } from "effect";
+import { GroupRepo, MemberRepo, BalanceRepo, ExpenseRepo } from "../services";
+import { InternalError } from "../errors";
 
 export type MemberPreview = {
   memberId: string;
@@ -28,8 +24,6 @@ export type GroupSummary = {
   memberPreviews: MemberPreview[];
 };
 
-export type ListGroupsError = { code: "UNKNOWN"; message: string };
-
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length >= 2) {
@@ -40,32 +34,58 @@ function getInitials(name: string): string {
 
 const MAX_MEMBER_PREVIEWS = 3;
 
-export async function listGroups(
-  repos: {
-    groupRepo: IGroupRepository;
-    memberRepo: IGroupMemberRepository;
-    balanceRepo: IBalanceRepository;
-    expenseRepo: IExpenseRepository;
-  },
+export const listGroups = (
   userId: string,
-): Promise<Result<GroupSummary[], ListGroupsError>> {
-  try {
-    const memberships = await repos.memberRepo.getGroupIdsForUser(userId);
+): Effect.Effect<
+  GroupSummary[],
+  InternalError,
+  GroupRepo | MemberRepo | BalanceRepo | ExpenseRepo
+> =>
+  Effect.gen(function* () {
+    const memberRepo = yield* MemberRepo;
+    const groupRepo = yield* GroupRepo;
+    const expenseRepo = yield* ExpenseRepo;
+    const balanceRepo = yield* BalanceRepo;
+
+    const memberships = yield* Effect.tryPromise({
+      try: () => memberRepo.getGroupIdsForUser(userId),
+      catch: () => new InternalError({ operation: "listGroups.getGroupIdsForUser" }),
+    });
+
     if (memberships.length === 0) {
-      return { data: [], error: null };
+      return [];
     }
 
     const groupIds = memberships.map((m) => m.groupId);
     const balanceEntries = memberships.map((m) => ({ groupId: m.groupId, memberId: m.memberId }));
     const membershipByGroupId = Object.fromEntries(memberships.map((m) => [m.groupId, m]));
 
-    const [groups, memberCounts, allStats, allBalances, allMembers] = await Promise.all([
-      repos.groupRepo.findByIds(groupIds),
-      repos.memberRepo.getActiveMemberCountsByGroupIds(groupIds),
-      repos.expenseRepo.getStatsByGroupIds(groupIds),
-      repos.balanceRepo.getBalancesForMembers(balanceEntries),
-      repos.memberRepo.getActiveMembersByGroupIds(groupIds),
-    ]);
+    const [groups, memberCounts, allStats, allBalances, allMembers] = yield* Effect.all(
+      [
+        Effect.tryPromise({
+          try: () => groupRepo.findByIds(groupIds),
+          catch: () => new InternalError({ operation: "listGroups.findByIds" }),
+        }),
+        Effect.tryPromise({
+          try: () => memberRepo.getActiveMemberCountsByGroupIds(groupIds),
+          catch: () =>
+            new InternalError({ operation: "listGroups.getActiveMemberCountsByGroupIds" }),
+        }),
+        Effect.tryPromise({
+          try: () => expenseRepo.getStatsByGroupIds(groupIds),
+          catch: () => new InternalError({ operation: "listGroups.getStatsByGroupIds" }),
+        }),
+        Effect.tryPromise({
+          try: () => balanceRepo.getBalancesForMembers(balanceEntries),
+          catch: () => new InternalError({ operation: "listGroups.getBalancesForMembers" }),
+        }),
+        Effect.tryPromise({
+          try: () => memberRepo.getActiveMembersByGroupIds(groupIds),
+          catch: () => new InternalError({ operation: "listGroups.getActiveMembersByGroupIds" }),
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
 
     const summaries: GroupSummary[] = groups.map((group) => {
       const membership = membershipByGroupId[group.id];
@@ -93,18 +113,5 @@ export async function listGroups(
       };
     });
 
-    return { data: summaries, error: null };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:listGroups",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "UNKNOWN", message: "Failed to load groups" },
-    };
-  }
-}
+    return summaries;
+  });

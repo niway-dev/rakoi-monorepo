@@ -1,11 +1,6 @@
-import type {
-  IGroupRepository,
-  IGroupMemberRepository,
-  IBalanceRepository,
-  IExpenseRepository,
-  IGroupInviteRepository,
-} from "@rakoi/domain/repositories";
-import type { Result } from "@rakoi/domain/types";
+import { Effect } from "effect";
+import { GroupRepo, MemberRepo, BalanceRepo, ExpenseRepo, GroupInviteRepo } from "../services";
+import { GroupNotFound, NotMember, InternalError } from "../errors";
 
 export type GroupDetail = {
   id: string;
@@ -41,43 +36,65 @@ export type GroupDetailResult = {
   currentMemberId: string;
 };
 
-export type GetGroupDetailError =
-  | { code: "NOT_MEMBER"; message: string }
-  | { code: "GROUP_NOT_FOUND"; message: string }
-  | { code: "INTERNAL_ERROR"; message: string };
-
-export async function getGroupDetail(
-  repos: {
-    groupRepo: IGroupRepository;
-    memberRepo: IGroupMemberRepository;
-    balanceRepo: IBalanceRepository;
-    expenseRepo: IExpenseRepository;
-    inviteRepo: IGroupInviteRepository;
-  },
+export const getGroupDetail = (
   groupId: string,
   userId: string,
-): Promise<Result<GroupDetailResult, GetGroupDetailError>> {
-  try {
-    const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) {
-      return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
-    }
+): Effect.Effect<
+  GroupDetailResult,
+  NotMember | GroupNotFound | InternalError,
+  GroupRepo | MemberRepo | BalanceRepo | ExpenseRepo | GroupInviteRepo
+> =>
+  Effect.gen(function* () {
+    const memberRepo = yield* MemberRepo;
+    const groupRepo = yield* GroupRepo;
+    const expenseRepo = yield* ExpenseRepo;
+    const balanceRepo = yield* BalanceRepo;
+    const inviteRepo = yield* GroupInviteRepo;
 
-    const group = await repos.groupRepo.findById(groupId);
-    if (!group) {
-      return { data: null, error: { code: "GROUP_NOT_FOUND", message: "Group not found" } };
-    }
+    const membership = yield* Effect.tryPromise({
+      try: () => memberRepo.verifyActiveMembership(groupId, userId),
+      catch: () => new InternalError({ operation: "getGroupDetail.verifyActiveMembership" }),
+    });
+    if (!membership) yield* Effect.fail(new NotMember());
 
-    const [stats, memberCount, userBalance, invite] = await Promise.all([
-      repos.expenseRepo.getStats(groupId),
-      repos.memberRepo.getActiveMemberCount(groupId),
-      repos.balanceRepo.getMemberBalance(groupId, membership.id),
-      repos.inviteRepo.findActiveByGroupId(groupId),
-    ]);
+    const group = yield* Effect.tryPromise({
+      try: () => groupRepo.findById(groupId),
+      catch: () => new InternalError({ operation: "getGroupDetail.findById" }),
+    });
+    if (!group) yield* Effect.fail(new GroupNotFound());
 
-    const activeMembers = await repos.memberRepo.getActiveMembersWithUserInfo(groupId);
+    const [stats, memberCount, userBalance, invite] = yield* Effect.all(
+      [
+        Effect.tryPromise({
+          try: () => expenseRepo.getStats(groupId),
+          catch: () => new InternalError({ operation: "getGroupDetail.getStats" }),
+        }),
+        Effect.tryPromise({
+          try: () => memberRepo.getActiveMemberCount(groupId),
+          catch: () => new InternalError({ operation: "getGroupDetail.getActiveMemberCount" }),
+        }),
+        Effect.tryPromise({
+          try: () => balanceRepo.getMemberBalance(groupId, membership!.id),
+          catch: () => new InternalError({ operation: "getGroupDetail.getMemberBalance" }),
+        }),
+        Effect.tryPromise({
+          try: () => inviteRepo.findActiveByGroupId(groupId),
+          catch: () => new InternalError({ operation: "getGroupDetail.findActiveByGroupId" }),
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
+
+    const activeMembers = yield* Effect.tryPromise({
+      try: () => memberRepo.getActiveMembersWithUserInfo(groupId),
+      catch: () => new InternalError({ operation: "getGroupDetail.getActiveMembersWithUserInfo" }),
+    });
+
     const memberIds = activeMembers.map((m) => m.memberId);
-    const memberBalances = await repos.balanceRepo.getAllMemberBalances(groupId, memberIds);
+    const memberBalances = yield* Effect.tryPromise({
+      try: () => balanceRepo.getAllMemberBalances(groupId, memberIds),
+      catch: () => new InternalError({ operation: "getGroupDetail.getAllMemberBalances" }),
+    });
 
     const members: GroupMember[] = activeMembers.map((member) => ({
       id: member.memberId,
@@ -90,10 +107,10 @@ export async function getGroupDetail(
     }));
 
     const detail: GroupDetail = {
-      id: group.id,
-      name: group.name,
-      description: group.description,
-      currencyCode: group.currencyCode,
+      id: group!.id,
+      name: group!.name,
+      description: group!.description,
+      currencyCode: group!.currencyCode,
       inviteCode: invite?.code ?? null,
       inviteMaxUses: invite?.maxUses ?? null,
       inviteUseCount: invite?.useCount ?? 0,
@@ -102,30 +119,14 @@ export async function getGroupDetail(
       expenseCount: stats.expenseCount,
       memberCount,
       userBalance: userBalance.balance,
-      type: group.type,
-      category: group.category,
-      userPinnedAt: membership.pinnedAt,
+      type: group!.type,
+      category: group!.category,
+      userPinnedAt: membership!.pinnedAt,
     };
 
     return {
-      data: {
-        group: detail,
-        members,
-        currentMemberId: membership.id,
-      },
-      error: null,
+      group: detail,
+      members,
+      currentMemberId: membership!.id,
     };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:getGroupDetail",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to load group details" },
-    };
-  }
-}
+  });

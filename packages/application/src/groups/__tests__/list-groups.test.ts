@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
+import { Effect, Layer } from "effect";
 import { listGroups } from "../list-groups";
+import { GroupRepo, MemberRepo, BalanceRepo, ExpenseRepo } from "../../services";
 import {
   mockGroupRepo,
   mockMemberRepo,
@@ -7,42 +9,68 @@ import {
   mockExpenseRepo,
 } from "../../__tests__/mocks/repos";
 import { makeGroup, makeMemberBalance } from "@rakoi/domain/testing";
+import { InternalError } from "../../errors";
+
+function makeLayer(
+  overrides: {
+    group?: ReturnType<typeof mockGroupRepo>;
+    member?: ReturnType<typeof mockMemberRepo>;
+    balance?: ReturnType<typeof mockBalanceRepo>;
+    expense?: ReturnType<typeof mockExpenseRepo>;
+  } = {},
+) {
+  const group = overrides.group ?? mockGroupRepo();
+  const member = overrides.member ?? mockMemberRepo();
+  const balance = overrides.balance ?? mockBalanceRepo();
+  const expense = overrides.expense ?? mockExpenseRepo();
+  return {
+    layer: Layer.mergeAll(
+      Layer.succeed(GroupRepo, group),
+      Layer.succeed(MemberRepo, member),
+      Layer.succeed(BalanceRepo, balance),
+      Layer.succeed(ExpenseRepo, expense),
+    ),
+    group,
+    member,
+    balance,
+    expense,
+  };
+}
+
+function run<T, E>(
+  effect: Effect.Effect<T, E, GroupRepo | MemberRepo | BalanceRepo | ExpenseRepo>,
+  layer = makeLayer().layer,
+) {
+  return Effect.runPromise(effect.pipe(Effect.provide(layer)));
+}
 
 describe("listGroups", () => {
-  it("returns empty when user has no memberships", async () => {
-    const groupRepo = mockGroupRepo();
-    const memberRepo = mockMemberRepo();
-    const balanceRepo = mockBalanceRepo();
-    const expenseRepo = mockExpenseRepo();
+  it("returns empty array when user has no memberships", async () => {
+    const overrides = makeLayer();
+    vi.mocked(overrides.member.getGroupIdsForUser).mockResolvedValue([]);
 
-    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([]);
+    const result = await run(listGroups("user-1"), overrides.layer);
 
-    const result = await listGroups({ groupRepo, memberRepo, balanceRepo, expenseRepo }, "user-1");
-
-    expect(result.data).toEqual([]);
-    expect(result.error).toBeNull();
-    expect(groupRepo.findByIds).not.toHaveBeenCalled();
+    expect(result).toEqual([]);
+    expect(overrides.group.findByIds).not.toHaveBeenCalled();
   });
 
   it("returns summaries with member previews and balance", async () => {
-    const groupRepo = mockGroupRepo();
-    const memberRepo = mockMemberRepo();
-    const balanceRepo = mockBalanceRepo();
-    const expenseRepo = mockExpenseRepo();
-
+    const overrides = makeLayer();
     const group = makeGroup({ id: "g1", name: "Viaje" });
-    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([
+
+    vi.mocked(overrides.member.getGroupIdsForUser).mockResolvedValue([
       { groupId: "g1", memberId: "m1", pinnedAt: null },
     ]);
-    vi.mocked(groupRepo.findByIds).mockResolvedValue([group]);
-    vi.mocked(memberRepo.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 3 });
-    vi.mocked(expenseRepo.getStatsByGroupIds).mockResolvedValue({
+    vi.mocked(overrides.group.findByIds).mockResolvedValue([group]);
+    vi.mocked(overrides.member.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 3 });
+    vi.mocked(overrides.expense.getStatsByGroupIds).mockResolvedValue({
       g1: { totalExpenses: 9000, expenseCount: 3 },
     });
-    vi.mocked(balanceRepo.getBalancesForMembers).mockResolvedValue({
+    vi.mocked(overrides.balance.getBalancesForMembers).mockResolvedValue({
       g1: makeMemberBalance({ balance: -500 }),
     });
-    vi.mocked(memberRepo.getActiveMembersByGroupIds).mockResolvedValue({
+    vi.mocked(overrides.member.getActiveMembersByGroupIds).mockResolvedValue({
       g1: [
         { memberId: "m1", displayName: "Alice Paredes", userId: "u1", isOffline: false },
         { memberId: "m2", displayName: "Bob Ruiz", userId: "u2", isOffline: false },
@@ -51,11 +79,10 @@ describe("listGroups", () => {
       ],
     });
 
-    const result = await listGroups({ groupRepo, memberRepo, balanceRepo, expenseRepo }, "user-1");
+    const result = await run(listGroups("user-1"), overrides.layer);
 
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1);
-    const summary = result.data![0]!;
+    expect(result).toHaveLength(1);
+    const summary = result[0]!;
     expect(summary.memberCount).toBe(3);
     expect(summary.totalExpenses).toBe(9000);
     expect(summary.expenseCount).toBe(3);
@@ -70,30 +97,32 @@ describe("listGroups", () => {
   });
 
   it("includes pinnedAt from membership, not from group", async () => {
-    const groupRepo = mockGroupRepo();
-    const memberRepo = mockMemberRepo();
-    const balanceRepo = mockBalanceRepo();
-    const expenseRepo = mockExpenseRepo();
-
+    const overrides = makeLayer();
     const group = makeGroup({ id: "g1", name: "Viaje", pinnedAt: null });
     const memberPinnedAt = new Date("2026-01-15T10:00:00Z");
 
-    vi.mocked(memberRepo.getGroupIdsForUser).mockResolvedValue([
+    vi.mocked(overrides.member.getGroupIdsForUser).mockResolvedValue([
       { groupId: "g1", memberId: "m1", pinnedAt: memberPinnedAt },
     ]);
-    vi.mocked(groupRepo.findByIds).mockResolvedValue([group]);
-    vi.mocked(memberRepo.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 1 });
-    vi.mocked(expenseRepo.getStatsByGroupIds).mockResolvedValue({
+    vi.mocked(overrides.group.findByIds).mockResolvedValue([group]);
+    vi.mocked(overrides.member.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 1 });
+    vi.mocked(overrides.expense.getStatsByGroupIds).mockResolvedValue({
       g1: { totalExpenses: 0, expenseCount: 0 },
     });
-    vi.mocked(balanceRepo.getBalancesForMembers).mockResolvedValue({
+    vi.mocked(overrides.balance.getBalancesForMembers).mockResolvedValue({
       g1: makeMemberBalance({ balance: 0 }),
     });
-    vi.mocked(memberRepo.getActiveMembersByGroupIds).mockResolvedValue({ g1: [] });
+    vi.mocked(overrides.member.getActiveMembersByGroupIds).mockResolvedValue({ g1: [] });
 
-    const result = await listGroups({ groupRepo, memberRepo, balanceRepo, expenseRepo }, "user-1");
+    const result = await run(listGroups("user-1"), overrides.layer);
 
-    expect(result.error).toBeNull();
-    expect(result.data![0]!.pinnedAt).toEqual(memberPinnedAt);
+    expect(result[0]!.pinnedAt).toEqual(memberPinnedAt);
+  });
+
+  it("fails with InternalError when getGroupIdsForUser throws", async () => {
+    const overrides = makeLayer();
+    vi.mocked(overrides.member.getGroupIdsForUser).mockRejectedValue(new Error("db error"));
+
+    await expect(run(listGroups("user-1"), overrides.layer)).rejects.toBeInstanceOf(InternalError);
   });
 });

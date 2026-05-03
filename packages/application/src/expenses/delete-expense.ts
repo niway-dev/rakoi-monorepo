@@ -1,59 +1,42 @@
-import type { IGroupMemberRepository, IExpenseRepository } from "@rakoi/domain/repositories";
-import type { Result } from "@rakoi/domain/types";
+import { Effect } from "effect";
+import { MemberRepo, ExpenseRepo } from "../services";
+import { NotMember, ExpenseNotFound, NotExpenseOwner, InternalError } from "../errors";
 
-export type DeleteExpenseError =
-  | { code: "NOT_MEMBER"; message: string }
-  | { code: "EXPENSE_NOT_FOUND"; message: string }
-  | { code: "FORBIDDEN"; message: string }
-  | { code: "INTERNAL_ERROR"; message: string };
-
-export async function deleteExpense(
-  repos: {
-    memberRepo: IGroupMemberRepository;
-    expenseRepo: IExpenseRepository;
-  },
-  data: { expenseId: string; groupId: string },
+export const deleteExpense = (
+  expenseId: string,
+  groupId: string,
   userId: string,
-): Promise<Result<{ deleted: true }, DeleteExpenseError>> {
-  const { expenseId, groupId } = data;
+): Effect.Effect<
+  { deleted: true },
+  NotMember | ExpenseNotFound | NotExpenseOwner | InternalError,
+  MemberRepo | ExpenseRepo
+> =>
+  Effect.gen(function* () {
+    const memberRepo = yield* MemberRepo;
+    const expenseRepo = yield* ExpenseRepo;
 
-  try {
-    const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) {
-      return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
-    }
+    const membership = yield* Effect.tryPromise({
+      try: () => memberRepo.verifyActiveMembership(groupId, userId),
+      catch: () => new InternalError({ operation: "deleteExpense" }),
+    });
+    if (!membership) yield* Effect.fail(new NotMember());
 
-    const expense = await repos.expenseRepo.findByIdAndGroup(expenseId, groupId);
-    if (!expense) {
-      return { data: null, error: { code: "EXPENSE_NOT_FOUND", message: "Expense not found" } };
-    }
+    const expense = yield* Effect.tryPromise({
+      try: () => expenseRepo.findByIdAndGroup(expenseId, groupId),
+      catch: () => new InternalError({ operation: "deleteExpense" }),
+    });
+    if (!expense) yield* Effect.fail(new ExpenseNotFound());
 
-    const isCreator = expense.createdById === userId;
-    const isAdmin = membership.role === "admin";
+    const isCreator = expense!.createdById === userId;
+    const isAdmin = membership!.role === "admin";
     if (!isCreator && !isAdmin) {
-      return {
-        data: null,
-        error: {
-          code: "FORBIDDEN",
-          message: "Only the creator or an admin can delete this expense",
-        },
-      };
+      yield* Effect.fail(new NotExpenseOwner());
     }
 
-    await repos.expenseRepo.delete(expenseId);
+    yield* Effect.tryPromise({
+      try: () => expenseRepo.delete(expenseId),
+      catch: () => new InternalError({ operation: "deleteExpense" }),
+    });
 
-    return { data: { deleted: true }, error: null };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:deleteExpense",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to delete expense" },
-    };
-  }
-}
+    return { deleted: true as const };
+  });

@@ -4,8 +4,10 @@ import type {
   IPaymentRepository,
   ISettlementRepository,
   IGroupRepository,
+  IGroupInviteRepository,
   INotificationRepository,
   IExpenseRepository,
+  IBalanceRepository,
   IBillingPeriodRepository,
   IRecurringConfigRepository,
 } from "@rakoi/domain/repositories";
@@ -24,12 +26,20 @@ export class SettlementRepo extends Context.Service<SettlementRepo, ISettlementR
 
 export class GroupRepo extends Context.Service<GroupRepo, IGroupRepository>()("@rakoi/GroupRepo") {}
 
+export class GroupInviteRepo extends Context.Service<GroupInviteRepo, IGroupInviteRepository>()(
+  "@rakoi/GroupInviteRepo",
+) {}
+
 export class NotificationRepo extends Context.Service<NotificationRepo, INotificationRepository>()(
   "@rakoi/NotificationRepo",
 ) {}
 
 export class ExpenseRepo extends Context.Service<ExpenseRepo, IExpenseRepository>()(
   "@rakoi/ExpenseRepo",
+) {}
+
+export class BalanceRepo extends Context.Service<BalanceRepo, IBalanceRepository>()(
+  "@rakoi/BalanceRepo",
 ) {}
 
 export class BillingPeriodRepo extends Context.Service<

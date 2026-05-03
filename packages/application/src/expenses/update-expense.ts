@@ -1,5 +1,4 @@
-import type { IGroupMemberRepository, IExpenseRepository } from "@rakoi/domain/repositories";
-import type { Expense, Result } from "@rakoi/domain/types";
+import { Effect } from "effect";
 import {
   SPLIT_TYPES,
   splitEvenly,
@@ -7,6 +6,16 @@ import {
   validateExtras,
 } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
+import type { Expense } from "@rakoi/domain/types";
+import { MemberRepo, ExpenseRepo } from "../services";
+import {
+  NotMember,
+  ExpenseNotFound,
+  InvalidPayers,
+  InvalidSplits,
+  InvalidExtras,
+  InternalError,
+} from "../errors";
 
 export type UpdateExpenseInput = {
   expenseId: string;
@@ -18,61 +27,49 @@ export type UpdateExpenseInput = {
   splits?: { memberId: string; amount: number; extraAmount?: number }[];
 };
 
-export type UpdateExpenseError =
-  | { code: "NOT_MEMBER"; message: string }
-  | { code: "EXPENSE_NOT_FOUND"; message: string }
-  | { code: "NO_ACTIVE_MEMBERS"; message: string }
-  | { code: "INVALID_PAYERS"; message: string }
-  | { code: "INVALID_SPLITS"; message: string }
-  | { code: "INVALID_EXTRAS"; message: string }
-  | { code: "INTERNAL_ERROR"; message: string };
-
-export async function updateExpense(
-  repos: {
-    memberRepo: IGroupMemberRepository;
-    expenseRepo: IExpenseRepository;
-  },
+export const updateExpense = (
   data: UpdateExpenseInput,
   userId: string,
-): Promise<Result<Expense, UpdateExpenseError>> {
-  const { expenseId, groupId, description, amount, payers, splits } = data;
-  const splitType = data.splitType ?? SPLIT_TYPES.EVEN;
+): Effect.Effect<
+  Expense,
+  NotMember | ExpenseNotFound | InvalidPayers | InvalidSplits | InvalidExtras | InternalError,
+  MemberRepo | ExpenseRepo
+> =>
+  Effect.gen(function* () {
+    const memberRepo = yield* MemberRepo;
+    const expenseRepo = yield* ExpenseRepo;
 
-  try {
-    const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) {
-      return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
-    }
+    const { expenseId, groupId, description, amount, payers, splits } = data;
+    const splitType = data.splitType ?? SPLIT_TYPES.EVEN;
 
-    const existingExpense = await repos.expenseRepo.findByIdAndGroup(expenseId, groupId);
-    if (!existingExpense) {
-      return { data: null, error: { code: "EXPENSE_NOT_FOUND", message: "Expense not found" } };
-    }
+    const membership = yield* Effect.tryPromise({
+      try: () => memberRepo.verifyActiveMembership(groupId, userId),
+      catch: () => new InternalError({ operation: "updateExpense" }),
+    });
+    if (!membership) yield* Effect.fail(new NotMember());
 
-    const activeMembers = await repos.memberRepo.getActiveMembers(groupId);
-    if (activeMembers.length === 0) {
-      return {
-        data: null,
-        error: { code: "NO_ACTIVE_MEMBERS", message: "No active members in group" },
-      };
-    }
+    const existingExpense = yield* Effect.tryPromise({
+      try: () => expenseRepo.findByIdAndGroup(expenseId, groupId),
+      catch: () => new InternalError({ operation: "updateExpense" }),
+    });
+    if (!existingExpense) yield* Effect.fail(new ExpenseNotFound());
+
+    const activeMembers = yield* Effect.tryPromise({
+      try: () => memberRepo.getActiveMembers(groupId),
+      catch: () => new InternalError({ operation: "updateExpense" }),
+    });
 
     const activeMemberIds = new Set(activeMembers.map((m) => m.memberId));
 
     if (payers.some((p) => !activeMemberIds.has(p.memberId))) {
-      return {
-        data: null,
-        error: { code: "INVALID_PAYERS", message: "Payers include non-active members" },
-      };
+      yield* Effect.fail(new InvalidPayers({ reason: "Payers include non-active members" }));
     }
 
     let resolvedSplits: { memberId: string; amount: number; extraAmount?: number }[];
+
     if (splits) {
       if (splits.some((s) => !activeMemberIds.has(s.memberId))) {
-        return {
-          data: null,
-          error: { code: "INVALID_SPLITS", message: "Split includes non-active members" },
-        };
+        yield* Effect.fail(new InvalidSplits({ reason: "Split includes non-active members" }));
       }
 
       const validation = validateSplitAmounts(
@@ -80,23 +77,18 @@ export async function updateExpense(
         splits.map((s) => s.amount),
       );
       if (!validation.valid) {
-        return {
-          data: null,
-          error: {
-            code: "INVALID_SPLITS",
-            message: `Split sum doesn't match total (off by ${validation.difference})`,
-          },
-        };
+        yield* Effect.fail(
+          new InvalidSplits({
+            reason: `Split sum doesn't match total (off by ${validation.difference})`,
+          }),
+        );
       }
 
       if (splitType === SPLIT_TYPES.EXTRAS) {
         const totalExtras = splits.reduce((s, sp) => s + (sp.extraAmount ?? 0), 0);
         const extrasValidation = validateExtras(amount, totalExtras);
         if (!extrasValidation.valid) {
-          return {
-            data: null,
-            error: { code: "INVALID_EXTRAS", message: "Extras exceed total amount" },
-          };
+          yield* Effect.fail(new InvalidExtras());
         }
       }
 
@@ -108,27 +100,18 @@ export async function updateExpense(
       );
     }
 
-    const updatedExpense = await repos.expenseRepo.update({
-      expenseId,
-      description: description.trim(),
-      amount,
-      splitType,
-      payers,
-      splits: resolvedSplits,
+    const updatedExpense = yield* Effect.tryPromise({
+      try: () =>
+        expenseRepo.update({
+          expenseId,
+          description: description.trim(),
+          amount,
+          splitType,
+          payers,
+          splits: resolvedSplits,
+        }),
+      catch: () => new InternalError({ operation: "updateExpense" }),
     });
 
-    return { data: updatedExpense, error: null };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:updateExpense",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to update expense" },
-    };
-  }
-}
+    return updatedExpense;
+  });
