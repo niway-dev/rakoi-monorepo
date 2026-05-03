@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -26,22 +27,31 @@ vi.mock("@/lib/auth/require-auth", () => ({
   requireAuth: (...a: unknown[]) => requireAuthMock(...a),
 }));
 
-const groupRepoDeleteMock = vi.fn().mockResolvedValue(undefined);
-const groupRepoMock = { delete: groupRepoDeleteMock };
-const memberRepoVerifyMock = vi.fn();
-const memberRepoMock = { verifyActiveMembership: memberRepoVerifyMock };
-
 vi.mock("@rakoi/infra-db/repositories", () => ({
-  GroupRepository: vi.fn(() => groupRepoMock),
-  GroupMemberRepository: vi.fn(() => memberRepoMock),
+  GroupRepository: vi.fn(() => ({})),
+  GroupMemberRepository: vi.fn(() => ({})),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  NotificationRepository: vi.fn(() => ({})),
+  ExpenseRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
+}));
+
+const deleteGroupUseCaseMock = vi.fn();
+vi.mock("@rakoi/application/groups", () => ({
+  deleteGroup: (...a: unknown[]) => deleteGroupUseCaseMock(...a),
 }));
 
 import { deleteGroup } from "../delete-group";
 
+const DELETED_RESULT = { deleted: true } as const;
+
 beforeEach(() => {
   vi.clearAllMocks();
   requireAuthMock.mockResolvedValue({ user: { id: "u1" } });
-  groupRepoDeleteMock.mockResolvedValue(undefined);
 });
 
 describe("deleteGroup", () => {
@@ -54,31 +64,41 @@ describe("deleteGroup", () => {
     expect(res.error).not.toBeNull();
   });
 
-  it("rejects missing groupId via validator", async () => {
+  it("rejects missing groupId via Zod validator", async () => {
     await expect(deleteGroup({ data: {} } as never)).rejects.toThrow();
   });
 
-  it("returns FORBIDDEN error when not a group member", async () => {
-    memberRepoVerifyMock.mockResolvedValue(null);
+  it("returns success when use case succeeds", async () => {
+    deleteGroupUseCaseMock.mockReturnValue(Effect.succeed(DELETED_RESULT));
     const res = await deleteGroup({ data: { groupId: "g1" } });
-    expect(res.data).toBeNull();
-    expect(res.error?.code).toBe("FORBIDDEN");
-  });
-
-  it("returns FORBIDDEN error when member is not admin", async () => {
-    memberRepoVerifyMock.mockResolvedValue({ role: "member" });
-    const res = await deleteGroup({ data: { groupId: "g1" } });
-    expect(res.data).toBeNull();
-    expect(res.error?.code).toBe("FORBIDDEN");
-  });
-
-  it("calls groupRepo.delete and returns success when user is admin", async () => {
-    memberRepoVerifyMock.mockResolvedValue({ role: "admin" });
-    const res = await deleteGroup({ data: { groupId: "g1" } });
-    expect(requireAuthMock).toHaveBeenCalled();
-    expect(memberRepoVerifyMock).toHaveBeenCalledWith("g1", "u1");
-    expect(groupRepoDeleteMock).toHaveBeenCalledWith("g1");
-    expect(res.data).toEqual({ success: true });
+    expect(res.data).toEqual(DELETED_RESULT);
     expect(res.error).toBeNull();
+    expect(deleteGroupUseCaseMock).toHaveBeenCalledWith("g1", "u1");
+  });
+
+  it("returns FORBIDDEN error when use case fails with NotMember", async () => {
+    const { NotMember } = await import("@rakoi/application/errors");
+    deleteGroupUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
+    const res = await deleteGroup({ data: { groupId: "g1" } });
+    expect(res.data).toBeNull();
+    expect(res.error?.code).toBe("FORBIDDEN");
+  });
+
+  it("returns FORBIDDEN error when use case fails with NotAdmin", async () => {
+    const { NotAdmin } = await import("@rakoi/application/errors");
+    deleteGroupUseCaseMock.mockReturnValue(Effect.fail(new NotAdmin()));
+    const res = await deleteGroup({ data: { groupId: "g1" } });
+    expect(res.data).toBeNull();
+    expect(res.error?.code).toBe("FORBIDDEN");
+  });
+
+  it("returns INTERNAL error when use case fails with InternalError", async () => {
+    const { InternalError } = await import("@rakoi/application/errors");
+    deleteGroupUseCaseMock.mockReturnValue(
+      Effect.fail(new InternalError({ operation: "deleteGroup" })),
+    );
+    const res = await deleteGroup({ data: { groupId: "g1" } });
+    expect(res.data).toBeNull();
+    expect(res.error?.code).toBe("INTERNAL");
   });
 });

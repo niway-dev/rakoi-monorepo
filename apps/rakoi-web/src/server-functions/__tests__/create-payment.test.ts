@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -38,14 +39,26 @@ const notificationRepoMock = { create: vi.fn().mockResolvedValue(undefined) };
 const groupRepoMock = { findById: vi.fn().mockResolvedValue({ id: "g1", name: "Trip" }) };
 
 vi.mock("@rakoi/infra-db/repositories", () => ({
-  GroupMemberRepository: vi.fn(() => memberRepoMock),
-  SettlementRepository: vi.fn(() => settlementRepoMock),
-  PaymentRepository: vi.fn(() => paymentRepoMock),
-  NotificationRepository: vi.fn(() => notificationRepoMock),
   GroupRepository: vi.fn(() => groupRepoMock),
+  GroupMemberRepository: vi.fn(() => memberRepoMock),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => paymentRepoMock),
+  SettlementRepository: vi.fn(() => settlementRepoMock),
+  NotificationRepository: vi.fn(() => notificationRepoMock),
+  ExpenseRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { createPayment } from "../create-payment";
+import {
+  SettlementNotFound,
+  NotMember,
+  SettlementOverpaid,
+  AlreadySettled,
+} from "@rakoi/application/errors";
+import { NotParty } from "@rakoi/application/errors";
 
 const validPayload = { data: { settlementId: "s1", amount: 500, method: "cash" } };
 
@@ -56,6 +69,10 @@ beforeEach(() => {
   settlementRepoMock.findById.mockResolvedValue(null);
   groupRepoMock.findById.mockResolvedValue({ id: "g1", name: "Trip" });
   notificationRepoMock.create.mockResolvedValue(undefined);
+  // Default: use case succeeds
+  createPaymentUseCaseMock.mockReturnValue(
+    Effect.succeed({ id: "p1", status: "payment_submitted" }),
+  );
 });
 
 describe("createPayment", () => {
@@ -78,49 +95,53 @@ describe("createPayment", () => {
     ).rejects.toThrow(/payment method is required/i);
   });
 
-  it("calls use case with correct args on success", async () => {
-    createPaymentUseCaseMock.mockResolvedValue({ data: { id: "p1" }, error: null });
+  it("calls use case and returns data on success", async () => {
+    createPaymentUseCaseMock.mockReturnValue(
+      Effect.succeed({ id: "p1", status: "payment_submitted" }),
+    );
     const result = await createPayment(validPayload);
     expect(result.error).toBeNull();
     expect(result.data).toMatchObject({ id: "p1" });
     expect(createPaymentUseCaseMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        memberRepo: memberRepoMock,
-        settlementRepo: settlementRepoMock,
-        paymentRepo: paymentRepoMock,
-      }),
       { settlementId: "s1", amount: 500, method: "cash", note: undefined },
       "u1",
     );
   });
 
-  it("returns error when use case returns NOT_MEMBER", async () => {
-    createPaymentUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "NOT_MEMBER", message: "User is not a member" },
-    });
+  it("returns FORBIDDEN error when use case fails with NotMember", async () => {
+    createPaymentUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
     const result = await createPayment(validPayload);
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("FORBIDDEN");
   });
 
-  it("returns error when use case returns SETTLEMENT_NOT_FOUND", async () => {
-    createPaymentUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "SETTLEMENT_NOT_FOUND", message: "Settlement not found" },
-    });
+  it("returns NOT_FOUND error when use case fails with SettlementNotFound", async () => {
+    createPaymentUseCaseMock.mockReturnValue(Effect.fail(new SettlementNotFound()));
     const result = await createPayment(validPayload);
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("NOT_FOUND");
   });
 
-  it("returns error when use case returns AMOUNT_EXCEEDS_REMAINING", async () => {
-    createPaymentUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "AMOUNT_EXCEEDS_REMAINING", message: "Amount exceeds remaining balance" },
-    });
+  it("returns VALIDATION error when use case fails with SettlementOverpaid", async () => {
+    createPaymentUseCaseMock.mockReturnValue(
+      Effect.fail(new SettlementOverpaid({ pendingSum: 500 })),
+    );
     const result = await createPayment(validPayload);
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("VALIDATION");
+  });
+
+  it("returns CONFLICT error when use case fails with AlreadySettled", async () => {
+    createPaymentUseCaseMock.mockReturnValue(Effect.fail(new AlreadySettled()));
+    const result = await createPayment(validPayload);
+    expect(result.error).not.toBeNull();
+    expect(result.error?.code).toBe("CONFLICT");
+  });
+
+  it("returns FORBIDDEN error when use case fails with NotParty", async () => {
+    createPaymentUseCaseMock.mockReturnValue(Effect.fail(new NotParty()));
+    const result = await createPayment(validPayload);
+    expect(result.error).not.toBeNull();
+    expect(result.error?.code).toBe("FORBIDDEN");
   });
 });

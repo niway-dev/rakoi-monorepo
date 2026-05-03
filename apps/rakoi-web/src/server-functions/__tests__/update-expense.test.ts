@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -51,6 +52,12 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   GroupMemberRepository: vi.fn(() => memberRepoMock),
   ExpenseRepository: vi.fn(() => expenseRepoMock),
   NotificationRepository: vi.fn(() => notificationRepoMock),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { updateExpense } from "../update-expense";
@@ -81,7 +88,7 @@ describe("updateExpense — auth", () => {
         name: "AppError",
       }),
     );
-    updateExpenseUseCaseMock.mockResolvedValue({ data: { id: "e1" }, error: null });
+    updateExpenseUseCaseMock.mockReturnValue(Effect.succeed({ id: "e1" }));
     const res = await updateExpense({ data: validPayload });
     expect(res.error).not.toBeNull();
     expect(res.data).toBeNull();
@@ -120,12 +127,11 @@ describe("updateExpense — validation", () => {
 describe("updateExpense — mutation", () => {
   it("calls updateExpense use case with correct data on success", async () => {
     const updatedExpense = { id: "e1", description: "Lunch", amount: 1000 };
-    updateExpenseUseCaseMock.mockResolvedValue({ data: updatedExpense, error: null });
+    updateExpenseUseCaseMock.mockReturnValue(Effect.succeed(updatedExpense));
 
     const res = await updateExpense({ data: validPayload });
 
     expect(updateExpenseUseCaseMock).toHaveBeenCalledWith(
-      expect.objectContaining({ memberRepo: memberRepoMock, expenseRepo: expenseRepoMock }),
       expect.objectContaining({
         expenseId: "e1",
         groupId: "g1",
@@ -138,33 +144,30 @@ describe("updateExpense — mutation", () => {
     expect(res.data).toEqual(updatedExpense);
   });
 
-  it("returns error when use case returns NOT_MEMBER error", async () => {
-    updateExpenseUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "NOT_MEMBER", message: "Not a member of this group" },
-    });
+  it("returns error when use case fails with NotMember", async () => {
+    const { NotMember } = await import("@rakoi/application/errors");
+    updateExpenseUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
 
     const res = await updateExpense({ data: validPayload });
 
     expect(res.data).toBeNull();
+    expect(res.error?.code).toBe("FORBIDDEN");
     expect(res.error?.message).toMatch(/not a member/i);
   });
 
-  it("returns error when use case returns EXPENSE_NOT_FOUND error", async () => {
-    updateExpenseUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "EXPENSE_NOT_FOUND", message: "Expense not found" },
-    });
+  it("returns error when use case fails with ExpenseNotFound", async () => {
+    const { ExpenseNotFound } = await import("@rakoi/application/errors");
+    updateExpenseUseCaseMock.mockReturnValue(Effect.fail(new ExpenseNotFound()));
 
     const res = await updateExpense({ data: validPayload });
 
     expect(res.data).toBeNull();
-    expect(res.error?.message).toMatch(/expense not found/i);
+    expect(res.error?.code).toBe("NOT_FOUND");
   });
 
   it("allows changing splitType across modes", async () => {
     const updatedExpense = { id: "e1", description: "Dinner", amount: 2000 };
-    updateExpenseUseCaseMock.mockResolvedValue({ data: updatedExpense, error: null });
+    updateExpenseUseCaseMock.mockReturnValue(Effect.succeed(updatedExpense));
 
     const payloadWithSplitType = {
       expenseId: "e1",
@@ -179,7 +182,6 @@ describe("updateExpense — mutation", () => {
     const res = await updateExpense({ data: payloadWithSplitType });
 
     expect(updateExpenseUseCaseMock).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({ splitType: "amounts" }),
       "u1",
     );

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
+import { InternalError } from "@rakoi/application/errors";
 import { Errors } from "@/lib/server/errors";
 
 vi.mock("@tanstack/react-start", () => ({
@@ -32,29 +34,28 @@ vi.mock("@rakoi/application/groups", () => ({
   createGroup: (...a: unknown[]) => createGroupUseCaseMock(...a),
 }));
 
-const generateInviteCodeMock = vi.fn().mockReturnValue("TESTCODE");
-vi.mock("@rakoi/domain/constants", () => ({
-  generateInviteCode: (...a: unknown[]) => generateInviteCodeMock(...a),
-}));
-
-const inviteRepoMock = { create: vi.fn().mockResolvedValue({ code: "TESTCODE" }) };
-const groupRepoMock = {};
-const memberRepoMock = {};
 vi.mock("@rakoi/infra-db/repositories", () => ({
-  GroupRepository: vi.fn(() => groupRepoMock),
-  GroupMemberRepository: vi.fn(() => memberRepoMock),
-  GroupInviteRepository: vi.fn(() => inviteRepoMock),
+  GroupRepository: vi.fn(() => ({})),
+  GroupMemberRepository: vi.fn(() => ({})),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  NotificationRepository: vi.fn(() => ({})),
+  ExpenseRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { createGroup } from "../create-group";
 
 const VALID = { data: { name: "Trip to Paris" } };
+const GROUP = { id: "g1", name: "Trip to Paris" };
 
 beforeEach(() => {
   vi.clearAllMocks();
   requireAuthMock.mockResolvedValue({ user: { id: "u1", name: "Alice" } });
-  generateInviteCodeMock.mockReturnValue("TESTCODE");
-  inviteRepoMock.create.mockResolvedValue({ code: "TESTCODE" });
+  createGroupUseCaseMock.mockReturnValue(Effect.succeed(GROUP));
 });
 
 describe("createGroup", () => {
@@ -72,56 +73,32 @@ describe("createGroup", () => {
     await expect(createGroup({ data: { name: "   " } })).rejects.toThrow();
   });
 
-  it("calls createGroup use case with correct args", async () => {
-    createGroupUseCaseMock.mockResolvedValue({
-      data: { id: "g1", name: "Trip to Paris" },
-      error: null,
-    });
-
-    await createGroup(VALID);
-
-    expect(createGroupUseCaseMock).toHaveBeenCalledWith(
-      { groupRepo: groupRepoMock, memberRepo: memberRepoMock },
-      VALID.data,
-      "u1",
-      "Alice",
-    );
+  it("rejects names over 100 characters via validator", async () => {
+    await expect(createGroup({ data: { name: "a".repeat(101) } })).rejects.toThrow();
   });
 
-  it("calls GroupInviteRepository.create with the generated invite code", async () => {
-    createGroupUseCaseMock.mockResolvedValue({
-      data: { id: "g1", name: "Trip to Paris" },
-      error: null,
-    });
-
+  it("calls createGroup use case with correct args", async () => {
     await createGroup(VALID);
 
-    expect(inviteRepoMock.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        code: "TESTCODE",
-        groupId: "g1",
-      }),
-    );
+    expect(createGroupUseCaseMock).toHaveBeenCalledWith(VALID.data, "u1", "Alice");
   });
 
   it("returns group data on success", async () => {
-    const groupData = { id: "g1", name: "Trip to Paris" };
-    createGroupUseCaseMock.mockResolvedValue({ data: groupData, error: null });
-
     const res = await createGroup(VALID);
 
-    expect(res.data).toEqual(groupData);
+    expect(res.data).toEqual(GROUP);
     expect(res.error).toBeNull();
   });
 
   it("returns error when use case fails", async () => {
-    createGroupUseCaseMock.mockResolvedValue({ data: null, error: { message: "DB write failed" } });
+    createGroupUseCaseMock.mockReturnValue(
+      Effect.fail(new InternalError({ operation: "createGroup" })),
+    );
 
     const res = await createGroup(VALID);
 
     expect(res.error).not.toBeNull();
     expect(res.error?.code).toBe("INTERNAL");
     expect(res.data).toBeNull();
-    expect(inviteRepoMock.create).not.toHaveBeenCalled();
   });
 });

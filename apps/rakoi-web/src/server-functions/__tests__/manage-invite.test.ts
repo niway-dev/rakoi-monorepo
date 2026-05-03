@@ -43,7 +43,8 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   GroupInviteRepository: vi.fn(() => inviteRepoMock),
 }));
 
-import { updateInviteSettings, regenerateInviteCode } from "../manage-invite";
+import { updateInviteSettings } from "../update-invite-settings";
+import { regenerateInviteCode } from "../regenerate-invite-code";
 
 beforeEach(() => {
   vi.clearAllMocks();

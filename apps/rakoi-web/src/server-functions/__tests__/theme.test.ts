@@ -30,7 +30,8 @@ vi.mock("@tanstack/react-start/server", () => ({
   setCookie: (...a: unknown[]) => mockSetCookie(...a),
 }));
 
-import { getTheme, setTheme } from "../theme";
+import { getTheme } from "../get-theme";
+import { setTheme } from "../set-theme";
 
 beforeEach(() => {
   mockGetCookie.mockReset();

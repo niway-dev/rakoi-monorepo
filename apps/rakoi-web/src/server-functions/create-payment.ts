@@ -1,33 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
+import { Effect } from "effect";
+import { createPaymentInputSchema } from "@rakoi/domain/schemas";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupMemberRepository,
   SettlementRepository,
-  PaymentRepository,
   NotificationRepository,
   GroupRepository,
 } from "@rakoi/infra-db/repositories";
 import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 import { createPayment as createPaymentUseCase } from "@rakoi/application/payments";
 import { withErrorHandling } from "@/lib/server/with-error-handling";
-import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
+import { runUseCase } from "@/lib/server/run-use-case";
+import { createAppLayer } from "@/lib/server/layer";
 import { env } from "@/env/server";
 
-type CreatePaymentInput = {
-  settlementId: string;
-  amount: number;
-  method: string;
-  note?: string;
-};
-
 export const createPayment = createServerFn({ method: "POST" })
-  .inputValidator((input: CreatePaymentInput) => {
-    if (!input.settlementId) throw new Error("Settlement ID is required");
-    if (!input.amount || input.amount <= 0) throw new Error("Amount must be greater than 0");
-    if (!input.method) throw new Error("Payment method is required");
-    return input;
-  })
+  .inputValidator((input: unknown) => createPaymentInputSchema.parse(input))
   .handler(
     withErrorHandling("createPayment", async (ctx) => {
       const session = await requireAuth();
@@ -35,34 +25,18 @@ export const createPayment = createServerFn({ method: "POST" })
       const db = createDatabaseClient(env.DATABASE_URL);
       const memberRepo = new GroupMemberRepository(db);
       const settlementRepo = new SettlementRepository(db);
-      const paymentRepo = new PaymentRepository(db);
       const notificationRepo = new NotificationRepository(db);
       const groupRepo = new GroupRepository(db);
 
       const { settlementId, amount, method, note } = ctx.data;
 
-      const result = await createPaymentUseCase(
-        { memberRepo, settlementRepo, paymentRepo },
-        { settlementId, amount, method, note },
-        session.user.id,
+      const payment = await runUseCase(
+        createPaymentUseCase({ settlementId, amount, method, note }, session.user.id).pipe(
+          Effect.provide(createAppLayer(db)),
+        ),
       );
 
-      if (result.error) {
-        switch (result.error.code) {
-          case "NOT_MEMBER":
-            throw Errors.forbidden(result.error.message);
-          case "SETTLEMENT_NOT_FOUND":
-            throw Errors.notFound("Settlement");
-          case "AMOUNT_EXCEEDS_REMAINING":
-            throw Errors.validation(result.error.message);
-          default:
-            throw Errors.internal(result.error.message);
-        }
-      }
-
-      const payment = result.data;
-
-      // We need settlement details for notifications — fetch after use case succeeds
+      // Fetch settlement details for notifications — after use case succeeds
       const settlement = await settlementRepo.findById(settlementId);
       if (!settlement) return payment;
 
@@ -91,12 +65,14 @@ export const createPayment = createServerFn({ method: "POST" })
         // If fully settled, notify both
         const newRemaining = settlement.remainingAmount - amount;
         if (newRemaining === 0) {
-          const activeMembers = await memberRepo.getActiveMembers(settlement.groupId);
-          const debtor = activeMembers.find((m) => m.memberId === settlement.debtorId);
-          const creditorUser = activeMembers.find((m) => m.memberId === settlement.creditorId);
+          const allActiveMembers = await memberRepo.getActiveMembers(settlement.groupId);
+          const debtorMember = allActiveMembers.find((m) => m.memberId === settlement.debtorId);
+          const creditorUser = allActiveMembers.find((m) => m.memberId === settlement.creditorId);
           const group = await groupRepo.findById(settlement.groupId);
           const displayTotal = (settlement.originalAmount / 100).toFixed(2);
-          const usersToNotify = [debtor, creditorUser].filter((m) => m?.userId && !m.isOffline);
+          const usersToNotify = [debtorMember, creditorUser].filter(
+            (m) => m?.userId && !m.isOffline,
+          );
           for (const member of usersToNotify) {
             if (!member?.userId) continue;
             await notificationRepo.create({

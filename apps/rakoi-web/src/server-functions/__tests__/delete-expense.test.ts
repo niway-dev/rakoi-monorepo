@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -31,11 +32,17 @@ vi.mock("@rakoi/application/expenses", () => ({
   deleteExpense: (...a: unknown[]) => deleteExpenseUseCaseMock(...a),
 }));
 
-const memberRepoMock = {};
-const expenseRepoMock = {};
 vi.mock("@rakoi/infra-db/repositories", () => ({
-  GroupMemberRepository: vi.fn(() => memberRepoMock),
-  ExpenseRepository: vi.fn(() => expenseRepoMock),
+  GroupRepository: vi.fn(() => ({})),
+  GroupMemberRepository: vi.fn(() => ({})),
+  ExpenseRepository: vi.fn(() => ({})),
+  NotificationRepository: vi.fn(() => ({})),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { deleteExpense } from "../delete-expense";
@@ -60,33 +67,25 @@ describe("deleteExpense", () => {
   });
 
   it("calls deleteExpense use case and returns data on success", async () => {
-    deleteExpenseUseCaseMock.mockResolvedValue({ data: { id: "e1" }, error: null });
+    deleteExpenseUseCaseMock.mockReturnValue(Effect.succeed({ deleted: true }));
     const res = await deleteExpense({ data: { expenseId: "e1", groupId: "g1" } });
-    expect(deleteExpenseUseCaseMock).toHaveBeenCalledWith(
-      { memberRepo: memberRepoMock, expenseRepo: expenseRepoMock },
-      { expenseId: "e1", groupId: "g1" },
-      "u1",
-    );
-    expect(res.data).toEqual({ id: "e1" });
+    expect(deleteExpenseUseCaseMock).toHaveBeenCalledWith("e1", "g1", "u1");
+    expect(res.data).toEqual({ deleted: true });
     expect(res.error).toBeNull();
   });
 
-  it("returns error when use case returns NOT_MEMBER", async () => {
-    deleteExpenseUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "NOT_MEMBER", message: "not a member" },
-    });
+  it("returns error when use case fails with NOT_MEMBER", async () => {
+    const { NotMember } = await import("@rakoi/application/errors");
+    deleteExpenseUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
     const res = await deleteExpense({ data: { expenseId: "e1", groupId: "g1" } });
     expect(res.data).toBeNull();
     expect(res.error).not.toBeNull();
     expect(res.error?.code).toBe("FORBIDDEN");
   });
 
-  it("returns error when use case returns EXPENSE_NOT_FOUND", async () => {
-    deleteExpenseUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "EXPENSE_NOT_FOUND", message: "expense not found" },
-    });
+  it("returns error when use case fails with EXPENSE_NOT_FOUND", async () => {
+    const { ExpenseNotFound } = await import("@rakoi/application/errors");
+    deleteExpenseUseCaseMock.mockReturnValue(Effect.fail(new ExpenseNotFound()));
     const res = await deleteExpense({ data: { expenseId: "e1", groupId: "g1" } });
     expect(res.data).toBeNull();
     expect(res.error).not.toBeNull();

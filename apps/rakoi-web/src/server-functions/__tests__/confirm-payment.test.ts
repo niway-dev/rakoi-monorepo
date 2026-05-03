@@ -48,7 +48,9 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   PaymentRepository: vi.fn(() => paymentRepoMock),
   NotificationRepository: vi.fn(() => notificationRepoMock),
   GroupRepository: vi.fn(() => groupRepoMock),
+  GroupInviteRepository: vi.fn(() => ({})),
   ExpenseRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
   BillingPeriodRepository: vi.fn(() => ({})),
   RecurringConfigRepository: vi.fn(() => ({})),
 }));

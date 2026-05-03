@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -31,20 +32,31 @@ vi.mock("@rakoi/application/settlements", () => ({
   createSettlement: (...a: unknown[]) => createSettlementUseCaseMock(...a),
 }));
 
-const memberRepoMock = {};
-const settlementRepoMock = {};
 vi.mock("@rakoi/infra-db/repositories", () => ({
-  GroupMemberRepository: vi.fn(() => memberRepoMock),
-  SettlementRepository: vi.fn(() => settlementRepoMock),
+  GroupRepository: vi.fn(() => ({})),
+  GroupMemberRepository: vi.fn(() => ({})),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  NotificationRepository: vi.fn(() => ({})),
+  ExpenseRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { createSettlement } from "../create-settlement";
+import { SelfSettlement, NotMember, NotParty } from "@rakoi/application/errors";
 
 const VALID = { data: { groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 500 } };
 
 beforeEach(() => {
   vi.clearAllMocks();
   requireAuthMock.mockResolvedValue({ user: { id: "u1" } });
+  // Default: use case succeeds
+  createSettlementUseCaseMock.mockReturnValue(
+    Effect.succeed({ id: "s1", groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 500 }),
+  );
 });
 
 describe("createSettlement", () => {
@@ -69,40 +81,36 @@ describe("createSettlement", () => {
 
   it("calls use case with correct data and returns success", async () => {
     const settlement = { id: "s1", groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 500 };
-    createSettlementUseCaseMock.mockResolvedValue({ data: settlement, error: null });
+    createSettlementUseCaseMock.mockReturnValue(Effect.succeed(settlement));
 
     const result = await createSettlement(VALID);
 
     expect(result.error).toBeNull();
     expect(result.data).toMatchObject({ id: "s1" });
     expect(createSettlementUseCaseMock).toHaveBeenCalledWith(
-      expect.objectContaining({ memberRepo: memberRepoMock, settlementRepo: settlementRepoMock }),
       { groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 500 },
       "u1",
     );
   });
 
-  it("returns error when use case returns NOT_MEMBER", async () => {
-    createSettlementUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "NOT_MEMBER", message: "Not a member of this group" },
-    });
-
+  it("returns FORBIDDEN error when use case fails with NotMember", async () => {
+    createSettlementUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
     const result = await createSettlement(VALID);
-
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("FORBIDDEN");
   });
 
-  it("returns error when use case returns NOT_PARTY", async () => {
-    createSettlementUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "NOT_PARTY", message: "You can only create settlements you are a party to" },
-    });
-
+  it("returns FORBIDDEN error when use case fails with NotParty", async () => {
+    createSettlementUseCaseMock.mockReturnValue(Effect.fail(new NotParty()));
     const result = await createSettlement(VALID);
-
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("FORBIDDEN");
+  });
+
+  it("returns VALIDATION error when use case fails with SelfSettlement", async () => {
+    createSettlementUseCaseMock.mockReturnValue(Effect.fail(new SelfSettlement()));
+    const result = await createSettlement(VALID);
+    expect(result.error).not.toBeNull();
+    expect(result.error?.code).toBe("VALIDATION");
   });
 });

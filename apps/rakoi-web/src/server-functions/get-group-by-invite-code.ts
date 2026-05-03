@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
@@ -22,13 +23,15 @@ export type GroupInvitePreview = {
   offlineMembers: Array<{ id: string; displayName: string }>;
 };
 
+const inputSchema = z.object({
+  inviteCode: z
+    .string()
+    .min(1, "Invite code is required")
+    .transform((v) => v.trim().toUpperCase()),
+});
+
 export const getGroupByInviteCode = createServerFn({ method: "GET" })
-  .inputValidator((input: { inviteCode: string }) => {
-    if (!input.inviteCode || input.inviteCode.trim().length === 0) {
-      throw new Error("Invite code is required");
-    }
-    return { inviteCode: input.inviteCode.trim().toUpperCase() };
-  })
+  .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(
     withErrorHandling("getGroupByInviteCode", async (ctx) => {
       const session = await requireAuth();
