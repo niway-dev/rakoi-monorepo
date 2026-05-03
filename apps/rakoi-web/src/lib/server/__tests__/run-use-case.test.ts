@@ -49,8 +49,8 @@ describe("runUseCase — error mapping (rakoi-web)", () => {
     });
   });
 
-  it("maps SettlementOverpaid to CONFLICT", async () => {
-    await expect(failWith("SettlementOverpaid")).rejects.toMatchObject({ code: "CONFLICT" });
+  it("maps SettlementOverpaid to VALIDATION", async () => {
+    await expect(failWith("SettlementOverpaid")).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
   it("maps ConfigInactive to VALIDATION", async () => {

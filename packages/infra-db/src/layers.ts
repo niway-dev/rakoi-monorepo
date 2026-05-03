@@ -4,8 +4,10 @@ import {
   PaymentRepo,
   SettlementRepo,
   GroupRepo,
+  GroupInviteRepo,
   NotificationRepo,
   ExpenseRepo,
+  BalanceRepo,
   BillingPeriodRepo,
   RecurringConfigRepo,
 } from "@rakoi/application/services";
@@ -14,8 +16,10 @@ import {
   PaymentRepository,
   SettlementRepository,
   GroupRepository,
+  GroupInviteRepository,
   NotificationRepository,
   ExpenseRepository,
+  BalanceRepository,
   BillingPeriodRepository,
   RecurringConfigRepository,
 } from "./repositories";
@@ -33,11 +37,17 @@ export const SettlementRepoLive = (db: DatabaseClient): Layer.Layer<SettlementRe
 export const GroupRepoLive = (db: DatabaseClient): Layer.Layer<GroupRepo> =>
   Layer.succeed(GroupRepo, new GroupRepository(db));
 
+export const GroupInviteRepoLive = (db: DatabaseClient): Layer.Layer<GroupInviteRepo> =>
+  Layer.succeed(GroupInviteRepo, new GroupInviteRepository(db));
+
 export const NotificationRepoLive = (db: DatabaseClient): Layer.Layer<NotificationRepo> =>
   Layer.succeed(NotificationRepo, new NotificationRepository(db));
 
 export const ExpenseRepoLive = (db: DatabaseClient): Layer.Layer<ExpenseRepo> =>
   Layer.succeed(ExpenseRepo, new ExpenseRepository(db));
+
+export const BalanceRepoLive = (db: DatabaseClient): Layer.Layer<BalanceRepo> =>
+  Layer.succeed(BalanceRepo, new BalanceRepository(db));
 
 export const BillingPeriodRepoLive = (db: DatabaseClient): Layer.Layer<BillingPeriodRepo> =>
   Layer.succeed(BillingPeriodRepo, new BillingPeriodRepository(db));

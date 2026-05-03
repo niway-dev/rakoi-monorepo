@@ -5,8 +5,10 @@ import {
   PaymentRepoLive,
   SettlementRepoLive,
   GroupRepoLive,
+  GroupInviteRepoLive,
   NotificationRepoLive,
   ExpenseRepoLive,
+  BalanceRepoLive,
   BillingPeriodRepoLive,
   RecurringConfigRepoLive,
 } from "@rakoi/infra-db/layers";
@@ -19,8 +21,10 @@ export const createAppLayer = (db: DatabaseClient) =>
     PaymentRepoLive(db),
     SettlementRepoLive(db),
     GroupRepoLive(db),
+    GroupInviteRepoLive(db),
     NotificationRepoLive(db),
     ExpenseRepoLive(db),
+    BalanceRepoLive(db),
     BillingPeriodRepoLive(db),
     RecurringConfigRepoLive(db),
   );
