@@ -6,6 +6,11 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-05-02 | [Server Functions](architecture/server-functions) | 🔄 Refactor | Migrated all 20 server functions from manual `if (!x) throw` checks to Zod `schema.parse(input)` validation; cross-field `superRefine` for expense payer/split arithmetic; shared schemas imported from `@rakoi/domain/schemas` |
+| 2026-05-02 | [Effect v4 Use Cases](architecture/effect-use-cases) | 🐛 Fix | `SettlementOverpaid` remapped from CONFLICT to VALIDATION (overpaying is a user input error); documented `Data.TaggedError({})` required-arg gotcha and `ZodIssueCode.custom` deprecation in Zod v4 |
+| 2026-05-02 | Collections | 🗑️ Deprecated | Removed collections page and its server functions — feature was no longer used |
+| 2026-05-02 | [Effect v4 Use Cases](architecture/effect-use-cases) | ♻️ Migration | Migrated all application use cases to Effect-TS v4 — `Effect.gen` + `Context.Service` DI + `Data.TaggedError`; server functions are now thin `runUseCase` wrappers; 661/661 tests pass |
+| 2026-05-01 | [Custom Drawer](architecture/frontend/custom-drawer) | 🐛 Fix | Release body scroll lock on `closing=true` (start of animation) instead of `visible=false` — prevents Base UI Dialog from capturing stale `"hidden"` overflow as original state when Settings Drawer closes and DeleteModal opens in the same React batch |
 | 2026-05-01 | [Delete Group](features/groups/delete-group) | ✨ Feature | Soft-delete groups via deleted_at — eliminates FK cascade failures, repository-level IS NULL filter covers all paths automatically |
 | 2026-05-01 | [Delete Group](features/groups/delete-group) | 🐛 Fix | useDeleteGroup mutationFn now throws on server error response so React Query routes to onError instead of silently succeeding |
 | 2026-05-01 | [Theme Toggle](features/settings/theme-toggle) | ✨ Feature | Binary light/dark toggler — cookie persistence, SSR class on `<html>`, zero FOUC, Sun/Moon toggle in user menu |

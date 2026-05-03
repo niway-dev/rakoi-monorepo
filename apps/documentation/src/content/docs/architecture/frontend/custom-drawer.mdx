@@ -36,7 +36,7 @@ A custom Drawer component in `@rakoi/web-ui` that provides slide-in panels from 
 
 **Closing lifecycle:** A `visible` state tracks mount status separately from `open`. When `open=false` and `visible=true`, the `closing` flag triggers exit animation classes. A 200ms timeout then sets `visible=false` to unmount. This avoids the need for `animationend` event listeners.
 
-**Body scroll lock:** When `visible=true`, the component sets `document.body.style.overflow = "hidden"` and restores the previous value on unmount. This means any component using the shared `Drawer` automatically gets scroll locking — no per-drawer implementation needed.
+**Body scroll lock:** When `visible=true` and `closing=false`, the component sets `document.body.style.overflow = "hidden"` and restores the previous value when `closing` becomes true (start of close animation). The lock is released at the beginning of the close animation — not at the end — so any Base UI Dialog that opens concurrently (e.g., during the Settings → Delete Group transition) captures the correct unlocked body overflow value instead of the stale `"hidden"` value. The dependency array is `[visible, closing]`.
 
 **Exports:** `Drawer`, `DrawerContent`, `DrawerOverlay`, `DrawerClose`, `DrawerHeader`, `DrawerFooter`, `DrawerTitle`, `DrawerDescription`.
 
@@ -54,6 +54,7 @@ A custom Drawer component in `@rakoi/web-ui` that provides slide-in panels from 
 ## Gotchas & Warnings
 
 - ⚠️ **vaul Drawer + nested Dialog = broken** — This is why the custom Drawer exists. If vaul is re-introduced, nested modals inside drawers will not close properly
+- ⚠️ **Scroll lock race condition with Base UI Dialog** — If the Drawer's body scroll lock were held during the full 200ms close animation, any Base UI Dialog opening in the same React render batch (e.g., `setShowSettings(false)` + `setShowDeleteConfirm(true)`) would capture `body.style.overflow = "hidden"` as its "original" state. When the Dialog later closes, Base UI "restores" to `"hidden"`, permanently breaking body scroll. The fix: release the lock as soon as `closing=true`. Base UI stores `originalBodyStyles` in module-level variables shared across all instances, so one stale capture affects every subsequent Dialog close.
 - ⚠️ **`bun run build` required** — After modifying `drawer.tsx` or `styles.css`, rebuild `packages/web-ui/` to regenerate `dist/`
 - ⚠️ **Exit animation duration must match** — The `ANIMATION_MS` constant (200ms) in the component must match the CSS animation durations in `styles.css`. If they diverge, the drawer either unmounts mid-animation or lingers after animation completes
 - ⚠️ **Bottom direction needs flex-col justify-end** — The wrapper must use `flex flex-col justify-end` for bottom drawers. Using just `flex` positions the panel at the top of the viewport instead of the bottom

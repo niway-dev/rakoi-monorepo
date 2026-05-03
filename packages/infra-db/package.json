@@ -3,6 +3,7 @@
   "type": "module",
   "exports": {
     "./client": "./src/client/index.ts",
+    "./layers": "./src/layers.ts",
     "./repositories": "./src/repositories/index.ts",
     "./schemas": "./src/schema/index.ts",
     "./package.json": "./package.json"
@@ -10,6 +11,7 @@
   "publishConfig": {
     "exports": {
       "./client": "./dist/client.mjs",
+      "./layers": "./dist/layers.mjs",
       "./repositories": "./dist/repositories.mjs",
       "./schemas": "./dist/schemas.mjs",
       "./package.json": "./package.json"
@@ -25,7 +27,9 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
+    "@rakoi/application": "workspace:*",
     "drizzle-orm": "^0.45.1",
+    "effect": "catalog:",
     "ws": "^8.18.3",
     "zod": "catalog:"
   },

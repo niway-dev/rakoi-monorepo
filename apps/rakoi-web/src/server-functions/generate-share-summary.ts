@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
@@ -21,11 +22,10 @@ function generateSlug(groupName: string): string {
   return `${base}-${generateInviteCode().toLowerCase()}`;
 }
 
+const inputSchema = z.object({ groupId: z.string().min(1, "Group ID is required") });
+
 export const generateShareSummary = createServerFn({ method: "POST" })
-  .inputValidator((input: { groupId: string }) => {
-    if (!input.groupId) throw new Error("Group ID is required");
-    return input;
-  })
+  .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(
     withErrorHandling("generateShareSummary", async (ctx) => {
       const session = await requireAuth();
@@ -48,7 +48,6 @@ export const generateShareSummary = createServerFn({ method: "POST" })
       const memberIds = activeMembers.map((m) => m.memberId);
       const balances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
 
-      // Build snapshot
       const memberSnapshots = activeMembers.map((m) => {
         const bal = balances[m.memberId]!;
         return {
@@ -61,7 +60,6 @@ export const generateShareSummary = createServerFn({ method: "POST" })
         };
       });
 
-      // Compute simplified settlements for snapshot
       const debtors: { memberId: string; amount: number }[] = [];
       const creditors: { memberId: string; amount: number }[] = [];
       for (const m of memberSnapshots) {
@@ -109,7 +107,6 @@ export const generateShareSummary = createServerFn({ method: "POST" })
         generated_at: new Date().toISOString(),
       });
 
-      // Reuse existing active summary for this group (stable link)
       const existing = await shareSummaryRepo.findActiveByGroupId(groupId);
       if (existing) {
         await shareSummaryRepo.updateSnapshot(existing.id, snapshot);
@@ -125,59 +122,5 @@ export const generateShareSummary = createServerFn({ method: "POST" })
       });
 
       return { slug: summary.slug };
-    }),
-  );
-
-export const getGroupShareLink = createServerFn({ method: "GET" })
-  .inputValidator((input: { groupId: string }) => {
-    if (!input.groupId) throw new Error("Group ID is required");
-    return input;
-  })
-  .handler(
-    withErrorHandling("getGroupShareLink", async (ctx) => {
-      const session = await requireAuth();
-
-      const db = createDatabaseClient(env.DATABASE_URL);
-      const memberRepo = new GroupMemberRepository(db);
-      const shareSummaryRepo = new ShareSummaryRepository(db);
-
-      const membership = await memberRepo.verifyActiveMembership(ctx.data.groupId, session.user.id);
-      if (!membership) throw Errors.forbidden("Not a member of this group");
-
-      const existing = await shareSummaryRepo.findActiveByGroupId(ctx.data.groupId);
-      if (!existing) return null;
-
-      return { slug: existing.slug };
-    }),
-  );
-
-export const getShareSummary = createServerFn({ method: "GET" })
-  .inputValidator((input: { slug: string }) => {
-    if (!input.slug) throw new Error("Slug is required");
-    return input;
-  })
-  .handler(
-    withErrorHandling("getShareSummary", async (ctx) => {
-      const db = createDatabaseClient(env.DATABASE_URL);
-      const shareSummaryRepo = new ShareSummaryRepository(db);
-
-      const summary = await shareSummaryRepo.findBySlug(ctx.data.slug);
-      if (!summary) throw Errors.notFound("Summary");
-
-      await shareSummaryRepo.incrementViewCount(summary.id);
-
-      let snapshot;
-      try {
-        snapshot = JSON.parse(summary.snapshot);
-      } catch {
-        throw Errors.validation("Invalid summary data");
-      }
-
-      return {
-        ...snapshot,
-        group_id: summary.groupId,
-        created_at: summary.createdAt,
-        view_count: summary.viewCount + 1,
-      };
     }),
   );

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
+import { NotMember, GroupNotFound, InternalError } from "@rakoi/application/errors";
 import { Errors } from "@/lib/server/errors";
 
 vi.mock("@tanstack/react-start", () => ({
@@ -36,8 +38,13 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   GroupRepository: vi.fn(() => ({})),
   GroupMemberRepository: vi.fn(() => ({})),
   GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  NotificationRepository: vi.fn(() => ({})),
   ExpenseRepository: vi.fn(() => ({})),
   BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { getGroup } from "../get-group";
@@ -57,6 +64,8 @@ const SUCCESS_DATA = {
     memberCount: 1,
     userBalance: 0,
     type: "trip",
+    category: "general",
+    userPinnedAt: null,
   },
   members: [],
   currentMemberId: "m1",
@@ -65,14 +74,19 @@ const SUCCESS_DATA = {
 beforeEach(() => {
   vi.clearAllMocks();
   requireAuthMock.mockResolvedValue({ user: { id: "u1", name: "Alice" } });
+  getGroupDetailUseCaseMock.mockReturnValue(Effect.succeed(SUCCESS_DATA));
 });
 
-describe("getGroup — error code mapping", () => {
-  it("returns FORBIDDEN when use case reports NOT_MEMBER", async () => {
-    getGroupDetailUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "NOT_MEMBER", message: "Not a member of this group" },
-    });
+describe("getGroup", () => {
+  it("returns data on success", async () => {
+    const res = await getGroup({ data: { groupId: "g1" } });
+
+    expect(res.error).toBeNull();
+    expect(res.data?.group.id).toBe("g1");
+  });
+
+  it("returns FORBIDDEN when use case fails with NotMember", async () => {
+    getGroupDetailUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
 
     const res = await getGroup({ data: { groupId: "g1" } });
 
@@ -80,11 +94,8 @@ describe("getGroup — error code mapping", () => {
     expect(res.error?.code).toBe("FORBIDDEN");
   });
 
-  it("returns NOT_FOUND when use case reports GROUP_NOT_FOUND", async () => {
-    getGroupDetailUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "GROUP_NOT_FOUND", message: "Group not found" },
-    });
+  it("returns NOT_FOUND when use case fails with GroupNotFound", async () => {
+    getGroupDetailUseCaseMock.mockReturnValue(Effect.fail(new GroupNotFound()));
 
     const res = await getGroup({ data: { groupId: "g1" } });
 
@@ -92,11 +103,10 @@ describe("getGroup — error code mapping", () => {
     expect(res.error?.code).toBe("NOT_FOUND");
   });
 
-  it("returns INTERNAL when use case reports INTERNAL_ERROR", async () => {
-    getGroupDetailUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to load group details" },
-    });
+  it("returns INTERNAL when use case fails with InternalError", async () => {
+    getGroupDetailUseCaseMock.mockReturnValue(
+      Effect.fail(new InternalError({ operation: "test" })),
+    );
 
     const res = await getGroup({ data: { groupId: "g1" } });
 
@@ -113,12 +123,9 @@ describe("getGroup — error code mapping", () => {
     expect(res.error?.code).toBe("UNAUTHORIZED");
   });
 
-  it("returns data on success", async () => {
-    getGroupDetailUseCaseMock.mockResolvedValue({ data: SUCCESS_DATA, error: null });
+  it("calls getGroupDetail use case with correct args", async () => {
+    await getGroup({ data: { groupId: "g1" } });
 
-    const res = await getGroup({ data: { groupId: "g1" } });
-
-    expect(res.error).toBeNull();
-    expect(res.data?.group.id).toBe("g1");
+    expect(getGroupDetailUseCaseMock).toHaveBeenCalledWith("g1", "u1");
   });
 });

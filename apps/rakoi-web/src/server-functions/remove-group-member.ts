@@ -1,44 +1,29 @@
 import { createServerFn } from "@tanstack/react-start";
+import { Effect } from "effect";
+import { z } from "zod";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
-import { GroupMemberRepository } from "@rakoi/infra-db/repositories";
+import { removeGroupMember as removeGroupMemberUseCase } from "@rakoi/application/groups";
 import { withErrorHandling } from "@/lib/server/with-error-handling";
-import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
+import { runUseCase } from "@/lib/server/run-use-case";
+import { createAppLayer } from "@/lib/server/layer";
 import { env } from "@/env/server";
 
+const removeGroupMemberInputSchema = z.object({
+  groupId: z.string().min(1, "Group ID is required"),
+  memberId: z.string().min(1, "Member ID is required"),
+});
+
 export const removeGroupMember = createServerFn({ method: "POST" })
-  .inputValidator((input: { groupId: string; memberId: string }) => {
-    if (!input.groupId) throw new Error("groupId is required");
-    if (!input.memberId) throw new Error("memberId is required");
-    return input;
-  })
+  .inputValidator((input: unknown) => removeGroupMemberInputSchema.parse(input))
   .handler(
     withErrorHandling("removeGroupMember", async (ctx) => {
       const session = await requireAuth();
       const db = createDatabaseClient(env.DATABASE_URL);
-      const memberRepo = new GroupMemberRepository(db);
-      const { groupId, memberId } = ctx.data;
-
-      const me = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-      if (!me) throw Errors.forbidden("Not a member of this group");
-
-      const target = await memberRepo.findById(memberId);
-      if (!target || target.groupId !== groupId) throw Errors.notFound("Member");
-      if (target.leftAt) throw Errors.validation("Member has already been removed");
-      if (target.userId === session.user.id) throw Errors.validation("Cannot remove yourself");
-
-      const isAdmin = me.role === "admin";
-      if (!isAdmin) {
-        if (!target.isOffline || target.userId !== null) {
-          throw Errors.forbidden("Only admins can remove registered members");
-        }
-        const hasHistory = await memberRepo.hasExpenseHistory(memberId);
-        if (hasHistory) {
-          throw Errors.forbidden("Only admins can remove members with expense history");
-        }
-      }
-
-      await memberRepo.removeMember(memberId);
-      return { memberId };
+      return runUseCase(
+        removeGroupMemberUseCase(ctx.data.groupId, ctx.data.memberId, session.user.id).pipe(
+          Effect.provide(createAppLayer(db)),
+        ),
+      );
     }),
   );

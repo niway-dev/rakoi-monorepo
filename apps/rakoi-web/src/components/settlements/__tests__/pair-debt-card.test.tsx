@@ -9,7 +9,7 @@ import { EXPENSES, MEMBER_BREAKDOWN, ANA, BETO } from "@/lib/balances/__tests__/
 
 vi.mock("@/server-functions/create-settlement", () => ({ createSettlement: vi.fn() }));
 vi.mock("@/server-functions/create-payment", () => ({ createPayment: vi.fn() }));
-vi.mock("@/server-functions/collections", () => ({ sendReminder: vi.fn() }));
+vi.mock("@/server-functions/send-reminder", () => ({ sendReminder: vi.fn() }));
 vi.mock("@/hooks/use-group-detail", () => ({
   groupDetailKeys: { all: ["group-detail"] },
 }));

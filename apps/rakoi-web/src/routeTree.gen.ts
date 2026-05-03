@@ -17,7 +17,6 @@ import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthenticatedNotificationsIndexRouteImport } from './routes/_authenticated/notifications/index'
 import { Route as AuthenticatedGroupsIndexRouteImport } from './routes/_authenticated/groups/index'
 import { Route as AuthenticatedFriendsIndexRouteImport } from './routes/_authenticated/friends/index'
-import { Route as AuthenticatedCollectionsIndexRouteImport } from './routes/_authenticated/collections/index'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authenticated/join/$inviteCode'
@@ -66,12 +65,6 @@ const AuthenticatedFriendsIndexRoute =
   AuthenticatedFriendsIndexRouteImport.update({
     id: '/friends/',
     path: '/friends/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedCollectionsIndexRoute =
-  AuthenticatedCollectionsIndexRouteImport.update({
-    id: '/collections/',
-    path: '/collections/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
@@ -123,7 +116,6 @@ export interface FileRoutesByFullPath {
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/collections/': typeof AuthenticatedCollectionsIndexRoute
   '/friends/': typeof AuthenticatedFriendsIndexRoute
   '/groups/': typeof AuthenticatedGroupsIndexRoute
   '/notifications/': typeof AuthenticatedNotificationsIndexRoute
@@ -140,7 +132,6 @@ export interface FileRoutesByTo {
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/collections': typeof AuthenticatedCollectionsIndexRoute
   '/friends': typeof AuthenticatedFriendsIndexRoute
   '/groups': typeof AuthenticatedGroupsIndexRoute
   '/notifications': typeof AuthenticatedNotificationsIndexRoute
@@ -159,7 +150,6 @@ export interface FileRoutesById {
   '/_authenticated/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/_authenticated/collections/': typeof AuthenticatedCollectionsIndexRoute
   '/_authenticated/friends/': typeof AuthenticatedFriendsIndexRoute
   '/_authenticated/groups/': typeof AuthenticatedGroupsIndexRoute
   '/_authenticated/notifications/': typeof AuthenticatedNotificationsIndexRoute
@@ -178,7 +168,6 @@ export interface FileRouteTypes {
     | '/join/$inviteCode'
     | '/api/auth/$'
     | '/api/v1/$'
-    | '/collections/'
     | '/friends/'
     | '/groups/'
     | '/notifications/'
@@ -195,7 +184,6 @@ export interface FileRouteTypes {
     | '/join/$inviteCode'
     | '/api/auth/$'
     | '/api/v1/$'
-    | '/collections'
     | '/friends'
     | '/groups'
     | '/notifications'
@@ -213,7 +201,6 @@ export interface FileRouteTypes {
     | '/_authenticated/join/$inviteCode'
     | '/api/auth/$'
     | '/api/v1/$'
-    | '/_authenticated/collections/'
     | '/_authenticated/friends/'
     | '/_authenticated/groups/'
     | '/_authenticated/notifications/'
@@ -291,13 +278,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFriendsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/collections/': {
-      id: '/_authenticated/collections/'
-      path: '/collections'
-      fullPath: '/collections/'
-      preLoaderRoute: typeof AuthenticatedCollectionsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/api/v1/$': {
       id: '/api/v1/$'
       path: '/api/v1/$'
@@ -352,7 +332,6 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedJoinInviteCodeRoute: typeof AuthenticatedJoinInviteCodeRoute
-  AuthenticatedCollectionsIndexRoute: typeof AuthenticatedCollectionsIndexRoute
   AuthenticatedFriendsIndexRoute: typeof AuthenticatedFriendsIndexRoute
   AuthenticatedGroupsIndexRoute: typeof AuthenticatedGroupsIndexRoute
   AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
@@ -364,7 +343,6 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedJoinInviteCodeRoute: AuthenticatedJoinInviteCodeRoute,
-  AuthenticatedCollectionsIndexRoute: AuthenticatedCollectionsIndexRoute,
   AuthenticatedFriendsIndexRoute: AuthenticatedFriendsIndexRoute,
   AuthenticatedGroupsIndexRoute: AuthenticatedGroupsIndexRoute,
   AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,

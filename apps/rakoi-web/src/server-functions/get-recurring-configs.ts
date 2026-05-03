@@ -1,31 +1,28 @@
 import { createServerFn } from "@tanstack/react-start";
+import { Effect } from "effect";
+import { z } from "zod";
+import { getRecurringConfigs as getRecurringConfigsUseCase } from "@rakoi/application/recurring";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
-import { GroupMemberRepository, RecurringConfigRepository } from "@rakoi/infra-db/repositories";
 import { withErrorHandling } from "@/lib/server/with-error-handling";
-import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
+import { runUseCase } from "@/lib/server/run-use-case";
+import { createAppLayer } from "@/lib/server/layer";
 import { env } from "@/env/server";
 
+const getRecurringConfigsSchema = z.object({
+  groupId: z.string().min(1, "Group ID is required"),
+});
+
 export const getRecurringConfigs = createServerFn({ method: "GET" })
-  .inputValidator((input: { groupId: string }) => {
-    if (!input.groupId) throw new Error("Group ID is required");
-    return input;
-  })
+  .inputValidator((input: unknown) => getRecurringConfigsSchema.parse(input))
   .handler(
     withErrorHandling("getRecurringConfigs", async (ctx) => {
       const session = await requireAuth();
-
       const db = createDatabaseClient(env.DATABASE_URL);
-      const memberRepo = new GroupMemberRepository(db);
-      const configRepo = new RecurringConfigRepository(db);
-
-      const { groupId } = ctx.data;
-
-      const membership = await memberRepo.verifyActiveMembership(groupId, session.user.id);
-      if (!membership) throw Errors.forbidden("Not a member");
-
-      const configs = await configRepo.findByGroupId(groupId);
-
-      return configs;
+      return runUseCase(
+        getRecurringConfigsUseCase(ctx.data.groupId, session.user.id).pipe(
+          Effect.provide(createAppLayer(db)),
+        ),
+      );
     }),
   );

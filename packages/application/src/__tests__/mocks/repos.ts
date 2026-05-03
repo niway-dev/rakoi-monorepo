@@ -7,6 +7,9 @@ import type {
   IBalanceRepository,
   IGroupInviteRepository,
   IPaymentRepository,
+  INotificationRepository,
+  IBillingPeriodRepository,
+  IRecurringConfigRepository,
 } from "@rakoi/domain/repositories";
 
 export function mockGroupRepo(): IGroupRepository {
@@ -98,4 +101,41 @@ export function mockInviteRepo(): IGroupInviteRepository {
     deactivate: vi.fn(),
     updateSettings: vi.fn(),
   } as unknown as IGroupInviteRepository;
+}
+
+export function mockNotificationRepo(): INotificationRepository {
+  return {
+    create: vi.fn(),
+    createMany: vi.fn(),
+    findByUser: vi.fn(),
+    findUnreadByUser: vi.fn(),
+    getUnreadCount: vi.fn(),
+    markAsRead: vi.fn(),
+    markAllAsRead: vi.fn(),
+    findRecentUnreadByType: vi.fn(),
+    findRecentByType: vi.fn(),
+    update: vi.fn(),
+  } as unknown as INotificationRepository;
+}
+
+export function mockBillingPeriodRepo(): IBillingPeriodRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByGroupId: vi.fn(),
+    findActiveByGroupId: vi.fn(),
+    updateStatus: vi.fn(),
+    updateExpenseId: vi.fn(),
+  } as unknown as IBillingPeriodRepository;
+}
+
+export function mockRecurringConfigRepo(): IRecurringConfigRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByGroupId: vi.fn(),
+    findActiveByGroupId: vi.fn(),
+    update: vi.fn(),
+    setActive: vi.fn(),
+  } as unknown as IRecurringConfigRepository;
 }

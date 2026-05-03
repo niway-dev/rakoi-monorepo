@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Effect } from "effect";
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -44,6 +45,12 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   GroupMemberRepository: vi.fn(() => memberRepoMock),
   ExpenseRepository: vi.fn(() => expenseRepoMock),
   NotificationRepository: vi.fn(() => notificationRepoMock),
+  GroupInviteRepository: vi.fn(() => ({})),
+  PaymentRepository: vi.fn(() => ({})),
+  SettlementRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { createExpense } from "../create-expense";
@@ -69,7 +76,7 @@ beforeEach(() => {
 describe("createExpense — auth", () => {
   it("returns error when requireAuth rejects", async () => {
     requireAuthMock.mockRejectedValueOnce(new Error("no session"));
-    createExpenseUseCaseMock.mockResolvedValue({ data: { id: "e1" }, error: null });
+    createExpenseUseCaseMock.mockReturnValue(Effect.succeed({ id: "e1" }));
     const result = await createExpense({ data: validInput });
     expect(result.error).not.toBeNull();
   });
@@ -117,25 +124,24 @@ describe("createExpense — input validation", () => {
 
 describe("createExpense — happy paths", () => {
   it("calls use case and returns data on success", async () => {
-    createExpenseUseCaseMock.mockResolvedValue({ data: { id: "e1" }, error: null });
+    createExpenseUseCaseMock.mockReturnValue(Effect.succeed({ id: "e1" }));
     const result = await createExpense({ data: validInput });
     expect(result.error).toBeNull();
     expect(result.data).toMatchObject({ id: "e1" });
     expect(createExpenseUseCaseMock).toHaveBeenCalledTimes(1);
   });
 
-  it("returns error when use case returns an error", async () => {
-    createExpenseUseCaseMock.mockResolvedValue({
-      data: null,
-      error: { message: "Group not found" },
-    });
+  it("returns error when use case fails with NotMember", async () => {
+    const { NotMember } = await import("@rakoi/application/errors");
+    createExpenseUseCaseMock.mockReturnValue(Effect.fail(new NotMember()));
     const result = await createExpense({ data: validInput });
     expect(result.error).not.toBeNull();
     expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("FORBIDDEN");
   });
 
   it("handles a multi-payer expense correctly", async () => {
-    createExpenseUseCaseMock.mockResolvedValue({ data: { id: "e2" }, error: null });
+    createExpenseUseCaseMock.mockReturnValue(Effect.succeed({ id: "e2" }));
     const result = await createExpense({
       data: {
         groupId: "g1",
@@ -156,7 +162,7 @@ describe("createExpense — happy paths", () => {
   });
 
   it("handles an extras-mode expense", async () => {
-    createExpenseUseCaseMock.mockResolvedValue({ data: { id: "e3" }, error: null });
+    createExpenseUseCaseMock.mockReturnValue(Effect.succeed({ id: "e3" }));
     const result = await createExpense({
       data: {
         groupId: "g1",

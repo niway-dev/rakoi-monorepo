@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
@@ -12,21 +13,16 @@ import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
-type JoinGroupInput = {
-  inviteCode: string;
-  claimMemberId?: string;
-};
+const inputSchema = z.object({
+  inviteCode: z
+    .string()
+    .min(1, "Invite code is required")
+    .transform((v) => v.trim().toUpperCase()),
+  claimMemberId: z.string().optional(),
+});
 
 export const joinGroup = createServerFn({ method: "POST" })
-  .inputValidator((input: JoinGroupInput) => {
-    if (!input.inviteCode || input.inviteCode.trim().length === 0) {
-      throw new Error("Invite code is required");
-    }
-    return {
-      inviteCode: input.inviteCode.trim().toUpperCase(),
-      claimMemberId: input.claimMemberId,
-    };
-  })
+  .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(
     withErrorHandling("joinGroup", async (ctx) => {
       const session = await requireAuth();

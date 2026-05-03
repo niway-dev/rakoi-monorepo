@@ -22,6 +22,7 @@
     "@rakoi/infra-env": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "^0.45.1",
+    "effect": "catalog:",
     "hono": "catalog:",
     "zod": "catalog:"
   },

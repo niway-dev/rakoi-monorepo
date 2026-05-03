@@ -18,17 +18,23 @@
   "module": "./dist/expenses.mjs",
   "types": "./dist/expenses.d.mts",
   "exports": {
+    "./errors": "./src/errors/index.ts",
     "./expenses": "./src/expenses/index.ts",
     "./groups": "./src/groups/index.ts",
     "./payments": "./src/payments/index.ts",
+    "./recurring": "./src/recurring/index.ts",
+    "./services": "./src/services.ts",
     "./settlements": "./src/settlements/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
+      "./errors": "./dist/errors.mjs",
       "./expenses": "./dist/expenses.mjs",
       "./groups": "./dist/groups.mjs",
       "./payments": "./dist/payments.mjs",
+      "./recurring": "./dist/recurring.mjs",
+      "./services": "./dist/services.mjs",
       "./settlements": "./dist/settlements.mjs",
       "./package.json": "./package.json"
     }
@@ -42,6 +48,7 @@
     "lint:fix": "oxlint --fix src"
   },
   "dependencies": {
+    "effect": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -8,10 +8,8 @@ import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 import type { RecurringFrequency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { useGroupDetail, groupDetailQueryOptions, groupDetailKeys } from "@/hooks/use-group-detail";
-import {
-  createRecurringConfig,
-  toggleRecurringConfig,
-} from "@/server-functions/configure-recurring-group";
+import { createRecurringConfig } from "@/server-functions/create-recurring-config";
+import { toggleRecurringConfig } from "@/server-functions/toggle-recurring-config";
 import { generateBillingPeriod } from "@/server-functions/generate-billing-period";
 import { getRecurringConfigs } from "@/server-functions/get-recurring-configs";
 import { captureException, track } from "@/lib/analytics";

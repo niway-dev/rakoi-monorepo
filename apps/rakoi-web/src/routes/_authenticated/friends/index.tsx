@@ -14,14 +14,12 @@ import {
 } from "@rakoi/web-ui";
 import { Users, Search, Bell, UserPlus, Check, X, Clock, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
-import {
-  listFriends,
-  listPendingRequests,
-  searchUsers,
-  sendFriendRequest,
-  acceptFriendRequest,
-  rejectFriendRequest,
-} from "@/server-functions/friends";
+import { listFriends } from "@/server-functions/list-friends";
+import { listPendingRequests } from "@/server-functions/list-pending-requests";
+import { searchUsers } from "@/server-functions/search-users";
+import { sendFriendRequest } from "@/server-functions/send-friend-request";
+import { acceptFriendRequest } from "@/server-functions/accept-friend-request";
+import { rejectFriendRequest } from "@/server-functions/reject-friend-request";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/friends/")({

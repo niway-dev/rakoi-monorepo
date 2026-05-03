@@ -10,11 +10,9 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@rakoi/web-ui";
-import {
-  getUnreadCount,
-  getRecentUnread,
-  markNotificationAsRead,
-} from "@/server-functions/notifications";
+import { getUnreadCount } from "@/server-functions/get-unread-count";
+import { getRecentUnread } from "@/server-functions/get-recent-unread";
+import { markNotificationAsRead } from "@/server-functions/mark-notification-as-read";
 
 type NotificationItem = {
   id: string;

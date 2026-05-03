@@ -1,5 +1,8 @@
-import type { IGroupMemberRepository, ISettlementRepository } from "@rakoi/domain/repositories";
-import type { Result, Settlement } from "@rakoi/domain/types";
+import { Effect } from "effect";
+import type { Settlement } from "@rakoi/domain/types";
+import { MemberRepo, SettlementRepo } from "../services";
+import { InternalError, NotMember } from "../errors/payment.errors";
+import { SelfSettlement, NotParty } from "../errors/settlements.errors";
 
 export type CreateSettlementInput = {
   groupId: string;
@@ -8,67 +11,60 @@ export type CreateSettlementInput = {
   amount: number;
 };
 
-export type CreateSettlementError =
-  | { code: "SELF_SETTLEMENT"; message: string }
-  | { code: "NOT_MEMBER"; message: string }
-  | { code: "NOT_PARTY"; message: string }
-  | { code: "INTERNAL_ERROR"; message: string };
-
-export async function createSettlement(
-  repos: {
-    memberRepo: IGroupMemberRepository;
-    settlementRepo: ISettlementRepository;
-  },
+export const createSettlement = (
   data: CreateSettlementInput,
   userId: string,
-): Promise<Result<Settlement, CreateSettlementError>> {
-  const { groupId, debtorId, creditorId, amount } = data;
+): Effect.Effect<
+  Settlement,
+  SelfSettlement | NotMember | NotParty | InternalError,
+  MemberRepo | SettlementRepo
+> =>
+  Effect.gen(function* () {
+    const memberRepo = yield* MemberRepo;
+    const settlementRepo = yield* SettlementRepo;
 
-  if (debtorId === creditorId) {
-    return {
-      data: null,
-      error: { code: "SELF_SETTLEMENT", message: "Cannot settle with yourself" },
-    };
-  }
+    const { groupId, debtorId, creditorId, amount } = data;
 
-  try {
-    const membership = await repos.memberRepo.verifyActiveMembership(groupId, userId);
+    if (debtorId === creditorId) {
+      yield* Effect.fail(new SelfSettlement());
+      return undefined as never;
+    }
+
+    const membership = yield* Effect.tryPromise({
+      try: () => memberRepo.verifyActiveMembership(groupId, userId),
+      catch: () => new InternalError({ operation: "createSettlement.verifyMembership" }),
+    });
+
     if (!membership) {
-      return { data: null, error: { code: "NOT_MEMBER", message: "Not a member of this group" } };
+      yield* Effect.fail(new NotMember());
+      return undefined as never;
     }
 
     if (membership.id !== debtorId && membership.id !== creditorId) {
-      return {
-        data: null,
-        error: { code: "NOT_PARTY", message: "You can only create settlements you are a party to" },
-      };
+      yield* Effect.fail(new NotParty());
+      return undefined as never;
     }
 
-    const existing = await repos.settlementRepo.findOpenByPair(groupId, debtorId, creditorId);
-    if (existing) {
-      return { data: existing, error: null };
-    }
-
-    const settlement = await repos.settlementRepo.create({
-      groupId,
-      debtorId,
-      creditorId,
-      originalAmount: amount,
-      remainingAmount: amount,
+    const existing = yield* Effect.tryPromise({
+      try: () => settlementRepo.findOpenByPair(groupId, debtorId, creditorId),
+      catch: () => new InternalError({ operation: "createSettlement.findOpenByPair" }),
     });
 
-    return { data: settlement, error: null };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        fn: "useCase:createSettlement",
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-    );
-    return {
-      data: null,
-      error: { code: "INTERNAL_ERROR", message: "Failed to create settlement" },
-    };
-  }
-}
+    if (existing) {
+      return existing;
+    }
+
+    const settlement = yield* Effect.tryPromise({
+      try: () =>
+        settlementRepo.create({
+          groupId,
+          debtorId,
+          creditorId,
+          originalAmount: amount,
+          remainingAmount: amount,
+        }),
+      catch: () => new InternalError({ operation: "createSettlement.create" }),
+    });
+
+    return settlement;
+  });

@@ -22,7 +22,7 @@ import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { createSettlement } from "@/server-functions/create-settlement";
 import { createPayment } from "@/server-functions/create-payment";
-import { sendReminder } from "@/server-functions/collections";
+import { sendReminder } from "@/server-functions/send-reminder";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";

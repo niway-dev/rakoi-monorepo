@@ -48,6 +48,11 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
   PaymentRepository: vi.fn(() => paymentRepoMock),
   NotificationRepository: vi.fn(() => notificationRepoMock),
   GroupRepository: vi.fn(() => groupRepoMock),
+  GroupInviteRepository: vi.fn(() => ({})),
+  ExpenseRepository: vi.fn(() => ({})),
+  BalanceRepository: vi.fn(() => ({})),
+  BillingPeriodRepository: vi.fn(() => ({})),
+  RecurringConfigRepository: vi.fn(() => ({})),
 }));
 
 import { confirmPayment } from "../confirm-payment";
@@ -102,7 +107,7 @@ describe("confirmPayment", () => {
     paymentRepoMock.findById.mockResolvedValueOnce({ ...BASE_PAYMENT, status: "confirmed" });
     const result = await confirmPayment({ data: { paymentId: "p1" } });
     expect(result.error).not.toBeNull();
-    expect(result.error?.code).toBe("FORBIDDEN");
+    expect(result.error?.code).toBe("VALIDATION");
     expect(result.data).toBeNull();
   });
 
@@ -118,7 +123,7 @@ describe("confirmPayment", () => {
   it("calls paymentRepo.updateStatus and returns success on happy path", async () => {
     const result = await confirmPayment({ data: { paymentId: "p1" } });
     expect(result.error).toBeNull();
-    expect(result.data).toMatchObject({ success: true });
+    expect(result.data).toMatchObject({ confirmed: true });
     expect(paymentRepoMock.updateStatus).toHaveBeenCalledWith(
       "p1",
       "confirmed",

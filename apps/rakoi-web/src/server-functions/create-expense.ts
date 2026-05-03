@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { Effect, Layer } from "effect";
+import { z } from "zod";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
@@ -6,76 +8,102 @@ import {
   ExpenseRepository,
   NotificationRepository,
 } from "@rakoi/infra-db/repositories";
-import { NOTIFICATION_TYPES, SPLIT_TYPES, isValidSplitType } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES, SPLIT_TYPES, SPLIT_TYPE_VALUES } from "@rakoi/domain/constants";
 import { createExpense as createExpenseUseCase } from "@rakoi/application/expenses";
+import { GroupRepo, MemberRepo, ExpenseRepo } from "@rakoi/application/services";
+import {
+  NotMember,
+  GroupNotFound,
+  InvalidPayers,
+  InvalidSplits,
+  InvalidExtras,
+} from "@rakoi/application/errors";
 import { withErrorHandling } from "@/lib/server/with-error-handling";
 import { Errors } from "@/lib/server/errors";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { env } from "@/env/server";
 
-type CreateExpenseInput = {
-  groupId: string;
-  description: string;
-  amount: number; // in smallest unit (centimos)
-  splitType?: string;
-  payers: { memberId: string; amount: number }[];
-  splits?: { memberId: string; amount: number; extraAmount?: number }[];
-  imageUrl?: string;
-};
+const memberAmountSchema = z.object({
+  memberId: z.string().min(1),
+  amount: z.number().int(),
+});
 
-export const createExpense = createServerFn({ method: "POST" })
-  .inputValidator((input: CreateExpenseInput) => {
-    if (!input.groupId) throw new Error("Group ID is required");
-    if (!input.description || input.description.trim().length === 0)
-      throw new Error("Description is required");
-    if (input.description.length > 500)
-      throw new Error("Description must be 500 characters or less");
-    if (!input.amount || input.amount <= 0) throw new Error("Amount must be greater than 0");
-    if (!input.payers || input.payers.length === 0)
-      throw new Error("At least one payer is required");
-
-    if (input.splitType && !isValidSplitType(input.splitType)) {
-      throw new Error("Invalid split type");
+const inputSchema = z
+  .object({
+    groupId: z.string().min(1, "Group ID is required"),
+    description: z
+      .string()
+      .trim()
+      .min(1, "Description is required")
+      .max(500, "Description must be 500 characters or less"),
+    amount: z.number().int().positive("Amount must be greater than 0"),
+    splitType: z.enum(SPLIT_TYPE_VALUES).optional(),
+    payers: z.array(memberAmountSchema).min(1, "At least one payer is required"),
+    splits: z
+      .array(memberAmountSchema.extend({ extraAmount: z.number().int().optional() }))
+      .optional(),
+    imageUrl: z.string().optional(),
+  })
+  .superRefine((d, ctx) => {
+    const payerTotal = d.payers.reduce((sum, p) => sum + p.amount, 0);
+    if (payerTotal !== d.amount) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Payer amounts must equal the total expense amount",
+      });
     }
-
-    const payerTotal = input.payers.reduce((sum, p) => sum + p.amount, 0);
-    if (payerTotal !== input.amount)
-      throw new Error("Payer amounts must equal the total expense amount");
-
-    if (input.splits) {
-      if (input.splits.length === 0) throw new Error("At least one split member is required");
-      const splitTotal = input.splits.reduce((sum, s) => sum + s.amount, 0);
-      if (Math.abs(splitTotal - input.amount) > 1)
-        throw new Error("Split amounts must equal the total expense amount");
-
-      if (input.splitType === SPLIT_TYPES.EXTRAS) {
-        const totalExtras = input.splits.reduce((sum, s) => sum + (s.extraAmount ?? 0), 0);
-        if (totalExtras >= input.amount) throw new Error("Extras exceed total amount");
+    if (d.splits) {
+      if (d.splits.length === 0) {
+        ctx.addIssue({ code: "custom", message: "At least one split member is required" });
+      }
+      const splitTotal = d.splits.reduce((sum, s) => sum + s.amount, 0);
+      if (Math.abs(splitTotal - d.amount) > 1) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Split amounts must equal the total expense amount",
+        });
+      }
+      if (d.splitType === SPLIT_TYPES.EXTRAS) {
+        const totalExtras = d.splits.reduce((sum, s) => sum + (s.extraAmount ?? 0), 0);
+        if (totalExtras >= d.amount) {
+          ctx.addIssue({ code: "custom", message: "Extras exceed total amount" });
+        }
       }
     }
+  });
 
-    return input;
-  })
+export const createExpense = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(
     withErrorHandling("createExpense", async (ctx) => {
       const session = await requireAuth();
 
       const db = createDatabaseClient(env.DATABASE_URL);
-      const result = await createExpenseUseCase(
-        {
-          groupRepo: new GroupRepository(db),
-          memberRepo: new GroupMemberRepository(db),
-          expenseRepo: new ExpenseRepository(db),
-        },
-        {
-          ...ctx.data,
-          splitType: (ctx.data.splitType as "even" | "amounts" | "extras") ?? SPLIT_TYPES.EVEN,
-        },
-        session.user.id,
+
+      const layer = Layer.mergeAll(
+        Layer.succeed(GroupRepo, new GroupRepository(db)),
+        Layer.succeed(MemberRepo, new GroupMemberRepository(db)),
+        Layer.succeed(ExpenseRepo, new ExpenseRepository(db)),
       );
 
-      if (result.error) {
-        throw Errors.forbidden(result.error.message);
+      let expense;
+      try {
+        expense = await Effect.runPromise(
+          createExpenseUseCase(
+            {
+              ...ctx.data,
+              splitType: (ctx.data.splitType as "even" | "amounts" | "extras") ?? SPLIT_TYPES.EVEN,
+            },
+            session.user.id,
+          ).pipe(Effect.provide(layer)),
+        );
+      } catch (e) {
+        if (e instanceof NotMember) throw Errors.forbidden("Not a member of this group");
+        if (e instanceof GroupNotFound) throw Errors.notFound("Group");
+        if (e instanceof InvalidPayers) throw Errors.validation(e.reason);
+        if (e instanceof InvalidSplits) throw Errors.validation(e.reason);
+        if (e instanceof InvalidExtras) throw Errors.validation("Extras exceed total amount");
+        throw e;
       }
 
       // Notify registered members (except the creator) with batching
@@ -136,7 +164,7 @@ export const createExpense = createServerFn({ method: "POST" })
               body: `${session.user.name} added an expense in ${groupName}`,
               data: JSON.stringify({
                 group_id: ctx.data.groupId,
-                expense_id: result.data!.id,
+                expense_id: expense.id,
                 amount: ctx.data.amount,
                 description: ctx.data.description,
                 count: 1,
@@ -146,6 +174,6 @@ export const createExpense = createServerFn({ method: "POST" })
         }
       }
 
-      return result.data;
+      return expense;
     }),
   );
