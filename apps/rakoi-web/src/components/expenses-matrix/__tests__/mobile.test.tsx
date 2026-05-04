@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
 import type { GroupMember } from "@rakoi/application/groups";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { ExpenseRow } from "@rakoi/application/groups";
 import { ViewingCard } from "../parts/viewing-panel";
 import { Legend } from "../parts/legend";
 import { getMemberColor } from "@/lib/member-color";

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toggleGroupPin } from "@/server-functions/toggle-group-pin";
+import { api } from "@/lib/api-client";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { groupKeys } from "@/hooks/use-groups";
@@ -7,7 +7,7 @@ import { groupKeys } from "@/hooks/use-groups";
 export function usePinGroup() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (groupId: string) => toggleGroupPin({ data: { groupId } }),
+    mutationFn: (groupId: string) => api.groups.toggleGroupPin({ groupId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
     },

@@ -22,7 +22,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { ExpensesMatrix } from "../index";
 import type { GroupMember } from "@rakoi/application/groups";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { ExpenseRow } from "@rakoi/application/groups";
 
 const members: GroupMember[] = [
   {

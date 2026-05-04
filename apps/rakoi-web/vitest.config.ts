@@ -24,5 +24,10 @@ export default defineConfig({
     setupFiles: ["./src/__tests__/setup.ts"],
     include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
     exclude: ["e2e/**", "node_modules/**", ".vinxi/**", ".output/**", "dist/**"],
+    env: {
+      VITE_PUBLIC_POSTHOG_KEY: "phc_test_key_not_real",
+      VITE_PUBLIC_POSTHOG_HOST: "http://localhost:8000",
+      VITE_PUBLIC_APP_URL: "http://localhost:3000",
+    },
   },
 });

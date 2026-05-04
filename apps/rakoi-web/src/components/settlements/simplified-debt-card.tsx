@@ -6,7 +6,7 @@ import { ConsolidationSummary } from "./consolidation-summary";
 import { OptimizedPayActions } from "./pay-actions";
 import { track } from "@/lib/analytics";
 import type { ConsolidationEntry, SimplifiedDebt } from "@/lib/balances";
-import type { PaymentRow } from "@/server-functions/get-group-balances";
+import type { PaymentRow } from "@rakoi/application/groups";
 import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 
 export type SimplifiedDebtCardProps = {
