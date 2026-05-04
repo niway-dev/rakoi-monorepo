@@ -57,6 +57,7 @@ jobs:
           BETTER_AUTH_URL: http://localhost:3000
           VITE_PUBLIC_POSTHOG_KEY: placeholder
           VITE_PUBLIC_POSTHOG_HOST: http://localhost
+          VITE_PUBLIC_APP_URL: http://localhost:3000
         run: bun run build
 
       - name: Build documentation
