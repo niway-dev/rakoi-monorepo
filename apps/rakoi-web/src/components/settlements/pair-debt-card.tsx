@@ -6,7 +6,7 @@ import { Chain } from "./chain";
 import { PaymentHistory } from "./payment-history";
 import { PayActions } from "./pay-actions";
 import type { PairDebt, ChainRow } from "@/lib/balances";
-import type { PaymentRow } from "@rakoi/application/groups";
+import type { PaymentRow } from "@rakoi/api-contract";
 import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 
 export type PairDebtCardProps = {

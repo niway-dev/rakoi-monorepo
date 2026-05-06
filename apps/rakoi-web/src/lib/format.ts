@@ -15,11 +15,11 @@ export function formatAmount(amount: number, currencyCode: string): string {
 }
 
 /**
- * Format a date in es-PE locale with short month and numeric day.
- * e.g. formatDate(new Date("2026-04-08")) → "abr 8"
+ * Format an ISO date string (the wire format from the API) in es-PE locale.
+ * e.g. formatDate("2026-04-08T00:00:00Z") → "abr 8"
  */
-export function formatDate(date: Date): string {
-  return date.toLocaleDateString("es-PE", {
+export function formatDate(date: string): string {
+  return new Date(date).toLocaleDateString("es-PE", {
     month: "short",
     day: "numeric",
   });

@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@rakoi/web-ui";
-import type { ExpenseRow } from "@rakoi/application/groups";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@rakoi/api-contract";
+import type { GroupMember } from "@rakoi/api-contract";
 import type { MemberColor } from "@/lib/member-color";
 import { formatAmount, formatNet } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";

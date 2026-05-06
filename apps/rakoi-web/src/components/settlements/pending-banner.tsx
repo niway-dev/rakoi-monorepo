@@ -20,7 +20,7 @@ import {
 import { Check, X } from "lucide-react";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
-import type { PaymentRow, SettlementRow } from "@rakoi/application/groups";
+import type { PaymentRow, SettlementRow } from "@rakoi/api-contract";
 import { api } from "@/lib/api-client";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";

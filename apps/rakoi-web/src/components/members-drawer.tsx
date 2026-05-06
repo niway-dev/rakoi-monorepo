@@ -4,7 +4,7 @@ import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, Badge, Button } from "@rakoi/web-ui";
 import { Loader2, MoreHorizontal, Trash2, UserPlus, X } from "lucide-react";
 import { formatAmount } from "@/lib/format";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { GroupMember } from "@rakoi/api-contract";
 import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
 

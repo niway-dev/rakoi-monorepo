@@ -18,7 +18,7 @@ type NotificationItem = {
   title: string;
   body: string | null;
   isRead: boolean;
-  createdAt: Date;
+  createdAt: string;
 };
 
 export function NotificationBell() {

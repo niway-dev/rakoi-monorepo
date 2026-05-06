@@ -67,10 +67,7 @@ const shareSummaryQueryOptions = (slug: string) =>
         data: {
           ...parsed,
           group_id: "",
-          created_at:
-            res.data.createdAt instanceof Date
-              ? res.data.createdAt.toISOString()
-              : String(res.data.createdAt),
+          created_at: String(res.data.createdAt),
           view_count: res.data.viewCount,
         } as ShareSummaryData,
         error: null,

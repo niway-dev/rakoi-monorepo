@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import type { ExpenseRow } from "@rakoi/application/groups";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@rakoi/api-contract";
+import type { GroupMember } from "@rakoi/api-contract";
 import { formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
@@ -47,6 +47,8 @@ export function ExpensesMatrixDesktop({
     memberShares,
     grandTotal,
   } = matrix;
+
+  console.log("expenses", expenses);
 
   if (expenses.length === 0) {
     return (

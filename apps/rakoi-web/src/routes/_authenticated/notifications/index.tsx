@@ -25,7 +25,7 @@ type NotificationItem = {
   body: string | null;
   data: string | null;
   isRead: boolean;
-  createdAt: Date;
+  createdAt: string;
 };
 
 function formatTimeAgo(dateInput: Date | string): string {

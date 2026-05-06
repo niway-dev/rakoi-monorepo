@@ -1,5 +1,5 @@
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { GroupMember } from "@rakoi/api-contract";
 import type { MemberColor } from "@/lib/member-color";
 import { formatAmount, formatNet } from "@/lib/format";
 import type { MemberStats } from "../use-expenses-matrix";

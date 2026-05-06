@@ -1,5 +1,5 @@
 // apps/rakoi-web/src/lib/balances/types.ts
-import type { ExpenseRow, MemberBreakdown, SimplifiedDebt } from "@rakoi/application/groups";
+import type { ExpenseRow, MemberBreakdown, SimplifiedDebt } from "@rakoi/api-contract";
 
 export type { ExpenseRow, MemberBreakdown, SimplifiedDebt };
 

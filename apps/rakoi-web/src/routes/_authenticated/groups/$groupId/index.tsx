@@ -13,7 +13,9 @@ import { GroupDeleteModal, type GroupDeleteStats } from "@/components/groups/gro
 import { usePinGroup } from "@/hooks/use-pin-group";
 
 const MembersDrawer = lazy(() =>
-  import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
+  import("@/components/members-drawer").then((m) => ({
+    default: m.MembersDrawer,
+  })),
 );
 
 import {
@@ -37,6 +39,7 @@ function GroupDetailPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
+  console.log("balancesResponse", balancesResponse);
   const [showMembers, setShowMembers] = useState(false);
   const [showShareSummary, setShowShareSummary] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -336,7 +339,7 @@ function CompactBalanceDisplay({
   );
 }
 
-function PinButtonInline({ groupId, pinnedAt }: { groupId: string; pinnedAt: Date | null }) {
+function PinButtonInline({ groupId, pinnedAt }: { groupId: string; pinnedAt: string | null }) {
   const pinGroup = usePinGroup();
   return (
     <Button

@@ -4,7 +4,7 @@ export type BadgeFilterable = {
   id: string;
   category: string;
   userBalance: number;
-  pinnedAt: Date | null;
+  pinnedAt: string | null;
 };
 
 export type FixedBadge = { type: "fixed"; value: "all" | "pinned" | "owe" | "owed"; label: string };
