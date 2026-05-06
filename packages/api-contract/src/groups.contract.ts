@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
+import type { JsonifiedValue } from "@orpc/openapi-client";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -16,7 +17,7 @@ const expenseRowSchema = z.object({
   description: z.string(),
   amount: z.number(),
   splitType: z.string(),
-  createdAt: z.date(),
+  createdAt: z.coerce.date(),
   paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
   splits: z.array(
     z.object({
@@ -56,9 +57,9 @@ const paymentRowSchema = z.object({
   submitterName: z.string(),
   note: z.string().nullable(),
   disputeReason: z.string().nullable(),
-  confirmedAt: z.date().nullable(),
-  disputedAt: z.date().nullable(),
-  createdAt: z.date(),
+  confirmedAt: z.coerce.date().nullable(),
+  disputedAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
 });
 
 const settlementRowSchema = z.object({
@@ -70,7 +71,7 @@ const settlementRowSchema = z.object({
   originalAmount: z.number(),
   remainingAmount: z.number(),
   status: z.string(),
-  createdAt: z.date(),
+  createdAt: z.coerce.date(),
   payments: z.array(paymentRowSchema),
 });
 
@@ -94,8 +95,8 @@ const paymentSchema = z.object({
   status: z.string(),
   submittedBy: z.string(),
   note: z.string().nullable(),
-  confirmedAt: z.date().nullable(),
-  createdAt: z.date(),
+  confirmedAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
 });
 
 const createPaymentInputSchema = z.object({
@@ -117,10 +118,10 @@ const settlementSchema = z.object({
   remainingAmount: z.number(),
   overpaymentAmount: z.number(),
   status: z.string(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-  resolvedAt: z.date().nullable(),
-  deletedAt: z.date().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+  resolvedAt: z.coerce.date().nullable(),
+  deletedAt: z.coerce.date().nullable(),
 });
 
 const createSettlementInputSchema = z.object({
@@ -140,7 +141,7 @@ const expenseSchema = z.object({
   currencyCode: z.string(),
   splitType: z.string(),
   createdById: z.string(),
-  createdAt: z.date(),
+  createdAt: z.coerce.date(),
 });
 
 const createExpenseInputSchema = z.object({
@@ -229,7 +230,7 @@ const groupSchema = z.object({
   description: z.string().nullable(),
   currencyCode: z.string(),
   createdById: z.string(),
-  createdAt: z.date(),
+  createdAt: z.coerce.date(),
   type: z.string(),
 });
 
@@ -389,3 +390,20 @@ export const groupsContract = {
     .input(markAsPaidInputSchema)
     .output(apiResponseSchema(z.object({ settlementId: z.string() }))),
 };
+
+// --- Inferred types (canonical for API consumers — Jsonified to match the wire: Date → string) ---
+
+export type ExpenseRow = JsonifiedValue<z.infer<typeof expenseRowSchema>>;
+export type PaymentRow = JsonifiedValue<z.infer<typeof paymentRowSchema>>;
+export type SettlementRow = JsonifiedValue<z.infer<typeof settlementRowSchema>>;
+export type MemberBreakdown = JsonifiedValue<z.infer<typeof memberBreakdownSchema>>;
+export type SimplifiedDebt = JsonifiedValue<z.infer<typeof simplifiedDebtSchema>>;
+export type BalancesData = JsonifiedValue<z.infer<typeof balancesDataSchema>>;
+export type GroupSummary = JsonifiedValue<z.infer<typeof groupSummarySchema>>;
+export type GroupDetail = JsonifiedValue<z.infer<typeof groupDetailSchema>>;
+export type GroupMember = JsonifiedValue<z.infer<typeof groupMemberDetailSchema>>;
+export type GroupDetailResult = JsonifiedValue<z.infer<typeof groupDetailResultSchema>>;
+export type Group = JsonifiedValue<z.infer<typeof groupSchema>>;
+export type Expense = JsonifiedValue<z.infer<typeof expenseSchema>>;
+export type Settlement = JsonifiedValue<z.infer<typeof settlementSchema>>;
+export type Payment = JsonifiedValue<z.infer<typeof paymentSchema>>;

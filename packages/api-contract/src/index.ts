@@ -15,6 +15,23 @@ export { sharingContract };
 export { recurringContract };
 export type { ContractRouterClient };
 
+export type {
+  ExpenseRow,
+  PaymentRow,
+  SettlementRow,
+  MemberBreakdown,
+  SimplifiedDebt,
+  BalancesData,
+  GroupSummary,
+  GroupDetail,
+  GroupMember,
+  GroupDetailResult,
+  Group,
+  Expense,
+  Settlement,
+  Payment,
+} from "./groups.contract";
+
 export const contract = oc.router({
   groups: groupsContract,
   payments: paymentsContract,
