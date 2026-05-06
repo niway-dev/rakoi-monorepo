@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useExpensesMatrix } from "../use-expenses-matrix";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { ExpenseRow } from "@rakoi/application/groups";
 import type { GroupMember } from "@rakoi/application/groups";
 
 const members: GroupMember[] = [

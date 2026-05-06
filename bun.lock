@@ -86,6 +86,7 @@
         "@orpc/contract": "catalog:",
         "@orpc/openapi": "catalog:",
         "@orpc/server": "catalog:",
+        "@rakoi/api-contract": "workspace:*",
         "@rakoi/application": "workspace:*",
         "@rakoi/domain": "workspace:*",
         "@rakoi/infra-auth": "workspace:*",
@@ -107,6 +108,9 @@
       "name": "rakoi-web",
       "dependencies": {
         "@base-ui/react": "^1.0.0",
+        "@orpc/client": "catalog:",
+        "@orpc/openapi-client": "catalog:",
+        "@rakoi/api-contract": "workspace:*",
         "@rakoi/application": "workspace:*",
         "@rakoi/domain": "workspace:*",
         "@rakoi/infra-auth": "workspace:*",
@@ -153,6 +157,19 @@
         "typescript": "catalog:",
         "vite": "catalog:",
         "vite-tsconfig-paths": "^5.1.4",
+        "vitest": "^2.1.0",
+      },
+    },
+    "packages/api-contract": {
+      "name": "@rakoi/api-contract",
+      "version": "1.0.0",
+      "dependencies": {
+        "@orpc/contract": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tsdown": "catalog:",
+        "typescript": "catalog:",
         "vitest": "^2.1.0",
       },
     },
@@ -1121,6 +1138,8 @@
     "@radix-ui/react-use-escape-keydown": ["@radix-ui/react-use-escape-keydown@1.1.1", "", { "dependencies": { "@radix-ui/react-use-callback-ref": "1.1.1" }, "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-Il0+boE7w/XebUHyBjroE+DbByORGR9KKmITzbR7MyQ4akpORYP/ZmbhAr0DG7RmmBqoOnZdy2QlvajJ2QA59g=="],
 
     "@radix-ui/react-use-layout-effect": ["@radix-ui/react-use-layout-effect@1.1.1", "", { "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-RbJRS4UWQFkzHTTwVymMTUv8EqYhOp8dOOviLj2ugtTiXRaRQS7GLGxZTLL1jWhMeoSCf5zmcZkqTl9IiYfXcQ=="],
+
+    "@rakoi/api-contract": ["@rakoi/api-contract@workspace:packages/api-contract"],
 
     "@rakoi/application": ["@rakoi/application@workspace:packages/application"],
 

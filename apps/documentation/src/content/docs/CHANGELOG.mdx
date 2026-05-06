@@ -6,6 +6,9 @@ description: All notable feature work documented in this project.
 # Changelog
 
 | Date | Feature | Type | Summary |
+| 2026-05-03 | [oRPC API Client](architecture/api-client) | 🐛 Fix | SSR 401s on page refresh resolved — `ssrFetch` in `api-client.ts` auto-forwards session cookie via `getRequestHeaders()` (mirrors `getAuthSession`); `typeof document !== "undefined"` replaces unreliable `typeof window` check; `VITE_PUBLIC_APP_URL` provides absolute URL for `OpenAPILink` in SSR Worker |
+| 2026-05-03 | [Recurring Groups](features/groups/recurring-groups) | ♻️ Migration | Recurring module fully migrated to oRPC — `recurring.contract.ts` in `@rakoi/api-contract`, `recurring.router.ts` in `rakoi-api`, `recurring.tsx` now calls `api.recurring.*`; 5 server functions + 3 test files deleted |
+| 2026-05-03 | [Server Functions](architecture/server-functions) | 🔄 Refactor | API contract migration complete — deleted `lib/server/layer.ts`, `run-use-case.ts`, `with-error-handling.ts`, `errors.ts`, `lib/auth/require-auth.ts`; only `get-theme.ts` and `set-theme.ts` remain |
 | 2026-05-02 | [Server Functions](architecture/server-functions) | 🔄 Refactor | Migrated all 20 server functions from manual `if (!x) throw` checks to Zod `schema.parse(input)` validation; cross-field `superRefine` for expense payer/split arithmetic; shared schemas imported from `@rakoi/domain/schemas` |
 | 2026-05-02 | [Effect v4 Use Cases](architecture/effect-use-cases) | 🐛 Fix | `SettlementOverpaid` remapped from CONFLICT to VALIDATION (overpaying is a user input error); documented `Data.TaggedError({})` required-arg gotcha and `ZodIssueCode.custom` deprecation in Zod v4 |
 | 2026-05-02 | Collections | 🗑️ Deprecated | Removed collections page and its server functions — feature was no longer used |

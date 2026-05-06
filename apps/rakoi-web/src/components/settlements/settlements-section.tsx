@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
-import { getGroupBalances } from "@/server-functions/get-group-balances";
+import { api } from "@/lib/api-client";
 import { useBalancesDerived } from "./use-balances-derived";
 import { PairDebtCard } from "./pair-debt-card";
 import { SimplifiedDebtCard } from "./simplified-debt-card";
@@ -17,7 +17,7 @@ import { Drawer, DrawerContent, Button } from "@rakoi/web-ui";
 export const settlementsBalancesQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: ["group-balances", groupId],
-    queryFn: () => getGroupBalances({ data: { groupId } }),
+    queryFn: () => api.groups.getBalances({ groupId }),
   });
 
 export type SettlementsSectionProps = {
