@@ -16,7 +16,9 @@
   "dependencies": {
     "@base-ui/react": "^1.0.0",
     "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
     "@orpc/openapi-client": "catalog:",
+    "@orpc/tanstack-query": "catalog:",
     "@rakoi/api-contract": "workspace:*",
     "@rakoi/application": "workspace:*",
     "@rakoi/domain": "workspace:*",
