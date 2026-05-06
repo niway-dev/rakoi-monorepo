@@ -1,17 +1,37 @@
 ---
 title: Server Functions
-description: Conventions for TanStack Start server functions in apps/rakoi-web — one-per-file rule, Zod validation, withErrorHandling/runUseCase wiring
+description: 'When to use TanStack Start server functions in apps/rakoi-web — theme/cookie work, and the boundary with the isomorphic oRPC client'
 ---
 
 # Server Functions
 
-> **Migration complete (2026-05-03):** All business logic server functions have been migrated to the oRPC API client (`api.*`). Only `get-theme.ts` and `set-theme.ts` remain. New features should use `api.*` — see [oRPC API Client](api-client). The helper files `lib/server/layer.ts`, `run-use-case.ts`, `with-error-handling.ts`, `errors.ts`, and `lib/auth/require-auth.ts` have been deleted.
-
 ## Purpose
 
-Server functions live at `apps/rakoi-web/src/server-functions/` and are the primary way the web app calls server-side logic. Each file exports exactly one `createServerFn` call and nothing else at runtime.
+Server functions live at `apps/rakoi-web/src/server-functions/` and are the way the web app runs server-side logic without going through `rakoi-api`. Each file exports exactly one `createServerFn` call and nothing else at runtime.
 
-**Currently active files:** `get-theme.ts`, `set-theme.ts` — theme management requires direct cookie access on the web server, which is not exposed via the API.
+## When to use server functions vs the oRPC client
+
+The oRPC client at `apps/rakoi-web/src/lib/api-client.ts` is **isomorphic** — the same `api`/`orpc` import works in browser code AND in SSR contexts (route loaders), with cookie forwarding handled automatically via `createIsomorphicFn`. That covers all API data fetching, including SSR.
+
+Server functions are reserved for the narrow set of cases where direct cookie/headers access on the **web** Worker matters and going through `rakoi-api` is not the right boundary.
+
+| Path                        | Where it runs              | Use for                                                                     |
+| --------------------------- | -------------------------- | --------------------------------------------------------------------------- |
+| `orpc` / `api` (oRPC)       | Browser AND SSR loaders    | All API data fetching, mutations, route prefetch                            |
+| `createServerFn` (serverFn) | Server (Cloudflare Worker) | Theme cookie reads/writes, web-side cookie work that does not belong in API |
+
+### Rule of thumb
+
+- **Component or hook needs API data?** Use `orpc.x.y.queryOptions(...)` via a hook.
+- **Mutation triggered by user action?** Use `orpc.x.y.mutationOptions(...)` via a hook.
+- **Route loader prefetching API data?** Call `api.x.y(...)` directly from the loader. See [SSR loader pattern](api-client#ssr-loader-pattern).
+- **Need to read or set a cookie on the web Worker (theme toggle, etc.)?** Server function.
+
+Earlier docs described the oRPC client as "browser-only" with SSR routed through server functions. That was a transitional decision and has been replaced — see the api-client doc and the [JSON wire vs Date — why dates are strings](api-client#json-wire-vs-date--why-dates-are-strings) section there for the migration history.
+
+### Currently active server functions
+
+`get-theme.ts`, `set-theme.ts` — theme management requires direct cookie access on the web server. New server functions are added only when something genuinely belongs on the web Worker (not on `rakoi-api`).
 
 ## How it works
 
@@ -21,98 +41,85 @@ Each file must only export the `createServerFn` value at runtime. Any additional
 
 Shared server-side helpers belong in `apps/rakoi-web/src/lib/server/`.
 
-TypeScript `export type` declarations are safe because types are erased at compile time and do not affect the client bundle. Export `type` aliases (e.g., `export type ExpenseRow`) freely when frontend components need them for props.
+TypeScript `export type` declarations are safe because types are erased at compile time and do not affect the client bundle.
 
 ### Input validation
 
-All server functions validate input with Zod via `.inputValidator((input: unknown) => schema.parse(input))`. Manual `if (!x) throw new Error(...)` checks are not used.
+Server functions validate input with Zod via `.inputValidator((input: unknown) => schema.parse(input))`. Manual `if (!x) throw new Error(...)` checks are not used.
 
 Schemas live in one of two places:
 
-- **Domain schemas** (`packages/domain/src/schemas/`) — for schemas shared across web and API consumers (e.g., `createPaymentInputSchema`, `createSettlementInputSchema`, `getGroupBalancesInputSchema`)
+- **Domain schemas** (`packages/domain/src/schemas/`) — for schemas shared across web and API consumers
 - **Inline schemas** — defined at the top of the server function file when the schema is used only there
 
-Cross-field validations use `.superRefine()`. See `create-expense.ts` and `update-expense.ts` for the payer/split arithmetic checks.
+Cross-field validations use `.superRefine()`.
 
-### withErrorHandling
-
-All handlers wrap their logic in `withErrorHandling(name, handler)` from `@/lib/server/with-error-handling`. This provides structured error responses, logging, and a consistent `AppError` shape on the client.
-
-### runUseCase
-
-Handlers that call Effect use cases delegate entirely to `runUseCase` from `@/lib/server/run-use-case`:
+### Auth and cookie work
 
 ```typescript
-return runUseCase(
-  useCase(ctx.data, session.user.id).pipe(Effect.provide(createAppLayer(db)))
-);
+import { createServerFn } from "@tanstack/react-start";
+import { getAuthSession } from "@/lib/auth/get-auth-session";
+
+export const setThemeServerFn = createServerFn({ method: "POST" })
+  .inputValidator(/* ... */)
+  .handler(async (ctx) => {
+    const session = await getAuthSession();
+    // set cookie via getRequestHeaders / setHeaders / etc.
+  });
 ```
 
-The handler does only: `requireAuth`, create `db`, call `runUseCase`. No business logic in the handler.
+`getAuthSession()` validates the session cookie against the DB directly and works in the rakoi-web Worker even though the auth handler itself lives on `rakoi-api`.
 
 ## Key files
 
-| Path                                   | Role                                    |
-| -------------------------------------- | --------------------------------------- |
-| `apps/rakoi-web/src/server-functions/` | Remaining server functions (theme only) |
-| `packages/domain/src/schemas/`         | Shared Zod input schemas                |
+| Path                                              | Role                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| `apps/rakoi-web/src/server-functions/`            | One file per `createServerFn` (theme + web-only cookie work) |
+| `apps/rakoi-web/src/lib/server/`                  | Shared server-only helpers (no `createServerFn` here)        |
+| `apps/rakoi-web/src/lib/auth/get-auth-session.ts` | Cookie-based session lookup                                  |
+| `packages/domain/src/schemas/`                    | Shared Zod input schemas                                     |
 
 ## Patterns
 
-### Simple inline schema
-
-For schemas used in exactly one server function, define them inline at the top of the file:
+### Inline schema for one-off input
 
 ```typescript
 const inputSchema = z.object({
-  groupId: z.string().min(1, "Group ID is required"),
+  theme: z.enum(["light", "dark"]),
 });
 
-export const myFn = createServerFn({ method: "POST" })
+export const setThemeFn = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => inputSchema.parse(input))
-  .handler(
-    withErrorHandling("myFn", async (ctx) => {
-      const session = await requireAuth();
-      // ...
-    }),
-  );
+  .handler(async (ctx) => {
+    // ...
+  });
 ```
 
 ### Domain schema import
 
-When a schema is shared across web and API consumers, import it from domain:
-
 ```typescript
-import { createPaymentInputSchema } from "@rakoi/domain/schemas";
+import { someInputSchema } from "@rakoi/domain/schemas";
 
-export const createPayment = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => createPaymentInputSchema.parse(input))
-  .handler(...);
-```
-
-### Exporting types for frontend components
-
-TypeScript `export type` is safe — erased at compile time:
-
-```typescript
-export type ExpenseRow = Awaited<ReturnType<typeof getExpenses>>[number];
+export const myFn = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => someInputSchema.parse(input))
+  .handler(/* ... */);
 ```
 
 ## Constraints
 
 - One `createServerFn` per file; no additional runtime exports
-- No `drizzle-orm` or `@rakoi/infra-db/schemas` imports — use repository classes from `@rakoi/infra-db/repositories`
+- No `drizzle-orm` or `@rakoi/infra-db/schemas` imports — use repository classes from `@rakoi/infra-db/repositories` if a server function genuinely needs DB access
 - Repositories are instantiated inline: `const repo = new GroupRepository(db)` — no DI container in server functions
-- Business logic stays in use cases; handlers only wire auth, db, and `runUseCase`
+- Don't reach for a server function when the work belongs on `rakoi-api` — use the oRPC client. Server functions are for web-only cookie work.
 
 ## Gotchas
 
-- ⚠️ Any runtime export beyond the server function (even a plain `export const config = {}`) leaks `@rakoi/infra-db/client` to the client bundle and causes a `neon()` crash on load
-- ⚠️ `z.string().min(1)` accepts whitespace-only strings (length > 0) — chain `.trim()` before `.min(1)` for all user-facing text fields
-- ⚠️ `z.ZodIssueCode.custom` is deprecated in Zod v4 — use the string literal `"custom"` in `ctx.addIssue({ code: "custom", message: "..." })` inside `superRefine`
+- Any runtime export beyond the server function (even a plain `export const config = {}`) leaks `@rakoi/infra-db/client` to the client bundle and causes a `neon()` crash on load.
+- `z.string().min(1)` accepts whitespace-only strings (length > 0) — chain `.trim()` before `.min(1)` for all user-facing text fields.
+- `z.ZodIssueCode.custom` is deprecated in Zod v4 — use the string literal `"custom"` in `ctx.addIssue({ code: "custom", message: "..." })` inside `superRefine`.
 
 ## Related
 
-- [oRPC API Client](api-client) — Typed client that replaced server functions for all business logic
-- [Effect v4 Use Cases](effect-use-cases) — The use case layer that `rakoi-api` routers delegate to
+- [oRPC API Client](api-client) — Isomorphic client used by hooks, components, and SSR loaders
+- [Effect v4 Use Cases](effect-use-cases) — Application layer that oRPC routers delegate to
 - [Application Layer](application-layer) — Use case structure and Layer composition

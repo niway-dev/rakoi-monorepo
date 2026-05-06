@@ -1,11 +1,19 @@
 ---
 title: Data Loading Patterns
-description: Best practices for data loading with TanStack Start, Router, and Query
+description: 'Best practices for data loading with TanStack Start, Router, and Query'
 ---
 
 ## Overview
 
-This guide covers best practices for data loading in TanStack Start applications, focusing on the integration between TanStack Router loaders and TanStack Query.
+This guide covers data loading in `apps/rakoi-web` — TanStack Router loaders, TanStack Query, server functions, and the oRPC client.
+
+### One isomorphic data path
+
+The oRPC client (`api`/`orpc` from `@/lib/api-client`) is **isomorphic** — the same import works in browser hooks, components, mutations, AND SSR route loaders. `createIsomorphicFn` provides a `.client()` branch (native fetch with `credentials: "include"`) and a `.server()` branch (cookie header forwarded via `getRequestHeaders`, request routed through Cloudflare Service Binding via `apiFetch`). TanStack Start's Vite plugin tree-shakes the server branch out of the browser bundle.
+
+See [oRPC API Client](../api-client) for the full pattern.
+
+Server functions still exist for theme cookie reads/writes and similar **web-only** cookie work, but they are NOT the SSR data path for API resources anymore. Earlier docs described oRPC as browser-only with SSR routed through server functions — that was a transitional decision and has been replaced.
 
 ## Server Loaders vs useQuery
 
@@ -23,8 +31,8 @@ This guide covers best practices for data loading in TanStack Start applications
 
 Combine both for optimal UX:
 
-- **Loaders** for initial data prefetching
-- **useQuery** for cache management and revalidation
+- **Loaders** for initial data prefetching (using `api` directly)
+- **useQuery** for cache management and revalidation (using `orpc.x.y.queryOptions`)
 
 ## Setting Up the Integration
 
@@ -40,8 +48,8 @@ export function createRouter() {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 5 * 60 * 1000, // 5 minutes
-        gcTime: 10 * 60 * 1000,   // 10 minutes
+        staleTime: 5 * 60 * 1000,
+        gcTime: 10 * 60 * 1000,
       },
     },
   });
@@ -50,7 +58,7 @@ export function createRouter() {
     createTanStackRouter({
       routeTree,
       context: { queryClient },
-      defaultPreload: "intent", // Preload on hover
+      defaultPreload: "intent",
     }),
     queryClient
   );
@@ -73,197 +81,152 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 ```
 
-## Server Functions
+## Hook authoring with `orpc.*.queryOptions`
 
-Server functions run **only on the server** but can be called from anywhere (loaders, components, hooks).
-
-### Creating Server Functions
+Hooks build query/mutation specs through `orpc` (the TanStack Query helper exported from `@/lib/api-client`). The canonical pattern is to let `orpc` build the spec and override `queryKey` only when the hook participates in an SSR-loader handshake (matching key).
 
 ```typescript
-// lib/server-functions.ts
-import { createServerFn } from "@tanstack/start";
-
-// GET for fetching data
-export const getYourEntity = createServerFn("GET", async (id: string) => {
-  // Server-only code: DB access, env vars, etc.
-  const result = await db.query.yourEntities.findFirst({
-    where: eq(yourEntities.id, id),
-  });
-  return result;
-});
-
-// POST for mutations
-export const updateYourEntity = createServerFn(
-  "POST",
-  async (data: { id: string; updates: UpdateInput }) => {
-    const result = await db
-      .update(yourEntities)
-      .set(data.updates)
-      .where(eq(yourEntities.id, data.id))
-      .returning();
-    return result[0];
-  }
-);
-```
-
-### Input Validation
-
-Always validate inputs crossing the network boundary:
-
-```typescript
-import { createServerFn } from "@tanstack/start";
-import { z } from "zod";
-
-const inputSchema = z.object({
-  id: z.string().uuid(),
-  page: z.number().min(1).default(1),
-  limit: z.number().min(1).max(100).default(10),
-});
-
-export const getYourEntities = createServerFn("GET", async (input: unknown) => {
-  const validated = inputSchema.parse(input);
-  // Use validated.id, validated.page, etc.
-});
-```
-
-## Query Options Pattern
-
-Define reusable query options that combine query keys with server functions:
-
-```typescript
-// hooks/query-options.ts
-import { queryOptions } from "@tanstack/react-query";
-import { getYourEntity, getYourEntities } from "@/lib/server-functions";
+// hooks/use-your-entity.ts
+import { orpc } from "@/lib/api-client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export const yourEntityKeys = {
   all: ["yourEntities"] as const,
-  lists: () => [...yourEntityKeys.all, "list"] as const,
-  list: (params: PaginationParams) => [...yourEntityKeys.lists(), params] as const,
-  details: () => [...yourEntityKeys.all, "detail"] as const,
-  detail: (id: string) => [...yourEntityKeys.details(), id] as const,
+  list: () => [...yourEntityKeys.all, "list"] as const,
+  detail: (id: string) => [...yourEntityKeys.all, "detail", id] as const,
 };
 
-export const yourEntityQueryOptions = (id: string) =>
-  queryOptions({
+export const useYourEntity = (id: string) =>
+  useQuery({
+    ...orpc.yourContext.getYourEntity.queryOptions({ input: { id } }),
     queryKey: yourEntityKeys.detail(id),
-    queryFn: () => getYourEntity(id),
-    staleTime: 5 * 60 * 1000,
+    enabled: !!id,
   });
 
-export const yourEntitiesQueryOptions = (params: PaginationParams) =>
-  queryOptions({
-    queryKey: yourEntityKeys.list(params),
-    queryFn: () => getYourEntities(params),
-    staleTime: 10 * 60 * 1000,
+export const useYourEntities = () =>
+  useQuery({ ...orpc.yourContext.listYourEntities.queryOptions({ input: {} }), queryKey: yourEntityKeys.list() });
+
+export const useUpdateYourEntity = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    ...orpc.yourContext.updateYourEntity.mutationOptions(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: yourEntityKeys.all }),
   });
+};
 ```
 
-## Loader Patterns
+Some existing hooks still hand-roll `queryFn: () => api.x.y(...)`. Both shapes work; new code should prefer `orpc.*.queryOptions`. Treat `Date`-shaped fields from the API as `string` — `JsonifiedClient` reflects what JSON delivers over the wire. Cast with `new Date(...)` only at the leaf where a `Date` is needed.
 
-### Pattern 1: Blocking Prefetch (ensureQueryData)
+Import row types from `@rakoi/api-contract` (e.g. `import type { ExpenseRow, GroupMember } from "@rakoi/api-contract"`), NOT from `@rakoi/application/groups`.
+
+## Loader patterns (oRPC-backed)
+
+Loaders run on the server during SSR and use the same `api` import the hooks use. The loader and the consumer hook share the `queryKey` so the cache hydrates on the client.
+
+### Pattern 1: Blocking prefetch (`ensureQueryData`)
 
 Use when data is **critical** for the page. Navigation waits for data.
 
 ```typescript
 // routes/_authenticated/your-entities/$id.tsx
+import { api } from "@/lib/api-client";
+import { yourEntityKeys, useYourEntity } from "@/hooks/use-your-entity";
+
 export const Route = createFileRoute("/_authenticated/your-entities/$id")({
-  loader: async ({ context: { queryClient }, params: { id } }) => {
-    // Blocks navigation until both resolve
-    await Promise.all([
-      queryClient.ensureQueryData(yourEntityQueryOptions(id)),
-      queryClient.ensureQueryData(relatedDetailsQueryOptions(id)),
-    ]);
-  },
+  loader: ({ context: { queryClient }, params: { id } }) =>
+    queryClient.ensureQueryData({
+      queryKey: yourEntityKeys.detail(id),
+      queryFn: () => api.yourContext.getYourEntity({ id }),
+    }),
   component: YourEntityDetailPage,
 });
 
 function YourEntityDetailPage() {
   const { id } = Route.useParams();
-  // Data is already in cache - instant render, no loading state
-  const { data } = useSuspenseQuery(yourEntityQueryOptions(id));
-  // ...
+  // Hook uses orpc + same queryKey — finds prefetched data in cache, no extra request
+  const { data } = useYourEntity(id);
 }
 ```
 
-### Pattern 2: Non-Blocking Prefetch (prefetchQuery)
+### Pattern 2: Non-blocking prefetch (`prefetchQuery`)
 
 Use when you want to **start fetching** but not block navigation.
 
 ```typescript
 export const Route = createFileRoute("/_authenticated/your-entities/")({
   loader: ({ context: { queryClient } }) => {
-    // Fire and forget - doesn't block navigation
-    queryClient.prefetchQuery(
-      yourEntitiesQueryOptions({ page: 1, limit: 5 })
-    );
+    queryClient.prefetchQuery({
+      queryKey: yourEntityKeys.list(),
+      queryFn: () => api.yourContext.listYourEntities({}),
+    });
   },
   component: YourEntitiesComponent,
 });
-
-function YourEntitiesComponent() {
-  // If prefetch finished, data is in cache - no loading
-  // If not, shows loading state and waits for data
-  const { data, isLoading } = useQuery(
-    yourEntitiesQueryOptions({ page: 1, limit: 5 })
-  );
-  // ...
-}
 ```
 
-### Pattern 3: Mixed (Critical + Non-Critical)
+### Pattern 3: Mixed (critical + non-critical)
 
 ```typescript
 loader: async ({ context: { queryClient }, params: { id } }) => {
   // Start fetching comments ASAP, but don't block
-  queryClient.prefetchQuery(commentsQueryOptions(id));
+  queryClient.prefetchQuery({
+    queryKey: commentKeys.list(id),
+    queryFn: () => api.comments.list({ entityId: id }),
+  });
 
   // Block navigation until main data is ready
-  await queryClient.ensureQueryData(yourEntityQueryOptions(id));
+  await queryClient.ensureQueryData({
+    queryKey: yourEntityKeys.detail(id),
+    queryFn: () => api.yourContext.getYourEntity({ id }),
+  });
 },
 ```
 
+### How SSR cookies reach the API
+
+The loader runs on the server. When it calls `api.yourContext.getYourEntity({ id })`, the `.server()` branch of `createIsomorphicFn` reads the inbound request's cookie via `getRequestHeaders()` and forwards it on the outgoing fetch. The request is routed through `apiFetch`, which uses the Cloudflare Service Binding to hit `rakoi-api` directly (zero-latency inter-worker; falls back to HTTP locally). The better-auth session reaches the API without manual plumbing.
+
 ## Hybrid SSR + Client Data
 
-### Syncing Server-Loaded Data with useQuery
+### Syncing server-loaded data with useQuery
 
-When you want first page from server but subsequent pages from client:
+The first page comes from the loader (server runtime of the oRPC client), subsequent pages come from the hook (browser runtime). The shared `queryKey` is what makes the handshake work.
 
 ```typescript
 // routes/_authenticated/your-entities/index.tsx
+import { api } from "@/lib/api-client";
+
+const firstPageKey = yourEntityKeys.list({ page: 1, limit: 5 });
+
 export const Route = createFileRoute("/_authenticated/your-entities/")({
-  loader: async ({ context: { queryClient } }) => {
-    // Prime the cache with first page
-    await queryClient.ensureQueryData(
-      yourEntitiesQueryOptions({ page: 1, limit: 5 })
-    );
-  },
+  loader: ({ context: { queryClient } }) =>
+    queryClient.ensureQueryData({
+      queryKey: firstPageKey,
+      queryFn: () => api.yourContext.listYourEntities({ page: 1, limit: 5 }),
+    }),
   component: YourEntitiesComponent,
 });
 
 function YourEntitiesComponent() {
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 5 });
+  const input = { page: pagination.pageIndex + 1, limit: pagination.pageSize };
 
-  const { data, isLoading } = useQuery({
-    ...yourEntitiesQueryOptions({
-      page: pagination.pageIndex + 1,
-      limit: pagination.pageSize,
-    }),
-    // Keep previous data while fetching next page
+  const { data } = useQuery({
+    ...orpc.yourContext.listYourEntities.queryOptions({ input }),
+    queryKey: yourEntityKeys.list(input),
     placeholderData: (previousData) => previousData,
   });
-
-  // First page: instant (from loader cache)
-  // Subsequent pages: loading state, then data
 }
 ```
 
-### Why This Works
+### Why this works
 
-1. **Loader** calls `ensureQueryData` with queryKey `["yourEntities", "list", { page: 1, limit: 5 }]`
-2. **useQuery** uses the same queryKey when `pageIndex === 0`
-3. TanStack Query finds data in cache - **no loading spinner**
-4. When user navigates to page 2, different queryKey, fetch happens
-5. `placeholderData` keeps page 1 visible while page 2 loads
+1. **Loader** prefetches via `api` (server branch) under `queryKey = yourEntityKeys.list({ page: 1, limit: 5 })`.
+2. **`useQuery`** on the first page uses the same `queryKey` and finds the prefetched data — no loading spinner.
+3. **Subsequent pages** use a different `queryKey` (different input), so the hook fetches via the browser branch.
+4. `placeholderData` keeps page 1 visible while page 2 loads.
+
+The same oRPC contract serves both runtimes, so behavior stays consistent.
 
 ## Dehydration / Hydration (SSR)
 
@@ -275,7 +238,7 @@ sequenceDiagram
     participant Client
     participant QueryClient
 
-    Server->>QueryClient: Loader runs, prefetches data
+    Server->>QueryClient: Loader runs, prefetches via api (server branch)
     Server->>Server: Render HTML with data
     Server->>Client: Send HTML + dehydrated state
     Client->>QueryClient: Hydrate from dehydrated state
@@ -289,20 +252,19 @@ The framework:
 2. **Client**: Hydrates the cache before React renders
 3. **Streaming**: Queries that resolve during SSR are streamed to client
 
-## File Organization
-
-Recommended structure for server-side code:
+## File organization
 
 ```
-src/
+apps/rakoi-web/src/
 ├── lib/
-│   ├── server-functions.ts    # createServerFn wrappers
-│   └── server/                # Server-only utilities
-│       ├── db.server.ts       # Database connections
-│       └── auth.server.ts     # Auth utilities
-├── hooks/
-│   ├── query-options.ts       # Reusable queryOptions
-│   └── use-your-entities.ts
+│   ├── api-client.ts           # Isomorphic oRPC client (api + orpc exports)
+│   ├── api-fetch.ts            # apiFetch via Cloudflare Service Binding
+│   └── server/                 # Server-only utilities (no createServerFn here)
+├── server-functions/           # One createServerFn per file (theme + web-only cookies)
+│   ├── get-theme.ts
+│   └── set-theme.ts
+├── hooks/                      # Hooks (use orpc)
+│   └── use-your-entity.ts
 └── routes/
     └── _authenticated/
         └── your-entities/
@@ -310,65 +272,50 @@ src/
             └── $id.tsx
 ```
 
-**File naming conventions:**
+## Server functions
 
-- `.server.ts` - Server-only code, never bundled to client
-- `.client.ts` - Client-only code
-- `.ts` - Isomorphic code (safe for both)
+Server functions run **only on the server** and are reserved for web-only cookie work (`get-theme.ts`, `set-theme.ts`). They are NOT the SSR data path for API resources — that role belongs to the isomorphic oRPC client. See [Server Functions](../server-functions) for the full conventions.
 
-## Important Caveats
+## Important caveats
 
-### Loaders are Isomorphic
+### Loaders are isomorphic
 
-Route loaders run on **both server and client**. Don't put sensitive logic directly in loaders:
+Route loaders are written once but run on **both server and client** (the server runs them on initial navigation; the client runs them on subsequent client-side navigations). The oRPC client is also isomorphic, so calling `api.x.y(...)` from a loader works in both runtimes. Don't put DB code or secrets directly in a loader — keep that on `rakoi-api` behind the contract.
 
 ```typescript
-// BAD - exposes secret to client bundle
+// BAD — DB code in a loader leaks to the client bundle
 loader: async () => {
-  const apiKey = process.env.SECRET_API_KEY; // Leaked!
+  const result = await db.query.yourEntities.findFirst(/* ... */);
 }
 
-// GOOD - server function keeps it server-side
-export const getData = createServerFn("GET", async () => {
-  const apiKey = process.env.SECRET_API_KEY; // Safe
-  return fetch(url, { headers: { Authorization: apiKey } });
-});
-
-loader: async ({ context }) => {
-  await context.queryClient.prefetchQuery({
-    queryKey: ["data"],
-    queryFn: getData,
+// GOOD — call the oRPC client; cookie is forwarded automatically on the server branch
+loader: ({ context, params }) =>
+  context.queryClient.ensureQueryData({
+    queryKey: yourEntityKeys.detail(params.id),
+    queryFn: () => api.yourContext.getYourEntity({ id: params.id }),
   });
-}
 ```
 
-### Serialization Limits
+### Serialization & `JsonifiedClient`
 
-Data returned from loaders must be serializable. These are **not supported**:
+Data returned from loaders must be serializable — `undefined` is dropped (use `null`); `Date`, `Map`, `Set`, `BigInt`, `Error`, and functions don't survive JSON.
 
-- `undefined` (use `null` instead)
-- `Date` objects (use ISO strings)
-- `Map`, `Set`, `BigInt`
-- `Error` objects
-- Functions
+The oRPC client uses `JsonifiedClient<ContractRouterClient<Contract>>`, which surfaces this on the consumer side: contract `Date` fields appear as `string` at the call site. Treat them as strings throughout the consumer; cast to `new Date(s)` only at the leaf where a `Date` is genuinely required (e.g. a date formatter that demands a `Date`). See [JSON wire vs Date](../api-client#json-wire-vs-date--why-dates-are-strings) for the full reasoning.
 
-Use [superjson](https://github.com/blitz-js/superjson) if you need these types.
+`formatDate` in `apps/rakoi-web/src/lib/format.ts` accepts a `string` and parses it internally — pass ISO strings from the API directly.
 
-### Cache Invalidation
+### Cache invalidation
 
 After mutations, invalidate relevant queries:
 
 ```typescript
-const queryClient = useQueryClient();
+const qc = useQueryClient();
 
 const mutation = useMutation({
-  mutationFn: updateYourEntity,
+  ...orpc.yourContext.updateYourEntity.mutationOptions(),
   onSuccess: (_, variables) => {
-    // Invalidate list and detail
-    queryClient.invalidateQueries({ queryKey: yourEntityKeys.lists() });
-    queryClient.invalidateQueries({
-      queryKey: yourEntityKeys.detail(variables.id)
-    });
+    qc.invalidateQueries({ queryKey: yourEntityKeys.all });
+    qc.invalidateQueries({ queryKey: yourEntityKeys.detail(variables.id) });
   },
 });
 ```
@@ -378,10 +325,10 @@ const mutation = useMutation({
 ```mermaid
 flowchart TD
     A[Need to load data?] --> B{Critical for page?}
-    B -->|Yes| C[Use ensureQueryData in loader]
+    B -->|Yes| C[Use ensureQueryData in loader with api]
     B -->|No| D{Want to start early?}
-    D -->|Yes| E[Use prefetchQuery in loader]
-    D -->|No| F[Use useQuery only]
+    D -->|Yes| E[Use prefetchQuery in loader with api]
+    D -->|No| F[Use useQuery + orpc in component]
 
     C --> G{Need revalidation?}
     E --> G

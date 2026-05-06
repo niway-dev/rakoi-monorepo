@@ -106,9 +106,35 @@ Infrastructure packages use the `infra-*` naming convention to make architectura
 - `cloudflare:workers` must use dynamic `await import()` with try/catch in rakoi-web — top-level import crashes in local dev
 - `getAuthSession()` in rakoi-web server functions still works (validates cookies against DB directly, independent of auth handler)
 
+## API Client Architecture (isomorphic oRPC)
+
+- The oRPC client at `apps/rakoi-web/src/lib/api-client.ts` is **isomorphic** via `createIsomorphicFn` from `@tanstack/react-start`. The same `api`/`orpc` import works in browser code AND SSR contexts (route loaders).
+  - `.client()` branch: native `fetch` with `credentials: "include"`. Browser cookie jar attaches the better-auth session automatically.
+  - `.server()` branch: forwards the inbound cookie via `getRequestHeaders()` and routes through `apiFetch` (Cloudflare Service Binding via `@rakoi/infra-cloudflare`). The `url` is a function (`() => getRequestUrl().origin + "/api/v1"`) so it evaluates per-request inside the active request context. TanStack Start's Vite plugin tree-shakes this branch out of the browser bundle, so static imports of `@/lib/api-fetch` and `@tanstack/react-start/server` do NOT leak `cloudflare:workers` or `node:stream` into the client.
+- `api` is typed as `JsonifiedClient<ContractRouterClient<Contract>>`. Contract `Date` fields appear as `string` at the call site because JSON serialization on the wire delivers ISO strings; `OpenAPILink` does not run output validation by default. Treat date fields as strings; cast with `new Date(s)` only at the leaf where a `Date` is needed (e.g. `formatDate` internals).
+- Hooks in `apps/rakoi-web/src/hooks/use-*.ts` should build query/mutation specs through `orpc.x.y.queryOptions(...)` / `orpc.x.y.mutationOptions(...)`. Some existing hooks still hand-roll `queryFn`; new code should use the helper. Override `queryKey` only when matching an SSR loader.
+- SSR route loaders call `api.x.y(...)` directly (no server function indirection). The loader and the consumer hook share the same `queryKey` so the cache hydrates on the client.
+- Server functions (`apps/rakoi-web/src/server-functions/`) are reserved for **web-only** cookie work (theme toggle, `get-theme.ts`/`set-theme.ts`). They are NOT the SSR data path for API resources.
+- Web consumers must import API row types (`ExpenseRow`, `PaymentRow`, `SettlementRow`, `MemberBreakdown`, `SimplifiedDebt`, `BalancesData`, `GroupSummary`, `GroupDetail`, `GroupMember`, `GroupDetailResult`, `Group`, `Expense`, `Settlement`, `Payment`) from `@rakoi/api-contract`, NEVER from `@rakoi/application/*`. The contract types are wrapped in `JsonifiedValue<>` and match what the wire delivers; the application package returns Date instances and is the wrong source for web consumers.
+- All date fields in `packages/api-contract/src/*.contract.ts` use `z.coerce.date()` (the standard for transport schemas).
+- Mobile uses the same oRPC client over public HTTPS.
+- See `apps/documentation/src/content/docs/architecture/api-client.mdx` for the full pattern, the migration history (devalue → JSON), and the JSON-wire-vs-Date rationale.
+
 ## Domain Layer Status
 
 Domain repository interfaces (`IGroupRepository`, `IGroupMemberRepository`, `IExpenseRepository`, `ISettlementRepository`, `IBalanceRepository`) and entity types (`Group`, `GroupMember`, `Expense`, `Settlement`, `MemberBalance`) are extracted. Infra-db repos implement these interfaces. See `architecture/domain-layer-contracts.mdx`.
+
+## Domain modeling
+
+Rakoi uses a pragmatic middle-path DDD. The canonical strategy lives in `apps/documentation/src/content/docs/architecture/domain-modeling-strategy.mdx`. Read it before extending domain types, adding value objects, or deciding where invariant enforcement lives.
+
+Headlines:
+
+- **Contract types are the wire source of truth.** Web AND server consume `@rakoi/api-contract`. Domain types coexist for branded IDs and value object factories, not for redefining the wire shape.
+- **Branded IDs come from `@rakoi/domain`.** `GroupId`, `UserId`, `MemberId`, `ExpenseId`, `SettlementId`, `PaymentId`, etc. Compile-time only, zero runtime cost.
+- **Value Objects are limited.** Initial set: `Money`, `InviteCode`, `Email`. Use `Data.Class` from Effect, not raw class. Skip VOs for primitives whose only invariant is "right kind of string"; use branded types instead.
+- **Entities are documented in markdown, not implemented as classes.** Per-entity files live in `packages/domain/docs/entities/`. Domain rules (invariants, state transitions, common queries) are documented there; runtime enforcement happens in application use cases via Effect and `Data.TaggedError`.
+- **No Hibernate-style entity classes, no hand-rolled `Result` validation, no VOs for every primitive.** See the strategy doc's "What this strategy explicitly does NOT adopt" section.
 
 ## Documentation Structure
 
@@ -166,6 +192,11 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Financial amounts are stored as integers in the smallest currency unit (centimos for PEN: 100 = S/1.00)
 - Enum-like values use `as const` objects in `packages/domain/src/constants/` — never DB tables or TS enums. See `constants-pattern.mdx` for the full pattern
 - `generateInviteCode()` lives in `packages/domain/src/constants/invite-code.ts` — domain-level concern, not infra
+- Branded ID types (`GroupId`, `UserId`, `MemberId`, `ExpenseId`, `SettlementId`, `PaymentId`, etc.) live in `@rakoi/domain`. Use them in function signatures wherever a `string` carries identity — they cost nothing at runtime and prevent passing the wrong UUID
+- Value Objects are limited to high-leverage primitives only (`Money`, `InviteCode`, `Email`). Implement with Effect's `Data.Class`, not raw `class` + Zod. Do NOT wrap every primitive — branded `string` covers identity; Zod at the contract boundary covers shape
+- Entity-level rules (invariants, state transitions, common queries) are documented in `packages/domain/docs/entities/{entity}.md`, NOT implemented as entity classes. Read the relevant entity doc before adding business logic that touches it
+- Application use cases (`packages/application/src/{module}/`) are the enforcement layer for cross-entity business rules. Use Effect with `Data.TaggedError` for typed failures — never hand-rolled `Result<T, E>` or `{ isValid, error }` shapes
+- Repositories stay aggregate-shaped (one repo per concern, e.g. `GroupRepository` covers group + members + invites). Do NOT split a repo per entity
 - `@rakoi/web-ui` has no `RadioGroup` component — use Button with `variant={active ? "default" : "outline"}` as a toggle group pattern
 - `@rakoi/web-ui` has no `Separator` component — use `<hr className="border-border" />` instead
 - `@rakoi/web-ui` uses `@base-ui/react` (not Radix) — interactive components use `render` prop for custom triggers (e.g., `<DialogTrigger render={<Button />}>` or `render={<button className="..." />}` for non-Button triggers)
@@ -176,6 +207,9 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - When a form is needed for both add and edit pages, extract a shared component in `apps/rakoi-web/src/components/` that owns all form state and calls `onSubmit(data)` — the parent page owns the mutation
 - For edit forms, load existing data from available server functions (e.g., `getGroupBalances`) rather than creating new single-entity endpoints until needed
 - Query options (e.g., `balancesQueryOptions`) are currently defined locally in route files — when a second consumer needs them, extract to a shared hook in `apps/rakoi-web/src/hooks/`
+- Hooks build query/mutation specs through `orpc.x.y.queryOptions/mutationOptions` from `@/lib/api-client`, not hand-rolled `queryFn: () => api.x.y(...)`. Override `queryKey` only when matching an SSR loader's prefetch key
+- SSR route loaders call `api.x.y(...)` directly from `@/lib/api-client` (the oRPC client is isomorphic) and share the `queryKey` with the consumer hook — see `architecture/api-client.mdx` "SSR loader pattern" section
+- Web consumers import API row types from `@rakoi/api-contract` (e.g. `import type { ExpenseRow, GroupMember } from "@rakoi/api-contract"`), NOT from `@rakoi/application/*`. Contract types are `JsonifiedValue<>`-wrapped to match the wire (Date fields as `string`)
 - Server functions in `apps/rakoi-web/src/server-functions/` must NOT import `drizzle-orm` or `@rakoi/infra-db/schemas` directly — use repository classes from `@rakoi/infra-db/repositories` instead
 - Repository classes (`GroupRepository`, `GroupMemberRepository`, `ExpenseRepository`, `SettlementRepository`, `BalanceRepository`) live in `packages/infra-db/src/repositories/` and accept `DatabaseClient` in their constructor
 - Server functions instantiate repos inline: `const repo = new GroupRepository(db)` — no DI container

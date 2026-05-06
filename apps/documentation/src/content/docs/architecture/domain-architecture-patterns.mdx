@@ -1,6 +1,6 @@
 ---
 title: Domain Architecture Patterns
-description: Understanding Entity-Based (DDD) vs Schema-Based architectures and when to use each approach
+description: 'Historical comparison of Entity-Based (DDD) vs Schema-Based architectures. Superseded by the Domain Modeling Strategy doc.'
 date: 2025-12-25
 tags:
   - architecture
@@ -10,6 +10,8 @@ tags:
 ---
 
 # Domain Architecture Patterns
+
+> **Status: Superseded.** The current canonical guidance is [Domain Modeling Strategy](/docs/architecture/domain-modeling-strategy). That doc reconciles the two extremes described below into a pragmatic middle path: branded IDs in the domain, value objects only for high-leverage primitives, and entity behavior captured as markdown documentation in `packages/domain/docs/entities/` rather than as class implementations. This page is preserved for historical context and migration reasoning.
 
 This document explains two fundamental approaches to modeling domain logic in our application: **Entity-Based (DDD)** and **Schema-Based** architectures.
 
