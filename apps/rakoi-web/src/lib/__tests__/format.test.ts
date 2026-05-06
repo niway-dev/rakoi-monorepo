@@ -2,10 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { formatDate, formatNet, formatTimeAgo } from "../format";
 
 describe("formatDate", () => {
-  it("formats a date in es-PE locale: short month + numeric day", () => {
-    // Use mid-day UTC to avoid timezone-flips on the date boundary.
-    const date = new Date("2026-04-08T12:00:00Z");
-    const formatted = formatDate(date);
+  it("formats an ISO date string in es-PE locale: short month + numeric day", () => {
+    const formatted = formatDate("2026-04-08T12:00:00Z");
     expect(formatted.toLowerCase()).toContain("abr");
     expect(formatted).toContain("8");
   });

@@ -21,8 +21,8 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { ExpensesMatrix } from "../index";
-import type { GroupMember } from "@rakoi/application/groups";
-import type { ExpenseRow } from "@rakoi/application/groups";
+import type { GroupMember } from "@rakoi/api-contract";
+import type { ExpenseRow } from "@rakoi/api-contract";
 
 const members: GroupMember[] = [
   {
@@ -51,7 +51,7 @@ const expenses: ExpenseRow[] = [
     description: "Cena",
     amount: 3000,
     splitType: "equal",
-    createdAt: new Date("2026-04-01T12:00:00Z"),
+    createdAt: "2026-04-01T12:00:00Z",
     paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 1500, extraAmount: 0 },

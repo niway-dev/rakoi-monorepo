@@ -42,7 +42,7 @@ describe("buildPerPairMatrix", () => {
         description: "split paid",
         amount: 10000,
         splitType: "equal" as const,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         paidBy: [
           { memberId: "p1", displayName: "P1", amount: 4000 },
           { memberId: "p2", displayName: "P2", amount: 6000 },
@@ -67,7 +67,7 @@ describe("buildPerPairMatrix", () => {
         description: "with tip",
         amount: 5500,
         splitType: "equal" as const,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         paidBy: [{ memberId: "p1", displayName: "P1", amount: 5500 }],
         splits: [
           { memberId: "p1", displayName: "P1", amount: 2500, extraAmount: 0 },

@@ -45,7 +45,10 @@ describe("applyBadgeFilter", () => {
   });
 
   it("filters to pinned only", () => {
-    const groups = [makeGroup({ id: "1", pinnedAt: new Date() }), makeGroup({ id: "2" })];
+    const groups = [
+      makeGroup({ id: "1", pinnedAt: new Date().toISOString() }),
+      makeGroup({ id: "2" }),
+    ];
     expect(applyBadgeFilter(groups, "pinned", "")).toHaveLength(1);
     expect(applyBadgeFilter(groups, "pinned", "")[0]!.id).toBe("1");
   });
@@ -90,7 +93,7 @@ describe("sortWithPinnedFirst", () => {
   it("pinned groups come before unpinned", () => {
     const groups = [
       makeGroup({ id: "1" }),
-      makeGroup({ id: "2", pinnedAt: new Date() }),
+      makeGroup({ id: "2", pinnedAt: new Date().toISOString() }),
       makeGroup({ id: "3" }),
     ];
     const sorted = sortWithPinnedFirst(groups);
