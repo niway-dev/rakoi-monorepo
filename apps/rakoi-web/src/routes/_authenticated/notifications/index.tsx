@@ -4,12 +4,14 @@ import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
-import { api } from "@/lib/api-client";
+import { getNotifications } from "@/server-functions/get-notifications";
+import { markNotificationAsRead } from "@/server-functions/mark-notification-as-read";
+import { markAllNotificationsAsRead } from "@/server-functions/mark-all-notifications-as-read";
 
 const notificationsQueryOptions = () =>
   queryOptions({
     queryKey: ["notifications"],
-    queryFn: () => api.notifications.getNotifications({ limit: 50, offset: 0 }),
+    queryFn: () => getNotifications({ data: { limit: 50, offset: 0 } }),
   });
 
 export const Route = createFileRoute("/_authenticated/notifications/")({
@@ -53,7 +55,7 @@ function NotificationsPage() {
 
   const markAsRead = useMutation({
     mutationFn: async (notificationId: string) => {
-      const result = await api.notifications.markAsRead({ notificationId });
+      const result = await markNotificationAsRead({ data: { notificationId } });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
@@ -69,7 +71,7 @@ function NotificationsPage() {
 
   const markAllRead = useMutation({
     mutationFn: async () => {
-      const result = await api.notifications.markAllAsRead({});
+      const result = await markAllNotificationsAsRead({});
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

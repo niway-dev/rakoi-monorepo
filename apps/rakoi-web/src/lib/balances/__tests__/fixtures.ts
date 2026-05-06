@@ -1,4 +1,8 @@
-import type { ExpenseRow, MemberBreakdown, SimplifiedDebt } from "@rakoi/application/groups";
+import type {
+  ExpenseRow,
+  MemberBreakdown,
+  SimplifiedDebt,
+} from "@/server-functions/get-group-balances";
 
 export const ANA = "m-ana";
 export const BETO = "m-beto";

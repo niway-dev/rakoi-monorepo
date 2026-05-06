@@ -9,9 +9,9 @@ async function main() {
     );
     process.exit(1);
   }
-  const url = process.env.TEST_DATABASE_URL;
+  const url = process.env.DATABASE_URL;
   if (!url) {
-    console.error("TEST_DATABASE_URL is required (define it in .env)");
+    console.error("DATABASE_URL is required (define it in .env.test)");
     process.exit(1);
   }
 

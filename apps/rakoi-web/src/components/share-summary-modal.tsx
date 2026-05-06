@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@rakoi/web-ui";
 import { Copy, Check, MessageCircle, RefreshCw, Loader2 } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { generateShareSummary } from "@/server-functions/generate-share-summary";
+import { getGroupShareLink } from "@/server-functions/get-group-share-link";
 import { captureException, track } from "@/lib/analytics";
 
 type Props = {
@@ -20,7 +21,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
 
   const linkQuery = useQuery({
     queryKey: ["group-share-link", groupId],
-    queryFn: () => api.sharing.getGroupShareLink({ groupId }),
+    queryFn: () => getGroupShareLink({ data: { groupId } }),
     enabled: open,
   });
   const slug = linkQuery.data?.data?.slug ?? null;
@@ -29,7 +30,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.sharing.generateShareSummary({ groupId });
+      const res = await generateShareSummary({ data: { groupId } });
       if (res.error) throw new Error(res.error.message);
       return res.data;
     },

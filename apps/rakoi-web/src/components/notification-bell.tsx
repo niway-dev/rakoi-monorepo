@@ -10,7 +10,9 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@rakoi/web-ui";
-import { api } from "@/lib/api-client";
+import { getUnreadCount } from "@/server-functions/get-unread-count";
+import { getRecentUnread } from "@/server-functions/get-recent-unread";
+import { markNotificationAsRead } from "@/server-functions/mark-notification-as-read";
 
 type NotificationItem = {
   id: string;
@@ -26,19 +28,19 @@ export function NotificationBell() {
 
   const { data: countResponse } = useQuery({
     queryKey: ["unread-count"],
-    queryFn: () => api.notifications.getUnreadCount({}),
+    queryFn: () => getUnreadCount({}),
     refetchInterval: 30000,
   });
 
   const { data: unreadResponse } = useQuery({
     queryKey: ["recent-unread"],
-    queryFn: () => api.notifications.getRecentUnread({}),
+    queryFn: () => getRecentUnread({}),
     refetchInterval: 30000,
   });
 
   const markAsRead = useMutation({
     mutationFn: async (notificationId: string) => {
-      const result = await api.notifications.markAsRead({ notificationId });
+      const result = await markNotificationAsRead({ data: { notificationId } });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
@@ -53,7 +55,7 @@ export function NotificationBell() {
     },
   });
 
-  const count = countResponse?.data?.count ?? 0;
+  const count = countResponse?.data ?? 0;
   const notifications = (unreadResponse?.data ?? []) as NotificationItem[];
 
   return (

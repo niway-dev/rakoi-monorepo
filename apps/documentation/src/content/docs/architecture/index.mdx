@@ -139,15 +139,9 @@ Repository interfaces and entity types extracted into the domain package for hex
 
 ---
 
-#### [oRPC API Client](/docs/architecture/api-client) ⭐
-
-**Typed client singleton for all rakoi-web → rakoi-api calls.** How `ssrFetch` auto-forwards session cookies in SSR via `getRequestHeaders()`, why `typeof document !== "undefined"` is the reliable browser check in Cloudflare Workers, and the `VITE_PUBLIC_APP_URL` absolute URL pattern required by `OpenAPILink`.
-
----
-
 #### [Server Functions](/docs/architecture/server-functions)
 
-Historical pattern for `apps/rakoi-web/src/server-functions/` — migrated to `api.*` in 2026-05. Only `get-theme.ts` and `set-theme.ts` remain. One-per-file rule and why extra exports crash the client bundle.
+Conventions for `apps/rakoi-web/src/server-functions/` — one-per-file rule (why extra exports crash the client bundle), Zod `schema.parse(input)` validation pattern, inline vs domain schemas, `withErrorHandling` and `runUseCase` wiring.
 
 ---
 

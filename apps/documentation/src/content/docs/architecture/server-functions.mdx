@@ -5,13 +5,9 @@ description: Conventions for TanStack Start server functions in apps/rakoi-web �
 
 # Server Functions
 
-> **Migration complete (2026-05-03):** All business logic server functions have been migrated to the oRPC API client (`api.*`). Only `get-theme.ts` and `set-theme.ts` remain. New features should use `api.*` — see [oRPC API Client](api-client). The helper files `lib/server/layer.ts`, `run-use-case.ts`, `with-error-handling.ts`, `errors.ts`, and `lib/auth/require-auth.ts` have been deleted.
-
 ## Purpose
 
 Server functions live at `apps/rakoi-web/src/server-functions/` and are the primary way the web app calls server-side logic. Each file exports exactly one `createServerFn` call and nothing else at runtime.
-
-**Currently active files:** `get-theme.ts`, `set-theme.ts` — theme management requires direct cookie access on the web server, which is not exposed via the API.
 
 ## How it works
 
@@ -52,10 +48,13 @@ The handler does only: `requireAuth`, create `db`, call `runUseCase`. No busines
 
 ## Key files
 
-| Path                                   | Role                                    |
-| -------------------------------------- | --------------------------------------- |
-| `apps/rakoi-web/src/server-functions/` | Remaining server functions (theme only) |
-| `packages/domain/src/schemas/`         | Shared Zod input schemas                |
+| Path                                                   | Role                                               |
+| ------------------------------------------------------ | -------------------------------------------------- |
+| `apps/rakoi-web/src/server-functions/`                 | All server function files, one per function        |
+| `apps/rakoi-web/src/lib/server/with-error-handling.ts` | `withErrorHandling` wrapper                        |
+| `apps/rakoi-web/src/lib/server/run-use-case.ts`        | Effect-to-AppError bridge                          |
+| `apps/rakoi-web/src/lib/server/errors.ts`              | `Errors` factory (forbidden, notFound, validation) |
+| `packages/domain/src/schemas/`                         | Shared Zod input schemas                           |
 
 ## Patterns
 
@@ -113,6 +112,5 @@ export type ExpenseRow = Awaited<ReturnType<typeof getExpenses>>[number];
 
 ## Related
 
-- [oRPC API Client](api-client) — Typed client that replaced server functions for all business logic
-- [Effect v4 Use Cases](effect-use-cases) — The use case layer that `rakoi-api` routers delegate to
+- [Effect v4 Use Cases](effect-use-cases) — The use case layer that server functions delegate to via `runUseCase`
 - [Application Layer](application-layer) — Use case structure and Layer composition

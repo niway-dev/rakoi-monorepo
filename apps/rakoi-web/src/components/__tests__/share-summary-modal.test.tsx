@@ -2,16 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const getGroupShareLink = vi.fn();
 const generateShareSummary = vi.fn();
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    sharing: {
-      getGroupShareLink: (...a: unknown[]) => getGroupShareLink(...a),
-      generateShareSummary: (...a: unknown[]) => generateShareSummary(...a),
-    },
-  },
+const getGroupShareLink = vi.fn();
+vi.mock("@/server-functions/generate-share-summary", () => ({
+  generateShareSummary: (...a: unknown[]) => generateShareSummary(...a),
+}));
+vi.mock("@/server-functions/get-group-share-link", () => ({
+  getGroupShareLink: (...a: unknown[]) => getGroupShareLink(...a),
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

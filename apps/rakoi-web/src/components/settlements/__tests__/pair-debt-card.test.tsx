@@ -7,20 +7,8 @@ import { buildPerPairMatrix } from "@/lib/balances/per-pair-matrix";
 import { buildChain } from "@/lib/balances/chain-builder";
 import { EXPENSES, MEMBER_BREAKDOWN, ANA, BETO } from "@/lib/balances/__tests__/fixtures";
 
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    groups: {
-      createSettlement: vi.fn(),
-      createPayment: vi.fn(),
-    },
-  },
-  createServerApi: () => ({
-    groups: {
-      createSettlement: vi.fn(),
-      createPayment: vi.fn(),
-    },
-  }),
-}));
+vi.mock("@/server-functions/create-settlement", () => ({ createSettlement: vi.fn() }));
+vi.mock("@/server-functions/create-payment", () => ({ createPayment: vi.fn() }));
 vi.mock("@/server-functions/send-reminder", () => ({ sendReminder: vi.fn() }));
 vi.mock("@/hooks/use-group-detail", () => ({
   groupDetailKeys: { all: ["group-detail"] },

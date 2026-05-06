@@ -20,7 +20,9 @@ import type { ConsolidationComponent } from "@/lib/balances";
 import { Bell, MessageCircle } from "lucide-react";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
-import { api } from "@/lib/api-client";
+import { createSettlement } from "@/server-functions/create-settlement";
+import { createPayment } from "@/server-functions/create-payment";
+import { sendReminder } from "@/server-functions/send-reminder";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
@@ -78,7 +80,9 @@ export function PayActions(props: PayActionsProps) {
 
   const remindMutation = useMutation({
     mutationFn: async () => {
-      const result = await api.payments.sendReminder({ groupId, debtorMemberId: debtorId, amount });
+      const result = await sendReminder({
+        data: { groupId, debtorMemberId: debtorId, amount },
+      });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
@@ -94,19 +98,17 @@ export function PayActions(props: PayActionsProps) {
       const amountCentimos = Math.round(parseFloat(payAmount) * 100);
       if (Number.isNaN(amountCentimos) || amountCentimos <= 0) throw new Error("Invalid amount");
       if (!payMethod) throw new Error("Select a payment method");
-      const settlement = await api.groups.createSettlement({
-        groupId,
-        debtorId,
-        creditorId,
-        amount,
+      const settlement = await createSettlement({
+        data: { groupId, debtorId, creditorId, amount },
       });
       if (settlement.error) throw new Error(settlement.error.message);
-      const payment = await api.groups.createPayment({
-        groupId,
-        settlementId: settlement.data!.id,
-        amount: amountCentimos,
-        method: payMethod,
-        note: payNote || undefined,
+      const payment = await createPayment({
+        data: {
+          settlementId: settlement.data!.id,
+          amount: amountCentimos,
+          method: payMethod,
+          note: payNote || undefined,
+        },
       });
       if (payment.error) throw new Error(payment.error.message);
       return payment.data;
@@ -301,19 +303,22 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
         components.map(async (c, idx) => {
           const componentAmount = allocations[idx]!;
           if (componentAmount <= 0) return null;
-          const settlement = await api.groups.createSettlement({
-            groupId,
-            debtorId: c.pairDebt.debtorId,
-            creditorId: c.pairDebt.creditorId,
-            amount: c.amountAbsorbed,
+          const settlement = await createSettlement({
+            data: {
+              groupId,
+              debtorId: c.pairDebt.debtorId,
+              creditorId: c.pairDebt.creditorId,
+              amount: c.amountAbsorbed,
+            },
           });
           if (settlement.error) throw new Error(settlement.error.message);
-          const payment = await api.groups.createPayment({
-            groupId,
-            settlementId: settlement.data!.id,
-            amount: componentAmount,
-            method,
-            note: note || undefined,
+          const payment = await createPayment({
+            data: {
+              settlementId: settlement.data!.id,
+              amount: componentAmount,
+              method,
+              note: note || undefined,
+            },
           });
           if (payment.error) throw new Error(payment.error.message);
           return payment.data;

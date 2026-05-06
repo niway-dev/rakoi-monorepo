@@ -24,7 +24,9 @@ import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
-import { api } from "@/lib/api-client";
+import { getGroupBalances } from "@/server-functions/get-group-balances";
+import { updateExpense } from "@/server-functions/update-expense";
+import { deleteExpense } from "@/server-functions/delete-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
 import { MembersDrawer } from "@/components/members-drawer";
 import { captureException } from "@/lib/analytics";
@@ -32,7 +34,7 @@ import { captureException } from "@/lib/analytics";
 const balancesQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: ["group-balances", groupId],
-    queryFn: () => api.groups.getBalances({ groupId }),
+    queryFn: () => getGroupBalances({ data: { groupId } }),
   });
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/expenses/$expenseId/edit")({
@@ -61,7 +63,7 @@ function EditExpensePage() {
 
   const deleteExpenseMutation = useMutation({
     mutationFn: async () => {
-      const result = await api.groups.deleteExpense({ expenseId, groupId });
+      const result = await deleteExpense({ data: { expenseId, groupId } });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
@@ -88,10 +90,7 @@ function EditExpensePage() {
       payers: { memberId: string; amount: number }[];
       splits: { memberId: string; amount: number; extraAmount?: number }[];
     }) => {
-      const result = await api.groups.updateExpense({
-        ...data,
-        splitType: data.splitType as "even" | "amounts" | "extras" | undefined,
-      });
+      const result = await updateExpense({ data });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

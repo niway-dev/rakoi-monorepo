@@ -9,7 +9,7 @@ import type { Currency } from "@rakoi/domain/constants";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
-import { api } from "@/lib/api-client";
+import { createExpense } from "@/server-functions/create-expense";
 import { ExpenseForm, type ExpenseFormData } from "@/components/expense-form";
 import { MembersDrawer } from "@/components/members-drawer";
 import { track, captureException } from "@/lib/analytics";
@@ -41,10 +41,7 @@ function AddExpensePage() {
       payers: { memberId: string; amount: number }[];
       splits: { memberId: string; amount: number; extraAmount?: number }[];
     }) => {
-      const result = await api.groups.createExpense({
-        ...data,
-        splitType: data.splitType as "even" | "amounts" | "extras" | undefined,
-      });
+      const result = await createExpense({ data });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
