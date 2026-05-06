@@ -15,7 +15,6 @@
     "@orpc/contract": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
-    "@rakoi/api-contract": "workspace:*",
     "@rakoi/application": "workspace:*",
     "@rakoi/domain": "workspace:*",
     "@rakoi/infra-auth": "workspace:*",

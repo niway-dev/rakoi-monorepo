@@ -3,13 +3,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useMutation } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { Users, ArrowRight } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { getGroupByInviteCode } from "@/server-functions/get-group-by-invite-code";
+import { joinGroup } from "@/server-functions/join-group";
 import { track } from "@/lib/analytics";
 
 const joinPreviewQueryOptions = (inviteCode: string) =>
   queryOptions({
     queryKey: ["join-preview", inviteCode],
-    queryFn: () => api.groups.getGroupByInviteCode({ code: inviteCode }),
+    queryFn: () => getGroupByInviteCode({ data: { inviteCode } }),
   });
 
 export const Route = createFileRoute("/_authenticated/join/$inviteCode")({
@@ -31,7 +32,7 @@ export function JoinPage() {
 
   const joinMutation = useMutation({
     mutationFn: async (input: { inviteCode: string; claimMemberId?: string }) => {
-      const result = await api.groups.joinGroup(input);
+      const result = await joinGroup({ data: input });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

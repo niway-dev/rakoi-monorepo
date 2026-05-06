@@ -4,17 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
 const deleteGroupMock = vi.fn();
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    groups: {
-      deleteGroup: (...a: unknown[]) => deleteGroupMock(...a),
-    },
-  },
-  createServerApi: () => ({
-    groups: {
-      deleteGroup: (...a: unknown[]) => deleteGroupMock(...a),
-    },
-  }),
+vi.mock("@/server-functions/delete-group", () => ({
+  deleteGroup: (...a: unknown[]) => deleteGroupMock(...a),
 }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),

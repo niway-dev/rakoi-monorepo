@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - hotfix
 
 concurrency:
   group: deploy-production
@@ -92,7 +91,6 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           VITE_PUBLIC_POSTHOG_KEY: ${{ vars.VITE_PUBLIC_POSTHOG_KEY }}
           VITE_PUBLIC_POSTHOG_HOST: ${{ vars.VITE_PUBLIC_POSTHOG_HOST }}
-          VITE_PUBLIC_APP_URL: ${{ vars.VITE_PUBLIC_APP_URL }}
         run: bun run build
 
       - name: Deploy rakoi-web to Cloudflare Workers

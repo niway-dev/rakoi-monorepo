@@ -5,16 +5,6 @@ import { captureException } from "@/lib/analytics";
 // Create a new QueryClient per request (required for SSR)
 export function createQueryClient() {
   return new QueryClient({
-    defaultOptions: {
-      queries: {
-        // In SSR, don't auto-fetch — only loader-prefetched data (ensureQueryData) is used.
-        // Cookies aren't forwarded to the api singleton, so unauthenticated fetches would 401.
-        // The browser hydrates and fetches normally after mount.
-        // Disable auto-fetch in SSR (Cloudflare Worker): no browser cookie jar, no document.
-        // Loaders use ensureQueryData (bypasses enabled). Browser hydration re-enables.
-        enabled: typeof document !== "undefined",
-      },
-    },
     queryCache: new QueryCache({
       onError: (error, query) => {
         captureException(error, {

@@ -8,7 +8,10 @@ import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 import type { RecurringFrequency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { useGroupDetail, groupDetailQueryOptions, groupDetailKeys } from "@/hooks/use-group-detail";
-import { api } from "@/lib/api-client";
+import { createRecurringConfig } from "@/server-functions/create-recurring-config";
+import { toggleRecurringConfig } from "@/server-functions/toggle-recurring-config";
+import { generateBillingPeriod } from "@/server-functions/generate-billing-period";
+import { getRecurringConfigs } from "@/server-functions/get-recurring-configs";
 import { captureException, track } from "@/lib/analytics";
 
 const recurringKeys = {
@@ -19,7 +22,7 @@ const recurringKeys = {
 const recurringQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: recurringKeys.byGroup(groupId),
-    queryFn: () => api.recurring.getRecurringConfigs({ groupId }),
+    queryFn: () => getRecurringConfigs({ data: { groupId } }),
   });
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/recurring")({
@@ -153,10 +156,8 @@ function ConfigCard({
 
   const toggleMutation = useMutation({
     mutationFn: async () => {
-      const result = await api.recurring.toggleRecurringConfig({
-        configId: config.id,
-        groupId,
-        active: !config.isActive,
+      const result = await toggleRecurringConfig({
+        data: { configId: config.id, groupId, active: !config.isActive },
       });
       if (result.error) throw new Error(result.error.message);
       return result.data;
@@ -173,9 +174,8 @@ function ConfigCard({
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const result = await api.recurring.generateBillingPeriod({
-        configId: config.id,
-        groupId,
+      const result = await generateBillingPeriod({
+        data: { configId: config.id, groupId },
       });
       if (result.error) throw new Error(result.error.message);
       return result.data;
@@ -303,15 +303,17 @@ function RecurringSetupForm({
       if (!frequency) throw new Error("Select a frequency");
       if (!payerId) throw new Error("Select who pays the bill");
 
-      const result = await api.recurring.createRecurringConfig({
-        groupId,
-        name: name.trim(),
-        amount: amountCentimos,
-        frequency,
-        billingDay: parseInt(billingDay),
-        splitMode,
-        payerId,
-        startDate,
+      const result = await createRecurringConfig({
+        data: {
+          groupId,
+          name: name.trim(),
+          amount: amountCentimos,
+          frequency,
+          billingDay: parseInt(billingDay),
+          splitMode,
+          payerId,
+          startDate,
+        },
       });
       if (result.error) throw new Error(result.error.message);
       return result.data;

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, renderHook } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import type { ExpenseRow } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
 
 vi.mock("@tanstack/react-router", () => ({

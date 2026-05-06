@@ -16,19 +16,11 @@ vi.mock("@tanstack/react-router", () => ({
 
 const getGroupByInviteCode = vi.fn();
 const joinGroup = vi.fn();
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    groups: {
-      getGroupByInviteCode: (...a: unknown[]) => getGroupByInviteCode(...a),
-      joinGroup: (...a: unknown[]) => joinGroup(...a),
-    },
-  },
-  createServerApi: () => ({
-    groups: {
-      getGroupByInviteCode: (...a: unknown[]) => getGroupByInviteCode(...a),
-      joinGroup: (...a: unknown[]) => joinGroup(...a),
-    },
-  }),
+vi.mock("@/server-functions/get-group-by-invite-code", () => ({
+  getGroupByInviteCode: (...a: unknown[]) => getGroupByInviteCode(...a),
+}));
+vi.mock("@/server-functions/join-group", () => ({
+  joinGroup: (...a: unknown[]) => joinGroup(...a),
 }));
 vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
@@ -163,8 +155,7 @@ describe("JoinPage", () => {
 
     await user.click(screen.getByRole("button", { name: /confirmar/i }));
     expect(joinGroup).toHaveBeenCalledWith({
-      inviteCode: "ABC123",
-      claimMemberId: "m1",
+      data: { inviteCode: "ABC123", claimMemberId: "m1" },
     });
   });
 

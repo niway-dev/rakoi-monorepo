@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
+import { deleteGroup } from "@/server-functions/delete-group";
 import { toast } from "sonner";
 import { captureException, track } from "@/lib/analytics";
 import { groupKeys } from "@/hooks/use-groups";
@@ -10,7 +10,7 @@ export function useDeleteGroup() {
   const navigate = useNavigate();
   return useMutation({
     mutationFn: async (groupId: string) => {
-      const result = await api.groups.deleteGroup({ groupId });
+      const result = await deleteGroup({ data: { groupId } });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },

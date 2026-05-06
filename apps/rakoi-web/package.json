@@ -15,9 +15,6 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
-    "@orpc/client": "catalog:",
-    "@orpc/openapi-client": "catalog:",
-    "@rakoi/api-contract": "workspace:*",
     "@rakoi/application": "workspace:*",
     "@rakoi/domain": "workspace:*",
     "@rakoi/infra-auth": "workspace:*",

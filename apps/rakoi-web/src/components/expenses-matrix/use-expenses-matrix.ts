@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { ExpenseRow } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
 import { getMemberColor, type MemberColor } from "@/lib/member-color";
 

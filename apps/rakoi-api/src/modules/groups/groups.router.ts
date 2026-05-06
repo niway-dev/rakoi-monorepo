@@ -1,6 +1,6 @@
 import { implement, ORPCError } from "@orpc/server";
 import { Effect, Layer } from "effect";
-import { groupsContract } from "@rakoi/api-contract";
+import { groupsContract } from "../../contract/groups.contract";
 import { logError } from "../../utils/log";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
@@ -11,31 +11,21 @@ import {
   GroupInviteRepoLive,
   ExpenseRepoLive,
   BalanceRepoLive,
-  NotificationRepoLive,
 } from "@rakoi/infra-db/layers";
 import {
   GroupMemberRepository,
   GroupRepository,
-  GroupInviteRepository,
-  NotificationRepository,
   ExpenseRepository,
   BalanceRepository,
   SettlementRepository,
   PaymentRepository,
 } from "@rakoi/infra-db/repositories";
-import { generateInviteCode } from "@rakoi/domain/constants";
-import { NOTIFICATION_TYPES, PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
 import {
   createGroup as createGroupUseCase,
   listGroups as listGroupsUseCase,
   getGroupDetail as getGroupDetailUseCase,
-  deleteGroup as deleteGroupUseCase,
-  updateGroup as updateGroupUseCase,
-  addOfflineMember as addOfflineMemberUseCase,
-  removeGroupMember as removeGroupMemberUseCase,
-  toggleGroupPin as toggleGroupPinUseCase,
 } from "@rakoi/application/groups";
 import {
   createExpense as createExpenseUseCase,
@@ -47,8 +37,6 @@ import { createPayment as createPaymentUseCase } from "@rakoi/application/paymen
 import {
   NotMember,
   GroupNotFound,
-  NotAdmin,
-  MemberNotFound,
   SelfSettlement,
   NotParty,
   ExpenseNotFound,
@@ -71,18 +59,15 @@ const appLayer = Layer.mergeAll(
   GroupInviteRepoLive(db),
   ExpenseRepoLive(db),
   BalanceRepoLive(db),
-  NotificationRepoLive(db),
 );
 
-// Direct repo instances for getBalances (inline, no use case) and new handlers
+// Direct repo instances for getBalances (inline, no use case)
 const memberRepo = new GroupMemberRepository(db);
 const groupRepo = new GroupRepository(db);
 const expenseRepo = new ExpenseRepository(db);
 const balanceRepo = new BalanceRepository(db);
 const settlementRepo = new SettlementRepository(db);
 const paymentRepo = new PaymentRepository(db);
-const inviteRepo = new GroupInviteRepository(db);
-const notificationRepo = new NotificationRepository(db);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function run<T>(effect: Effect.Effect<T, any, never>): Promise<T> {
@@ -177,8 +162,6 @@ export const groupsRouter = impl.router({
         isOffline: member.isOffline,
         totalPaid: bal.totalPaid,
         totalOwed: bal.totalOwed,
-        totalSent: bal.totalSent,
-        totalReceived: bal.totalReceived,
         balance: bal.balance,
       };
     });
@@ -222,7 +205,6 @@ export const groupsRouter = impl.router({
 
     return {
       data: {
-        currentMemberId: membership.id,
         currencyCode: group.currencyCode,
         totalExpenses,
         expenses,
@@ -351,267 +333,6 @@ export const groupsRouter = impl.router({
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create payment" });
     }
     return { data: payment, error: null };
-  }),
-
-  getGroupByInviteCode: impl.getGroupByInviteCode
-    .use(authMiddleware)
-    .handler(async ({ input, context }) => {
-      const userId = context.user.id;
-      const invite = await inviteRepo.findActiveByCode(input.code);
-      if (!invite) throw new ORPCError("NOT_FOUND", { message: "Not found" });
-
-      const group = await groupRepo.findById(invite.groupId);
-      if (!group) throw new ORPCError("NOT_FOUND", { message: "Not found" });
-
-      const memberCount = await memberRepo.getActiveMemberCount(group.id);
-      const existing = await memberRepo.findByGroupAndUser(group.id, userId);
-
-      let userMembershipStatus: "active" | "left" | "none" = "none";
-      if (existing && !existing.leftAt) userMembershipStatus = "active";
-      else if (existing && existing.leftAt) userMembershipStatus = "left";
-
-      const offlineMembers =
-        userMembershipStatus === "none"
-          ? await memberRepo.listUnclaimedOfflineMembers(group.id)
-          : [];
-
-      return {
-        data: {
-          group: {
-            id: group.id,
-            name: group.name,
-            description: group.description,
-            memberCount,
-            currencyCode: group.currencyCode,
-          },
-          userMembershipStatus,
-          offlineMembers,
-        },
-        error: null,
-      };
-    }),
-
-  joinGroup: impl.joinGroup.use(authMiddleware).handler(async ({ input, context }) => {
-    const userId = context.user.id;
-    const invite = await inviteRepo.findActiveByCode(input.inviteCode);
-    if (!invite) throw new ORPCError("NOT_FOUND", { message: "Invite not found" });
-
-    const group = await groupRepo.findById(invite.groupId);
-    if (!group) throw new ORPCError("NOT_FOUND", { message: "Group not found" });
-
-    const existing = await memberRepo.findByGroupAndUser(group.id, userId);
-
-    if (input.claimMemberId) {
-      if (existing && !existing.leftAt)
-        throw new ORPCError("BAD_REQUEST", { message: "Already a member" });
-      try {
-        await memberRepo.claimOfflineMember({
-          groupId: group.id,
-          memberId: input.claimMemberId,
-          userId,
-        });
-      } catch (e) {
-        throw new ORPCError("CONFLICT", {
-          message: e instanceof Error ? e.message : "Could not claim member",
-        });
-      }
-      await inviteRepo.incrementUseCount(invite.id);
-      return { data: { groupId: group.id, groupName: group.name }, error: null };
-    }
-
-    if (!existing || existing.leftAt) {
-      if (existing?.leftAt) {
-        await memberRepo.rejoin(existing.id);
-      } else {
-        await memberRepo.addMember(group.id, userId, context.user.name, "member");
-      }
-      await inviteRepo.incrementUseCount(invite.id);
-
-      const admins = await memberRepo.getActiveMembersWithUserInfo(group.id);
-      const adminNotifications = admins
-        .filter((m) => m.role === "admin" && m.userId && m.userId !== userId)
-        .map((m) => ({
-          userId: m.userId!,
-          type: NOTIFICATION_TYPES.MEMBER_JOINED,
-          title: `${context.user.name} joined ${group.name}`,
-          data: JSON.stringify({ group_id: group.id, group_name: group.name }),
-        }));
-      if (adminNotifications.length > 0) await notificationRepo.createMany(adminNotifications);
-    }
-
-    return { data: { groupId: group.id, groupName: group.name }, error: null };
-  }),
-
-  deleteGroup: impl.deleteGroup.use(authMiddleware).handler(async ({ input, context }) => {
-    const userId = context.user.id;
-    try {
-      await run(deleteGroupUseCase(input.groupId, userId).pipe(Effect.provide(appLayer)));
-    } catch (e) {
-      if (e instanceof NotMember || e instanceof GroupNotFound || e instanceof NotAdmin) {
-        throw new ORPCError("NOT_FOUND", { message: "Not found" });
-      }
-      logError("api:deleteGroup", String(e), { userId });
-      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete group" });
-    }
-    return { data: { deleted: true }, error: null };
-  }),
-
-  updateGroup: impl.updateGroup.use(authMiddleware).handler(async ({ input, context }) => {
-    const { groupId, name, category } = input;
-    const userId = context.user.id;
-    try {
-      await run(
-        updateGroupUseCase(groupId, { name, category }, userId).pipe(Effect.provide(appLayer)),
-      );
-    } catch (e) {
-      if (e instanceof NotMember || e instanceof GroupNotFound || e instanceof NotAdmin) {
-        throw new ORPCError("NOT_FOUND", { message: "Not found" });
-      }
-      logError("api:updateGroup", String(e), { userId });
-      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update group" });
-    }
-    return { data: { updated: true }, error: null };
-  }),
-
-  addOfflineMember: impl.addOfflineMember
-    .use(authMiddleware)
-    .handler(async ({ input, context }) => {
-      const userId = context.user.id;
-      let member;
-      try {
-        member = await run(
-          addOfflineMemberUseCase(input.groupId, input.displayName, userId).pipe(
-            Effect.provide(appLayer),
-          ),
-        );
-      } catch (e) {
-        if (e instanceof NotMember || e instanceof GroupNotFound) {
-          throw new ORPCError("FORBIDDEN", { message: "Not authorized" });
-        }
-        logError("api:addOfflineMember", String(e), { userId });
-        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to add member" });
-      }
-      return { data: { memberId: member.id }, error: null };
-    }),
-
-  removeGroupMember: impl.removeGroupMember
-    .use(authMiddleware)
-    .handler(async ({ input, context }) => {
-      const userId = context.user.id;
-      try {
-        await run(
-          removeGroupMemberUseCase(input.groupId, input.memberId, userId).pipe(
-            Effect.provide(appLayer),
-          ),
-        );
-      } catch (e) {
-        if (e instanceof NotMember || e instanceof GroupNotFound || e instanceof MemberNotFound) {
-          throw new ORPCError("NOT_FOUND", { message: "Not found" });
-        }
-        logError("api:removeGroupMember", String(e), { userId });
-        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to remove member" });
-      }
-      return { data: { removed: true }, error: null };
-    }),
-
-  toggleGroupPin: impl.toggleGroupPin.use(authMiddleware).handler(async ({ input, context }) => {
-    const userId = context.user.id;
-    let result;
-    try {
-      result = await run(
-        toggleGroupPinUseCase(input.groupId, userId).pipe(Effect.provide(appLayer)),
-      );
-    } catch (e) {
-      if (e instanceof NotMember || e instanceof GroupNotFound) {
-        throw new ORPCError("NOT_FOUND", { message: "Not found" });
-      }
-      logError("api:toggleGroupPin", String(e), { userId });
-      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to toggle pin" });
-    }
-    return { data: { pinned: !!result.pinnedAt }, error: null };
-  }),
-
-  regenerateInviteCode: impl.regenerateInviteCode
-    .use(authMiddleware)
-    .handler(async ({ input, context }) => {
-      const userId = context.user.id;
-      const membership = await memberRepo.verifyActiveMembership(input.groupId, userId);
-      if (!membership || membership.role !== "admin") {
-        throw new ORPCError("FORBIDDEN", { message: "Only admins can regenerate invite codes" });
-      }
-      const oldInvite = await inviteRepo.findActiveByGroupId(input.groupId);
-      if (oldInvite) await inviteRepo.deactivate(oldInvite.id);
-      const newInvite = await inviteRepo.create({
-        groupId: input.groupId,
-        code: generateInviteCode(),
-        createdBy: userId,
-      });
-      return { data: { code: newInvite.code }, error: null };
-    }),
-
-  updateInviteSettings: impl.updateInviteSettings
-    .use(authMiddleware)
-    .handler(async ({ input, context }) => {
-      const userId = context.user.id;
-      const membership = await memberRepo.verifyActiveMembership(input.groupId, userId);
-      if (!membership || membership.role !== "admin") {
-        throw new ORPCError("FORBIDDEN", { message: "Only admins can manage invite settings" });
-      }
-      const invite = await inviteRepo.findActiveByGroupId(input.groupId);
-      if (!invite) throw new ORPCError("NOT_FOUND", { message: "Active invite not found" });
-      const expiresAt = input.expiresInDays
-        ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
-        : null;
-      await inviteRepo.updateSettings(invite.id, { maxUses: input.maxUses, expiresAt });
-      return { data: { success: true }, error: null };
-    }),
-
-  markAsPaid: impl.markAsPaid.use(authMiddleware).handler(async ({ input, context }) => {
-    const userId = context.user.id;
-    const { groupId, debtorId, creditorId, amount, method } = input;
-    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) throw new ORPCError("FORBIDDEN", { message: "Not a member" });
-    if (membership.id !== creditorId) {
-      throw new ORPCError("FORBIDDEN", { message: "Only creditor can mark as paid" });
-    }
-
-    const settlement = await settlementRepo.create({
-      groupId,
-      debtorId,
-      creditorId,
-      originalAmount: amount,
-      remainingAmount: 0,
-      status: SETTLEMENT_STATUSES.SETTLED,
-    });
-    await paymentRepo.create({
-      settlementId: settlement.id,
-      amount,
-      method,
-      status: PAYMENT_STATUSES.CONFIRMED,
-      submittedBy: creditorId,
-      confirmedAt: new Date(),
-    });
-    await settlementRepo.updateRemainingAmount(
-      settlement.id,
-      0,
-      SETTLEMENT_STATUSES.SETTLED,
-      new Date(),
-    );
-
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
-    const debtor = activeMembers.find((m) => m.memberId === debtorId);
-    if (debtor?.userId && !debtor.isOffline) {
-      const group = await groupRepo.findById(groupId);
-      const displayAmount = (amount / 100).toFixed(2);
-      await notificationRepo.create({
-        userId: debtor.userId,
-        type: NOTIFICATION_TYPES.CREDITOR_MARKED_PAID,
-        title: `${context.user.name} marked S/${displayAmount} as paid`,
-        body: `Payment marked in ${group?.name ?? "a group"}`,
-        data: JSON.stringify({ group_id: groupId, settlement_id: settlement.id }),
-      });
-    }
-    return { data: { settlementId: settlement.id }, error: null };
   }),
 });
 

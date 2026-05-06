@@ -14,7 +14,12 @@ import {
 } from "@rakoi/web-ui";
 import { Users, Search, Bell, UserPlus, Check, X, Clock, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
+import { listFriends } from "@/server-functions/list-friends";
+import { listPendingRequests } from "@/server-functions/list-pending-requests";
+import { searchUsers } from "@/server-functions/search-users";
+import { sendFriendRequest } from "@/server-functions/send-friend-request";
+import { acceptFriendRequest } from "@/server-functions/accept-friend-request";
+import { rejectFriendRequest } from "@/server-functions/reject-friend-request";
 import { captureException } from "@/lib/analytics";
 
 export const Route = createFileRoute("/_authenticated/friends/")({
@@ -26,13 +31,13 @@ type Tab = "friends" | "search" | "requests";
 const friendsQueryOptions = () =>
   queryOptions({
     queryKey: ["friends"],
-    queryFn: () => api.friends.listFriends({}),
+    queryFn: () => listFriends(),
   });
 
 const pendingRequestsQueryOptions = () =>
   queryOptions({
     queryKey: ["friend-requests"],
-    queryFn: () => api.friends.listPendingRequests({}),
+    queryFn: () => listPendingRequests(),
   });
 
 function FriendsPage() {
@@ -137,9 +142,7 @@ function FriendsTab() {
         {friends.map((friend) => (
           <div key={friend.userId} className="flex items-center gap-3 px-5 py-3.5">
             <Avatar size="sm">
-              {friend.image ? (
-                <AvatarImage src={friend.image} alt={friend.name ?? undefined} />
-              ) : null}
+              {friend.image ? <AvatarImage src={friend.image} alt={friend.name} /> : null}
               <AvatarFallback className="bg-accent-muted text-accent font-bold">
                 {friend.name?.charAt(0)?.toUpperCase() ?? "?"}
               </AvatarFallback>
@@ -168,17 +171,17 @@ function SearchTab() {
     error: searchError,
   } = useQuery({
     queryKey: ["search-users", searchTerm],
-    queryFn: () => api.friends.searchUsers({ query: searchTerm }),
+    queryFn: () => searchUsers({ data: { query: searchTerm } }),
     enabled: searchTerm.length >= 2,
   });
 
   const sendRequest = useMutation({
-    mutationFn: async (addresseeId: string) => {
-      const result = await api.friends.sendFriendRequest({ addresseeId });
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
-    },
-    onSuccess: () => {
+    mutationFn: (addresseeId: string) => sendFriendRequest({ data: { addresseeId } }),
+    onSuccess: (result) => {
+      if (result.error) {
+        toast.error("Failed to send friend request");
+        return;
+      }
       toast.success("Friend request sent");
       queryClient.invalidateQueries({ queryKey: ["search-users"] });
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
@@ -259,9 +262,7 @@ function SearchTab() {
             {users.map((user) => (
               <div key={user.userId} className="flex items-center gap-3 px-5 py-3.5">
                 <Avatar size="sm">
-                  {user.image ? (
-                    <AvatarImage src={user.image} alt={user.name ?? undefined} />
-                  ) : null}
+                  {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
                   <AvatarFallback className="bg-accent-muted text-accent font-bold">
                     {user.name?.charAt(0)?.toUpperCase() ?? "?"}
                   </AvatarFallback>
@@ -295,12 +296,12 @@ function RequestsTab() {
   const queryClient = useQueryClient();
 
   const accept = useMutation({
-    mutationFn: async (friendshipId: string) => {
-      const result = await api.friends.acceptFriendRequest({ friendshipId });
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
-    },
-    onSuccess: () => {
+    mutationFn: (friendshipId: string) => acceptFriendRequest({ data: { friendshipId } }),
+    onSuccess: (result) => {
+      if (result.error) {
+        toast.error("Failed to accept request");
+        return;
+      }
       toast.success("Friend request accepted");
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
       queryClient.invalidateQueries({ queryKey: ["friends"] });
@@ -312,12 +313,12 @@ function RequestsTab() {
   });
 
   const reject = useMutation({
-    mutationFn: async (friendshipId: string) => {
-      const result = await api.friends.rejectFriendRequest({ friendshipId });
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
-    },
-    onSuccess: () => {
+    mutationFn: (friendshipId: string) => rejectFriendRequest({ data: { friendshipId } }),
+    onSuccess: (result) => {
+      if (result.error) {
+        toast.error("Failed to reject request");
+        return;
+      }
       toast.success("Friend request rejected");
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
     },
@@ -389,7 +390,7 @@ function RequestsTab() {
               {received.map((req) => (
                 <div key={req.friendshipId} className="flex items-center gap-3 px-5 py-3.5">
                   <Avatar size="sm">
-                    {req.image ? <AvatarImage src={req.image} alt={req.name ?? undefined} /> : null}
+                    {req.image ? <AvatarImage src={req.image} alt={req.name} /> : null}
                     <AvatarFallback className="bg-accent-muted text-accent font-bold">
                       {req.name?.charAt(0)?.toUpperCase() ?? "?"}
                     </AvatarFallback>

@@ -1,4 +1,4 @@
-import type { ExpenseRow } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@/server-functions/get-group-balances";
 import type { GroupMember } from "@rakoi/application/groups";
 import { useViewport } from "@/hooks/use-viewport";
 import { useExpensesMatrix } from "./use-expenses-matrix";
