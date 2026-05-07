@@ -39,7 +39,6 @@ function GroupDetailPage() {
   const { groupId } = Route.useParams();
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
-  console.log("balancesResponse", balancesResponse);
   const [showMembers, setShowMembers] = useState(false);
   const [showShareSummary, setShowShareSummary] = useState(false);
   const [showSettings, setShowSettings] = useState(false);

@@ -48,8 +48,6 @@ export function ExpensesMatrixDesktop({
     grandTotal,
   } = matrix;
 
-  console.log("expenses", expenses);
-
   if (expenses.length === 0) {
     return (
       <div>
