@@ -27,7 +27,6 @@ export default defineConfig({
     env: {
       VITE_PUBLIC_POSTHOG_KEY: "phc_test_key_not_real",
       VITE_PUBLIC_POSTHOG_HOST: "http://localhost:8000",
-      VITE_PUBLIC_APP_URL: "http://localhost:3000",
     },
   },
 });
