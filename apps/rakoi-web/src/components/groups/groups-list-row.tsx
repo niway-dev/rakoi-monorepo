@@ -10,7 +10,7 @@ export type GroupsListRowGroup = {
   memberCount: number;
   userBalance: number;
   currencyCode: string;
-  pinnedAt: Date | null;
+  pinnedAt: string | null;
 };
 
 export type GroupsListRowProps = {

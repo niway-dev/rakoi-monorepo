@@ -1,10 +1,10 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { getGroupBalances } from "@/server-functions/get-group-balances";
+import { api } from "@/lib/api-client";
 
 export const groupBalancesQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: ["groups", groupId, "balances"] as const,
-    queryFn: () => getGroupBalances({ data: { groupId } }),
+    queryFn: () => api.groups.getBalances({ groupId }),
     enabled: Boolean(groupId),
     staleTime: 30_000,
   });

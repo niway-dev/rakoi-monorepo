@@ -1,0 +1,208 @@
+---
+title: Domain Modeling Strategy
+description: 'How rakoi balances pragmatic DDD: contract types as wire truth, branded IDs in domain, value objects only for high-leverage primitives, entity behavior as markdown documentation, and Effect use cases enforcing invariants'
+---
+
+# Domain Modeling Strategy
+
+## TL;DR
+
+Rakoi uses a **middle-path DDD** designed to keep cognitive overhead low while preserving the parts that pay off:
+
+1. The **API contract package** is the source of truth for types on the wire. Web and server consume the same contract types.
+2. **Branded ID types** in `@rakoi/domain` give compile-time safety with zero runtime cost.
+3. **Value Objects** are reserved for primitives whose invariants go beyond "it is a string" — `Money`, `InviteCode`, `Email`. Everything else stays as branded primitives.
+4. **Entities are documented as markdown** in `packages/domain/docs/entities/`, not implemented as classes. Their invariants are enforced by **Effect use cases** in the application layer.
+5. **Mutable entities, immutable value objects.** Errors are typed via `Data.TaggedError`. No hand-rolled `Result` validation, no class hierarchies in the domain.
+
+This doc is canonical. If a previous architecture doc disagrees, this one wins; the older docs are kept for migration history.
+
+## The three layers of type truth
+
+Each layer owns a different slice of "what the type is."
+
+| Layer           | Location                                  | Owns                                                                                       |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Contract**    | `packages/api-contract/src/*.contract.ts` | Wire shape. Inputs, outputs, response codes. Date fields exposed as `string` to consumers. |
+| **Domain**      | `packages/domain/src/`                    | Types, branded IDs, schemas, repository interfaces, value object factories.                |
+| **Application** | `packages/application/src/`               | Use cases that enforce invariants and orchestrate repos via Effect.                        |
+
+### Why the contract owns the wire
+
+Server returns `new Date()`. `JSON.stringify` calls `Date.prototype.toJSON` and produces an ISO string. `JSON.parse` keeps it as a string. `OpenAPILink` does not run output validation by default, so `z.coerce.date()` on the contract is for IDE typing of server handler return types — not runtime client coercion. `JsonifiedClient` flips the surface so consumer types match the wire reality. See [oRPC API Client — JSON wire vs Date](/docs/architecture/api-client#json-wire-vs-date--why-dates-are-strings) for the full reasoning.
+
+The web app, the Cloudflare Worker that hosts rakoi-api, and the future mobile app all consume the same contract types. The server (rakoi-api router) satisfies the contract by TypeScript inference at the router layer — handlers return values that conform to the output schema, and tsc proves the conformance.
+
+### Why domain owns the structural types
+
+Branded IDs and value object factories live in `@rakoi/domain` so they survive past any single transport. Contract schemas exist for the wire; domain types exist for the rules. They overlap (a `Group.id` is the same UUID in both) but they are not the same type.
+
+### Why application owns invariant enforcement
+
+Entities have rules — "a member cannot be removed from a group while they have non-zero balance," "a settlement cannot be marked paid for more than its remaining amount." Those rules are enforced in **use cases** (`packages/application/src/{module}/{use-case}.ts`) rather than entity classes. Use cases use Effect for typed errors and dependency injection.
+
+The trade-off is explicit: instead of compile-time invariant enforcement on every entity construction, we get runtime invariant enforcement in use cases plus markdown documentation of every invariant per entity. See [Entity documentation pattern](#entity-documentation-pattern) below.
+
+## Branded ID types
+
+All entity IDs in `@rakoi/domain` use branded `string` types. They are compile-time only — `tsc` refuses to mix them, runtime cost is zero.
+
+### Naming convention
+
+One branded type per entity, named `{Entity}Id`. The recommended initial set:
+
+- `GroupId`
+- `UserId`
+- `MemberId` (group membership row id, distinct from `UserId`)
+- `ExpenseId`
+- `SettlementId`
+- `PaymentId`
+- `BillingPeriodId`
+- `RecurringConfigId`
+- `NotificationId`
+- `FriendshipId`
+- `GroupInviteId`
+- `ShareSummaryId`
+
+### When to add a branded ID
+
+Whenever a `string` carries identity. If a function takes `groupId: string` and could be passed `userId: string` by mistake, that is the branded-ID smell. Add the brand instead.
+
+### When NOT to use a branded ID
+
+For things that are merely "a string with no real invariant" — a description field, a free-text note, a slug. Branded IDs encode "this is the right kind of UUID," not "this is a non-empty string." Use Zod for the second case.
+
+## Value Object policy
+
+Value objects encapsulate primitives that have **real invariants or behavior** — arithmetic, normalization, formatting, equality. They are immutable.
+
+### When to use a Value Object
+
+- The primitive carries arithmetic that must not be done with the wrong unit (`Money` — never add cents to dollars).
+- The primitive has a non-trivial format (`InviteCode` — fixed length, restricted alphabet, a generation algorithm).
+- The primitive needs normalization (`Email` — lowercase, trim, mask for logs).
+- Equality is structural, not reference-based.
+
+### When NOT to use a Value Object
+
+- The primitive is just a string with a min length. Use Zod at the boundary, branded `string` afterward.
+- The primitive is a plain `Date` field. Treat it as a `string` on the wire (see contract layer) and a `Date` only at the leaf where formatting needs it.
+- The primitive is a free-text description. Validate at the boundary, leave it a `string`.
+
+### Recommended initial set
+
+- `Money` — `{ amount: number, currency: Currency }` where `amount` is integer centimos. Methods: `add`, `subtract`, `times`, `eq`, `format`. Refuses cross-currency arithmetic.
+- `InviteCode` — wrapper around the existing `generateInviteCode()` constants helper. Validates format on construction; exposes `value` for serialization.
+- `Email` — normalized lowercase string. Methods: `mask` (for logs), `domain`, `eq`.
+
+This list grows as real invariants surface. Resist the urge to wrap every primitive.
+
+### Why `Data.Class` instead of raw `class`
+
+Effect's `Data.Class` provides structural `Equal` and `Hash` for free, integrates with `Effect.match` and the rest of the Effect ecosystem, and avoids the boilerplate of hand-rolled equality. Raw `class` plus a Zod-based factory works but adds friction with Effect-flavored code paths in the application layer.
+
+### Why no Zod inside the value object
+
+Zod parsing happens at the boundary — at the contract layer for inputs from the wire, or in `Email.fromString(s)` style factories. The value object itself stores already-validated data. Re-running Zod on every construction is wasted work and duplicates the contract layer's job.
+
+## Entity documentation pattern
+
+Entities are documented in **markdown**, not implemented as classes.
+
+### Where the docs live
+
+`packages/domain/docs/entities/`, one file per entity.
+
+The docs site at `apps/documentation/` is for cross-cutting architecture patterns. Entity-level docs live next to the package whose types they describe so that a developer looking at `@rakoi/domain` types finds the rules in the same tree.
+
+### Per-entity file structure
+
+Each entity doc has six sections in this order:
+
+1. **Purpose** — one paragraph: what this entity represents in the domain language, what it does NOT represent. Link to the relevant feature docs.
+2. **Field reference** — table of fields with constraints. For each field: type, nullable?, mutability, where the constraint is enforced (contract, domain factory, use case).
+3. **Invariants** — bulleted list of rules that must hold for any valid instance. For each invariant: which layer enforces it (contract validation, value object factory, application use case, DB constraint).
+4. **State transitions** — if the entity has lifecycle states, the allowed transitions and the use cases that perform them.
+5. **Common queries** — read patterns that recur across the application. Useful for both developers and AI agents.
+6. **Examples** — minimal example payloads in JSON shape (matches what consumers see), and one or two examples of broken state with the rule that catches it.
+
+### Why markdown over class implementations
+
+- **Team-shareable.** A non-technical product person can read invariants in plain text.
+- **AI-navigable.** Agents read the docs and produce code that respects the rules.
+- **Survives refactors.** A field rename in the schema does not invalidate the conceptual rules.
+- **No serialization friction.** Entities ride the wire as JSON. Class instances are not JSON. We never reach for `toJson()` / `fromJson()` because we never produce class instances.
+
+The cost is that compile-time enforcement of entity-level rules is replaced by runtime enforcement plus documentation. We accept this because the contract layer + value object factories already enforce most invariants at boundaries, and Effect-based use cases enforce business rules in a typed way.
+
+## Validation layers
+
+Every invariant is enforced **somewhere**. The "somewhere" matters. Three layers, in order of cheapness:
+
+| Layer                    | What it catches                                     | Tool                                 |
+| ------------------------ | --------------------------------------------------- | ------------------------------------ |
+| **Contract (Zod)**       | Shape, type, basic constraints (length, range)      | `z.object`, `z.string().min(1)`      |
+| **Value object**         | Primitive-level invariants (currency match, format) | `Money.add`, `InviteCode.fromString` |
+| **Application use case** | Business rules across multiple entities             | Effect with `Data.TaggedError`       |
+
+### Shape and basic constraints — contract Zod
+
+The contract package validates inputs from the wire. Zod errors return as 400-shaped responses. Domain validation is not duplicated here.
+
+### Primitive invariants — value object factories
+
+`Money.fromCentimos(n, currency)` rejects negative amounts. `Email.fromString(s)` rejects malformed input. These factories return `Effect<VO, ValidationError>` so the use case can compose them with the rest of its logic.
+
+### Business rules — application use cases
+
+"User must be a member of the group to add an expense." "Settlement remaining amount cannot go below zero." "A recurring config cannot have a payer who is not a group member." These are enforced in `packages/application/src/{module}/{use-case}.ts` using Effect and `Data.TaggedError`.
+
+## Effect interaction
+
+The application layer uses Effect-TS v4. The interaction with the domain modeling strategy:
+
+- **Use cases enforce invariants.** They check cross-entity rules and return `Effect<T, TaggedError>` for failure paths.
+- **`Data.TaggedError` for typed errors.** One error class per business rule. The `_tag` string is what `runUseCase` switches on to map to oRPC error codes.
+- **No class entities.** Effect favors data + functions over OO. Plain types in the domain interoperate naturally; class instances do not.
+- **`Data.Class` for value objects.** Cheap structural equality and Effect ergonomics.
+- **`createAppLayer(db)` wires repos.** Repository constructors are synchronous and trivial — see [`createAppLayer` design notes](/docs/architecture/effect-use-cases#layer-composition).
+
+For the full Effect pattern, see [Effect v4 Use Cases](/docs/architecture/effect-use-cases).
+
+## What this strategy explicitly does NOT adopt
+
+- **Java/Hibernate-style entity classes.** No private fields with public getters, no `static create()` factory, no `validate()` method, no `getProps()` / `toJson()` ceremony. Too much overhead for the value, fights Effect's data-first style.
+- **Hand-rolled `Result` validation.** No `{ isValid: boolean; error?: string }`. Use Effect's `Effect` and `Either` instead.
+- **Value objects for every primitive.** Only for primitives with real invariants. Branded `string` covers identity; Zod covers shape.
+- **Repositories per entity.** Current pattern is one repository per aggregate-shaped concern (e.g., `GroupRepository` covers group + members + invites). Keep it. Splitting per entity multiplies wiring without benefit.
+- **Aggregates and transactional consistency boundaries.** Not modeled explicitly yet. The application layer treats each use case as the consistency boundary. Revisit when concurrent updates surface real bugs.
+- **Anti-corruption layers and bounded-context translation.** Not relevant at current scale — there is one bounded context. Revisit when a second context emerges (e.g., `payments` separating from `groups`).
+
+## Trade-offs and signals to escalate
+
+### What we trade
+
+- Compile-time invariant enforcement on entity construction → runtime enforcement in use cases plus markdown docs.
+- Rich entity behavior methods (`expense.cancel()`) → use case functions (`cancelExpense(input)`).
+- Class-based polymorphism → discriminated unions and `Effect.match`.
+
+### Signals that you have outgrown this strategy
+
+If any of these recur, escalate to richer DDD patterns:
+
+- **Same invariant duplicated across multiple use cases.** Move the rule into a value object or a domain service.
+- **Inconsistent state between two entities that always change together.** Model as an aggregate with a single root entity that owns both writes.
+- **Concurrent update conflicts that branded IDs and use-case-level checks cannot catch.** Adopt optimistic concurrency at the repository layer.
+- **A second bounded context with its own ubiquitous language.** Split `packages/domain` into per-context subpackages or full bounded-context packages, and introduce anti-corruption layer translators at the boundary.
+- **Use case files exceed ~150 lines and start growing private helper functions.** Extract domain services or expose richer methods on value objects.
+
+These are the moments to revisit and reach for the next-level pattern. Until then, this strategy keeps the cost low.
+
+## Related
+
+- [oRPC API Client](/docs/architecture/api-client) — Wire types, JsonifiedClient, JSON wire vs Date
+- [Application Layer](/docs/architecture/application-layer) — Layer-first package structure and dependency rules
+- [Effect v4 Use Cases](/docs/architecture/effect-use-cases) — Use case shape, `Context.Service` DI, `Data.TaggedError`
+- [Schemas Implementation](/docs/architecture/schemas-implementation) — Zod schema patterns across layers
+- [Constants Pattern](/docs/architecture/constants-pattern) — `as const` enum-likes
+- [Domain Architecture Patterns](/docs/architecture/domain-architecture-patterns) — Earlier comparison of pure-DDD vs schema-only approaches; this strategy is the reconciled middle path

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@rakoi/api-contract";
+import type { GroupMember } from "@rakoi/api-contract";
 import { getMemberColor, type MemberColor } from "@/lib/member-color";
 
 export interface UseExpensesMatrixInput {

@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, renderHook } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@rakoi/api-contract";
+import type { GroupMember } from "@rakoi/api-contract";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -54,7 +54,7 @@ const expenses: ExpenseRow[] = [
     description: "Cena",
     amount: 3000,
     splitType: "equal",
-    createdAt: new Date("2026-04-01T12:00:00Z"),
+    createdAt: "2026-04-01T12:00:00Z",
     paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
@@ -67,7 +67,7 @@ const expenses: ExpenseRow[] = [
     description: "Taxi",
     amount: 1500,
     splitType: "shared",
-    createdAt: new Date("2026-04-02T12:00:00Z"),
+    createdAt: "2026-04-02T12:00:00Z",
     paidBy: [{ memberId: "m2", displayName: "Bob", amount: 1500 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 750, extraAmount: 0 },
@@ -80,7 +80,7 @@ const expenses: ExpenseRow[] = [
     description: "Cafe",
     amount: 1000,
     splitType: "custom",
-    createdAt: new Date("2026-04-03T12:00:00Z"),
+    createdAt: "2026-04-03T12:00:00Z",
     paidBy: [{ memberId: "m1", displayName: "Alice", amount: 1000 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
@@ -296,7 +296,7 @@ describe("<ExpensesMatrix /> — payer indicator", () => {
         description: "Split bill",
         amount: 5000,
         splitType: "shared",
-        createdAt: new Date("2026-04-04T12:00:00Z"),
+        createdAt: "2026-04-04T12:00:00Z",
         paidBy: [
           { memberId: "m1", displayName: "Alice", amount: 2000 },
           { memberId: "m1", displayName: "Alice", amount: 1000 },

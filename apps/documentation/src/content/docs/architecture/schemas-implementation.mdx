@@ -40,14 +40,18 @@ packages/domain/src/
 z.uuid()          // Not z.string().uuid()
 z.url()           // Not z.string().url()
 z.email()         // Not z.string().email()
-z.date()          // For date objects
-z.coerce.date()   // To coerce strings to dates
+z.date()          // For Date instances (rare in transport schemas)
+z.coerce.date()   // For date fields in API contracts (the standard)
 
 // ❌ Zod v3 syntax (WRONG - DO NOT USE)
 z.string().uuid()
 z.string().url()
 z.string().email()
 ```
+
+### Date fields in API contracts use `z.coerce.date()`
+
+All date fields in `packages/api-contract/src/*.contract.ts` are standardized on `z.coerce.date()`. JSON delivers dates as ISO strings (because `Date.prototype.toJSON` produces a string), so the schema must accept either a Date or a string. Server-side handlers can return `new Date()` and the schema validates; consumers receive the field as `string` because `JsonifiedClient` reflects what JSON actually delivers. See [oRPC API Client → JSON wire vs Date](/docs/architecture/api-client#json-wire-vs-date--why-dates-are-strings).
 
 ## Schema Organization
 

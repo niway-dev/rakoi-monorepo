@@ -45,7 +45,7 @@ describe("GroupsPreviewHeader", () => {
   });
 
   it("renders unpin button when group is pinned", () => {
-    const pinnedGroup = { ...group, pinnedAt: new Date() };
+    const pinnedGroup = { ...group, pinnedAt: new Date().toISOString() };
     render(
       withProviders(<GroupsPreviewHeader group={pinnedGroup} isAdmin={false} onOpen={() => {}} />),
     );

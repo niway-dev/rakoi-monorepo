@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
-import type { GroupMember } from "@rakoi/application/groups";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
+import type { GroupMember } from "@rakoi/api-contract";
+import type { ExpenseRow } from "@rakoi/api-contract";
 import { ViewingCard } from "../parts/viewing-panel";
 import { Legend } from "../parts/legend";
 import { getMemberColor } from "@/lib/member-color";
@@ -126,7 +126,7 @@ const sampleExpenses: ExpenseRow[] = [
     description: "Cena",
     amount: 3000,
     splitType: "equal",
-    createdAt: new Date("2026-04-01T12:00:00Z"),
+    createdAt: "2026-04-01T12:00:00Z",
     paidBy: [{ memberId: "m1", displayName: "Alice", amount: 3000 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },
@@ -139,7 +139,7 @@ const sampleExpenses: ExpenseRow[] = [
     description: "Taxi",
     amount: 1500,
     splitType: "shared",
-    createdAt: new Date("2026-04-02T12:00:00Z"),
+    createdAt: "2026-04-02T12:00:00Z",
     paidBy: [{ memberId: "m2", displayName: "Bob", amount: 1500 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 750, extraAmount: 0 },
@@ -151,7 +151,7 @@ const sampleExpenses: ExpenseRow[] = [
     description: "Cafe",
     amount: 1000,
     splitType: "custom",
-    createdAt: new Date("2026-04-03T12:00:00Z"),
+    createdAt: "2026-04-03T12:00:00Z",
     paidBy: [{ memberId: "m1", displayName: "Alice", amount: 1000 }],
     splits: [
       { memberId: "m1", displayName: "Alice", amount: 1000, extraAmount: 0 },

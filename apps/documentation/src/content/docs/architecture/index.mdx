@@ -139,9 +139,15 @@ Repository interfaces and entity types extracted into the domain package for hex
 
 ---
 
+#### [oRPC API Client](/docs/architecture/api-client) ⭐
+
+**Isomorphic typed oRPC client for rakoi-web.** The `api-client.ts` uses `createIsomorphicFn` so the same `api`/`orpc` import works in browser code AND SSR loaders, with cookie forwarding handled per branch. `JsonifiedClient` (Date becomes string at the consumer), `credentials: "include"` for browser cookie attachment, server-branch cookie header forwarding via `getRequestHeaders`, and `createTanstackQueryUtils` exposing `orpc.x.y.queryOptions/mutationOptions`. Includes the JSON-wire-vs-Date rationale.
+
+---
+
 #### [Server Functions](/docs/architecture/server-functions)
 
-Conventions for `apps/rakoi-web/src/server-functions/` — one-per-file rule (why extra exports crash the client bundle), Zod `schema.parse(input)` validation pattern, inline vs domain schemas, `withErrorHandling` and `runUseCase` wiring.
+When and how to write a server function in `apps/rakoi-web/src/server-functions/` — theme/cookie work and the boundary with the oRPC client. SSR data fetching now goes through the isomorphic oRPC client, so server functions are reserved for web-only cookie work. One-per-file rule and why extra exports crash the client bundle.
 
 ---
 

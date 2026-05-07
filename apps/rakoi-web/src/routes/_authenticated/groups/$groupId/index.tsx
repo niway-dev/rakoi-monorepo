@@ -13,7 +13,9 @@ import { GroupDeleteModal, type GroupDeleteStats } from "@/components/groups/gro
 import { usePinGroup } from "@/hooks/use-pin-group";
 
 const MembersDrawer = lazy(() =>
-  import("@/components/members-drawer").then((m) => ({ default: m.MembersDrawer })),
+  import("@/components/members-drawer").then((m) => ({
+    default: m.MembersDrawer,
+  })),
 );
 
 import {
@@ -336,7 +338,7 @@ function CompactBalanceDisplay({
   );
 }
 
-function PinButtonInline({ groupId, pinnedAt }: { groupId: string; pinnedAt: Date | null }) {
+function PinButtonInline({ groupId, pinnedAt }: { groupId: string; pinnedAt: string | null }) {
   const pinGroup = usePinGroup();
   return (
     <Button

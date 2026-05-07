@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
-import type { ExpenseRow } from "@/server-functions/get-group-balances";
-import type { GroupMember } from "@rakoi/application/groups";
+import type { ExpenseRow } from "@rakoi/api-contract";
+import type { GroupMember } from "@rakoi/api-contract";
 import { formatAmount, formatDate, formatNet } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor, type MemberColor } from "@/lib/member-color";

@@ -12,7 +12,7 @@ export type GroupsPreviewHeaderGroup = {
   expenseCount: number;
   totalExpenses: number;
   currencyCode: string;
-  pinnedAt: Date | null;
+  pinnedAt: string | null;
 };
 
 export type GroupsPreviewHeaderProps = {

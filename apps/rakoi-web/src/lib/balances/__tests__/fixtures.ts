@@ -1,8 +1,4 @@
-import type {
-  ExpenseRow,
-  MemberBreakdown,
-  SimplifiedDebt,
-} from "@/server-functions/get-group-balances";
+import type { ExpenseRow, MemberBreakdown, SimplifiedDebt } from "@rakoi/api-contract";
 
 export const ANA = "m-ana";
 export const BETO = "m-beto";
@@ -27,7 +23,7 @@ const exp = (
   description,
   amount,
   splitType: "equal",
-  createdAt: new Date(`2026-04-${id.slice(1).padStart(2, "0")}T12:00:00Z`),
+  createdAt: new Date(`2026-04-${id.slice(1).padStart(2, "0")}T12:00:00Z`).toISOString(),
   paidBy: [{ memberId: payerId, displayName: NAMES[payerId]!, amount }],
   splits: splits.map(([memberId, amt]) => ({
     memberId,

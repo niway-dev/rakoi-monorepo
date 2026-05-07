@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button, Card, CardContent } from "@rakoi/web-ui";
 import { Copy, Check, MessageCircle } from "lucide-react";
@@ -11,11 +11,10 @@ type Props = {
 
 export function InviteCard({ inviteCode, groupName }: Props) {
   const [copied, setCopied] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState(inviteCode ? `/join/${inviteCode}` : null);
 
-  const inviteUrl = useMemo(() => {
-    if (!inviteCode) return null;
-    if (typeof window === "undefined") return `/join/${inviteCode}`;
-    return `${window.location.origin}/join/${inviteCode}`;
+  useEffect(() => {
+    if (inviteCode) setInviteUrl(`${window.location.origin}/join/${inviteCode}`);
   }, [inviteCode]);
 
   if (!inviteCode || !inviteUrl) return null;

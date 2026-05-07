@@ -56,7 +56,7 @@ export function buildChain(pair: PairDebt, expenses: ExpenseRow[]): ChainRow[] {
   const byDateDesc = (a: { expenseId: string }, b: { expenseId: string }): number => {
     const ea = expenses.find((e) => e.id === a.expenseId)!;
     const eb = expenses.find((e) => e.id === b.expenseId)!;
-    return eb.createdAt.getTime() - ea.createdAt.getTime();
+    return new Date(eb.createdAt).getTime() - new Date(ea.createdAt).getTime();
   };
 
   charges.sort(byDateDesc);

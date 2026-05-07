@@ -10,11 +10,19 @@ vi.mock("@tanstack/react-router", () => ({
 
 const addOfflineMember = vi.fn();
 const removeGroupMember = vi.fn();
-vi.mock("@/server-functions/add-offline-member", () => ({
-  addOfflineMember: (...a: unknown[]) => addOfflineMember(...a),
-}));
-vi.mock("@/server-functions/remove-group-member", () => ({
-  removeGroupMember: (...a: unknown[]) => removeGroupMember(...a),
+vi.mock("@/lib/api-client", () => ({
+  api: {
+    groups: {
+      addOfflineMember: (...a: unknown[]) => addOfflineMember(...a),
+      removeGroupMember: (...a: unknown[]) => removeGroupMember(...a),
+    },
+  },
+  createServerApi: () => ({
+    groups: {
+      addOfflineMember: (...a: unknown[]) => addOfflineMember(...a),
+      removeGroupMember: (...a: unknown[]) => removeGroupMember(...a),
+    },
+  }),
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -109,7 +117,8 @@ describe("<MembersDrawer />", () => {
     await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() =>
       expect(addOfflineMember).toHaveBeenCalledWith({
-        data: { groupId: "g1", displayName: "Pedro" },
+        groupId: "g1",
+        displayName: "Pedro",
       }),
     );
   });
@@ -189,7 +198,8 @@ describe("<MembersDrawer /> — remove flow", () => {
     await user.click(screen.getByRole("button", { name: /remove/i }));
     await waitFor(() =>
       expect(removeGroupMember).toHaveBeenCalledWith({
-        data: { groupId: "g1", memberId: "off1" },
+        groupId: "g1",
+        memberId: "off1",
       }),
     );
   });

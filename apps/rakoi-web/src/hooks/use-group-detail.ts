@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { getGroup } from "@/server-functions/get-group";
+import { api } from "@/lib/api-client";
 
 export const groupDetailKeys = {
   all: ["group-detail"] as const,
@@ -9,7 +9,7 @@ export const groupDetailKeys = {
 export const groupDetailQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: groupDetailKeys.detail(groupId),
-    queryFn: () => getGroup({ data: { groupId } }),
+    queryFn: () => api.groups.getGroupDetail({ groupId }),
   });
 
 export function useGroupDetail(groupId: string) {

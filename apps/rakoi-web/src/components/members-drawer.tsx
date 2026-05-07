@@ -4,9 +4,8 @@ import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, Badge, Button } from "@rakoi/web-ui";
 import { Loader2, MoreHorizontal, Trash2, UserPlus, X } from "lucide-react";
 import { formatAmount } from "@/lib/format";
-import type { GroupMember } from "@/server-functions/get-group";
-import { addOfflineMember } from "@/server-functions/add-offline-member";
-import { removeGroupMember } from "@/server-functions/remove-group-member";
+import type { GroupMember } from "@rakoi/api-contract";
+import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -42,7 +41,7 @@ export function MembersDrawer({
   const queryClient = useQueryClient();
 
   const removeMutation = useMutation({
-    mutationFn: (memberId: string) => removeGroupMember({ data: { groupId, memberId } }),
+    mutationFn: (memberId: string) => api.groups.removeGroupMember({ groupId, memberId }),
     onSuccess: (result) => {
       if (result.error) {
         toast.error(result.error.message);
@@ -61,8 +60,9 @@ export function MembersDrawer({
     if (!offlineName.trim()) return;
     setIsAdding(true);
     try {
-      const result = await addOfflineMember({
-        data: { groupId, displayName: offlineName.trim() },
+      const result = await api.groups.addOfflineMember({
+        groupId,
+        displayName: offlineName.trim(),
       });
       if (result.error) {
         toast.error(result.error.message);

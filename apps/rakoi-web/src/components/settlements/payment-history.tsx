@@ -2,7 +2,7 @@
 import { Badge } from "@rakoi/web-ui";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
-import type { PaymentRow } from "@/server-functions/get-group-balances";
+import type { PaymentRow } from "@rakoi/api-contract";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   [PAYMENT_METHODS.YAPE]: "Yape",
