@@ -10,3 +10,6 @@ export * from "./share-summary";
 export * from "./category";
 export * from "./billing-period";
 export * from "./recurring-config";
+export * from "./ledger-entry";
+export * from "./recurring-bill";
+export * from "./recurring-bill-entry";
