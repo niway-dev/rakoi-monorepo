@@ -10,3 +10,5 @@ export type { IShareSummaryRepository } from "./share-summary.repository";
 export type { IPaymentRepository } from "./payment.repository";
 export type { IBillingPeriodRepository } from "./billing-period.repository";
 export type { IRecurringConfigRepository } from "./recurring-config.repository";
+export type { ILedgerEntryRepository } from "./ledger-entry.repository";
+export type { IRecurringBillRepository } from "./recurring-bill.repository";
