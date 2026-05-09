@@ -1,0 +1,197 @@
+---
+title: "Wallet — Design Prompt"
+description: "Paste this into a Claude design session to iterate on the Wallet UI using Rakoi's design system."
+---
+
+Use this prompt to start a Claude design session for the Wallet UI. Paste this entire file as context. The goal is to design the Wallet screens while strictly following Rakoi's existing design system.
+
+---
+
+## What You Are Designing
+
+Two new screens for the **Wallet** section of Rakoi — a personal finance tracker:
+
+### Screen 1: `/wallet` — Monthly Dashboard
+
+Shows the user's personal money picture for the current month:
+
+- **Summary bar** — total in, total out, net balance
+- **Pending bills** — recurring bills not yet marked as paid this month (e.g., Netflix due May 15, Accountant due May 15)
+- **Entry list** — all ledger entries for the month (income + expenses), both confirmed and pending, paginated
+
+### Screen 2: `/wallet/bills` — Recurring Bills Management
+
+- List of recurring bill templates (Netflix, Water, Accountant, etc.)
+- Create new bill (name, amount, currency, category, due day of month)
+- Edit / toggle active/inactive
+- Preview: "This bill generates a pending entry on the Xth of every month"
+
+### Header navigation change
+
+The current single-section header becomes a two-tab toggle: `Wallet | Splits`. This is top-level navigation, not a sub-nav.
+
+---
+
+## Entry types in the list
+
+Each entry in the dashboard list has a visual state:
+
+| Entry type                  | Visual cue                                                               |
+| --------------------------- | ------------------------------------------------------------------------ |
+| Manual income               | Green amount (`+S/500`), category icon                                   |
+| Manual expense              | Red amount (`-S/150`), category icon                                     |
+| Group expense (from Splits) | Red amount, small "Splits" badge, sync status indicator if `out_of_sync` |
+| Recurring bill — pending    | Muted/amber amount, "Pending" badge, "Mark as paid" CTA                  |
+| Recurring bill — confirmed  | Red amount, "Paid" badge with confirmation date                          |
+
+---
+
+## Design System — Rakoi Tokens
+
+All designs must use ONLY these tokens. No custom colors outside this palette.
+
+### Color tokens (CSS variables, Tailwind v4)
+
+**Surfaces:**
+
+```
+bg-bg              — page background
+bg-surface         — card/panel background
+bg-surface-raised  — elevated surface (modal, dropdown)
+bg-surface-hover   — hover state
+```
+
+**Borders:**
+
+```
+border-border         — default border
+border-border-subtle  — subtle dividers
+```
+
+**Text:**
+
+```
+text-fg           — primary text
+text-fg-secondary — secondary/label text
+text-fg-muted     — placeholder, disabled
+text-fg-inverse   — text on accent backgrounds
+```
+
+**Accent — Cyan:**
+
+```
+text-accent / bg-accent          — primary action color
+bg-accent-muted                  — subtle accent tint background
+border-accent-border             — accent-tinted border
+bg-accent-glow                   — very subtle glow/highlight
+```
+
+**Semantic:**
+
+```
+text-positive / bg-positive-muted / border-positive-border   — income, success, paid
+text-negative / bg-negative-muted / border-negative-border   — expense, error, overdue
+text-warning  / bg-warning-muted  / border-warning-border    — pending, due soon
+```
+
+**Gold (financial totals, coins):**
+
+```
+text-gold-400 / text-gold-600 / text-gold-800
+bg-gold-muted / border-gold-border
+```
+
+**Dark mode:** All tokens above automatically flip via `.dark` on `<html>`. Design for both modes.
+
+### Typography
+
+```
+font-display  — Space Grotesk Variable — use for numbers, headings, amounts
+font-body     — Inter Variable         — use for labels, body text, descriptions
+```
+
+**Amount formatting convention:** Large currency amounts use `font-display` with tabular numbers. Always show currency code (PEN, USD) or symbol (S/, $).
+
+### Border radius
+
+```
+rounded-sm   — 6px   (small chips, badges)
+rounded-md   — 8px   (inputs, small cards)
+rounded-lg   — 10px  (standard cards)
+rounded-xl   — 14px  (large cards, modals)
+rounded-2xl  — 16px  (sheets, bottom panels)
+```
+
+---
+
+## Available Components (`@rakoi/web-ui`)
+
+Use these — do not invent new primitives:
+
+- `Button` — variants: default, outline, ghost, destructive, link; sizes: sm, default, lg, icon
+- `Card`, `CardHeader`, `CardContent`, `CardFooter`
+- `Badge` — for status labels (pending, paid, synced)
+- `Input`, `Label`, `Textarea`
+- `Select`
+- `Checkbox`
+- `Dialog`, `DialogTrigger`, `DialogContent` — uses `render` prop for custom triggers
+- `Drawer`, `DrawerTrigger`, `DrawerContent` — for mobile-first sheets
+- `DropdownMenu`
+- `Avatar`
+- `Skeleton` — loading states
+- `Alert`, `AlertDialog`
+- `Table`, `TableHeader`, `TableRow`, `TableCell`
+- `Sonner` (toast) — for feedback messages
+- `Accordion`
+
+**No `RadioGroup`** — use `Button` with `variant={active ? "default" : "outline"}` as toggle group.
+**No `Separator`** — use `<hr className="border-border" />`.
+
+---
+
+## Current Navigation Pattern
+
+The header is a fixed top bar (56px) with:
+
+- Left: Logo + "Rakoi" title
+- Right: Notification bell + user avatar/menu
+- Background: `bg-bg/95` with backdrop blur
+
+The new `Wallet | Splits` toggle sits in the center of the header (or left of the right-side icons). It should feel like a segmented control or two tabs, not a sidebar or bottom nav. Keep it minimal — these are the only two top-level sections.
+
+---
+
+## Design Principles to Follow
+
+1. **Financial clarity first** — amounts must be immediately readable. Use `font-display`, size up, and color-code (positive=green, negative=red).
+2. **Pending items demand attention** — the pending bills section should feel like an inbox. Overdue items use `text-negative`. Due-soon items use `text-warning`.
+3. **Entries are scannable** — the entry list is a timeline. Each row: category icon + description on the left, amount + status badge on the right. Keep rows tight.
+4. **Sync indicator is subtle** — the "Split updated — sync?" warning on group expense entries should not be alarming. Use `bg-warning-muted` + small inline text, not a modal.
+5. **Empty states are friendly** — "No entries this month. Add your first income or expense." with a clear CTA.
+6. **Mobile-first** — the app is primarily used on mobile. Design for ~390px width first. The `/wallet/bills` management screen can be more desktop-comfortable but must still work at mobile width.
+
+---
+
+## Reference: existing screens to match style
+
+Look at these existing routes for visual reference before designing:
+
+- `apps/rakoi-web/src/routes/groups/` — group list + detail pages
+- `apps/rakoi-web/src/routes/groups/$groupId/expenses/` — expense form patterns
+- `apps/rakoi-web/src/components/header.tsx` — current header layout
+
+Match the density, spacing, and visual weight of those screens.
+
+---
+
+## Deliverables
+
+For each screen, produce:
+
+1. Component breakdown — which components compose the screen
+2. Layout description — how elements are arranged at mobile and desktop widths
+3. State coverage — loading, empty, error, and all data states
+4. Interaction flows — e.g., "Mark as paid" drawer, "Add entry" form, sync warning dismiss
+5. Code sketch — a rough TSX implementation using the component library above
+
+Start with the `/wallet` dashboard screen, present it, get approval, then move to `/wallet/bills`.
