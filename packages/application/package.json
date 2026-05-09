@@ -25,6 +25,7 @@
     "./recurring": "./src/recurring/index.ts",
     "./services": "./src/services.ts",
     "./settlements": "./src/settlements/index.ts",
+    "./wallet": "./src/wallet/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -36,6 +37,7 @@
       "./recurring": "./dist/recurring.mjs",
       "./services": "./dist/services.mjs",
       "./settlements": "./dist/settlements.mjs",
+      "./wallet": "./dist/wallet.mjs",
       "./package.json": "./package.json"
     }
   },

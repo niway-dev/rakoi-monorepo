@@ -10,6 +10,8 @@ import {
   BalanceRepo,
   BillingPeriodRepo,
   RecurringConfigRepo,
+  LedgerEntryRepo,
+  RecurringBillRepo,
 } from "@rakoi/application/services";
 import {
   GroupMemberRepository,
@@ -22,6 +24,8 @@ import {
   BalanceRepository,
   BillingPeriodRepository,
   RecurringConfigRepository,
+  LedgerEntryRepository,
+  RecurringBillRepository,
 } from "./repositories";
 import type { DatabaseClient } from "./client";
 
@@ -54,3 +58,9 @@ export const BillingPeriodRepoLive = (db: DatabaseClient): Layer.Layer<BillingPe
 
 export const RecurringConfigRepoLive = (db: DatabaseClient): Layer.Layer<RecurringConfigRepo> =>
   Layer.succeed(RecurringConfigRepo, new RecurringConfigRepository(db));
+
+export const LedgerEntryRepoLive = (db: DatabaseClient): Layer.Layer<LedgerEntryRepo> =>
+  Layer.succeed(LedgerEntryRepo, new LedgerEntryRepository(db));
+
+export const RecurringBillRepoLive = (db: DatabaseClient): Layer.Layer<RecurringBillRepo> =>
+  Layer.succeed(RecurringBillRepo, new RecurringBillRepository(db));
