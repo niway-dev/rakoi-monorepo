@@ -154,3 +154,46 @@ export type ShareSummary = {
   deactivatedAt: Date | null;
   createdAt: Date;
 };
+
+export type LedgerEntry = {
+  id: string;
+  userId: string;
+  type: "income" | "expense";
+  amount: number;
+  currency: string;
+  category: string;
+  description: string;
+  date: Date;
+  receiptUrl: string | null;
+  note: string | null;
+  source: string;
+  sourceId: string | null;
+  syncStatus: string;
+  status: string;
+  confirmedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type RecurringBill = {
+  id: string;
+  userId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  category: string;
+  dueDayOfMonth: number;
+  active: boolean;
+  createdAt: Date;
+};
+
+export type RecurringBillEntry = {
+  id: string;
+  recurringBillId: string;
+  userId: string;
+  month: string;
+  dueDate: Date;
+  paidAt: Date | null;
+  ledgerEntryId: string | null;
+  createdAt: Date;
+};
