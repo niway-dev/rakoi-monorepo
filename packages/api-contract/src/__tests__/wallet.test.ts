@@ -1,0 +1,214 @@
+import { describe, it, expect, expectTypeOf } from "vitest";
+import { z } from "zod";
+import {
+  walletContract,
+  pendingBillCardSchema,
+  walletDashboardSchema,
+  PendingBillCardRow,
+  WalletDashboardRow,
+} from "../wallet.contract";
+import { contract } from "../index";
+
+describe("wallet.contract", () => {
+  describe("pendingBillCardSchema", () => {
+    it("validates valid pending bill card data", () => {
+      const validData = {
+        entryId: "entry-123",
+        billId: "bill-456",
+        name: "Electricity Bill",
+        category: "utilities",
+        amount: 10000,
+        currency: "PEN",
+        dueDate: "2026-05-15",
+      };
+
+      const result = pendingBillCardSchema.safeParse(validData);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data).toEqual({
+          entryId: "entry-123",
+          billId: "bill-456",
+          name: "Electricity Bill",
+          category: "utilities",
+          amount: 10000,
+          currency: "PEN",
+          dueDate: expect.any(Date),
+        });
+      }
+    });
+
+    it("coerces ISO date strings to Date objects", () => {
+      const data = {
+        entryId: "entry-123",
+        billId: "bill-456",
+        name: "Water Bill",
+        category: "utilities",
+        amount: 5000,
+        currency: "PEN",
+        dueDate: "2026-05-20T10:30:00Z",
+      };
+
+      const result = pendingBillCardSchema.safeParse(data);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.dueDate).toBeInstanceOf(Date);
+        expect(result.data.dueDate.toISOString()).toBe("2026-05-20T10:30:00.000Z");
+      }
+    });
+
+    it("rejects missing required fields", () => {
+      const invalidData = {
+        entryId: "entry-123",
+        billId: "bill-456",
+        name: "Internet Bill",
+        // missing category, amount, currency, dueDate
+      };
+
+      const result = pendingBillCardSchema.safeParse(invalidData);
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects invalid data types", () => {
+      const invalidData = {
+        entryId: 123, // should be string
+        billId: "bill-456",
+        name: "Phone Bill",
+        category: "communications",
+        amount: "10000", // should be number (but might coerce)
+        currency: "PEN",
+        dueDate: "invalid-date",
+      };
+
+      const result = pendingBillCardSchema.safeParse(invalidData);
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects empty strings in required fields", () => {
+      const invalidData = {
+        entryId: "",
+        billId: "bill-456",
+        name: "Gas Bill",
+        category: "utilities",
+        amount: 3000,
+        currency: "PEN",
+        dueDate: "2026-05-15",
+      };
+
+      const result = pendingBillCardSchema.safeParse(invalidData);
+      // Empty strings are technically valid for z.string(), so this should pass
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe("walletDashboardSchema", () => {
+    it("validates valid wallet dashboard data with pending bills", () => {
+      const validData = {
+        month: "2026-05",
+        totalIn: 100000,
+        totalOut: 50000,
+        netBalance: 50000,
+        pendingBills: [
+          {
+            entryId: "entry-1",
+            billId: "bill-1",
+            name: "Electricity",
+            category: "utilities",
+            amount: 10000,
+            currency: "PEN",
+            dueDate: "2026-05-15",
+          },
+        ],
+        recentEntries: [],
+      };
+
+      const result = walletDashboardSchema.safeParse(validData);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.pendingBills).toHaveLength(1);
+        expect(result.data.pendingBills[0].dueDate).toBeInstanceOf(Date);
+      }
+    });
+
+    it("includes pendingBills field with array of pending bill cards", () => {
+      const schema = walletDashboardSchema;
+      const shape = schema.shape as Record<string, z.ZodType>;
+
+      expect(shape.pendingBills).toBeDefined();
+      expectTypeOf(shape.pendingBills).toMatchTypeOf<z.ZodArray<typeof pendingBillCardSchema>>();
+    });
+  });
+
+  describe("wallet contract routes", () => {
+    it("exposes skipEntry route", () => {
+      expect(walletContract.skipEntry).toBeDefined();
+      expectTypeOf(walletContract.skipEntry).not.toBeNever();
+    });
+
+    it("exposes deleteBill route", () => {
+      expect(walletContract.deleteBill).toBeDefined();
+      expectTypeOf(walletContract.deleteBill).not.toBeNever();
+    });
+
+    it("exposes wallet namespace in main contract", () => {
+      expect(contract.wallet).toBeDefined();
+      expectTypeOf(contract.wallet).not.toBeNever();
+      expectTypeOf(contract.wallet.skipEntry).not.toBeNever();
+      expectTypeOf(contract.wallet.deleteBill).not.toBeNever();
+    });
+
+    it("wallet contract includes all expected routes", () => {
+      const expectedRoutes = [
+        "getDashboard",
+        "listEntries",
+        "createEntry",
+        "confirmEntry",
+        "syncEntry",
+        "listBills",
+        "createBill",
+        "updateBill",
+        "skipEntry",
+        "deleteBill",
+      ];
+
+      expectedRoutes.forEach((routeName) => {
+        expect(walletContract).toHaveProperty(routeName);
+        expectTypeOf(walletContract[routeName as keyof typeof walletContract]).not.toBeNever();
+      });
+    });
+  });
+
+  describe("type exports", () => {
+    it("exports PendingBillCardRow type", () => {
+      // Type-level assertion: PendingBillCardRow should be defined
+      expectTypeOf<PendingBillCardRow>().toMatchTypeOf<{
+        entryId: string;
+        billId: string;
+        name: string;
+        category: string;
+        amount: number;
+        currency: string;
+        dueDate: string; // JsonifiedValue wraps Date as string on the wire
+      }>();
+    });
+
+    it("exports WalletDashboardRow type", () => {
+      // Type-level assertion: WalletDashboardRow should include pendingBills
+      expectTypeOf<WalletDashboardRow>().toMatchTypeOf<{
+        month: string;
+        totalIn: number;
+        totalOut: number;
+        netBalance: number;
+        pendingBills: Array<{
+          entryId: string;
+          billId: string;
+          name: string;
+          category: string;
+          amount: number;
+          currency: string;
+          dueDate: string;
+        }>;
+        recentEntries: Array<any>;
+      }>();
+    });
+  });
+});

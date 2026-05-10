@@ -178,3 +178,7 @@ export type RecurringBillRow = JsonifiedValue<z.infer<typeof recurringBillSchema
 export type RecurringBillEntryRow = JsonifiedValue<z.infer<typeof recurringBillEntrySchema>>;
 export type PendingBillCardRow = JsonifiedValue<z.infer<typeof pendingBillCardSchema>>;
 export type WalletDashboardRow = JsonifiedValue<z.infer<typeof walletDashboardSchema>>;
+
+// ── Exported schemas (for testing and validation) ──
+
+export { pendingBillCardSchema, walletDashboardSchema };
