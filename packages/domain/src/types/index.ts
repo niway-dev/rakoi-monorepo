@@ -29,6 +29,7 @@ export type {
   LedgerEntry,
   RecurringBill,
   RecurringBillEntry,
+  PendingBillCard,
 } from "./entities";
 
 // Re-export schema-derived types for convenience

@@ -38,6 +38,7 @@ export type {
   LedgerEntryRow,
   RecurringBillRow,
   RecurringBillEntryRow,
+  PendingBillCardRow,
   WalletDashboardRow,
 } from "./wallet.contract";
 

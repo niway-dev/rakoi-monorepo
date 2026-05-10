@@ -11,8 +11,7 @@
  * - Access each procedure's raw handler via `procedure['~orpc'].handler` to bypass middleware.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ORPCError } from "@orpc/server";
-import { Effect, Data } from "effect";
+import { Effect } from "effect";
 
 // ── Real error classes (needed for `instanceof` checks inside the handlers) ──────
 // Import before mocking so we get the real Data.TaggedError subclasses.
