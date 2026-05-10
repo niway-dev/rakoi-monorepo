@@ -1,23 +1,326 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useWalletDashboard } from "@/hooks/use-wallet-dashboard";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo, useEffect } from "react";
 import { orpc } from "@/lib/api-client";
-import { Button, Dialog, DialogContent, DialogTrigger, Input, Label } from "@rakoi/web-ui";
+import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import type { LedgerEntryRow, WalletDashboardRow, PendingBillCardRow } from "@rakoi/api-contract";
+import {
+  DollarSign,
+  Briefcase,
+  Wallet2,
+  UtensilsCrossed,
+  Car,
+  Play,
+  Heart,
+  Home,
+  Zap,
+  Settings,
+  Users,
+  CreditCard,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  RefreshCw,
+  AlertCircle,
+  Check,
+} from "lucide-react";
+
+export function currentMonthStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export const Route = createFileRoute("/_authenticated/wallet/")({
   loader: ({ context }) =>
-    context.queryClient.ensureQueryData(orpc.wallet.getDashboard.queryOptions({ input: {} })),
+    context.queryClient.ensureQueryData(
+      orpc.wallet.getDashboard.queryOptions({ input: { month: currentMonthStr() } }),
+    ),
   component: WalletPage,
 });
 
-const CATEGORIES = [
+// ── Category styling ────────────────────────────────────────────────────────
+
+const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg: string }> = {
+  salary: { Icon: DollarSign, bg: "bg-positive-muted", fg: "text-positive" },
+  freelance: { Icon: Briefcase, bg: "bg-positive-muted", fg: "text-positive" },
+  income_other: { Icon: Wallet2, bg: "bg-positive-muted", fg: "text-positive" },
+  food: { Icon: UtensilsCrossed, bg: "bg-warning-muted", fg: "text-warning" },
+  transport: { Icon: Car, bg: "bg-surface", fg: "text-fg-secondary" },
+  entertainment: { Icon: Play, bg: "bg-surface", fg: "text-fg-secondary" },
+  health: { Icon: Heart, bg: "bg-negative-muted", fg: "text-negative" },
+  housing: { Icon: Home, bg: "bg-surface", fg: "text-fg-secondary" },
+  utilities: { Icon: Zap, bg: "bg-surface", fg: "text-fg-secondary" },
+  services: { Icon: Settings, bg: "bg-surface", fg: "text-fg-secondary" },
+  group_expense: { Icon: Users, bg: "bg-accent-muted", fg: "text-accent" },
+  expense_other: { Icon: CreditCard, bg: "bg-surface", fg: "text-fg-secondary" },
+};
+
+export function CategoryIcon({ category, size = 36 }: { category: string; size?: number }) {
+  const config = CATEGORY_CONFIG[category] ?? CATEGORY_CONFIG.expense_other!;
+  const { Icon, bg, fg } = config;
+  return (
+    <div
+      className={`rounded-lg ${bg} ${fg} flex items-center justify-center shrink-0`}
+      style={{ width: size, height: size }}
+    >
+      <Icon size={Math.round(size * 0.5)} />
+    </div>
+  );
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+export function urgency(dueDate: string): {
+  label: string;
+  tone: "negative" | "warning" | "neutral";
+} {
+  const due = new Date(dueDate + "T00:00:00");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.ceil((due.getTime() - today.getTime()) / 86400000);
+  if (days < 0) return { label: `Overdue · ${Math.abs(days)}d`, tone: "negative" };
+  if (days === 0) return { label: "Due today", tone: "warning" };
+  if (days <= 3) return { label: `Due in ${days}d`, tone: "warning" };
+  const formatted = due.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return { label: `Due ${formatted}`, tone: "neutral" };
+}
+
+export function dayLabel(dateStr: string): string {
+  const date = new Date(dateStr.split("T")[0] + "T00:00:00");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.getTime() === today.getTime()) return "TODAY";
+  if (date.getTime() === yesterday.getTime()) return "YESTERDAY";
+  return date
+    .toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })
+    .toUpperCase();
+}
+
+export function formatMoney(centimos: number, currency: string): string {
+  const info = (CURRENCY_INFO as Record<string, { symbol: string }>)[currency];
+  const symbol = info?.symbol ?? currency;
+  return `${symbol}${(Math.abs(centimos) / 100).toFixed(2)}`;
+}
+
+export function toDateKey(value: string | Date): string {
+  const s = typeof value === "string" ? value : value.toISOString();
+  return s.split("T")[0]!;
+}
+
+// ── Small reusable bits ────────────────────────────────────────────────────
+
+export function AmountPill({
+  amount,
+  type,
+  currency,
+}: {
+  amount: number;
+  type: "income" | "expense";
+  currency: string;
+}) {
+  const isIncome = type === "income";
+  return (
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-semibold tabular-nums border ${
+        isIncome
+          ? "bg-positive-muted text-positive border-positive-border"
+          : "bg-negative-muted text-negative border-negative-border"
+      }`}
+    >
+      {isIncome ? "+" : "−"}
+      {formatMoney(amount, currency)}
+    </span>
+  );
+}
+
+export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
+  const isNeg = dashboard.netBalance < 0;
+  const currency = "PEN"; // TODO: derive from entries when multi-currency is supported
+  const info = (CURRENCY_INFO as Record<string, { symbol: string }>)[currency];
+  const symbol = info?.symbol ?? currency;
+
+  return (
+    <div className="bg-surface border border-border rounded-xl p-5">
+      <div className="flex justify-between items-start mb-4">
+        <div>
+          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">
+            Net this month
+          </p>
+          <p
+            className={`font-display text-5xl font-semibold leading-none mt-1 tabular-nums ${
+              isNeg ? "text-negative" : "text-positive"
+            }`}
+          >
+            <span className="text-lg text-fg-muted font-medium mr-1">{symbol}</span>
+            {isNeg ? "−" : "+"}
+            {(Math.abs(dashboard.netBalance) / 100).toFixed(2)}
+          </p>
+        </div>
+        <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold bg-yellow-50 text-yellow-800 border border-yellow-200">
+          {currency}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-bg border border-border-subtle rounded-lg px-4 py-3">
+          <p className="text-[11px] text-fg-muted uppercase tracking-widest font-semibold mb-1">
+            ↘ In
+          </p>
+          <p className="font-display text-xl font-semibold text-positive tabular-nums">
+            +{formatMoney(dashboard.totalIn, currency)}
+          </p>
+        </div>
+        <div className="bg-bg border border-border-subtle rounded-lg px-4 py-3">
+          <p className="text-[11px] text-fg-muted uppercase tracking-widest font-semibold mb-1">
+            ↗ Out
+          </p>
+          <p className="font-display text-xl font-semibold text-negative tabular-nums">
+            −{formatMoney(dashboard.totalOut, currency)}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Pending bills ──────────────────────────────────────────────────────────
+
+export function PendingBillRow({
+  bill,
+  onSkip,
+  onMarkPaid,
+}: {
+  bill: PendingBillCardRow;
+  onSkip: () => void;
+  onMarkPaid: () => void;
+}) {
+  const u = urgency(toDateKey(bill.dueDate));
+  const badgeClass =
+    u.tone === "negative"
+      ? "bg-negative-muted text-negative border-negative-border"
+      : u.tone === "warning"
+        ? "bg-warning-muted text-warning border-warning-border"
+        : "bg-surface text-fg-secondary border-border";
+
+  return (
+    <div
+      className={`bg-surface border rounded-xl p-4 space-y-3 ${
+        u.tone === "negative"
+          ? "border-negative-border bg-red-50/40"
+          : u.tone === "warning"
+            ? "border-warning-border"
+            : "border-border"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <CategoryIcon category={bill.category} size={40} />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-fg truncate">{bill.name}</p>
+          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+            <span
+              className={`inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold border ${badgeClass}`}
+            >
+              {u.label}
+            </span>
+            <span className="text-xs text-fg-muted">{bill.category.replace(/_/g, " ")}</span>
+          </div>
+        </div>
+        <span
+          className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold tabular-nums border ${
+            u.tone === "negative"
+              ? "bg-negative-muted text-negative border-negative-border"
+              : "bg-warning-muted text-warning border-warning-border"
+          }`}
+        >
+          {formatMoney(bill.amount, bill.currency)}
+        </span>
+      </div>
+      <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+        <Button variant="ghost" size="sm" onClick={onSkip}>
+          Skip month
+        </Button>
+        <Button size="sm" onClick={onMarkPaid}>
+          <Check size={14} /> Mark as paid
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Entry list ─────────────────────────────────────────────────────────────
+
+export function EntryRow({
+  entry,
+  onSync,
+  onDismissSync,
+}: {
+  entry: LedgerEntryRow;
+  onSync: () => void;
+  onDismissSync: () => void;
+}) {
+  const isOOS = entry.syncStatus === "out_of_sync";
+  return (
+    <>
+      <div className="flex items-center gap-3 py-3 px-1 border-b border-border-subtle last:border-0">
+        <CategoryIcon category={entry.category} size={36} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-medium text-fg truncate">{entry.description}</p>
+            {entry.source === "group_expense" && (
+              <span className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent-muted text-accent border border-accent-border">
+                Splits
+              </span>
+            )}
+            {entry.source === "recurring_bill" && (
+              <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
+                <Check size={10} /> Paid
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-fg-muted mt-0.5">{entry.category.replace(/_/g, " ")}</p>
+        </div>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          <AmountPill
+            amount={entry.amount}
+            type={entry.type as "income" | "expense"}
+            currency={entry.currency}
+          />
+          <span className="text-[11px] text-fg-muted">{entry.currency}</span>
+        </div>
+      </div>
+      {isOOS && (
+        <div className="flex items-center gap-2 mx-1 mb-2 px-3 py-2 bg-warning-muted border border-warning-border rounded-lg text-xs text-warning">
+          <RefreshCw size={13} className="shrink-0" />
+          <span className="flex-1 text-fg-secondary">
+            Split updated upstream — your entry is out of sync.
+          </span>
+          <button onClick={onDismissSync} className="font-semibold hover:underline">
+            Dismiss
+          </button>
+          <button
+            onClick={onSync}
+            className="font-semibold bg-warning text-white px-2 py-0.5 rounded-md"
+          >
+            Sync
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ── Add entry dialog ───────────────────────────────────────────────────────
+
+const INCOME_CATEGORIES = [
   { value: "salary", label: "Salary" },
   { value: "freelance", label: "Freelance" },
   { value: "income_other", label: "Other income" },
+];
+const EXPENSE_CATEGORIES = [
   { value: "food", label: "Food" },
   { value: "transport", label: "Transport" },
   { value: "entertainment", label: "Entertainment" },
@@ -28,193 +331,58 @@ const CATEGORIES = [
   { value: "expense_other", label: "Other expense" },
 ];
 
-function WalletPage() {
-  const queryClient = useQueryClient();
-  const { data: response, isPending } = useWalletDashboard();
-  const dashboard = response?.data;
-  const [open, setOpen] = useState(false);
-
-  const createEntry = useMutation({
-    ...orpc.wallet.createEntry.mutationOptions(),
-    onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: {} }));
-      toast.success("Entry added");
-      setOpen(false);
-    },
-    onError: (error) => {
-      captureException(error, { source: "wallet:createEntry" });
-      toast.error("Failed to add entry");
-    },
-  });
-
-  if (isPending) {
-    return (
-      <div className="p-4 space-y-3">
-        <div className="h-24 bg-surface rounded-xl animate-pulse" />
-        <div className="h-40 bg-surface rounded-xl animate-pulse" />
-      </div>
-    );
-  }
-
-  if (!dashboard) {
-    return <div className="p-4 text-negative text-sm">Failed to load wallet.</div>;
-  }
-
-  return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
-      {/* Monthly summary */}
-      <div className="bg-surface rounded-xl p-4 space-y-3">
-        <p className="text-xs font-medium text-fg-muted uppercase tracking-wide">
-          {new Date(dashboard.month + "-01").toLocaleString("en-US", {
-            month: "long",
-            year: "numeric",
-          })}
-        </p>
-        <div className="flex justify-between">
-          <div>
-            <p className="text-xs text-fg-secondary">In</p>
-            <p className="font-display text-lg font-semibold text-positive">
-              +{(dashboard.totalIn / 100).toFixed(2)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-fg-secondary">Out</p>
-            <p className="font-display text-lg font-semibold text-negative">
-              -{(dashboard.totalOut / 100).toFixed(2)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-fg-secondary">Net</p>
-            <p
-              className={`font-display text-lg font-semibold ${
-                dashboard.netBalance >= 0 ? "text-positive" : "text-negative"
-              }`}
-            >
-              {dashboard.netBalance >= 0 ? "+" : "-"}
-              {Math.abs(dashboard.netBalance / 100).toFixed(2)}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Pending bills */}
-      {dashboard.pendingBills.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-fg">Pending bills</h2>
-          {dashboard.pendingBills.map((bill) => (
-            <div
-              key={bill.id}
-              className="flex items-center justify-between bg-surface rounded-lg px-4 py-3 border border-warning-border"
-            >
-              <div>
-                <p className="text-sm font-medium text-fg">{bill.recurringBillId}</p>
-                <p className="text-xs text-fg-muted">
-                  Due {new Date(bill.dueDate).toLocaleDateString()}
-                </p>
-              </div>
-              <span className="text-xs px-2 py-0.5 rounded-sm bg-warning-muted text-warning font-medium">
-                Pending
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Entry list */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-fg">Recent entries</h2>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger render={<Button size="sm">Add entry</Button>} />
-            <DialogContent>
-              <AddEntryForm
-                onSubmit={(data) => createEntry.mutate(data)}
-                isPending={createEntry.isPending}
-              />
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {dashboard.recentEntries.length === 0 && (
-          <p className="text-sm text-fg-muted text-center py-8">
-            No entries this month. Add your first income or expense.
-          </p>
-        )}
-
-        {dashboard.recentEntries.map((entry) => (
-          <div
-            key={entry.id}
-            className="flex items-center justify-between bg-surface rounded-lg px-4 py-3"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-fg truncate">{entry.description}</p>
-              <div className="flex items-center gap-2 mt-0.5">
-                <p className="text-xs text-fg-muted">{new Date(entry.date).toLocaleDateString()}</p>
-                {entry.source === "group_expense" && entry.syncStatus === "out_of_sync" && (
-                  <span className="text-xs px-1.5 py-0.5 rounded-sm bg-warning-muted text-warning">
-                    Split updated — sync?
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {entry.status === "pending" && (
-                <span className="text-xs px-2 py-0.5 rounded-sm bg-warning-muted text-warning">
-                  Pending
-                </span>
-              )}
-              <p
-                className={`font-display text-sm font-semibold tabular-nums ${
-                  entry.type === "income" ? "text-positive" : "text-negative"
-                }`}
-              >
-                {entry.type === "income" ? "+" : "-"}
-                {(entry.amount / 100).toFixed(2)}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-type AddEntryFormProps = {
-  onSubmit: (data: {
-    type: "income" | "expense";
-    amount: number;
-    currency: string;
-    category: string;
-    description: string;
-    date: Date;
-    note?: string;
-  }) => void;
-  isPending: boolean;
+type AddEntryPayload = {
+  type: "income" | "expense";
+  amount: number;
+  currency: string;
+  category: string;
+  description: string;
+  date: Date;
+  note?: string;
 };
 
-function AddEntryForm({ onSubmit, isPending }: AddEntryFormProps) {
+export function AddEntryDialog({
+  open,
+  onClose,
+  onSubmit,
+  isPending,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (data: AddEntryPayload) => void;
+  isPending: boolean;
+}) {
   const [type, setType] = useState<"income" | "expense">("expense");
+  const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("PEN");
   const [category, setCategory] = useState("expense_other");
-  const [description, setDescription] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]!);
   const [note, setNote] = useState("");
 
-  const incomeCategories = CATEGORIES.filter((c) =>
-    ["salary", "freelance", "income_other"].includes(c.value),
-  );
-  const expenseCategories = CATEGORIES.filter(
-    (c) => !["salary", "freelance", "income_other"].includes(c.value),
-  );
-  const visibleCategories = type === "income" ? incomeCategories : expenseCategories;
+  useEffect(() => {
+    if (open) {
+      setType("expense");
+      setDescription("");
+      setAmount("");
+      setCurrency("PEN");
+      setCategory("expense_other");
+      setDate(new Date().toISOString().split("T")[0]!);
+      setNote("");
+    }
+  }, [open]);
 
-  const handleTypeChange = (next: "income" | "expense") => {
+  const visibleCats = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+
+  function handleTypeChange(next: "income" | "expense") {
     setType(next);
     setCategory(next === "income" ? "income_other" : "expense_other");
-  };
+  }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const currencySymbol =
+    (CURRENCY_INFO as Record<string, { symbol: string }>)[currency]?.symbol ?? currency;
+
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     onSubmit({
       type,
@@ -225,123 +393,512 @@ function AddEntryForm({ onSubmit, isPending }: AddEntryFormProps) {
       date: new Date(date),
       note: note || undefined,
     });
-  };
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 p-4">
-      <p className="text-sm font-semibold text-fg">Add entry</p>
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <p className="font-display text-lg font-bold text-fg">Add entry</p>
 
-      {/* Type toggle */}
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant={type === "expense" ? "default" : "outline"}
-          size="sm"
-          className="flex-1"
-          onClick={() => handleTypeChange("expense")}
-        >
-          Expense
-        </Button>
-        <Button
-          type="button"
-          variant={type === "income" ? "default" : "outline"}
-          size="sm"
-          className="flex-1"
-          onClick={() => handleTypeChange("income")}
-        >
-          Income
-        </Button>
-      </div>
+          {/* Type toggle */}
+          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
+            {(["expense", "income"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => handleTypeChange(t)}
+                className={`h-9 rounded-md text-sm font-semibold transition-colors ${
+                  type === t
+                    ? `bg-surface shadow-sm ${t === "expense" ? "text-negative" : "text-positive"}`
+                    : "text-fg-secondary"
+                }`}
+              >
+                {t === "expense" ? "↗ Expense" : "↘ Income"}
+              </button>
+            ))}
+          </div>
 
-      {/* Description */}
-      <div className="space-y-1.5">
-        <Label htmlFor="description">Description</Label>
-        <Input
-          id="description"
-          placeholder="Lunch, Salary, Netflix…"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          required
-        />
-      </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ae-desc">Description</Label>
+            <Input
+              id="ae-desc"
+              placeholder={type === "income" ? "Salary, Freelance…" : "Lunch, Netflix…"}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+            />
+          </div>
 
-      {/* Amount + Currency */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="amount">Amount</Label>
-          <Input
-            id="amount"
-            type="number"
-            step="0.01"
-            min="0.01"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="currency">Currency</Label>
-          <select
-            id="currency"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
-          >
-            {(Object.entries(CURRENCY_INFO) as [string, { name: string; symbol: string }][]).map(
-              ([code, info]) => (
-                <option key={code} value={code}>
-                  {info.symbol} {code}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ae-amount">Amount</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
+                  {currencySymbol}
+                </span>
+                <Input
+                  id="ae-amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  className="pl-8"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ae-currency">Currency</Label>
+              <select
+                id="ae-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                {(Object.entries(CURRENCY_INFO) as [string, { symbol: string }][]).map(
+                  ([code, info]) => (
+                    <option key={code} value={code}>
+                      {info.symbol} {code}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ae-category">Category</Label>
+            <select
+              id="ae-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+            >
+              {visibleCats.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
-              ),
-            )}
-          </select>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ae-date">Date</Label>
+            <Input
+              id="ae-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ae-note">Note (optional)</Label>
+            <textarea
+              id="ae-note"
+              placeholder="Any extra detail…"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={isPending}>
+              {isPending ? "Adding…" : `Add ${type}`}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Mark as paid drawer ────────────────────────────────────────────────────
+
+type MarkAsPaidPayload = { id: string; amount?: number; note?: string };
+
+export function MarkAsPaidDrawer({
+  entry,
+  onClose,
+  onSubmit,
+  isPending,
+}: {
+  entry: PendingBillCardRow | null;
+  onClose: () => void;
+  onSubmit: (data: MarkAsPaidPayload) => void;
+  isPending: boolean;
+}) {
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (entry) {
+      setAmount((entry.amount / 100).toFixed(2));
+      setNote("");
+    }
+  }, [entry]);
+
+  if (!entry) return null;
+
+  const currencySymbol =
+    (CURRENCY_INFO as Record<string, { symbol: string }>)[entry.currency]?.symbol ?? entry.currency;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!entry) return;
+    onSubmit({
+      id: entry.entryId,
+      amount: amount ? Math.round(parseFloat(amount) * 100) : undefined,
+      note: note || undefined,
+    });
+  }
+
+  return (
+    <Dialog open={!!entry} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <CategoryIcon category={entry.category} size={44} />
+            <div>
+              <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
+                Mark as paid
+              </p>
+              <p className="font-display text-lg font-bold text-fg">{entry.name}</p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="map-amount">Confirmed amount</Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
+                {currencySymbol}
+              </span>
+              <Input
+                id="map-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="pl-8"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <p className="text-[11px] text-fg-muted">
+              Charged amount may differ from the bill template ({currencySymbol}
+              {(entry.amount / 100).toFixed(2)}).
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="map-note">Note (optional)</Label>
+            <textarea
+              id="map-note"
+              placeholder="e.g. Paid by bank transfer"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={isPending}>
+              <Check size={15} /> {isPending ? "Saving…" : "Mark as paid"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Main page ──────────────────────────────────────────────────────────────
+
+export function WalletPage() {
+  const queryClient = useQueryClient();
+  const [month, setMonth] = useState(currentMonthStr);
+  const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
+  const [page, setPage] = useState(1);
+  const [addOpen, setAddOpen] = useState(false);
+  const [paidEntry, setPaidEntry] = useState<PendingBillCardRow | null>(null);
+  const PAGE = 8;
+
+  const { data: response, isPending } = useQuery(
+    orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+  );
+  const dashboard = response?.data;
+
+  const createEntry = useMutation({
+    ...orpc.wallet.createEntry.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      toast.success("Entry added");
+      setAddOpen(false);
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:createEntry" });
+      toast.error("Failed to add entry");
+    },
+  });
+
+  const confirmEntry = useMutation({
+    ...orpc.wallet.confirmEntry.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      toast.success("Marked as paid");
+      setPaidEntry(null);
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:confirmEntry" });
+      toast.error("Failed to mark as paid");
+    },
+  });
+
+  const syncEntry = useMutation({
+    ...orpc.wallet.syncEntry.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      toast.success("Entry synced");
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:syncEntry" });
+      toast.error("Failed to sync entry");
+    },
+  });
+
+  const skipEntry = useMutation({
+    ...orpc.wallet.skipEntry.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      toast.success("Bill skipped for this month");
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:skipEntry" });
+      toast.error("Failed to skip bill");
+    },
+  });
+
+  function shiftMonth(delta: number) {
+    const [yStr, mStr] = month.split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const d = new Date(y, m - 1 + delta, 1);
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    setPage(1);
+  }
+
+  const monthLabel = new Date(month + "-01T00:00:00").toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const filteredEntries = useMemo(() => {
+    if (!dashboard) return [] as LedgerEntryRow[];
+    const entries = dashboard.recentEntries.filter((e) => {
+      if (filter === "income") return e.type === "income";
+      if (filter === "expense") return e.type === "expense";
+      return true;
+    });
+    return [...entries].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [dashboard, filter]);
+
+  const visibleEntries = filteredEntries.slice(0, page * PAGE);
+  const hasMore = visibleEntries.length < filteredEntries.length;
+
+  const dayGroups = useMemo(() => {
+    const groups = new Map<string, LedgerEntryRow[]>();
+    for (const e of visibleEntries) {
+      const key = toDateKey(e.date);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(e);
+    }
+    return [...groups.entries()];
+  }, [visibleEntries]);
+
+  if (isPending) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-3">
+        <div className="h-8 w-40 bg-surface rounded animate-pulse" />
+        <div className="h-40 bg-surface rounded-xl animate-pulse" />
+        <div className="h-32 bg-surface rounded-xl animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!dashboard) {
+    return <div className="p-4 text-negative text-sm">Failed to load wallet.</div>;
+  }
+
+  const pendingBills = dashboard.pendingBills;
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-6 pb-24 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">Wallet</p>
+          <h1 className="font-display text-2xl font-bold text-fg leading-tight">{monthLabel}</h1>
+        </div>
+        <div className="flex items-center gap-1 bg-surface border border-border rounded-lg p-1">
+          <button
+            onClick={() => shiftMonth(-1)}
+            className="w-7 h-7 flex items-center justify-center rounded-md text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
+            aria-label="Previous month"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span className="px-3 text-sm font-semibold text-fg min-w-28 text-center">
+            {monthLabel}
+          </span>
+          <button
+            onClick={() => shiftMonth(1)}
+            className="w-7 h-7 flex items-center justify-center rounded-md text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
+            aria-label="Next month"
+          >
+            <ChevronRight size={16} />
+          </button>
         </div>
       </div>
 
-      {/* Category */}
-      <div className="space-y-1.5">
-        <Label htmlFor="category">Category</Label>
-        <select
-          id="category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
-        >
-          {visibleCategories.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+      {/* Summary card */}
+      <SummaryCard dashboard={dashboard} />
+
+      {/* Pending bills */}
+      {pendingBills.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={14} className="text-fg-muted" />
+            <h2 className="text-sm font-semibold text-fg">Pending bills</h2>
+            <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
+              {pendingBills.length}
+            </span>
+          </div>
+          {[...pendingBills]
+            .sort((a, b) => toDateKey(a.dueDate).localeCompare(toDateKey(b.dueDate)))
+            .map((bill) => (
+              <PendingBillRow
+                key={bill.entryId}
+                bill={bill}
+                onSkip={() => skipEntry.mutate({ id: bill.entryId })}
+                onMarkPaid={() => setPaidEntry(bill)}
+              />
+            ))}
+        </div>
+      )}
+
+      {/* Entry list */}
+      <div className="space-y-0">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-fg">Entries</h2>
+            <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
+              {filteredEntries.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-0.5 p-0.5 bg-surface-hover border border-border-subtle rounded-lg">
+            {(["all", "income", "expense"] as const).map((f) => (
+              <button
+                key={f}
+                aria-selected={filter === f}
+                onClick={() => {
+                  setFilter(f);
+                  setPage(1);
+                }}
+                className={`h-7 px-3 rounded-md text-xs font-semibold transition-colors ${
+                  filter === f ? "bg-surface text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
+                }`}
+              >
+                {f === "all" ? "All" : f === "income" ? "In" : "Out"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {dayGroups.length === 0 ? (
+          <div className="text-center py-10 border border-dashed border-border rounded-xl">
+            <p className="text-sm font-medium text-fg">No entries this month</p>
+            <p className="text-xs text-fg-muted mt-1">Add your first income or expense.</p>
+          </div>
+        ) : (
+          <div className="bg-surface border border-border rounded-xl divide-y divide-border-subtle overflow-hidden">
+            {dayGroups.map(([day, entries]) => (
+              <div key={day}>
+                <div className="px-4 pt-3 pb-1 text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
+                  {dayLabel(day)}
+                </div>
+                <div className="px-3">
+                  {entries.map((e) => (
+                    <EntryRow
+                      key={e.id}
+                      entry={e}
+                      onSync={() => syncEntry.mutate({ id: e.id })}
+                      onDismissSync={() => {
+                        queryClient.setQueryData(
+                          orpc.wallet.getDashboard.queryOptions({ input: { month } }).queryKey,
+                          (old) => {
+                            if (!old?.data) return old;
+                            return {
+                              ...old,
+                              data: {
+                                ...old.data,
+                                recentEntries: old.data.recentEntries.map((entry) =>
+                                  entry.id === e.id ? { ...entry, syncStatus: "synced" } : entry,
+                                ),
+                              },
+                            };
+                          },
+                        );
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {hasMore && (
+          <div className="text-center pt-4">
+            <Button variant="outline" onClick={() => setPage((p) => p + 1)}>
+              Load more · {filteredEntries.length - visibleEntries.length} more
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Date */}
-      <div className="space-y-1.5">
-        <Label htmlFor="date">Date</Label>
-        <Input
-          id="date"
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          required
-        />
-      </div>
+      {/* FAB */}
+      <button
+        onClick={() => setAddOpen(true)}
+        aria-label="Add entry"
+        className="fixed right-5 bottom-6 w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-hover transition-colors z-20"
+      >
+        <Plus size={22} />
+      </button>
 
-      {/* Note (optional) */}
-      <div className="space-y-1.5">
-        <Label htmlFor="note">Note (optional)</Label>
-        <Input
-          id="note"
-          placeholder="Any extra detail…"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </div>
+      {/* Dialogs */}
+      <AddEntryDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onSubmit={(data) => createEntry.mutate(data)}
+        isPending={createEntry.isPending}
+      />
 
-      <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Adding…" : "Add entry"}
-      </Button>
-    </form>
+      <MarkAsPaidDrawer
+        entry={paidEntry}
+        onClose={() => setPaidEntry(null)}
+        onSubmit={(data) => confirmEntry.mutate(data)}
+        isPending={confirmEntry.isPending}
+      />
+    </div>
   );
 }

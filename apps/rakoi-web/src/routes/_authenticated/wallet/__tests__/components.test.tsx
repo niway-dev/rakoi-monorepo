@@ -1,0 +1,469 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { LedgerEntryRow, WalletDashboardRow, PendingBillCardRow } from "@rakoi/api-contract";
+
+// api-client has side effects on import (creates an OpenAPILink that pokes at
+// window/origin). Stub it for these isolated component tests.
+vi.mock("@/lib/api-client", () => ({
+  orpc: {
+    wallet: {
+      getDashboard: {
+        queryOptions: () => ({ queryKey: ["wallet", "dashboard"], queryFn: vi.fn() }),
+      },
+      createEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      confirmEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      syncEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+    },
+  },
+}));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
+
+import {
+  CategoryIcon,
+  AmountPill,
+  SummaryCard,
+  PendingBillRow,
+  EntryRow,
+  AddEntryDialog,
+  MarkAsPaidDrawer,
+} from "../index";
+
+// ── Fixtures ────────────────────────────────────────────────────
+
+function makeBill(overrides: Partial<PendingBillCardRow> = {}): PendingBillCardRow {
+  return {
+    entryId: "be1",
+    billId: "b1",
+    name: "Netflix",
+    category: "entertainment",
+    amount: 1599,
+    currency: "PEN",
+    dueDate: "2026-05-20",
+    ...overrides,
+  };
+}
+
+function makeEntry(overrides: Partial<LedgerEntryRow> = {}): LedgerEntryRow {
+  return {
+    id: "e1",
+    userId: "u1",
+    type: "expense",
+    amount: 1500,
+    currency: "PEN",
+    category: "food",
+    description: "Lunch",
+    date: "2026-05-10T12:00:00.000Z",
+    receiptUrl: null,
+    note: null,
+    source: "manual",
+    sourceId: null,
+    syncStatus: "synced",
+    status: "confirmed",
+    confirmedAt: null,
+    createdAt: "2026-05-10T12:00:00.000Z",
+    updatedAt: "2026-05-10T12:00:00.000Z",
+    ...overrides,
+  } as LedgerEntryRow;
+}
+
+// ── CategoryIcon ────────────────────────────────────────────────
+
+describe("<CategoryIcon />", () => {
+  it("uses the food preset (warning palette) for known category 'food'", () => {
+    const { container } = render(<CategoryIcon category="food" />);
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.className).toMatch(/bg-warning-muted/);
+    expect(wrapper.className).toMatch(/text-warning/);
+  });
+
+  it("falls back to the expense_other preset for unknown categories", () => {
+    const { container } = render(<CategoryIcon category="totally-not-a-thing" />);
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.className).toMatch(/bg-surface/);
+    expect(wrapper.className).toMatch(/text-fg-secondary/);
+  });
+
+  it("renders an icon sized proportional to the size prop", () => {
+    const { container } = render(<CategoryIcon category="food" size={40} />);
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.style.width).toBe("40px");
+    expect(wrapper.style.height).toBe("40px");
+  });
+});
+
+// ── AmountPill ──────────────────────────────────────────────────
+
+describe("<AmountPill />", () => {
+  it("renders income amounts with a '+' sign and the positive palette", () => {
+    const { container } = render(<AmountPill amount={1234} type="income" currency="PEN" />);
+    expect(screen.getByText(/^\+S\/12\.34$/)).toBeInTheDocument();
+    expect(container.firstElementChild?.className).toMatch(/bg-positive-muted/);
+  });
+
+  it("renders expense amounts with a '−' sign and the negative palette", () => {
+    const { container } = render(<AmountPill amount={500} type="expense" currency="PEN" />);
+    // Note: the component uses U+2212 (minus sign), not a hyphen.
+    expect(screen.getByText(/^−S\/5\.00$/)).toBeInTheDocument();
+    expect(container.firstElementChild?.className).toMatch(/bg-negative-muted/);
+  });
+});
+
+// ── SummaryCard ─────────────────────────────────────────────────
+
+function makeDashboard(overrides: Partial<WalletDashboardRow> = {}): WalletDashboardRow {
+  return {
+    month: "2026-05",
+    totalIn: 0,
+    totalOut: 0,
+    netBalance: 0,
+    pendingBills: [],
+    recentEntries: [],
+    ...overrides,
+  } as WalletDashboardRow;
+}
+
+describe("<SummaryCard />", () => {
+  it("renders the positive net balance with a '+' prefix and positive color", () => {
+    const dashboard = makeDashboard({ totalIn: 50000, totalOut: 20000, netBalance: 30000 });
+    render(<SummaryCard dashboard={dashboard} />);
+    expect(screen.getByText(/^\+300\.00$/)).toBeInTheDocument();
+    expect(screen.getByText(/^\+S\/500\.00$/)).toBeInTheDocument();
+    expect(screen.getByText(/^−S\/200\.00$/)).toBeInTheDocument();
+  });
+
+  it("renders a negative net balance with the unicode minus prefix", () => {
+    const dashboard = makeDashboard({ totalIn: 1000, totalOut: 5000, netBalance: -4000 });
+    render(<SummaryCard dashboard={dashboard} />);
+    expect(screen.getByText(/^−40\.00$/)).toBeInTheDocument();
+  });
+});
+
+// ── PendingBillRow ──────────────────────────────────────────────
+
+describe("<PendingBillRow />", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 10, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders the bill name, formatted amount and category label", () => {
+    render(<PendingBillRow bill={makeBill()} onSkip={() => {}} onMarkPaid={() => {}} />);
+    expect(screen.getByText("Netflix")).toBeInTheDocument();
+    expect(screen.getByText(/S\/15\.99/)).toBeInTheDocument();
+    expect(screen.getByText(/entertainment/i)).toBeInTheDocument();
+  });
+
+  it("shows an overdue label and negative-tone container when past due", () => {
+    const { container } = render(
+      <PendingBillRow
+        bill={makeBill({ dueDate: "2026-05-05" })}
+        onSkip={() => {}}
+        onMarkPaid={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Overdue/i)).toBeInTheDocument();
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.className).toMatch(/border-negative-border/);
+  });
+
+  it("shows a warning label/container for bills due within 3 days", () => {
+    const { container } = render(
+      <PendingBillRow
+        bill={makeBill({ dueDate: "2026-05-12" })}
+        onSkip={() => {}}
+        onMarkPaid={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Due in 2d/)).toBeInTheDocument();
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.className).toMatch(/border-warning-border/);
+  });
+
+  it("uses the neutral container styling for bills more than 3 days away", () => {
+    const { container } = render(
+      <PendingBillRow
+        bill={makeBill({ dueDate: "2026-05-25" })}
+        onSkip={() => {}}
+        onMarkPaid={() => {}}
+      />,
+    );
+    const card = container.firstElementChild as HTMLElement;
+    // Neutral path keeps the base `border-border` class.
+    expect(card.className).toMatch(/border-border/);
+    expect(card.className).not.toMatch(/border-negative-border|border-warning-border/);
+  });
+
+  it("invokes onSkip and onMarkPaid when their buttons are clicked", async () => {
+    const onSkip = vi.fn();
+    const onMarkPaid = vi.fn();
+    render(<PendingBillRow bill={makeBill()} onSkip={onSkip} onMarkPaid={onMarkPaid} />);
+    vi.useRealTimers(); // userEvent needs real timers
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /skip month/i }));
+    await user.click(screen.getByRole("button", { name: /mark as paid/i }));
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(onMarkPaid).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── EntryRow ────────────────────────────────────────────────────
+
+describe("<EntryRow />", () => {
+  it("renders the 'Splits' badge when the entry source is group_expense", () => {
+    render(
+      <EntryRow
+        entry={makeEntry({ source: "group_expense" })}
+        onSync={() => {}}
+        onDismissSync={() => {}}
+      />,
+    );
+    expect(screen.getByText("Splits")).toBeInTheDocument();
+    expect(screen.queryByText(/Paid/)).not.toBeInTheDocument();
+  });
+
+  it("renders the 'Paid' badge when the entry source is recurring_bill", () => {
+    render(
+      <EntryRow
+        entry={makeEntry({ source: "recurring_bill" })}
+        onSync={() => {}}
+        onDismissSync={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Paid/)).toBeInTheDocument();
+    expect(screen.queryByText("Splits")).not.toBeInTheDocument();
+  });
+
+  it("does not render the out-of-sync banner when syncStatus is 'synced'", () => {
+    render(
+      <EntryRow
+        entry={makeEntry({ syncStatus: "synced" })}
+        onSync={() => {}}
+        onDismissSync={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /sync/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/out of sync/i)).not.toBeInTheDocument();
+  });
+
+  it("renders the out-of-sync banner with Dismiss/Sync buttons when syncStatus is 'out_of_sync'", async () => {
+    const onSync = vi.fn();
+    const onDismissSync = vi.fn();
+    render(
+      <EntryRow
+        entry={makeEntry({ syncStatus: "out_of_sync", source: "group_expense" })}
+        onSync={onSync}
+        onDismissSync={onDismissSync}
+      />,
+    );
+    expect(screen.getByText(/out of sync/i)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /dismiss/i }));
+    await user.click(screen.getByRole("button", { name: /^sync$/i }));
+    expect(onDismissSync).toHaveBeenCalledTimes(1);
+    expect(onSync).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── AddEntryDialog ──────────────────────────────────────────────
+
+describe("<AddEntryDialog />", () => {
+  it("renders nothing when closed", () => {
+    render(
+      <AddEntryDialog open={false} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
+    );
+    expect(screen.queryByText(/add entry/i)).not.toBeInTheDocument();
+  });
+
+  it("renders the form with the Expense type selected by default when opened", () => {
+    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
+    expect(screen.getByText(/^Add entry$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add expense/i })).toBeInTheDocument();
+    // The Expense placeholder is shown initially.
+    expect(screen.getByPlaceholderText(/lunch, netflix/i)).toBeInTheDocument();
+  });
+
+  it("changes placeholder and category fallback when switching to Income", async () => {
+    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /↘ Income/i }));
+    expect(screen.getByPlaceholderText(/salary, freelance/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add income/i })).toBeInTheDocument();
+    // Category select now reflects the income default.
+    const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
+    expect(categorySelect.value).toBe("income_other");
+  });
+
+  it("submits the expected payload (centimos amount, Date date, undefined empty note)", async () => {
+    const onSubmit = vi.fn();
+    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={onSubmit} isPending={false} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/description/i), "Lunch");
+    await user.type(screen.getByLabelText(/amount/i), "12.34");
+    // jsdom rejects the click-submit path because (12.34 - 0.01) / 0.01 isn't
+    // step-aligned in floating-point. fireEvent.submit bypasses that validation.
+    const form = screen.getByLabelText(/description/i).closest("form")!;
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const payload = onSubmit.mock.calls[0]![0];
+    expect(payload.type).toBe("expense");
+    expect(payload.amount).toBe(1234);
+    expect(payload.currency).toBe("PEN");
+    expect(payload.category).toBe("expense_other");
+    expect(payload.description).toBe("Lunch");
+    expect(payload.date).toBeInstanceOf(Date);
+    expect(payload.note).toBeUndefined();
+  });
+
+  it("forwards a non-empty note to the submit payload", async () => {
+    const onSubmit = vi.fn();
+    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={onSubmit} isPending={false} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/description/i), "Coffee");
+    await user.type(screen.getByLabelText(/amount/i), "5");
+    await user.type(screen.getByLabelText(/note/i), "with tip");
+    const form = screen.getByLabelText(/description/i).closest("form")!;
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0]![0].note).toBe("with tip");
+  });
+
+  it("disables the submit button and shows 'Adding…' when isPending is true", () => {
+    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={true} />);
+    const submit = screen.getByRole("button", { name: /adding…/i });
+    expect(submit).toBeDisabled();
+  });
+
+  it("invokes onClose when the Cancel button is clicked", async () => {
+    const onClose = vi.fn();
+    render(<AddEntryDialog open={true} onClose={onClose} onSubmit={() => {}} isPending={false} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("resets form state when re-opened after a previous close", async () => {
+    const { rerender } = render(
+      <AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
+    );
+    const descInput = screen.getByLabelText(/description/i) as HTMLInputElement;
+    // Dialog focus management can race with userEvent.type; fireEvent.change
+    // applies the value deterministically and triggers React's onChange.
+    fireEvent.change(descInput, { target: { value: "Dirty" } });
+    expect(descInput).toHaveValue("Dirty");
+
+    rerender(
+      <AddEntryDialog open={false} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
+    );
+    rerender(
+      <AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
+    );
+    // Reset runs in a useEffect on the [open] dep — wait for the flush.
+    await waitFor(() => expect(screen.getByLabelText(/description/i)).toHaveValue(""));
+  });
+});
+
+// ── MarkAsPaidDrawer ────────────────────────────────────────────
+
+describe("<MarkAsPaidDrawer />", () => {
+  it("renders nothing when entry is null", () => {
+    const { container } = render(
+      <MarkAsPaidDrawer entry={null} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("pre-fills the amount input from the bill's amount (in major units)", () => {
+    render(
+      <MarkAsPaidDrawer
+        entry={makeBill({ amount: 1599 })}
+        onClose={() => {}}
+        onSubmit={() => {}}
+        isPending={false}
+      />,
+    );
+    const amountInput = screen.getByLabelText(/confirmed amount/i) as HTMLInputElement;
+    expect(amountInput.value).toBe("15.99");
+  });
+
+  it("displays the bill name and a Mark as paid heading", () => {
+    render(
+      <MarkAsPaidDrawer
+        entry={makeBill({ name: "Spotify" })}
+        onClose={() => {}}
+        onSubmit={() => {}}
+        isPending={false}
+      />,
+    );
+    expect(screen.getByText("Spotify")).toBeInTheDocument();
+    // Drawer renders "Mark as paid" twice (uppercase label + submit button).
+    expect(screen.getAllByText(/^Mark as paid$/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("submits the entryId, centimos amount, and note (when non-empty)", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <MarkAsPaidDrawer
+        entry={makeBill({ entryId: "be-42", amount: 1599 })}
+        onClose={() => {}}
+        onSubmit={onSubmit}
+        isPending={false}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/note/i), "paid by debit");
+    // Bypass jsdom step-alignment validation by dispatching submit directly.
+    const form = screen.getByLabelText(/confirmed amount/i).closest("form")!;
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const payload = onSubmit.mock.calls[0]![0];
+    expect(payload.id).toBe("be-42");
+    expect(payload.amount).toBe(1599);
+    expect(payload.note).toBe("paid by debit");
+  });
+
+  it("submits undefined amount when the input is cleared", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <MarkAsPaidDrawer
+        entry={makeBill({ entryId: "be-42", amount: 1599 })}
+        onClose={() => {}}
+        onSubmit={onSubmit}
+        isPending={false}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText(/confirmed amount/i));
+    await user.click(screen.getByRole("button", { name: /mark as paid/i }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const payload = onSubmit.mock.calls[0]![0];
+    expect(payload.amount).toBeUndefined();
+    expect(payload.note).toBeUndefined();
+  });
+
+  it("re-prefills amount and resets note when the entry changes", () => {
+    const { rerender } = render(
+      <MarkAsPaidDrawer
+        entry={makeBill({ entryId: "a", amount: 1000 })}
+        onClose={() => {}}
+        onSubmit={() => {}}
+        isPending={false}
+      />,
+    );
+    expect((screen.getByLabelText(/confirmed amount/i) as HTMLInputElement).value).toBe("10.00");
+    rerender(
+      <MarkAsPaidDrawer
+        entry={makeBill({ entryId: "b", amount: 2500 })}
+        onClose={() => {}}
+        onSubmit={() => {}}
+        isPending={false}
+      />,
+    );
+    expect((screen.getByLabelText(/confirmed amount/i) as HTMLInputElement).value).toBe("25.00");
+  });
+});

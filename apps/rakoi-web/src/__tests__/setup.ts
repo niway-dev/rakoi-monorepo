@@ -41,4 +41,5 @@ vi.mock("@/lib/api-fetch", () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
