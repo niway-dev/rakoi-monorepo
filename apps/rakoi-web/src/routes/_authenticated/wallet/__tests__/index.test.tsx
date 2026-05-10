@@ -57,6 +57,10 @@ vi.mock("@/lib/analytics", () => ({
   captureException: vi.fn(),
 }));
 
+vi.mock("@/components/wallet-tab-bar", () => ({
+  WalletTabBar: () => null,
+}));
+
 // Imports happen after vi.mock so the mocked module is in place.
 import type { PendingBillCardRow } from "@rakoi/api-contract";
 import { WalletPage, currentMonthStr } from "../index";
