@@ -20,3 +20,5 @@ export type { CreateRecurringBillInput } from "./create-recurring-bill";
 
 export { updateRecurringBill, BillNotFound } from "./update-recurring-bill";
 export type { UpdateRecurringBillInput } from "./update-recurring-bill";
+
+export { skipBillEntry } from "./skip-bill-entry";

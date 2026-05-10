@@ -37,7 +37,7 @@ describe("getWalletDashboard", () => {
 
     vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 200000, totalOut: 75000 });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([makeEntry()]);
-    vi.mocked(billRepo.findPendingEntriesByUserId).mockResolvedValue([]);
+    vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
@@ -60,7 +60,7 @@ describe("getWalletDashboard", () => {
 
     vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 0, totalOut: 0 });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
-    vi.mocked(billRepo.findPendingEntriesByUserId).mockResolvedValue([]);
+    vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
 
     await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
@@ -74,7 +74,7 @@ describe("getWalletDashboard", () => {
       "user-1",
       expect.objectContaining({ month: "2026-05" }),
     );
-    expect(billRepo.findPendingEntriesByUserId).toHaveBeenCalledWith("user-1", "2026-05");
+    expect(billRepo.findPendingBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05");
   });
 
   it("netBalance is negative when totalOut exceeds totalIn", async () => {
@@ -83,7 +83,7 @@ describe("getWalletDashboard", () => {
 
     vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 10000, totalOut: 50000 });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
-    vi.mocked(billRepo.findPendingEntriesByUserId).mockResolvedValue([]);
+    vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
