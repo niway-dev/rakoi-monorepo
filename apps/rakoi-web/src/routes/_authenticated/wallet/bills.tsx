@@ -1,10 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo, useEffect } from "react";
 import { orpc } from "@/lib/api-client";
-import { Button, Dialog, DialogContent, DialogTrigger, Input, Label } from "@rakoi/web-ui";
+import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import type { RecurringBillRow } from "@rakoi/api-contract";
+import {
+  DollarSign,
+  Briefcase,
+  Wallet2,
+  UtensilsCrossed,
+  Car,
+  Play,
+  Heart,
+  Home,
+  Zap,
+  Settings,
+  Users,
+  CreditCard,
+  Plus,
+  Search,
+  Trash2,
+  Pencil,
+} from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/wallet/bills")({
   loader: ({ context }) =>
@@ -12,11 +32,349 @@ export const Route = createFileRoute("/_authenticated/wallet/bills")({
   component: BillsPage,
 });
 
-function BillsPage() {
+// ── Helpers ───────────────────────────────────────────────────
+
+const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg: string }> = {
+  salary: { Icon: DollarSign, bg: "bg-positive-muted", fg: "text-positive" },
+  freelance: { Icon: Briefcase, bg: "bg-positive-muted", fg: "text-positive" },
+  income_other: { Icon: Wallet2, bg: "bg-positive-muted", fg: "text-positive" },
+  food: { Icon: UtensilsCrossed, bg: "bg-warning-muted", fg: "text-warning" },
+  transport: { Icon: Car, bg: "bg-surface", fg: "text-fg-secondary" },
+  entertainment: { Icon: Play, bg: "bg-surface", fg: "text-fg-secondary" },
+  health: { Icon: Heart, bg: "bg-negative-muted", fg: "text-negative" },
+  housing: { Icon: Home, bg: "bg-surface", fg: "text-fg-secondary" },
+  utilities: { Icon: Zap, bg: "bg-surface", fg: "text-fg-secondary" },
+  services: { Icon: Settings, bg: "bg-surface", fg: "text-fg-secondary" },
+  group_expense: { Icon: Users, bg: "bg-accent-muted", fg: "text-accent" },
+  expense_other: { Icon: CreditCard, bg: "bg-surface", fg: "text-fg-secondary" },
+};
+
+export function CategoryIcon({ category, size = 40 }: { category: string; size?: number }) {
+  const config = CATEGORY_CONFIG[category] ?? CATEGORY_CONFIG.expense_other!;
+  const { Icon, bg, fg } = config;
+  return (
+    <div
+      className={`rounded-xl ${bg} ${fg} flex items-center justify-center shrink-0`}
+      style={{ width: size, height: size }}
+    >
+      <Icon size={Math.round(size * 0.5)} />
+    </div>
+  );
+}
+
+function formatMoney(centimos: number, currency: string): string {
+  const info = (CURRENCY_INFO as Record<string, { symbol: string }>)[currency];
+  const symbol = info?.symbol ?? currency;
+  return `${symbol}${(Math.abs(centimos) / 100).toFixed(2)}`;
+}
+
+function ordinal(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] ?? s[v] ?? s[0] ?? "th");
+}
+
+// ── BillCard ──────────────────────────────────────────────────
+
+export function BillCard({
+  bill,
+  onEdit,
+  onToggle,
+}: {
+  bill: RecurringBillRow;
+  onEdit: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <div
+      className={`bg-surface border border-border rounded-xl p-4 flex flex-col gap-3 ${!bill.active ? "opacity-60" : ""}`}
+    >
+      <div className="flex items-start gap-3">
+        <CategoryIcon category={bill.category} size={44} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[15px] font-semibold text-fg truncate">{bill.name}</p>
+            <span
+              role="switch"
+              aria-checked={bill.active}
+              tabIndex={0}
+              onClick={onToggle}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") onToggle();
+              }}
+              className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer shrink-0 ${bill.active ? "bg-accent" : "bg-border"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${bill.active ? "translate-x-4" : ""}`}
+              />
+            </span>
+          </div>
+          <p className="text-xs text-fg-muted mt-0.5">{bill.category.replace(/_/g, " ")}</p>
+        </div>
+      </div>
+
+      <div>
+        <p className="font-display text-[22px] font-semibold text-fg tabular-nums leading-none">
+          {formatMoney(bill.amount, bill.currency)}
+          <span className="text-xs font-medium text-fg-muted ml-1.5">/ month</span>
+        </p>
+        <p className="text-xs text-fg-secondary mt-1">
+          Due {ordinal(bill.dueDayOfMonth)} of every month
+        </p>
+      </div>
+
+      <div className="flex gap-2 pt-2 border-t border-border-subtle">
+        <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
+          <Pencil size={13} /> Edit
+        </Button>
+        <Button variant="ghost" size="sm" className="flex-1" onClick={onToggle}>
+          {bill.active ? "Pause" : "Activate"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── BillDialog ────────────────────────────────────────────────
+
+const EXPENSE_CATEGORIES_BILL = [
+  { value: "food", label: "Food" },
+  { value: "transport", label: "Transport" },
+  { value: "entertainment", label: "Entertainment" },
+  { value: "health", label: "Health" },
+  { value: "housing", label: "Housing" },
+  { value: "utilities", label: "Utilities" },
+  { value: "services", label: "Services" },
+  { value: "expense_other", label: "Other expense" },
+];
+
+export function BillDialog({
+  open,
+  bill,
+  onClose,
+  onSubmit,
+  onDelete,
+  isSubmitting,
+  isDeleting,
+}: {
+  open: boolean;
+  bill: RecurringBillRow | null;
+  onClose: () => void;
+  onSubmit: (data: {
+    name: string;
+    amount: number;
+    currency: string;
+    category: string;
+    dueDayOfMonth: number;
+    active: boolean;
+  }) => void;
+  onDelete: () => void;
+  isSubmitting: boolean;
+  isDeleting: boolean;
+}) {
+  const isEdit = !!bill;
+  const [name, setName] = useState(bill?.name ?? "");
+  const [amount, setAmount] = useState(bill ? (bill.amount / 100).toFixed(2) : "");
+  const [currency, setCurrency] = useState(bill?.currency ?? "PEN");
+  const [category, setCategory] = useState(bill?.category ?? "utilities");
+  const [day, setDay] = useState(bill?.dueDayOfMonth ?? 1);
+  const [active, setActive] = useState(bill?.active ?? true);
+
+  useEffect(() => {
+    if (!open) return;
+    if (bill) {
+      setName(bill.name);
+      setAmount((bill.amount / 100).toFixed(2));
+      setCurrency(bill.currency);
+      setCategory(bill.category);
+      setDay(bill.dueDayOfMonth);
+      setActive(bill.active);
+    } else {
+      setName("");
+      setAmount("");
+      setCurrency("PEN");
+      setCategory("utilities");
+      setDay(1);
+      setActive(true);
+    }
+  }, [open, bill]);
+
+  const currencySymbol =
+    (CURRENCY_INFO as Record<string, { symbol: string }>)[currency]?.symbol ?? currency;
+  const previewText = `Generates a pending entry on the ${ordinal(day)} of every month. If the day exceeds the month length, the entry falls on the last day of that month.`;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cents = Math.round(parseFloat(amount || "0") * 100);
+    if (!cents || !name.trim()) return;
+    onSubmit({ name: name.trim(), amount: cents, currency, category, dueDayOfMonth: day, active });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <p className="font-display text-lg font-bold text-fg">
+            {isEdit ? "Edit bill" : "New recurring bill"}
+          </p>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="bd-name">Name</Label>
+            <Input
+              id="bd-name"
+              placeholder="Netflix, Water, Rent…"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="bd-amount">Amount</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
+                  {currencySymbol}
+                </span>
+                <Input
+                  id="bd-amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  className="pl-8"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bd-currency">Currency</Label>
+              <select
+                id="bd-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                {(Object.entries(CURRENCY_INFO) as [string, { symbol: string }][]).map(
+                  ([code, info]) => (
+                    <option key={code} value={code}>
+                      {info.symbol} {code}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="bd-category">Category</Label>
+              <select
+                id="bd-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                {EXPENSE_CATEGORIES_BILL.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bd-day">Due day of month</Label>
+              <select
+                id="bd-day"
+                value={day}
+                onChange={(e) => setDay(Number(e.target.value))}
+                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between px-3 py-2.5 bg-surface-hover border border-border-subtle rounded-lg">
+            <div>
+              <p className="text-sm font-semibold text-fg">Active</p>
+              <p className="text-xs text-fg-muted">Generate pending entries each month</p>
+            </div>
+            <span
+              role="switch"
+              aria-checked={active}
+              tabIndex={0}
+              onClick={() => setActive((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") setActive((v) => !v);
+              }}
+              className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${active ? "bg-accent" : "bg-border"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${active ? "translate-x-4" : ""}`}
+              />
+            </span>
+          </div>
+
+          <div className="flex gap-2 px-3 py-2.5 bg-accent-muted border border-accent-border rounded-lg text-xs text-accent">
+            <span className="shrink-0 mt-0.5">📅</span>
+            <span>{previewText}</span>
+          </div>
+
+          <div className="flex gap-2">
+            {isEdit && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-negative hover:bg-negative-muted px-3"
+                onClick={onDelete}
+                disabled={isDeleting}
+              >
+                <Trash2 size={14} />
+              </Button>
+            )}
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={isSubmitting}>
+              {isSubmitting ? "Saving…" : isEdit ? "Save bill" : "Create bill"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Page ──────────────────────────────────────────────────────
+
+export function BillsPage() {
   const queryClient = useQueryClient();
   const { data: response, isPending } = useQuery(orpc.wallet.listBills.queryOptions({ input: {} }));
   const bills = response?.data ?? [];
-  const [open, setOpen] = useState(false);
+
+  const [search, setSearch] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
+  const [editing, setEditing] = useState<RecurringBillRow | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  const filtered = useMemo(() => {
+    return bills.filter(
+      (b) => (showInactive || b.active) && b.name.toLowerCase().includes(search.toLowerCase()),
+    );
+  }, [bills, search, showInactive]);
+
+  const activeBills = filtered.filter((b) => b.active);
+  const inactiveBills = filtered.filter((b) => !b.active);
+  const allActiveBills = bills.filter((b) => b.active);
+  const monthlyTotal = allActiveBills.reduce((s, b) => s + b.amount, 0);
 
   const toggleBill = useMutation({
     ...orpc.wallet.updateBill.mutationOptions(),
@@ -35,7 +393,7 @@ function BillsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
       toast.success("Bill created");
-      setOpen(false);
+      setCreating(false);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:createBill" });
@@ -43,138 +401,183 @@ function BillsPage() {
     },
   });
 
+  const editBill = useMutation({
+    ...orpc.wallet.updateBill.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
+      toast.success("Bill updated");
+      setEditing(null);
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:editBill" });
+      toast.error("Failed to update bill");
+    },
+  });
+
+  const deleteBill = useMutation({
+    ...orpc.wallet.deleteBill.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
+      toast.success("Bill deleted");
+      setEditing(null);
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:deleteBill" });
+      toast.error("Failed to delete bill");
+    },
+  });
+
   if (isPending) {
     return (
-      <div className="p-4 space-y-3">
+      <div className="max-w-4xl mx-auto px-4 py-6 space-y-3">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-16 bg-surface rounded-lg animate-pulse" />
+          <div key={i} className="h-32 bg-surface rounded-xl animate-pulse" />
         ))}
       </div>
     );
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-base font-semibold text-fg">Recurring bills</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button size="sm">Add bill</Button>} />
-          <DialogContent>
-            <CreateBillForm
-              onSubmit={(data) => createBill.mutate(data)}
-              isPending={createBill.isPending}
-            />
-          </DialogContent>
-        </Dialog>
+    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">Recurring</p>
+          <h1 className="font-display text-2xl font-bold text-fg">Bills</h1>
+        </div>
+        <Button onClick={() => setCreating(true)}>
+          <Plus size={16} /> New bill
+        </Button>
       </div>
 
-      {bills.length === 0 && (
-        <p className="text-sm text-fg-muted text-center py-12">
-          No recurring bills yet. Add your first one.
-        </p>
-      )}
+      {/* Stats row */}
+      <div className="bg-surface border border-border rounded-xl p-5 grid grid-cols-3 gap-4">
+        <div>
+          <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-widest">
+            Active bills
+          </p>
+          <p className="font-display text-2xl font-semibold text-fg mt-1">
+            {allActiveBills.length}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-widest">
+            Monthly total
+          </p>
+          <p className="font-display text-2xl font-semibold text-yellow-700 mt-1 tabular-nums">
+            {formatMoney(monthlyTotal, "PEN")}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-widest">
+            Yearly
+          </p>
+          <p className="font-display text-2xl font-semibold text-fg-secondary mt-1 tabular-nums">
+            {formatMoney(monthlyTotal * 12, "PEN")}
+          </p>
+        </div>
+      </div>
 
-      {bills.map((bill) => (
-        <div
-          key={bill.id}
-          className="flex items-center justify-between bg-surface rounded-lg px-4 py-3"
-        >
-          <div>
-            <p className="text-sm font-medium text-fg">{bill.name}</p>
-            <p className="text-xs text-fg-muted">
-              Due day {bill.dueDayOfMonth} · {bill.currency} {(bill.amount / 100).toFixed(2)}
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant={bill.active ? "outline" : "ghost"}
-            onClick={() => toggleBill.mutate({ id: bill.id, active: !bill.active })}
+      {/* Search + filter */}
+      <div className="flex gap-3 flex-wrap">
+        <div className="flex-1 min-w-48 relative">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none"
+          />
+          <Input
+            placeholder="Search bills…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <label className="flex items-center gap-2.5 px-3 bg-surface border border-border rounded-lg h-10 text-sm text-fg-secondary cursor-pointer select-none">
+          <span
+            role="switch"
+            aria-checked={showInactive}
+            tabIndex={0}
+            onClick={() => setShowInactive((v) => !v)}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") setShowInactive((v) => !v);
+            }}
+            className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${showInactive ? "bg-accent" : "bg-border"}`}
           >
-            {bill.active ? "Active" : "Inactive"}
+            <span
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${showInactive ? "translate-x-4" : ""}`}
+            />
+          </span>
+          Show inactive
+        </label>
+      </div>
+
+      {/* Bills grid */}
+      {filtered.length === 0 ? (
+        <div className="text-center py-12 border border-dashed border-border rounded-xl">
+          <p className="text-sm font-medium text-fg">No bills yet</p>
+          <p className="text-xs text-fg-muted mt-1">
+            Create a recurring bill to auto-generate pending entries each month.
+          </p>
+          <Button className="mt-4" onClick={() => setCreating(true)}>
+            <Plus size={15} /> New bill
           </Button>
         </div>
-      ))}
+      ) : (
+        <div className="space-y-6">
+          {activeBills.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {activeBills.map((b) => (
+                <BillCard
+                  key={b.id}
+                  bill={b}
+                  onEdit={() => setEditing(b)}
+                  onToggle={() => toggleBill.mutate({ id: b.id, active: !b.active })}
+                />
+              ))}
+            </div>
+          )}
+          {inactiveBills.length > 0 && (
+            <>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-fg">Inactive</h3>
+                <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
+                  {inactiveBills.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {inactiveBills.map((b) => (
+                  <BillCard
+                    key={b.id}
+                    bill={b}
+                    onEdit={() => setEditing(b)}
+                    onToggle={() => toggleBill.mutate({ id: b.id, active: !b.active })}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* BillDialog */}
+      <BillDialog
+        open={creating || !!editing}
+        bill={editing}
+        onClose={() => {
+          setCreating(false);
+          setEditing(null);
+        }}
+        onSubmit={(data) => {
+          if (editing) {
+            editBill.mutate({ id: editing.id, ...data });
+          } else {
+            createBill.mutate(data);
+          }
+        }}
+        onDelete={() => editing && deleteBill.mutate({ id: editing.id })}
+        isSubmitting={createBill.isPending || editBill.isPending}
+        isDeleting={deleteBill.isPending}
+      />
     </div>
-  );
-}
-
-type CreateBillFormProps = {
-  onSubmit: (data: {
-    name: string;
-    amount: number;
-    currency: string;
-    category: string;
-    dueDayOfMonth: number;
-  }) => void;
-  isPending: boolean;
-};
-
-function CreateBillForm({ onSubmit, isPending }: CreateBillFormProps) {
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("PEN");
-  const [dueDay, setDueDay] = useState("1");
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      name,
-      amount: Math.round(parseFloat(amount) * 100),
-      currency,
-      category: "services",
-      dueDayOfMonth: parseInt(dueDay, 10),
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4 p-4">
-      <div className="space-y-1.5">
-        <Label htmlFor="name">Bill name</Label>
-        <Input
-          id="name"
-          placeholder="Netflix, Water, Accountant…"
-          value={name}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-          required
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="amount">Amount</Label>
-          <Input
-            id="amount"
-            type="number"
-            step="0.01"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAmount(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="currency">Currency</Label>
-          <Input
-            id="currency"
-            value={currency}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCurrency(e.target.value)}
-          />
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="dueDay">Due day of month</Label>
-        <Input
-          id="dueDay"
-          type="number"
-          min="1"
-          max="31"
-          value={dueDay}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDueDay(e.target.value)}
-          required
-        />
-      </div>
-      <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Creating…" : "Create bill"}
-      </Button>
-    </form>
   );
 }
