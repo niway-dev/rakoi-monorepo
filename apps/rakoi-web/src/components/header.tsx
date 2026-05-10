@@ -29,19 +29,23 @@ export default function Header({ isAuthenticated, userName, userEmail, theme }: 
 
         <div className="flex items-center gap-4">
           {isAuthenticated && (
-            <nav className="flex items-center gap-1 bg-surface rounded-lg p-0.5">
+            <nav className="flex items-center gap-4">
               <Link
                 to={"/wallet" as any}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors no-underline ${
-                  isWallet ? "bg-bg text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
+                className={`text-sm font-medium no-underline transition-colors pb-0.5 border-b-2 ${
+                  isWallet
+                    ? "text-fg border-accent"
+                    : "text-fg-secondary border-transparent hover:text-fg"
                 }`}
               >
                 Wallet
               </Link>
               <Link
                 to="/groups"
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors no-underline ${
-                  !isWallet ? "bg-bg text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
+                className={`text-sm font-medium no-underline transition-colors pb-0.5 border-b-2 ${
+                  !isWallet
+                    ? "text-fg border-accent"
+                    : "text-fg-secondary border-transparent hover:text-fg"
                 }`}
               >
                 Splits
