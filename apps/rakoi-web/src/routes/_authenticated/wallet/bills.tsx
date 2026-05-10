@@ -5,6 +5,7 @@ import { orpc } from "@/lib/api-client";
 import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
+import { WalletTabBar } from "@/components/wallet-tab-bar";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { RecurringBillRow } from "@rakoi/api-contract";
 import {
@@ -438,7 +439,7 @@ export function BillsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6 pb-16">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -578,6 +579,8 @@ export function BillsPage() {
         isSubmitting={createBill.isPending || editBill.isPending}
         isDeleting={deleteBill.isPending}
       />
+
+      <WalletTabBar />
     </div>
   );
 }
