@@ -197,3 +197,13 @@ export type RecurringBillEntry = {
   ledgerEntryId: string | null;
   createdAt: Date;
 };
+
+export type PendingBillCard = {
+  entryId: string; // ledger_entry.id — used for confirm/skip mutations
+  billId: string; // recurring_bill.id
+  name: string;
+  category: string;
+  amount: number; // centimos
+  currency: string;
+  dueDate: Date;
+};
