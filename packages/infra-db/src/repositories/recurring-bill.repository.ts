@@ -1,6 +1,8 @@
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, ne, asc } from "drizzle-orm";
 import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
-import { recurringBillTable, recurringBillEntryTable } from "../schema";
+import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
+import { recurringBillTable, recurringBillEntryTable, ledgerEntryTable } from "../schema";
+import type { PendingBillCard } from "@rakoi/domain/types";
 import type { DatabaseClient } from "../client";
 
 export class RecurringBillRepository implements IRecurringBillRepository {
@@ -16,6 +18,7 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         currency: data.currency,
         category: data.category,
         dueDayOfMonth: data.dueDayOfMonth,
+        ...(data.active !== undefined && { active: data.active }),
       })
       .returning();
     if (!bill) throw new Error("Failed to create recurring bill");
@@ -36,6 +39,49 @@ export class RecurringBillRepository implements IRecurringBillRepository {
       .select()
       .from(recurringBillTable)
       .where(and(eq(recurringBillTable.userId, userId), eq(recurringBillTable.active, true)));
+  }
+
+  async findAllBillsByUserId(userId: string) {
+    return this.db
+      .select()
+      .from(recurringBillTable)
+      .where(eq(recurringBillTable.userId, userId))
+      .orderBy(asc(recurringBillTable.createdAt));
+  }
+
+  async findPendingBillCardsForMonth(userId: string, month: string): Promise<PendingBillCard[]> {
+    const rows = await this.db
+      .select({
+        entryId: ledgerEntryTable.id,
+        billId: recurringBillTable.id,
+        name: recurringBillTable.name,
+        category: recurringBillTable.category,
+        amount: ledgerEntryTable.amount,
+        currency: ledgerEntryTable.currency,
+        dueDate: recurringBillEntryTable.dueDate,
+      })
+      .from(recurringBillEntryTable)
+      .innerJoin(
+        recurringBillTable,
+        eq(recurringBillEntryTable.recurringBillId, recurringBillTable.id),
+      )
+      .innerJoin(ledgerEntryTable, eq(recurringBillEntryTable.ledgerEntryId, ledgerEntryTable.id))
+      .where(
+        and(
+          eq(recurringBillEntryTable.userId, userId),
+          eq(recurringBillEntryTable.month, month),
+          isNull(recurringBillEntryTable.paidAt),
+          ne(ledgerEntryTable.status, LEDGER_ENTRY_STATUS.SKIPPED),
+        ),
+      )
+      .orderBy(asc(recurringBillEntryTable.dueDate));
+    return rows;
+  }
+
+  async deleteBill(id: string, userId: string): Promise<void> {
+    await this.db
+      .delete(recurringBillTable)
+      .where(and(eq(recurringBillTable.id, id), eq(recurringBillTable.userId, userId)));
   }
 
   async updateBill(id: string, data: Parameters<IRecurringBillRepository["updateBill"]>[1]) {

@@ -22,7 +22,7 @@ export const ledgerEntryTable = createTable(
     source: text("source").notNull().default("manual"), // "manual" | "group_expense" | "recurring_bill"
     sourceId: text("source_id"),
     syncStatus: text("sync_status").notNull().default("detached"), // "synced" | "out_of_sync" | "detached"
-    status: text("status").notNull().default("confirmed"), // "pending" | "confirmed"
+    status: text("status").notNull().default("confirmed"), // "pending" | "confirmed" | "skipped"
     confirmedAt: timestamp("confirmed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
