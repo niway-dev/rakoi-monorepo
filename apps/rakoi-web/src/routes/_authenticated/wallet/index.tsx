@@ -5,6 +5,7 @@ import { orpc } from "@/lib/api-client";
 import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
+import { WalletTabBar } from "@/components/wallet-tab-bar";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { LedgerEntryRow, WalletDashboardRow, PendingBillCardRow } from "@rakoi/api-contract";
 import {
@@ -742,7 +743,7 @@ export function WalletPage() {
   const pendingBills = dashboard.pendingBills;
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6 pb-24 space-y-6">
+    <div className="max-w-2xl mx-auto px-4 py-6 pb-16 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -880,7 +881,7 @@ export function WalletPage() {
       <button
         onClick={() => setAddOpen(true)}
         aria-label="Add entry"
-        className="fixed right-5 bottom-6 w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-hover transition-colors z-20"
+        className="fixed right-5 bottom-20 w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-hover transition-colors z-20"
       >
         <Plus size={22} />
       </button>
@@ -899,6 +900,8 @@ export function WalletPage() {
         onSubmit={(data) => confirmEntry.mutate(data)}
         isPending={confirmEntry.isPending}
       />
+
+      <WalletTabBar />
     </div>
   );
 }
