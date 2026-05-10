@@ -1,0 +1,95 @@
+---
+title: Wallet Dashboard
+description: Monthly wallet view — net summary, pending bills with skip/mark-paid actions, day-grouped entry list, and add-entry FAB.
+---
+
+# Wallet Dashboard
+
+## Status
+
+| Field          | Value                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| Status         | ✅ Complete                                                                               |
+| Implemented    | 2026-05-10                                                                                |
+| Author         | Cristian Sotomayor                                                                        |
+| Parent Feature | [Wallet](index)                                                                           |
+| Source plan    | `docs/superpowers/plans/2026-05-10-wallet-ui-plan-b-dashboard.md`                         |
+| Depends on     | [API Layer (Plan A)](plan-a) — `skipEntry`, `PendingBillCardRow`, enriched `pendingBills` |
+
+## What It Does
+
+`/wallet` is the user's monthly ledger view. It shows the month's net balance with separate in/out totals, surfaces unpaid recurring bills with quick actions (mark as paid, skip month), and lists every ledger entry for the month grouped by day with an income/expense filter and load-more pagination. A floating action button opens a full add-entry form, and a drawer lets the user confirm the exact amount when marking a bill as paid.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                                            | Purpose                                                                                                                                     |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`                     | Full rewrite of the dashboard route — month state, oRPC query/mutations, all sub-components, dialogs, and the FAB live inline (~900 lines). |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/helpers.test.ts`     | Unit tests for `currentMonthStr`, `urgency`, `dayLabel`, `formatMoney`, `toDateKey`.                                                        |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/components.test.tsx` | Component tests for `CategoryIcon`, `AmountPill`, `SummaryCard`, `PendingBillRow`, `EntryRow`, `AddEntryDialog`, `MarkAsPaidDrawer`.        |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/index.test.tsx`      | Page-level integration tests covering query mocking, the four mutations, filter/pagination, dialogs, and the out-of-sync banner.            |
+
+### Domain Model
+
+Reads on `LedgerEntryRow` and `PendingBillCardRow` from `@rakoi/api-contract`. Writes through four mutations on the wallet contract: `createEntry` (FAB), `confirmEntry` (mark-as-paid drawer), `syncEntry` (out-of-sync banner Sync button), and `skipEntry` (pending bill Skip-month button). The route does not own any persistence; all writes go through the API.
+
+### Key Logic
+
+The route holds `month` as a `YYYY-MM` string in `useState`, initialized from a shared `currentMonthStr()` helper that the SSR loader also uses so the prefetched query cache hydrates without a re-fetch. The dashboard query refetches automatically when `month` changes because the `queryKey` changes. Entries are sorted, filtered (`all`/`income`/`expense`), paginated client-side (8 per page), and grouped by date key for day headers — all via `useMemo` derivations from the single query result. The "Dismiss" action on out-of-sync entries uses `queryClient.setQueryData` to flip `syncStatus` locally without a server round-trip. Pending bill actions and mutation success callbacks always invalidate the dashboard query for the active month.
+
+## Decisions
+
+| Decision                                                                                                 | Why                                                                                                                                                                               | Alternatives Considered                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Single-file rewrite, all sub-components inline                                                           | Speed during MVP and easy revert — the page is one cohesive surface, no second consumer of these components yet                                                                   | Extracting `SummaryCard`, `PendingBillRow`, `EntryRow`, `AddEntryDialog`, `MarkAsPaidDrawer` into `apps/rakoi-web/src/components/wallet/` |
+| Helpers and sub-components `export`-ed even though they live next to `WalletPage`                        | Lets the `__tests__/` sibling exercise them in isolation without a separate components folder. TanStack Router only cares about the `Route` export — extra exports are harmless   | Extracting the helpers into a separate non-route module                                                                                   |
+| `useQuery(orpc.wallet.getDashboard.queryOptions(...))` directly instead of the `useWalletDashboard` hook | The hook adds indirection without value and the SSR loader needs the exact `queryOptions` to share a `queryKey`. Calling oRPC directly keeps the source-of-truth on the call site | Keeping the hook; passing `month` to the hook and exporting its `queryKey` builder                                                        |
+| `useEffect` for "reset form on dialog open" and "pre-fill amount on entry change"                        | The reference `dialogs.jsx` from the design pack used `useState(initializer)` and a direct `setAmount` during render — both are render-loop traps                                 | Initialize state via `useState(() => ...)` with a derived key, or `useReducer`                                                            |
+| PEN hardcoded as the SummaryCard currency                                                                | Multi-currency aggregation requires policy (one card per currency? FX conversion? user default?) that isn't in scope yet                                                          | Deriving currency from entries; per-currency summary cards                                                                                |
+
+## Gotchas & Warnings
+
+- ⚠️ The SSR loader and the component MUST initialize from the same `currentMonthStr()` helper. If they drift (e.g., loader uses UTC, component uses local time around midnight), the `queryKey` mismatches and the user sees a skeleton flash on first paint.
+- ⚠️ `LedgerEntryRow.date` and `PendingBillCardRow.dueDate` arrive as **strings** over the wire — Zod's `z.coerce.date()` declares `Date` in the inferred type, but `JsonifiedValue<>` wraps it back to `string` to match the actual JSON response. The page uses `toDateKey()` helper to normalize both shapes; do not call `.toISOString()` on these without a `typeof` guard.
+- ⚠️ The web app has `noUnusedLocals` and `noUnusedParameters` enabled in `tsconfig.json`. If you add an import or prop, make sure it's used — the build fails otherwise.
+- ⚠️ "Dismiss" on the out-of-sync banner mutates the React Query cache directly with `setQueryData` (no server call). The next refetch will revert it if the entry is still genuinely out of sync upstream. That's fine for a transient UI dismissal but don't expect it to persist.
+
+### Testing gotchas
+
+- ⚠️ **Never call `vi.useFakeTimers()` in `beforeEach` for tests that use `waitFor` or React Query.** `waitFor` polls via `setTimeout`; with fake timers active, polls never advance and every test hangs until the per-test timeout. The integration suite at `__tests__/index.test.tsx` deliberately uses real timers and computes month labels dynamically from `currentMonthStr()` so it stays deterministic across calendar dates.
+- ⚠️ jsdom flags `<input type="number" step="0.01" min="0.01">` values as `stepMismatch` due to floating-point alignment quirks (e.g. `(5 - 0.01) / 0.01` isn't an integer in IEEE 754). Clicking a submit button silently fails — React's `onSubmit` never fires and the assertion timeouts look like UI bugs. Use `fireEvent.submit(form)` for the `AddEntryDialog` and `MarkAsPaidDrawer` forms in tests.
+- ⚠️ The drawer renders "Mark as paid" twice (uppercase label `<p>` + submit button). The pending bill row also has a "Mark as paid" button. Three duplicates in one DOM. Use `screen.getAllByRole("button", { name: /mark as paid/i })` and pick by position, or assert on `screen.getByLabelText(/confirmed amount/i)` to detect that the drawer opened.
+
+## Dependencies
+
+None new. `lucide-react` was already a dependency of `apps/rakoi-web`. The mark-as-paid and add-entry flows use `Dialog`/`DialogContent`/`Input`/`Label`/`Button` from `@rakoi/web-ui` (no new components added there either).
+
+## Testing
+
+```bash
+# Type-check
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+
+# Wallet tests (helpers + components + page integration — 64 tests, ~1.6s)
+bun run test:web -- wallet
+
+# Manual: open /wallet in the running dev app, verify:
+# - month switcher updates label + refetches
+# - filter pills change the entry list and reset pagination
+# - "Load more" reveals the next 8 entries
+# - FAB opens the form; submitting adds an entry and closes the dialog
+# - "Mark as paid" opens the drawer with the bill pre-filled
+# - "Sync" on an out-of-sync entry calls the API; "Dismiss" hides the banner locally
+# - "Skip month" calls skipEntry and toasts success
+```
+
+Test files: `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/{helpers,components,index}.test.{ts,tsx}`.
+
+## Related
+
+- [Wallet](index) — parent feature index
+- [API Layer (Plan A)](plan-a) — backend dependencies (SKIPPED status, `PendingBillCard`, `skipEntry`, `deleteBill`, all-bills listing)
+- `docs/superpowers/plans/2026-05-10-wallet-ui-plan-b-dashboard.md` — the plan this page implements
+- `docs/superpowers/plans/2026-05-10-wallet-ui-plan-c-bills.md` — followup work for the bills management page
