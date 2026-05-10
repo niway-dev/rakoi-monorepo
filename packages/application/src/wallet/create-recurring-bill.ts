@@ -9,6 +9,7 @@ export type CreateRecurringBillInput = {
   currency: string;
   category: string;
   dueDayOfMonth: number;
+  active?: boolean;
 };
 
 export const createRecurringBill = (
@@ -27,6 +28,7 @@ export const createRecurringBill = (
           currency: data.currency,
           category: data.category,
           dueDayOfMonth: Math.min(Math.max(data.dueDayOfMonth, 1), 31),
+          ...(data.active !== undefined && { active: data.active }),
         }),
       catch: () => new InternalError({ operation: "createRecurringBill" }),
     });

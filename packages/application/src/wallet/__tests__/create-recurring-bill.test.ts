@@ -85,4 +85,61 @@ describe("createRecurringBill", () => {
 
     expect(repo.createBill).toHaveBeenCalledWith(expect.objectContaining({ dueDayOfMonth: 31 }));
   });
+
+  it("passes active: false to repo when explicitly provided", async () => {
+    const repo = mockRecurringBillRepo();
+    vi.mocked(repo.createBill).mockResolvedValue(makeBill({ active: false }));
+
+    await Effect.runPromise(
+      createRecurringBill(
+        {
+          name: "Inactive Bill",
+          amount: 500,
+          currency: "PEN",
+          category: "services",
+          dueDayOfMonth: 1,
+          active: false,
+        },
+        "user-1",
+      ).pipe(Effect.provide(Layer.succeed(RecurringBillRepo, repo))),
+    );
+
+    expect(repo.createBill).toHaveBeenCalledWith(expect.objectContaining({ active: false }));
+  });
+
+  it("passes active: true to repo when explicitly provided", async () => {
+    const repo = mockRecurringBillRepo();
+    vi.mocked(repo.createBill).mockResolvedValue(makeBill());
+
+    await Effect.runPromise(
+      createRecurringBill(
+        {
+          name: "Active Bill",
+          amount: 500,
+          currency: "PEN",
+          category: "services",
+          dueDayOfMonth: 1,
+          active: true,
+        },
+        "user-1",
+      ).pipe(Effect.provide(Layer.succeed(RecurringBillRepo, repo))),
+    );
+
+    expect(repo.createBill).toHaveBeenCalledWith(expect.objectContaining({ active: true }));
+  });
+
+  it("omits active from repo call when not provided", async () => {
+    const repo = mockRecurringBillRepo();
+    vi.mocked(repo.createBill).mockResolvedValue(makeBill());
+
+    await Effect.runPromise(
+      createRecurringBill(
+        { name: "Bill", amount: 500, currency: "PEN", category: "services", dueDayOfMonth: 1 },
+        "user-1",
+      ).pipe(Effect.provide(Layer.succeed(RecurringBillRepo, repo))),
+    );
+
+    const callArg = vi.mocked(repo.createBill).mock.calls[0]![0];
+    expect(callArg).not.toHaveProperty("active");
+  });
 });
