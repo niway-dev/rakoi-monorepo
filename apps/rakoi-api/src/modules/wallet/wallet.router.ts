@@ -16,6 +16,7 @@ import {
   createLedgerEntry,
   confirmLedgerEntry,
   syncLedgerEntry,
+  skipBillEntry,
   createRecurringBill,
   updateRecurringBill,
   ensureMonthlyBillEntries,
@@ -179,7 +180,7 @@ export const walletRouter = impl.router({
   listBills: impl.listBills.use(authMiddleware).handler(async ({ context }) => {
     const userId = context.user.id;
     try {
-      const bills = await billRepo.findActiveBillsByUserId(userId);
+      const bills = await billRepo.findAllBillsByUserId(userId);
       return { data: bills, error: null };
     } catch (e) {
       logError("api:listBills", String(e), { userId });
@@ -198,6 +199,7 @@ export const walletRouter = impl.router({
             currency: input.currency,
             category: input.category,
             dueDayOfMonth: input.dueDayOfMonth,
+            active: input.active,
           },
           userId,
         ).pipe(Effect.provide(appLayer)),
@@ -223,6 +225,41 @@ export const walletRouter = impl.router({
       }
       logError("api:updateBill", String(e), { userId, billId: id });
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update bill" });
+    }
+  }),
+
+  skipEntry: impl.skipEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const entry = await run(skipBillEntry(id, userId).pipe(Effect.provide(appLayer)));
+      return { data: entry, error: null };
+    } catch (e) {
+      if (e instanceof EntryNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      if (e instanceof EntryAlreadyConfirmed) {
+        throw new ORPCError("BAD_REQUEST", { message: "Entry cannot be skipped" });
+      }
+      logError("api:skipEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to skip entry" });
+    }
+  }),
+
+  deleteBill: impl.deleteBill.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const bill = await billRepo.findBillById(id);
+      if (!bill || bill.userId !== userId) {
+        throw new ORPCError("NOT_FOUND", { message: "Bill not found" });
+      }
+      await billRepo.deleteBill(id, userId);
+      return { data: null, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:deleteBill", String(e), { userId, billId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete bill" });
     }
   }),
 });
