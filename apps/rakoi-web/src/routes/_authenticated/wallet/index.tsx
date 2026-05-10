@@ -6,6 +6,7 @@ import { orpc } from "@/lib/api-client";
 import { Button, Dialog, DialogContent, DialogTrigger, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
+import { CURRENCY_INFO } from "@rakoi/domain/constants";
 
 export const Route = createFileRoute("/_authenticated/wallet/")({
   loader: ({ context }) =>
@@ -281,12 +282,20 @@ function AddEntryForm({ onSubmit, isPending }: AddEntryFormProps) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="currency">Currency</Label>
-          <Input
+          <select
             id="currency"
             value={currency}
-            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-            maxLength={3}
-          />
+            onChange={(e) => setCurrency(e.target.value)}
+            className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+          >
+            {(Object.entries(CURRENCY_INFO) as [string, { name: string; symbol: string }][]).map(
+              ([code, info]) => (
+                <option key={code} value={code}>
+                  {info.symbol} {code}
+                </option>
+              ),
+            )}
+          </select>
         </div>
       </div>
 
