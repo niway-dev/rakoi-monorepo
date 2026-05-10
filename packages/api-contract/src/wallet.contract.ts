@@ -55,12 +55,22 @@ const recurringBillEntrySchema = z.object({
   createdAt: z.coerce.date(),
 });
 
+const pendingBillCardSchema = z.object({
+  entryId: z.string(),
+  billId: z.string(),
+  name: z.string(),
+  category: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+  dueDate: z.coerce.date(),
+});
+
 const walletDashboardSchema = z.object({
   month: z.string(),
   totalIn: z.number(),
   totalOut: z.number(),
   netBalance: z.number(),
-  pendingBills: z.array(recurringBillEntrySchema),
+  pendingBills: z.array(pendingBillCardSchema),
   recentEntries: z.array(ledgerEntrySchema),
 });
 
@@ -130,6 +140,7 @@ export const walletContract = {
         currency: z.string(),
         category: z.string(),
         dueDayOfMonth: z.number().int().min(1).max(31),
+        active: z.boolean().optional(),
       }),
     )
     .output(apiResponseSchema(recurringBillSchema)),
@@ -148,6 +159,16 @@ export const walletContract = {
       }),
     )
     .output(apiResponseSchema(recurringBillSchema)),
+
+  skipEntry: oc
+    .route({ method: "PATCH", path: "/wallet/entries/{id}/skip" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponseSchema(ledgerEntrySchema)),
+
+  deleteBill: oc
+    .route({ method: "DELETE", path: "/wallet/bills/{id}" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponseSchema(z.object({ ok: z.boolean() }))),
 };
 
 // ── Inferred types (canonical for API consumers — Jsonified to match the wire: Date → string) ──
@@ -155,4 +176,5 @@ export const walletContract = {
 export type LedgerEntryRow = JsonifiedValue<z.infer<typeof ledgerEntrySchema>>;
 export type RecurringBillRow = JsonifiedValue<z.infer<typeof recurringBillSchema>>;
 export type RecurringBillEntryRow = JsonifiedValue<z.infer<typeof recurringBillEntrySchema>>;
+export type PendingBillCardRow = JsonifiedValue<z.infer<typeof pendingBillCardSchema>>;
 export type WalletDashboardRow = JsonifiedValue<z.infer<typeof walletDashboardSchema>>;
