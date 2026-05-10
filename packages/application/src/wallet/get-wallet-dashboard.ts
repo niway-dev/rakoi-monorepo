@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { LedgerEntry, RecurringBillEntry } from "@rakoi/domain/types";
+import type { LedgerEntry, PendingBillCard } from "@rakoi/domain/types";
 import { LedgerEntryRepo, RecurringBillRepo } from "../services";
 import { InternalError } from "../errors";
 
@@ -8,7 +8,7 @@ export type WalletDashboard = {
   totalIn: number;
   totalOut: number;
   netBalance: number;
-  pendingBills: RecurringBillEntry[];
+  pendingBills: PendingBillCard[];
   recentEntries: LedgerEntry[];
 };
 
@@ -26,11 +26,11 @@ export const getWalletDashboard = (
         catch: () => new InternalError({ operation: "getWalletDashboard:summary" }),
       }),
       Effect.tryPromise({
-        try: () => ledgerRepo.findByUserId(userId, { month, limit: 20 }),
+        try: () => ledgerRepo.findByUserId(userId, { month }),
         catch: () => new InternalError({ operation: "getWalletDashboard:entries" }),
       }),
       Effect.tryPromise({
-        try: () => billRepo.findPendingEntriesByUserId(userId, month),
+        try: () => billRepo.findPendingBillCardsForMonth(userId, month),
         catch: () => new InternalError({ operation: "getWalletDashboard:pendingBills" }),
       }),
     ]);
