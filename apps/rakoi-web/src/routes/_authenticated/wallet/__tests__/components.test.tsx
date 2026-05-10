@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { LedgerEntryRow, WalletDashboardRow, PendingBillCardRow } from "@rakoi/api-contract";
+import type {
+  LedgerEntryRow,
+  WalletDashboardRow,
+  PendingBillCardRow,
+  RecurringBillRow,
+} from "@rakoi/api-contract";
 
 // api-client has side effects on import (creates an OpenAPILink that pokes at
 // window/origin). Stub it for these isolated component tests.
@@ -14,6 +19,12 @@ vi.mock("@/lib/api-client", () => ({
       createEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       confirmEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       syncEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      listBills: {
+        queryOptions: () => ({ queryKey: ["wallet", "bills"], queryFn: vi.fn() }),
+      },
+      createBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      updateBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      deleteBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
     },
   },
 }));
@@ -30,6 +41,7 @@ import {
   AddEntryDialog,
   MarkAsPaidDrawer,
 } from "../index";
+import { BillCard } from "../bills";
 
 // ── Fixtures ────────────────────────────────────────────────────
 
@@ -486,5 +498,53 @@ describe("<MarkAsPaidDrawer />", () => {
       />,
     );
     expect((screen.getByLabelText(/confirmed amount/i) as HTMLInputElement).value).toBe("25.00");
+  });
+});
+
+// ── BillCard ────────────────────────────────────────────────────
+
+function makeBillRow(overrides: Partial<RecurringBillRow> = {}): RecurringBillRow {
+  return {
+    id: "b1",
+    userId: "u1",
+    name: "Netflix",
+    amount: 1599,
+    currency: "PEN",
+    category: "entertainment",
+    dueDayOfMonth: 15,
+    active: true,
+    createdAt: "2026-05-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("BillCard", () => {
+  it("shows proper category label for entertainment", () => {
+    render(
+      <BillCard
+        bill={makeBillRow({ category: "entertainment" })}
+        onEdit={vi.fn()}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Entertainment")).toBeInTheDocument();
+    expect(screen.queryByText("entertainment")).not.toBeInTheDocument();
+  });
+
+  it("shows proper category label for utilities", () => {
+    render(
+      <BillCard
+        bill={makeBillRow({ category: "utilities" })}
+        onEdit={vi.fn()}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Utilities")).toBeInTheDocument();
+  });
+
+  it("renders an svg icon on the due-date line", () => {
+    render(<BillCard bill={makeBillRow()} onEdit={vi.fn()} onToggle={vi.fn()} />);
+    const dueParagraph = screen.getByText(/of every month/i).closest("p");
+    expect(dueParagraph?.querySelector("svg")).toBeInTheDocument();
   });
 });

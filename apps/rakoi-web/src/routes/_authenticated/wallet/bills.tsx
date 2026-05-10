@@ -25,6 +25,7 @@ import {
   Search,
   Trash2,
   Pencil,
+  Calendar,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/wallet/bills")({
@@ -48,6 +49,21 @@ const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg:
   services: { Icon: Settings, bg: "bg-accent-muted", fg: "text-accent" },
   group_expense: { Icon: Users, bg: "bg-accent-muted", fg: "text-accent" },
   expense_other: { Icon: CreditCard, bg: "bg-surface", fg: "text-fg-secondary" },
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  salary: "Salary",
+  freelance: "Freelance",
+  income_other: "Other income",
+  food: "Food & Dining",
+  transport: "Transport",
+  entertainment: "Entertainment",
+  health: "Health",
+  housing: "Housing",
+  utilities: "Utilities",
+  services: "Services",
+  group_expense: "Group expense",
+  expense_other: "Other expense",
 };
 
 export function CategoryIcon({ category, size = 40 }: { category: string; size?: number }) {
@@ -110,7 +126,9 @@ export function BillCard({
               />
             </span>
           </div>
-          <p className="text-xs text-fg-muted mt-0.5">{bill.category.replace(/_/g, " ")}</p>
+          <p className="text-xs text-fg-muted mt-0.5">
+            {CATEGORY_LABELS[bill.category] ?? bill.category.replace(/_/g, " ")}
+          </p>
         </div>
       </div>
 
@@ -119,7 +137,8 @@ export function BillCard({
           {formatMoney(bill.amount, bill.currency)}
           <span className="text-xs font-medium text-fg-muted ml-1.5">/ month</span>
         </p>
-        <p className="text-xs text-fg-secondary mt-1">
+        <p className="text-xs text-fg-secondary mt-1 flex items-center gap-1">
+          <Calendar size={11} />
           Due {ordinal(bill.dueDayOfMonth)} of every month
         </p>
       </div>
