@@ -20,6 +20,7 @@ export type LedgerCategory = ObjectProperties<typeof LEDGER_CATEGORY>;
 export const LEDGER_ENTRY_STATUS = {
   PENDING: "pending",
   CONFIRMED: "confirmed",
+  SKIPPED: "skipped",
 } as const;
 
 export type LedgerEntryStatus = ObjectProperties<typeof LEDGER_ENTRY_STATUS>;
@@ -76,6 +77,7 @@ export const EXPENSE_CATEGORIES = [
 export const LEDGER_ENTRY_STATUS_VALUES = [
   LEDGER_ENTRY_STATUS.PENDING,
   LEDGER_ENTRY_STATUS.CONFIRMED,
+  LEDGER_ENTRY_STATUS.SKIPPED,
 ] as const;
 
 export const LEDGER_ENTRY_SOURCE_VALUES = [
