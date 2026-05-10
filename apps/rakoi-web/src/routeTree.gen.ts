@@ -20,6 +20,7 @@ import { Route as AuthenticatedGroupsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedFriendsIndexRouteImport } from './routes/_authenticated/friends/index'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AuthenticatedWalletBillsRouteImport } from './routes/_authenticated/wallet/bills'
 import { Route as AuthenticatedJoinInviteCodeRouteImport } from './routes/_authenticated/join/$inviteCode'
 import { Route as AuthenticatedGroupsGroupIdIndexRouteImport } from './routes/_authenticated/groups/$groupId/index'
 import { Route as AuthenticatedGroupsGroupIdRecurringRouteImport } from './routes/_authenticated/groups/$groupId/recurring'
@@ -84,6 +85,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedWalletBillsRoute =
+  AuthenticatedWalletBillsRouteImport.update({
+    id: '/wallet/bills',
+    path: '/wallet/bills',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedJoinInviteCodeRoute =
   AuthenticatedJoinInviteCodeRouteImport.update({
     id: '/join/$inviteCode',
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/auth/signup': typeof AuthSignupRoute
   '/s/$slug': typeof SSlugRoute
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
+  '/wallet/bills': typeof AuthenticatedWalletBillsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/friends/': typeof AuthenticatedFriendsIndexRoute
@@ -138,6 +146,7 @@ export interface FileRoutesByTo {
   '/auth/signup': typeof AuthSignupRoute
   '/s/$slug': typeof SSlugRoute
   '/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
+  '/wallet/bills': typeof AuthenticatedWalletBillsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/friends': typeof AuthenticatedFriendsIndexRoute
@@ -157,6 +166,7 @@ export interface FileRoutesById {
   '/auth/signup': typeof AuthSignupRoute
   '/s/$slug': typeof SSlugRoute
   '/_authenticated/join/$inviteCode': typeof AuthenticatedJoinInviteCodeRoute
+  '/_authenticated/wallet/bills': typeof AuthenticatedWalletBillsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/_authenticated/friends/': typeof AuthenticatedFriendsIndexRoute
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/s/$slug'
     | '/join/$inviteCode'
+    | '/wallet/bills'
     | '/api/auth/$'
     | '/api/v1/$'
     | '/friends/'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/s/$slug'
     | '/join/$inviteCode'
+    | '/wallet/bills'
     | '/api/auth/$'
     | '/api/v1/$'
     | '/friends'
@@ -211,6 +223,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/s/$slug'
     | '/_authenticated/join/$inviteCode'
+    | '/_authenticated/wallet/bills'
     | '/api/auth/$'
     | '/api/v1/$'
     | '/_authenticated/friends/'
@@ -312,6 +325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/wallet/bills': {
+      id: '/_authenticated/wallet/bills'
+      path: '/wallet/bills'
+      fullPath: '/wallet/bills'
+      preLoaderRoute: typeof AuthenticatedWalletBillsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/join/$inviteCode': {
       id: '/_authenticated/join/$inviteCode'
       path: '/join/$inviteCode'
@@ -352,6 +372,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedJoinInviteCodeRoute: typeof AuthenticatedJoinInviteCodeRoute
+  AuthenticatedWalletBillsRoute: typeof AuthenticatedWalletBillsRoute
   AuthenticatedFriendsIndexRoute: typeof AuthenticatedFriendsIndexRoute
   AuthenticatedGroupsIndexRoute: typeof AuthenticatedGroupsIndexRoute
   AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
@@ -364,6 +385,7 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedJoinInviteCodeRoute: AuthenticatedJoinInviteCodeRoute,
+  AuthenticatedWalletBillsRoute: AuthenticatedWalletBillsRoute,
   AuthenticatedFriendsIndexRoute: AuthenticatedFriendsIndexRoute,
   AuthenticatedGroupsIndexRoute: AuthenticatedGroupsIndexRoute,
   AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,
