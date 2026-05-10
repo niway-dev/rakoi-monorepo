@@ -92,6 +92,27 @@ describe("<CategoryIcon />", () => {
     expect(wrapper.style.width).toBe("40px");
     expect(wrapper.style.height).toBe("40px");
   });
+
+  it("CategoryIcon for entertainment uses teal accent colors", () => {
+    const { container } = render(<CategoryIcon category="entertainment" />);
+    const icon = container.firstChild as HTMLElement;
+    expect(icon.className).toContain("bg-accent-muted");
+    expect(icon.className).toContain("text-accent");
+  });
+
+  it("CategoryIcon for housing uses teal accent colors", () => {
+    const { container } = render(<CategoryIcon category="housing" />);
+    const icon = container.firstChild as HTMLElement;
+    expect(icon.className).toContain("bg-accent-muted");
+    expect(icon.className).toContain("text-accent");
+  });
+
+  it("CategoryIcon for transport uses teal accent colors", () => {
+    const { container } = render(<CategoryIcon category="transport" />);
+    const icon = container.firstChild as HTMLElement;
+    expect(icon.className).toContain("bg-accent-muted");
+    expect(icon.className).toContain("text-accent");
+  });
 });
 
 // ── AmountPill ──────────────────────────────────────────────────
