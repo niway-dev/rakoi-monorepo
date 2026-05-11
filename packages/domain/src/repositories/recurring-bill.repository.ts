@@ -59,8 +59,5 @@ export interface IRecurringBillRepository {
     note: string | null,
   ): Promise<RecurringBillEntry>;
 
-  unconfirmBillEntry(
-    billEntryId: string,
-    userId: string,
-  ): Promise<{ clearedLedgerEntryId: string | null }>;
+  unconfirmBillEntry(billEntryId: string, userId: string): Promise<void>;
 }

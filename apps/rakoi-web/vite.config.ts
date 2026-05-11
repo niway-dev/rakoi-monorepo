@@ -9,7 +9,11 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tsconfigPaths(),
-    tanstackStart(),
+    tanstackStart({
+      router: {
+        routeFileIgnorePattern: "(__tests__|\\.test\\.|\\.spec\\.)",
+      },
+    }),
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9232 }),
     viteReact(),
   ],

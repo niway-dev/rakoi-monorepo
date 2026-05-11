@@ -152,6 +152,7 @@ export function mockLedgerEntryRepo(): ILedgerEntryRepository {
     markOutOfSyncBySourceId: vi.fn(),
     getMonthlySummary: vi.fn(),
     deleteLedgerEntry: vi.fn(),
+    resetLedgerEntryToPending: vi.fn(),
   } as unknown as ILedgerEntryRepository;
 }
 

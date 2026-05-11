@@ -44,4 +44,6 @@ export interface ILedgerEntryRepository {
   getMonthlySummary(userId: string, month: string): Promise<{ totalIn: number; totalOut: number }>;
 
   deleteLedgerEntry(id: string, userId: string): Promise<void>;
+
+  resetLedgerEntryToPending(id: string, userId: string): Promise<void>;
 }

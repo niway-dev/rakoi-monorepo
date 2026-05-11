@@ -32,12 +32,12 @@ const makePaidEntry = (overrides = {}) => ({
 });
 
 describe("unconfirmBillEntry", () => {
-  it("unconfirms the bill entry and deletes the ledger entry", async () => {
+  it("unconfirms the bill entry and resets the ledger entry to pending without deleting it", async () => {
     const ledgerRepo = mockLedgerEntryRepo();
     const billRepo = mockRecurringBillRepo();
     vi.mocked(ledgerRepo.findById).mockResolvedValue(makePaidEntry() as any);
-    vi.mocked(billRepo.unconfirmBillEntry).mockResolvedValue({ clearedLedgerEntryId: "le_1" });
-    vi.mocked(ledgerRepo.deleteLedgerEntry).mockResolvedValue(undefined);
+    vi.mocked(billRepo.unconfirmBillEntry).mockResolvedValue(undefined);
+    vi.mocked(ledgerRepo.resetLedgerEntryToPending).mockResolvedValue(undefined);
 
     await Effect.runPromise(
       unconfirmBillEntry({ entryId: "le_1", userId: "u_1" }).pipe(
@@ -46,7 +46,8 @@ describe("unconfirmBillEntry", () => {
     );
 
     expect(billRepo.unconfirmBillEntry).toHaveBeenCalledWith("rbe_1", "u_1");
-    expect(ledgerRepo.deleteLedgerEntry).toHaveBeenCalledWith("le_1", "u_1");
+    expect(ledgerRepo.resetLedgerEntryToPending).toHaveBeenCalledWith("le_1", "u_1");
+    expect(ledgerRepo.deleteLedgerEntry).not.toHaveBeenCalled();
   });
 
   it("fails with BillEntryNotFound when ledger entry does not exist", async () => {

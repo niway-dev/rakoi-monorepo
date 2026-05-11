@@ -1,6 +1,7 @@
 import { eq, and, sql, gte, lt, desc } from "drizzle-orm";
 import type { ILedgerEntryRepository } from "@rakoi/domain/repositories";
 import type { LedgerEntry } from "@rakoi/domain/types";
+import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
 import { ledgerEntryTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
@@ -123,6 +124,17 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
   async deleteLedgerEntry(id: string, userId: string): Promise<void> {
     await this.db
       .delete(ledgerEntryTable)
+      .where(and(eq(ledgerEntryTable.id, id), eq(ledgerEntryTable.userId, userId)));
+  }
+
+  async resetLedgerEntryToPending(id: string, userId: string): Promise<void> {
+    await this.db
+      .update(ledgerEntryTable)
+      .set({
+        status: LEDGER_ENTRY_STATUS.PENDING,
+        confirmedAt: null,
+        updatedAt: new Date(),
+      })
       .where(and(eq(ledgerEntryTable.id, id), eq(ledgerEntryTable.userId, userId)));
   }
 }

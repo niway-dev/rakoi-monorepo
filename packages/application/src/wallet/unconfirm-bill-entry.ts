@@ -33,7 +33,7 @@ export const unconfirmBillEntry = (data: {
     });
 
     yield* Effect.tryPromise({
-      try: () => ledgerRepo.deleteLedgerEntry(data.entryId, data.userId),
-      catch: () => new InternalError({ operation: "unconfirmBillEntry:deleteLedger" }),
+      try: () => ledgerRepo.resetLedgerEntryToPending(data.entryId, data.userId),
+      catch: () => new InternalError({ operation: "unconfirmBillEntry:resetLedger" }),
     });
   });

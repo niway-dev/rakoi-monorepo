@@ -168,23 +168,15 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     return entry;
   }
 
-  async unconfirmBillEntry(billEntryId: string, userId: string) {
-    const [entry] = await this.db
-      .select()
-      .from(recurringBillEntryTable)
+  async unconfirmBillEntry(billEntryId: string, userId: string): Promise<void> {
+    await this.db
+      .update(recurringBillEntryTable)
+      .set({ paidAt: null })
       .where(
         and(
           eq(recurringBillEntryTable.id, billEntryId),
           eq(recurringBillEntryTable.userId, userId),
         ),
-      )
-      .limit(1);
-    if (!entry) throw new Error("Bill entry not found");
-    const clearedLedgerEntryId = entry.ledgerEntryId;
-    await this.db
-      .update(recurringBillEntryTable)
-      .set({ paidAt: null, ledgerEntryId: null })
-      .where(eq(recurringBillEntryTable.id, billEntryId));
-    return { clearedLedgerEntryId };
+      );
   }
 }
