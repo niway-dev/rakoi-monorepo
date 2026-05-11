@@ -76,6 +76,23 @@ describe("unconfirmBillEntry", () => {
     ).rejects.toBeInstanceOf(BillEntryNotFound);
   });
 
+  it("resets a skipped bill entry back to pending (un-skip)", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    vi.mocked(ledgerRepo.findById).mockResolvedValue(makePaidEntry({ status: "skipped" }) as any);
+    vi.mocked(billRepo.unconfirmBillEntry).mockResolvedValue(undefined);
+    vi.mocked(ledgerRepo.resetLedgerEntryToPending).mockResolvedValue(undefined);
+
+    await Effect.runPromise(
+      unconfirmBillEntry({ entryId: "le_1", userId: "u_1" }).pipe(
+        Effect.provide(makeLayer(ledgerRepo, billRepo)),
+      ),
+    );
+
+    expect(billRepo.unconfirmBillEntry).toHaveBeenCalledWith("rbe_1", "u_1");
+    expect(ledgerRepo.resetLedgerEntryToPending).toHaveBeenCalledWith("le_1", "u_1");
+  });
+
   it("fails with BillEntryNotFound when entry is not from a recurring bill", async () => {
     const ledgerRepo = mockLedgerEntryRepo();
     vi.mocked(ledgerRepo.findById).mockResolvedValue(

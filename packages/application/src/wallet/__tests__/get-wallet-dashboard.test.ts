@@ -72,9 +72,36 @@ describe("getWalletDashboard", () => {
     expect(ledgerRepo.getMonthlySummary).toHaveBeenCalledWith("user-1", "2026-05");
     expect(ledgerRepo.findByUserId).toHaveBeenCalledWith(
       "user-1",
-      expect.objectContaining({ month: "2026-05" }),
+      expect.objectContaining({ month: "2026-05", status: "confirmed" }),
     );
     expect(billRepo.findPendingBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05");
+  });
+
+  it("only queries confirmed entries for the entries list (pending recurring-bill entries stay out)", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+
+    vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 0, totalOut: 0 });
+    // repo returns only confirmed entries because of the status filter — simulate that
+    const confirmedEntry = makeEntry({ status: LEDGER_ENTRY_STATUS.CONFIRMED });
+    vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([confirmedEntry]);
+    vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+
+    const result = await Effect.runPromise(
+      getWalletDashboard("user-1", "2026-05").pipe(
+        Effect.provide(Layer.succeed(LedgerEntryRepo, ledgerRepo)),
+        Effect.provide(Layer.succeed(RecurringBillRepo, billRepo)),
+      ),
+    );
+
+    // The use case must pass status: "confirmed" so pending recurring-bill entries
+    // don't appear in the entries list after an undo resets them to pending
+    expect(ledgerRepo.findByUserId).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({ status: LEDGER_ENTRY_STATUS.CONFIRMED }),
+    );
+    expect(result.recentEntries).toHaveLength(1);
+    expect(result.recentEntries[0]!.status).toBe(LEDGER_ENTRY_STATUS.CONFIRMED);
   });
 
   it("netBalance is negative when totalOut exceeds totalIn", async () => {
