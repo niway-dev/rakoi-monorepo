@@ -1,4 +1,4 @@
-import { eq, and, sql, gte, lt, desc } from "drizzle-orm";
+import { eq, and, sql, gte, lt, desc, isNull, inArray } from "drizzle-orm";
 import type { ILedgerEntryRepository } from "@rakoi/domain/repositories";
 import type { LedgerEntry } from "@rakoi/domain/types";
 import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
@@ -42,7 +42,7 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
     const [entry] = await this.db
       .select()
       .from(ledgerEntryTable)
-      .where(eq(ledgerEntryTable.id, id))
+      .where(and(eq(ledgerEntryTable.id, id), isNull(ledgerEntryTable.deletedAt)))
       .limit(1);
     return entry ? toEntity(entry) : null;
   }
@@ -51,7 +51,7 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
     userId: string,
     opts?: { month?: string; limit?: number; offset?: number; status?: string },
   ) {
-    const conditions = [eq(ledgerEntryTable.userId, userId)];
+    const conditions = [eq(ledgerEntryTable.userId, userId), isNull(ledgerEntryTable.deletedAt)];
 
     if (opts?.month) {
       const [year, mon] = opts.month.split("-").map(Number);
@@ -82,7 +82,7 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
     const rows = await this.db
       .select()
       .from(ledgerEntryTable)
-      .where(eq(ledgerEntryTable.sourceId, sourceId));
+      .where(and(eq(ledgerEntryTable.sourceId, sourceId), isNull(ledgerEntryTable.deletedAt)));
     return rows.map(toEntity);
   }
 
@@ -120,6 +120,7 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
         and(
           eq(ledgerEntryTable.userId, userId),
           eq(ledgerEntryTable.status, "confirmed"),
+          isNull(ledgerEntryTable.deletedAt),
           gte(ledgerEntryTable.date, start),
           lt(ledgerEntryTable.date, end),
         ),
@@ -143,5 +144,18 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
         updatedAt: new Date(),
       })
       .where(and(eq(ledgerEntryTable.id, id), eq(ledgerEntryTable.userId, userId)));
+  }
+
+  async softDeletePendingEntriesForBillEntries(billEntryIds: string[]): Promise<void> {
+    if (billEntryIds.length === 0) return;
+    await this.db
+      .update(ledgerEntryTable)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          inArray(ledgerEntryTable.sourceId, billEntryIds),
+          inArray(ledgerEntryTable.status, ["pending", "skipped"]),
+        ),
+      );
   }
 }

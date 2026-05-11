@@ -1,6 +1,5 @@
-import { eq, and, isNull, ne, asc, sql } from "drizzle-orm";
+import { eq, and, isNull, asc, sql } from "drizzle-orm";
 import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
-import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
 import { recurringBillTable, recurringBillEntryTable, ledgerEntryTable } from "../schema";
 import type { PendingBillCard } from "@rakoi/domain/types";
 import type { DatabaseClient } from "../client";
@@ -29,7 +28,7 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     const [bill] = await this.db
       .select()
       .from(recurringBillTable)
-      .where(eq(recurringBillTable.id, id))
+      .where(and(eq(recurringBillTable.id, id), isNull(recurringBillTable.deletedAt)))
       .limit(1);
     return bill ?? null;
   }
@@ -38,14 +37,20 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     return this.db
       .select()
       .from(recurringBillTable)
-      .where(and(eq(recurringBillTable.userId, userId), eq(recurringBillTable.active, true)));
+      .where(
+        and(
+          eq(recurringBillTable.userId, userId),
+          eq(recurringBillTable.active, true),
+          isNull(recurringBillTable.deletedAt),
+        ),
+      );
   }
 
   async findAllBillsByUserId(userId: string) {
     return this.db
       .select()
       .from(recurringBillTable)
-      .where(eq(recurringBillTable.userId, userId))
+      .where(and(eq(recurringBillTable.userId, userId), isNull(recurringBillTable.deletedAt)))
       .orderBy(asc(recurringBillTable.createdAt));
   }
 
@@ -59,22 +64,24 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         category: recurringBillTable.category,
         amount: sql<number>`COALESCE(${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount})`,
         baseAmount: recurringBillTable.amount,
-        currency: ledgerEntryTable.currency,
+        currency: sql<string>`COALESCE(${ledgerEntryTable.currency}, ${recurringBillTable.currency})`,
         dueDate: recurringBillEntryTable.dueDate,
         note: recurringBillEntryTable.note,
+        status: sql<string>`COALESCE(${ledgerEntryTable.status}, 'pending')`,
       })
       .from(recurringBillEntryTable)
       .innerJoin(
         recurringBillTable,
         eq(recurringBillEntryTable.recurringBillId, recurringBillTable.id),
       )
-      .innerJoin(ledgerEntryTable, eq(recurringBillEntryTable.ledgerEntryId, ledgerEntryTable.id))
+      .leftJoin(ledgerEntryTable, eq(ledgerEntryTable.sourceId, recurringBillEntryTable.id))
       .where(
         and(
           eq(recurringBillEntryTable.userId, userId),
           eq(recurringBillEntryTable.month, month),
           isNull(recurringBillEntryTable.paidAt),
-          ne(ledgerEntryTable.status, LEDGER_ENTRY_STATUS.SKIPPED),
+          isNull(recurringBillEntryTable.deletedAt),
+          isNull(recurringBillTable.deletedAt),
         ),
       )
       .orderBy(asc(recurringBillEntryTable.dueDate));
@@ -85,6 +92,22 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     await this.db
       .delete(recurringBillTable)
       .where(and(eq(recurringBillTable.id, id), eq(recurringBillTable.userId, userId)));
+  }
+
+  async softDeleteBill(billId: string, userId: string): Promise<void> {
+    await this.db
+      .update(recurringBillTable)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(recurringBillTable.id, billId), eq(recurringBillTable.userId, userId)));
+  }
+
+  async softDeleteBillEntries(billId: string): Promise<{ ids: string[] }> {
+    const rows = await this.db
+      .update(recurringBillEntryTable)
+      .set({ deletedAt: new Date() })
+      .where(eq(recurringBillEntryTable.recurringBillId, billId))
+      .returning({ id: recurringBillEntryTable.id });
+    return { ids: rows.map((r) => r.id) };
   }
 
   async updateBill(id: string, data: Parameters<IRecurringBillRepository["updateBill"]>[1]) {
@@ -119,6 +142,7 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         and(
           eq(recurringBillEntryTable.recurringBillId, recurringBillId),
           eq(recurringBillEntryTable.month, month),
+          isNull(recurringBillEntryTable.deletedAt),
         ),
       )
       .limit(1);
@@ -134,6 +158,7 @@ export class RecurringBillRepository implements IRecurringBillRepository {
           eq(recurringBillEntryTable.userId, userId),
           eq(recurringBillEntryTable.month, month),
           isNull(recurringBillEntryTable.paidAt),
+          isNull(recurringBillEntryTable.deletedAt),
         ),
       );
   }
