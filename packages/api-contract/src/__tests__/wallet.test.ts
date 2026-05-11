@@ -1,12 +1,7 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
-import {
-  walletContract,
-  pendingBillCardSchema,
-  walletDashboardSchema,
-  PendingBillCardRow,
-  WalletDashboardRow,
-} from "../wallet.contract";
+import { walletContract, pendingBillCardSchema, walletDashboardSchema } from "../wallet.contract";
+import type { PendingBillCardRow, WalletDashboardRow } from "../wallet.contract";
 import { contract } from "../index";
 
 describe("wallet.contract", () => {
@@ -145,16 +140,13 @@ describe("wallet.contract", () => {
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.pendingBills).toHaveLength(1);
-        expect(result.data.pendingBills[0].dueDate).toBeInstanceOf(Date);
+        expect(result.data.pendingBills[0]!.dueDate).toBeInstanceOf(Date);
       }
     });
 
     it("includes pendingBills field with array of pending bill cards", () => {
-      const schema = walletDashboardSchema;
-      const shape = schema.shape as Record<string, z.ZodType>;
-
-      expect(shape.pendingBills).toBeDefined();
-      expectTypeOf(shape.pendingBills).toMatchTypeOf<z.ZodArray<typeof pendingBillCardSchema>>();
+      expect(walletDashboardSchema.shape.pendingBills).toBeDefined();
+      expect(walletDashboardSchema.shape.pendingBills).toBeInstanceOf(z.ZodArray);
     });
   });
 
@@ -250,33 +242,39 @@ describe("wallet.contract", () => {
 
   describe("type exports", () => {
     it("exports PendingBillCardRow type", () => {
-      // Type-level assertion: PendingBillCardRow should be defined
       expectTypeOf<PendingBillCardRow>().toMatchTypeOf<{
-        entryId: string;
+        entryId: string | null;
+        billEntryId: string;
         billId: string;
         name: string;
         category: string;
         amount: number;
+        baseAmount: number;
         currency: string;
         dueDate: string; // JsonifiedValue wraps Date as string on the wire
+        note: string | null;
+        status: string;
       }>();
     });
 
     it("exports WalletDashboardRow type", () => {
-      // Type-level assertion: WalletDashboardRow should include pendingBills
       expectTypeOf<WalletDashboardRow>().toMatchTypeOf<{
         month: string;
         totalIn: number;
         totalOut: number;
         netBalance: number;
         pendingBills: Array<{
-          entryId: string;
+          entryId: string | null;
+          billEntryId: string;
           billId: string;
           name: string;
           category: string;
           amount: number;
+          baseAmount: number;
           currency: string;
           dueDate: string;
+          note: string | null;
+          status: string;
         }>;
         recentEntries: Array<any>;
       }>();
