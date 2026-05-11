@@ -1,4 +1,4 @@
-import { text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { text, timestamp, index, uniqueIndex, integer } from "drizzle-orm/pg-core";
 import { createTable } from "../utils/table-creator";
 import { recurringBillTable } from "./recurring-bill";
 import { userTable } from "./auth";
@@ -20,6 +20,8 @@ export const recurringBillEntryTable = createTable(
     dueDate: timestamp("due_date").notNull(),
     paidAt: timestamp("paid_at"),
     ledgerEntryId: text("ledger_entry_id").references(() => ledgerEntryTable.id),
+    amountOverride: integer("amount_override"),
+    note: text("note"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
