@@ -1,0 +1,349 @@
+import { implement, ORPCError } from "@orpc/server";
+import { Effect, Layer } from "effect";
+import { eq } from "drizzle-orm";
+import { walletContract } from "@rakoi/api-contract";
+import { logError } from "../../utils/log";
+import { createDatabaseClient } from "@rakoi/infra-db/client";
+import { LedgerEntryRepoLive, RecurringBillRepoLive } from "@rakoi/infra-db/layers";
+import {
+  LedgerEntryRepository,
+  RecurringBillRepository,
+  ExpenseRepository,
+  GroupMemberRepository,
+} from "@rakoi/infra-db/repositories";
+import { expenseTable } from "@rakoi/infra-db/schemas";
+import {
+  createLedgerEntry,
+  confirmLedgerEntry,
+  syncLedgerEntry,
+  skipBillEntry,
+  createRecurringBill,
+  updateRecurringBill,
+  ensureMonthlyBillEntries,
+  getWalletDashboard,
+  unconfirmBillEntry,
+  updateBillEntryOverride,
+  EntryNotFound,
+  EntryAlreadyConfirmed,
+  BillNotFound,
+  BillEntryNotFound,
+  InvalidAmount,
+} from "@rakoi/application/wallet";
+import { authMiddleware } from "../../middleware/auth";
+import { env } from "../../env";
+import type { LedgerCategory } from "@rakoi/domain/constants";
+
+const db = createDatabaseClient(env.DATABASE_URL);
+
+const appLayer = Layer.mergeAll(LedgerEntryRepoLive(db), RecurringBillRepoLive(db));
+
+const ledgerRepo = new LedgerEntryRepository(db);
+const billRepo = new RecurringBillRepository(db);
+const expenseRepo = new ExpenseRepository(db);
+const memberRepo = new GroupMemberRepository(db);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function run<T>(effect: Effect.Effect<T, any, never>): Promise<T> {
+  return Effect.runPromise(effect);
+}
+
+function currentMonth(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const mon = String(now.getMonth() + 1).padStart(2, "0");
+  return `${year}-${mon}`;
+}
+
+const impl = implement(walletContract).$context<{ headers: Headers }>();
+
+export const walletRouter = impl.router({
+  getDashboard: impl.getDashboard.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const month = input.month ?? currentMonth();
+    try {
+      if (month === currentMonth()) {
+        await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer))).catch(
+          (e) => {
+            logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
+          },
+        );
+      }
+
+      const dashboard = await run(getWalletDashboard(userId, month).pipe(Effect.provide(appLayer)));
+      return { data: dashboard, error: null };
+    } catch (e) {
+      logError("api:getDashboard", String(e), { userId, month });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to load wallet dashboard" });
+    }
+  }),
+
+  listEntries: impl.listEntries.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { month, limit, offset } = input;
+    try {
+      const entries = await ledgerRepo.findByUserId(userId, { month, limit, offset });
+      return { data: entries, error: null };
+    } catch (e) {
+      logError("api:listEntries", String(e), { userId });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to load entries" });
+    }
+  }),
+
+  createEntry: impl.createEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    try {
+      const entry = await run(
+        createLedgerEntry(
+          {
+            type: input.type,
+            amount: input.amount,
+            currency: input.currency,
+            category: input.category as LedgerCategory,
+            description: input.description,
+            date: input.date,
+            note: input.note,
+            receiptUrl: input.receiptUrl,
+          },
+          userId,
+        ).pipe(Effect.provide(appLayer)),
+      );
+      return { data: entry, error: null };
+    } catch (e) {
+      logError("api:createEntry", String(e), { userId });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create entry" });
+    }
+  }),
+
+  confirmEntry: impl.confirmEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id, amount, note, receiptUrl } = input;
+    try {
+      const entry = await run(
+        confirmLedgerEntry({ entryId: id, amount, note, receiptUrl }, userId).pipe(
+          Effect.provide(appLayer),
+        ),
+      );
+      return { data: entry, error: null };
+    } catch (e) {
+      if (e instanceof EntryNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      if (e instanceof EntryAlreadyConfirmed) {
+        throw new ORPCError("BAD_REQUEST", { message: "Entry is already confirmed" });
+      }
+      logError("api:confirmEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to confirm entry" });
+    }
+  }),
+
+  syncEntry: impl.syncEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      // Find the entry to verify ownership and get sourceId (expenseId)
+      const entry = await ledgerRepo.findById(id);
+      if (!entry || entry.userId !== userId) {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      if (!entry.sourceId) {
+        throw new ORPCError("BAD_REQUEST", { message: "Entry has no source to sync with" });
+      }
+
+      // Look up the expense to get groupId
+      const [expenseRow] = await db
+        .select({ groupId: expenseTable.groupId, currencyCode: expenseTable.currencyCode })
+        .from(expenseTable)
+        .where(eq(expenseTable.id, entry.sourceId))
+        .limit(1);
+
+      if (!expenseRow) {
+        throw new ORPCError("NOT_FOUND", { message: "Source expense not found" });
+      }
+
+      // Find the user's membership in the group
+      const membership = await memberRepo.verifyActiveMembership(expenseRow.groupId, userId);
+      if (!membership) {
+        throw new ORPCError("FORBIDDEN", { message: "Not a member of the group" });
+      }
+
+      // Get the current split amount for this member
+      const splits = await expenseRepo.getSplitsForExpense(entry.sourceId);
+      const splitRow = splits.find((s) => s.memberId === membership.id);
+      const newAmount = splitRow?.amount ?? entry.amount;
+
+      const updated = await run(
+        syncLedgerEntry({ entryId: id, newAmount }, userId).pipe(Effect.provide(appLayer)),
+      );
+      return { data: updated, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:syncEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to sync entry" });
+    }
+  }),
+
+  listBills: impl.listBills.use(authMiddleware).handler(async ({ context }) => {
+    const userId = context.user.id;
+    try {
+      const bills = await billRepo.findAllBillsByUserId(userId);
+      return { data: bills, error: null };
+    } catch (e) {
+      logError("api:listBills", String(e), { userId });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to load bills" });
+    }
+  }),
+
+  createBill: impl.createBill.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    try {
+      const bill = await run(
+        createRecurringBill(
+          {
+            name: input.name,
+            amount: input.amount,
+            currency: input.currency,
+            category: input.category,
+            dueDayOfMonth: input.dueDayOfMonth,
+            active: input.active,
+          },
+          userId,
+        ).pipe(Effect.provide(appLayer)),
+      );
+      return { data: bill, error: null };
+    } catch (e) {
+      logError("api:createBill", String(e), { userId });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create bill" });
+    }
+  }),
+
+  updateBill: impl.updateBill.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id, ...updates } = input;
+    try {
+      const bill = await run(
+        updateRecurringBill({ billId: id, ...updates }, userId).pipe(Effect.provide(appLayer)),
+      );
+      return { data: bill, error: null };
+    } catch (e) {
+      if (e instanceof BillNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Bill not found" });
+      }
+      logError("api:updateBill", String(e), { userId, billId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update bill" });
+    }
+  }),
+
+  skipEntry: impl.skipEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const entry = await run(skipBillEntry(id, userId).pipe(Effect.provide(appLayer)));
+      return { data: entry, error: null };
+    } catch (e) {
+      if (e instanceof EntryNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      if (e instanceof EntryAlreadyConfirmed) {
+        throw new ORPCError("BAD_REQUEST", { message: "Entry cannot be skipped" });
+      }
+      logError("api:skipEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to skip entry" });
+    }
+  }),
+
+  deleteBill: impl.deleteBill.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const bill = await billRepo.findBillById(id);
+      if (!bill || bill.userId !== userId) {
+        throw new ORPCError("NOT_FOUND", { message: "Bill not found" });
+      }
+      await billRepo.softDeleteBill(id, userId);
+      const { ids: billEntryIds } = await billRepo.softDeleteBillEntries(id);
+      await ledgerRepo.softDeletePendingEntriesForBillEntries(billEntryIds);
+      return { data: { ok: true }, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:deleteBill", String(e), { userId, billId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete bill" });
+    }
+  }),
+
+  deleteEntry: impl.deleteEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const entry = await ledgerRepo.findById(id);
+      if (!entry || entry.userId !== userId || entry.source !== "manual") {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      await ledgerRepo.deleteLedgerEntry(id, userId);
+      return { data: { ok: true }, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:deleteEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete entry" });
+    }
+  }),
+
+  updateEntry: impl.updateEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id, ...fields } = input;
+    try {
+      const entry = await ledgerRepo.findById(id);
+      if (!entry || entry.userId !== userId || entry.source !== "manual") {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      const updated = await ledgerRepo.update(id, fields);
+      return { data: updated, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:updateEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update entry" });
+    }
+  }),
+
+  unconfirmBillEntry: impl.unconfirmBillEntry
+    .use(authMiddleware)
+    .handler(async ({ input, context }) => {
+      const userId = context.user.id;
+      const { id } = input;
+      try {
+        await run(unconfirmBillEntry({ entryId: id, userId }).pipe(Effect.provide(appLayer)));
+        return { data: { ok: true }, error: null };
+      } catch (e) {
+        if (e instanceof BillEntryNotFound) {
+          throw new ORPCError("NOT_FOUND", { message: "Bill entry not found" });
+        }
+        logError("api:unconfirmBillEntry", String(e), { userId, entryId: id });
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to unconfirm bill entry" });
+      }
+    }),
+
+  updateBillEntryOverride: impl.updateBillEntryOverride
+    .use(authMiddleware)
+    .handler(async ({ input, context }) => {
+      const userId = context.user.id;
+      const { id, amountOverride, note } = input;
+      try {
+        const entry = await run(
+          updateBillEntryOverride({ billEntryId: id, userId, amountOverride, note }).pipe(
+            Effect.provide(appLayer),
+          ),
+        );
+        return { data: entry, error: null };
+      } catch (e) {
+        if (e instanceof BillEntryNotFound) {
+          throw new ORPCError("NOT_FOUND", { message: "Bill entry not found" });
+        }
+        if (e instanceof InvalidAmount) {
+          throw new ORPCError("BAD_REQUEST", { message: "Amount must be positive" });
+        }
+        logError("api:updateBillEntryOverride", String(e), { userId, billEntryId: id });
+        throw new ORPCError("INTERNAL_SERVER_ERROR", {
+          message: "Failed to update bill entry override",
+        });
+      }
+    }),
+});

@@ -6,6 +6,7 @@ import { notificationsContract } from "./notifications.contract";
 import { friendsContract } from "./friends.contract";
 import { sharingContract } from "./sharing.contract";
 import { recurringContract } from "./recurring.contract";
+import { walletContract } from "./wallet.contract";
 
 export { groupsContract };
 export { paymentsContract };
@@ -13,6 +14,7 @@ export { notificationsContract };
 export { friendsContract };
 export { sharingContract };
 export { recurringContract };
+export { walletContract };
 export type { ContractRouterClient };
 
 export type {
@@ -32,6 +34,14 @@ export type {
   Payment,
 } from "./groups.contract";
 
+export type {
+  LedgerEntryRow,
+  RecurringBillRow,
+  RecurringBillEntryRow,
+  PendingBillCardRow,
+  WalletDashboardRow,
+} from "./wallet.contract";
+
 export const contract = oc.router({
   groups: groupsContract,
   payments: paymentsContract,
@@ -39,6 +49,7 @@ export const contract = oc.router({
   friends: friendsContract,
   sharing: sharingContract,
   recurring: recurringContract,
+  wallet: walletContract,
 });
 
 export type Contract = typeof contract;

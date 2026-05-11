@@ -21,10 +21,10 @@ export default defineConfig({
   sourcemap: true,
 
   // TypeScript settings
-  dts: true, // Generate .d.ts files
+  dts: { eager: true },
 
   // External dependencies (don't bundle these)
-  external: [],
+  external: [/^@rakoi\/.*/],
 
   // Target environment
   target: "es2022",

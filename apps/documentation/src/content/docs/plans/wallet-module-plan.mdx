@@ -1,0 +1,2715 @@
+---
+title: "Wallet Module"
+description: "Personal finance tracker with recurring bills and automatic group expense sync."
+status: pending
+---
+
+# Wallet Module Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Add a personal Wallet section to Rakoi where users track income/expenses, manage recurring monthly bills, and automatically receive group expense outputs as ledger entries.
+
+**Architecture:** Domain-first — constants and repository interfaces land in `packages/domain`, Drizzle schemas and repo implementations in `packages/infra-db`, Effect use cases in `packages/application/src/wallet`, oRPC contract in `packages/api-contract`, router in `apps/rakoi-api`, and two new web routes in `apps/rakoi-web`. The Splits integration is orchestrated at the API router layer so the expense domain stays untouched.
+
+**Tech Stack:** Effect (use cases), Drizzle ORM (schemas/repos), oRPC + Hono (API), TanStack Router + Query (web), Zod (contract schemas), Vitest (tests).
+
+**Design spec:** `docs/superpowers/specs/2026-05-06-wallet-design.md`
+
+**Prompt files:** `.claude/prompts/wallet-module-implementation.md` (dev), `.claude/prompts/wallet-module-design.md` (UI)
+
+---
+
+## File Map
+
+### New files
+
+| File                                                                  | Purpose                                                                       |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `packages/domain/src/constants/ledger.ts`                             | LEDGER_CATEGORY, LEDGER_ENTRY_STATUS, LEDGER_ENTRY_SOURCE, LEDGER_SYNC_STATUS |
+| `packages/domain/src/repositories/ledger-entry.repository.ts`         | ILedgerEntryRepository interface                                              |
+| `packages/domain/src/repositories/recurring-bill.repository.ts`       | IRecurringBillRepository interface                                            |
+| `packages/infra-db/src/schema/ledger-entry.ts`                        | ledger_entries Drizzle table                                                  |
+| `packages/infra-db/src/schema/recurring-bill.ts`                      | recurring_bills Drizzle table                                                 |
+| `packages/infra-db/src/schema/recurring-bill-entry.ts`                | recurring_bill_entries Drizzle table                                          |
+| `packages/infra-db/src/repositories/ledger-entry.repository.ts`       | LedgerEntryRepository implementation                                          |
+| `packages/infra-db/src/repositories/recurring-bill.repository.ts`     | RecurringBillRepository implementation                                        |
+| `packages/application/src/wallet/create-ledger-entry.ts`              | Manual entry creation use case                                                |
+| `packages/application/src/wallet/create-ledger-entry-from-expense.ts` | Splits → Wallet sync use case                                                 |
+| `packages/application/src/wallet/confirm-ledger-entry.ts`             | Pending → confirmed transition use case                                       |
+| `packages/application/src/wallet/sync-ledger-entry.ts`                | Pull updated split amount use case                                            |
+| `packages/application/src/wallet/create-recurring-bill.ts`            | Create recurring bill template use case                                       |
+| `packages/application/src/wallet/update-recurring-bill.ts`            | Edit / toggle recurring bill use case                                         |
+| `packages/application/src/wallet/ensure-monthly-bill-entries.ts`      | Lazy monthly bill generation use case                                         |
+| `packages/application/src/wallet/get-wallet-dashboard.ts`             | Monthly summary use case                                                      |
+| `packages/api-contract/src/wallet.contract.ts`                        | Wallet oRPC contract with Zod schemas                                         |
+| `apps/rakoi-api/src/modules/wallet/wallet.router.ts`                  | Wallet Hono/oRPC router                                                       |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`           | /wallet dashboard route                                                       |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/bills.tsx`           | /wallet/bills management route                                                |
+
+### Modified files
+
+| File                                                    | Change                                                   |
+| ------------------------------------------------------- | -------------------------------------------------------- |
+| `packages/domain/src/types/entities.ts`                 | Add LedgerEntry, RecurringBill, RecurringBillEntry types |
+| `packages/domain/src/repositories/index.ts`             | Export new repo interfaces                               |
+| `packages/domain/src/index.ts`                          | Export new constants                                     |
+| `packages/infra-db/src/schema/index.ts`                 | Export new schemas                                       |
+| `packages/infra-db/src/repositories/index.ts`           | Export new repos                                         |
+| `packages/application/src/services.ts`                  | Add LedgerEntryRepo, RecurringBillRepo service tags      |
+| `packages/application/src/__tests__/mocks/repos.ts`     | Add mockLedgerEntryRepo, mockRecurringBillRepo           |
+| `packages/api-contract/src/index.ts`                    | Export wallet contract                                   |
+| `apps/rakoi-api/src/index.ts`                           | Mount wallet router                                      |
+| `apps/rakoi-api/src/modules/expenses/expense.router.ts` | Add wallet sync after create/update                      |
+| `apps/rakoi-web/src/components/header.tsx`              | Add Wallet \| Splits top-level nav                       |
+
+---
+
+## Task 1: Domain Constants
+
+**Files:**
+
+- Create: `packages/domain/src/constants/ledger.ts`
+- Modify: `packages/domain/src/index.ts`
+
+- [ ] **Step 1: Create the constants file**
+
+```typescript
+// packages/domain/src/constants/ledger.ts
+
+export const LEDGER_CATEGORY = {
+  SALARY: "salary",
+  FREELANCE: "freelance",
+  INCOME_OTHER: "income_other",
+  FOOD: "food",
+  TRANSPORT: "transport",
+  ENTERTAINMENT: "entertainment",
+  HEALTH: "health",
+  HOUSING: "housing",
+  UTILITIES: "utilities",
+  SERVICES: "services",
+  GROUP_EXPENSE: "group_expense",
+  EXPENSE_OTHER: "expense_other",
+} as const;
+
+export type LedgerCategory = (typeof LEDGER_CATEGORY)[keyof typeof LEDGER_CATEGORY];
+
+export const LEDGER_ENTRY_STATUS = {
+  PENDING: "pending",
+  CONFIRMED: "confirmed",
+} as const;
+
+export type LedgerEntryStatus = (typeof LEDGER_ENTRY_STATUS)[keyof typeof LEDGER_ENTRY_STATUS];
+
+export const LEDGER_ENTRY_SOURCE = {
+  MANUAL: "manual",
+  GROUP_EXPENSE: "group_expense",
+  RECURRING_BILL: "recurring_bill",
+} as const;
+
+export type LedgerEntrySource = (typeof LEDGER_ENTRY_SOURCE)[keyof typeof LEDGER_ENTRY_SOURCE];
+
+export const LEDGER_SYNC_STATUS = {
+  SYNCED: "synced",
+  OUT_OF_SYNC: "out_of_sync",
+  DETACHED: "detached",
+} as const;
+
+export type LedgerSyncStatus = (typeof LEDGER_SYNC_STATUS)[keyof typeof LEDGER_SYNC_STATUS];
+
+export const INCOME_CATEGORIES: LedgerCategory[] = [
+  LEDGER_CATEGORY.SALARY,
+  LEDGER_CATEGORY.FREELANCE,
+  LEDGER_CATEGORY.INCOME_OTHER,
+];
+
+export const EXPENSE_CATEGORIES: LedgerCategory[] = [
+  LEDGER_CATEGORY.FOOD,
+  LEDGER_CATEGORY.TRANSPORT,
+  LEDGER_CATEGORY.ENTERTAINMENT,
+  LEDGER_CATEGORY.HEALTH,
+  LEDGER_CATEGORY.HOUSING,
+  LEDGER_CATEGORY.UTILITIES,
+  LEDGER_CATEGORY.SERVICES,
+  LEDGER_CATEGORY.GROUP_EXPENSE,
+  LEDGER_CATEGORY.EXPENSE_OTHER,
+];
+```
+
+- [ ] **Step 2: Export from domain index**
+
+Open `packages/domain/src/index.ts` and add:
+
+```typescript
+export * from "./constants/ledger";
+```
+
+- [ ] **Step 3: Verify type-check passes**
+
+```bash
+bunx tsc --noEmit -p packages/domain/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add packages/domain/src/constants/ledger.ts packages/domain/src/index.ts
+git commit -m "feat(domain): add Wallet ledger constants and types"
+```
+
+---
+
+## Task 2: Domain Entity Types
+
+**Files:**
+
+- Modify: `packages/domain/src/types/entities.ts`
+
+- [ ] **Step 1: Add the three new entity types**
+
+Append to `packages/domain/src/types/entities.ts`:
+
+```typescript
+export type LedgerEntry = {
+  id: string;
+  userId: string;
+  type: "income" | "expense";
+  amount: number;
+  currency: string;
+  category: string;
+  description: string;
+  date: Date;
+  receiptUrl: string | null;
+  note: string | null;
+  source: string;
+  sourceId: string | null;
+  syncStatus: string;
+  status: string;
+  confirmedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type RecurringBill = {
+  id: string;
+  userId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  category: string;
+  dueDayOfMonth: number;
+  active: boolean;
+  createdAt: Date;
+};
+
+export type RecurringBillEntry = {
+  id: string;
+  recurringBillId: string;
+  userId: string;
+  month: string;
+  dueDate: Date;
+  paidAt: Date | null;
+  ledgerEntryId: string | null;
+  createdAt: Date;
+};
+```
+
+- [ ] **Step 2: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p packages/domain/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add packages/domain/src/types/entities.ts
+git commit -m "feat(domain): add LedgerEntry, RecurringBill, RecurringBillEntry entity types"
+```
+
+---
+
+## Task 3: Domain Repository Interfaces
+
+**Files:**
+
+- Create: `packages/domain/src/repositories/ledger-entry.repository.ts`
+- Create: `packages/domain/src/repositories/recurring-bill.repository.ts`
+- Modify: `packages/domain/src/repositories/index.ts`
+
+- [ ] **Step 1: Create ILedgerEntryRepository**
+
+```typescript
+// packages/domain/src/repositories/ledger-entry.repository.ts
+import type { LedgerEntry } from "../types/entities";
+
+export interface ILedgerEntryRepository {
+  create(data: {
+    userId: string;
+    type: "income" | "expense";
+    amount: number;
+    currency: string;
+    category: string;
+    description: string;
+    date: Date;
+    receiptUrl?: string | null;
+    note?: string | null;
+    source: string;
+    sourceId?: string | null;
+    syncStatus: string;
+    status: string;
+    confirmedAt?: Date | null;
+  }): Promise<LedgerEntry>;
+
+  findById(id: string): Promise<LedgerEntry | null>;
+
+  findByUserId(
+    userId: string,
+    opts?: { month?: string; limit?: number; offset?: number },
+  ): Promise<LedgerEntry[]>;
+
+  findBySourceId(sourceId: string): Promise<LedgerEntry[]>;
+
+  update(
+    id: string,
+    data: Partial<{
+      amount: number;
+      note: string | null;
+      receiptUrl: string | null;
+      syncStatus: string;
+      status: string;
+      confirmedAt: Date | null;
+    }>,
+  ): Promise<LedgerEntry>;
+
+  markOutOfSyncBySourceId(sourceId: string): Promise<void>;
+
+  getMonthlySummary(
+    userId: string,
+    month: string,
+  ): Promise<{ totalIn: number; totalOut: number }>;
+}
+```
+
+- [ ] **Step 2: Create IRecurringBillRepository**
+
+```typescript
+// packages/domain/src/repositories/recurring-bill.repository.ts
+import type { RecurringBill, RecurringBillEntry } from "../types/entities";
+
+export interface IRecurringBillRepository {
+  createBill(data: {
+    userId: string;
+    name: string;
+    amount: number;
+    currency: string;
+    category: string;
+    dueDayOfMonth: number;
+  }): Promise<RecurringBill>;
+
+  findBillById(id: string): Promise<RecurringBill | null>;
+
+  findActiveBillsByUserId(userId: string): Promise<RecurringBill[]>;
+
+  updateBill(
+    id: string,
+    data: Partial<{
+      name: string;
+      amount: number;
+      currency: string;
+      category: string;
+      dueDayOfMonth: number;
+      active: boolean;
+    }>,
+  ): Promise<RecurringBill>;
+
+  createEntry(data: {
+    recurringBillId: string;
+    userId: string;
+    month: string;
+    dueDate: Date;
+  }): Promise<RecurringBillEntry>;
+
+  findEntryByBillAndMonth(
+    recurringBillId: string,
+    month: string,
+  ): Promise<RecurringBillEntry | null>;
+
+  findPendingEntriesByUserId(userId: string, month: string): Promise<RecurringBillEntry[]>;
+
+  markEntryPaid(
+    id: string,
+    data: { paidAt: Date; ledgerEntryId: string },
+  ): Promise<RecurringBillEntry>;
+}
+```
+
+- [ ] **Step 3: Export from repositories index**
+
+Open `packages/domain/src/repositories/index.ts` and add:
+
+```typescript
+export type { ILedgerEntryRepository } from "./ledger-entry.repository";
+export type { IRecurringBillRepository } from "./recurring-bill.repository";
+```
+
+- [ ] **Step 4: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p packages/domain/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/domain/src/repositories/
+git commit -m "feat(domain): add ILedgerEntryRepository and IRecurringBillRepository interfaces"
+```
+
+---
+
+## Task 4: DB Schemas
+
+**Files:**
+
+- Create: `packages/infra-db/src/schema/ledger-entry.ts`
+- Create: `packages/infra-db/src/schema/recurring-bill.ts`
+- Create: `packages/infra-db/src/schema/recurring-bill-entry.ts`
+- Modify: `packages/infra-db/src/schema/index.ts`
+
+- [ ] **Step 1: Create ledger_entries schema**
+
+```typescript
+// packages/infra-db/src/schema/ledger-entry.ts
+import { text, timestamp, integer, index } from "drizzle-orm/pg-core";
+import { createTable } from "../utils/table-creator";
+import { userTable } from "./auth";
+
+export const ledgerEntryTable = createTable(
+  "ledger_entry",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // "income" | "expense"
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull().default("PEN"),
+    category: text("category").notNull(),
+    description: text("description").notNull(),
+    date: timestamp("date").notNull(),
+    receiptUrl: text("receipt_url"),
+    note: text("note"),
+    source: text("source").notNull().default("manual"), // "manual" | "group_expense" | "recurring_bill"
+    sourceId: text("source_id"),
+    syncStatus: text("sync_status").notNull().default("detached"), // "synced" | "out_of_sync" | "detached"
+    status: text("status").notNull().default("confirmed"), // "pending" | "confirmed"
+    confirmedAt: timestamp("confirmed_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("ledgerEntry_userId_idx").on(table.userId),
+    index("ledgerEntry_sourceId_idx").on(table.sourceId),
+    index("ledgerEntry_date_idx").on(table.date),
+    index("ledgerEntry_userId_status_idx").on(table.userId, table.status),
+  ],
+);
+```
+
+- [ ] **Step 2: Create recurring_bills schema**
+
+```typescript
+// packages/infra-db/src/schema/recurring-bill.ts
+import { text, timestamp, integer, boolean, index, relations } from "drizzle-orm/pg-core";
+import { createTable } from "../utils/table-creator";
+import { userTable } from "./auth";
+
+export const recurringBillTable = createTable(
+  "recurring_bill",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull().default("PEN"),
+    category: text("category").notNull().default("services"),
+    dueDayOfMonth: integer("due_day_of_month").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("recurringBill_userId_idx").on(table.userId),
+    index("recurringBill_userId_active_idx").on(table.userId, table.active),
+  ],
+);
+```
+
+- [ ] **Step 3: Create recurring_bill_entries schema**
+
+```typescript
+// packages/infra-db/src/schema/recurring-bill-entry.ts
+import { text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { createTable } from "../utils/table-creator";
+import { recurringBillTable } from "./recurring-bill";
+import { userTable } from "./auth";
+import { ledgerEntryTable } from "./ledger-entry";
+
+export const recurringBillEntryTable = createTable(
+  "recurring_bill_entry",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    recurringBillId: text("recurring_bill_id")
+      .notNull()
+      .references(() => recurringBillTable.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // "YYYY-MM"
+    dueDate: timestamp("due_date").notNull(),
+    paidAt: timestamp("paid_at"),
+    ledgerEntryId: text("ledger_entry_id").references(() => ledgerEntryTable.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("recurringBillEntry_userId_idx").on(table.userId),
+    index("recurringBillEntry_userId_month_idx").on(table.userId, table.month),
+    uniqueIndex("recurringBillEntry_billId_month_uniq").on(table.recurringBillId, table.month),
+  ],
+);
+```
+
+- [ ] **Step 4: Export from schema index**
+
+Open `packages/infra-db/src/schema/index.ts` and add these three lines:
+
+```typescript
+export * from "./ledger-entry";
+export * from "./recurring-bill";
+export * from "./recurring-bill-entry";
+```
+
+- [ ] **Step 5: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p packages/infra-db/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/infra-db/src/schema/
+git commit -m "feat(infra-db): add ledger_entries, recurring_bills, recurring_bill_entries schemas"
+```
+
+---
+
+## Task 5: Repository Implementations
+
+**Files:**
+
+- Create: `packages/infra-db/src/repositories/ledger-entry.repository.ts`
+- Create: `packages/infra-db/src/repositories/recurring-bill.repository.ts`
+- Modify: `packages/infra-db/src/repositories/index.ts`
+
+- [ ] **Step 1: Create LedgerEntryRepository**
+
+```typescript
+// packages/infra-db/src/repositories/ledger-entry.repository.ts
+import { eq, and, sql, gte, lt, desc } from "drizzle-orm";
+import type { ILedgerEntryRepository } from "@rakoi/domain/repositories";
+import { ledgerEntryTable } from "../schema";
+import type { DatabaseClient } from "../client";
+
+export class LedgerEntryRepository implements ILedgerEntryRepository {
+  constructor(private db: DatabaseClient) {}
+
+  async create(data: Parameters<ILedgerEntryRepository["create"]>[0]) {
+    const [entry] = await this.db
+      .insert(ledgerEntryTable)
+      .values({
+        userId: data.userId,
+        type: data.type,
+        amount: data.amount,
+        currency: data.currency,
+        category: data.category,
+        description: data.description,
+        date: data.date,
+        receiptUrl: data.receiptUrl ?? null,
+        note: data.note ?? null,
+        source: data.source,
+        sourceId: data.sourceId ?? null,
+        syncStatus: data.syncStatus,
+        status: data.status,
+        confirmedAt: data.confirmedAt ?? null,
+      })
+      .returning();
+    if (!entry) throw new Error("Failed to create ledger entry");
+    return entry;
+  }
+
+  async findById(id: string) {
+    const [entry] = await this.db
+      .select()
+      .from(ledgerEntryTable)
+      .where(eq(ledgerEntryTable.id, id))
+      .limit(1);
+    return entry ?? null;
+  }
+
+  async findByUserId(userId: string, opts?: { month?: string; limit?: number; offset?: number }) {
+    let conditions = [eq(ledgerEntryTable.userId, userId)];
+
+    if (opts?.month) {
+      const [year, mon] = opts.month.split("-").map(Number);
+      const start = new Date(year!, mon! - 1, 1);
+      const end = new Date(year!, mon!, 1);
+      conditions.push(gte(ledgerEntryTable.date, start));
+      conditions.push(lt(ledgerEntryTable.date, end));
+    }
+
+    let query = this.db
+      .select()
+      .from(ledgerEntryTable)
+      .where(and(...conditions))
+      .orderBy(desc(ledgerEntryTable.date));
+
+    if (opts?.limit) query = query.limit(opts.limit) as typeof query;
+    if (opts?.offset) query = query.offset(opts.offset) as typeof query;
+
+    return query;
+  }
+
+  async findBySourceId(sourceId: string) {
+    return this.db
+      .select()
+      .from(ledgerEntryTable)
+      .where(eq(ledgerEntryTable.sourceId, sourceId));
+  }
+
+  async update(id: string, data: Parameters<ILedgerEntryRepository["update"]>[1]) {
+    const [entry] = await this.db
+      .update(ledgerEntryTable)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(ledgerEntryTable.id, id))
+      .returning();
+    if (!entry) throw new Error("Ledger entry not found");
+    return entry;
+  }
+
+  async markOutOfSyncBySourceId(sourceId: string) {
+    await this.db
+      .update(ledgerEntryTable)
+      .set({ syncStatus: "out_of_sync", updatedAt: new Date() })
+      .where(
+        and(
+          eq(ledgerEntryTable.sourceId, sourceId),
+          eq(ledgerEntryTable.syncStatus, "synced"),
+        ),
+      );
+  }
+
+  async getMonthlySummary(userId: string, month: string) {
+    const [year, mon] = month.split("-").map(Number);
+    const start = new Date(year!, mon! - 1, 1);
+    const end = new Date(year!, mon!, 1);
+
+    const [row] = await this.db
+      .select({
+        totalIn: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'income' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
+        totalOut: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'expense' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
+      })
+      .from(ledgerEntryTable)
+      .where(
+        and(
+          eq(ledgerEntryTable.userId, userId),
+          eq(ledgerEntryTable.status, "confirmed"),
+          gte(ledgerEntryTable.date, start),
+          lt(ledgerEntryTable.date, end),
+        ),
+      );
+
+    return { totalIn: row?.totalIn ?? 0, totalOut: row?.totalOut ?? 0 };
+  }
+}
+```
+
+- [ ] **Step 2: Create RecurringBillRepository**
+
+```typescript
+// packages/infra-db/src/repositories/recurring-bill.repository.ts
+import { eq, and } from "drizzle-orm";
+import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
+import { recurringBillTable, recurringBillEntryTable } from "../schema";
+import type { DatabaseClient } from "../client";
+
+export class RecurringBillRepository implements IRecurringBillRepository {
+  constructor(private db: DatabaseClient) {}
+
+  async createBill(data: Parameters<IRecurringBillRepository["createBill"]>[0]) {
+    const [bill] = await this.db
+      .insert(recurringBillTable)
+      .values({
+        userId: data.userId,
+        name: data.name,
+        amount: data.amount,
+        currency: data.currency,
+        category: data.category,
+        dueDayOfMonth: data.dueDayOfMonth,
+      })
+      .returning();
+    if (!bill) throw new Error("Failed to create recurring bill");
+    return bill;
+  }
+
+  async findBillById(id: string) {
+    const [bill] = await this.db
+      .select()
+      .from(recurringBillTable)
+      .where(eq(recurringBillTable.id, id))
+      .limit(1);
+    return bill ?? null;
+  }
+
+  async findActiveBillsByUserId(userId: string) {
+    return this.db
+      .select()
+      .from(recurringBillTable)
+      .where(and(eq(recurringBillTable.userId, userId), eq(recurringBillTable.active, true)));
+  }
+
+  async updateBill(id: string, data: Parameters<IRecurringBillRepository["updateBill"]>[1]) {
+    const [bill] = await this.db
+      .update(recurringBillTable)
+      .set(data)
+      .where(eq(recurringBillTable.id, id))
+      .returning();
+    if (!bill) throw new Error("Recurring bill not found");
+    return bill;
+  }
+
+  async createEntry(data: Parameters<IRecurringBillRepository["createEntry"]>[0]) {
+    const [entry] = await this.db
+      .insert(recurringBillEntryTable)
+      .values({
+        recurringBillId: data.recurringBillId,
+        userId: data.userId,
+        month: data.month,
+        dueDate: data.dueDate,
+      })
+      .returning();
+    if (!entry) throw new Error("Failed to create bill entry");
+    return entry;
+  }
+
+  async findEntryByBillAndMonth(recurringBillId: string, month: string) {
+    const [entry] = await this.db
+      .select()
+      .from(recurringBillEntryTable)
+      .where(
+        and(
+          eq(recurringBillEntryTable.recurringBillId, recurringBillId),
+          eq(recurringBillEntryTable.month, month),
+        ),
+      )
+      .limit(1);
+    return entry ?? null;
+  }
+
+  async findPendingEntriesByUserId(userId: string, month: string) {
+    return this.db
+      .select()
+      .from(recurringBillEntryTable)
+      .where(
+        and(
+          eq(recurringBillEntryTable.userId, userId),
+          eq(recurringBillEntryTable.month, month),
+          // paidAt IS NULL — using sql approach for null check
+          eq(recurringBillEntryTable.paidAt, null as unknown as Date),
+        ),
+      );
+  }
+
+  async markEntryPaid(id: string, data: { paidAt: Date; ledgerEntryId: string }) {
+    const [entry] = await this.db
+      .update(recurringBillEntryTable)
+      .set({ paidAt: data.paidAt, ledgerEntryId: data.ledgerEntryId })
+      .where(eq(recurringBillEntryTable.id, id))
+      .returning();
+    if (!entry) throw new Error("Bill entry not found");
+    return entry;
+  }
+}
+```
+
+- [ ] **Step 3: Export from repositories index**
+
+Open `packages/infra-db/src/repositories/index.ts` and add:
+
+```typescript
+export { LedgerEntryRepository } from "./ledger-entry.repository";
+export { RecurringBillRepository } from "./recurring-bill.repository";
+```
+
+- [ ] **Step 4: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p packages/infra-db/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/infra-db/src/repositories/
+git commit -m "feat(infra-db): add LedgerEntryRepository and RecurringBillRepository"
+```
+
+---
+
+## Task 6: Application Service Tags + Mock Repos
+
+**Files:**
+
+- Modify: `packages/application/src/services.ts`
+- Modify: `packages/application/src/__tests__/mocks/repos.ts`
+
+- [ ] **Step 1: Add service tags**
+
+Open `packages/application/src/services.ts`. Add these imports at the top:
+
+```typescript
+import type {
+  ILedgerEntryRepository,
+  IRecurringBillRepository,
+} from "@rakoi/domain/repositories";
+```
+
+Append these two classes at the bottom of the file:
+
+```typescript
+export class LedgerEntryRepo extends Context.Service<LedgerEntryRepo, ILedgerEntryRepository>()(
+  "@rakoi/LedgerEntryRepo",
+) {}
+
+export class RecurringBillRepo extends Context.Service<
+  RecurringBillRepo,
+  IRecurringBillRepository
+>()("@rakoi/RecurringBillRepo") {}
+```
+
+- [ ] **Step 2: Add mock factories**
+
+Open `packages/application/src/__tests__/mocks/repos.ts`. Add at the top, in the import list:
+
+```typescript
+import type {
+  ILedgerEntryRepository,
+  IRecurringBillRepository,
+} from "@rakoi/domain/repositories";
+```
+
+Append these two functions at the bottom:
+
+```typescript
+export function mockLedgerEntryRepo(): ILedgerEntryRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByUserId: vi.fn(),
+    findBySourceId: vi.fn(),
+    update: vi.fn(),
+    markOutOfSyncBySourceId: vi.fn(),
+    getMonthlySummary: vi.fn(),
+  } as unknown as ILedgerEntryRepository;
+}
+
+export function mockRecurringBillRepo(): IRecurringBillRepository {
+  return {
+    createBill: vi.fn(),
+    findBillById: vi.fn(),
+    findActiveBillsByUserId: vi.fn(),
+    updateBill: vi.fn(),
+    createEntry: vi.fn(),
+    findEntryByBillAndMonth: vi.fn(),
+    findPendingEntriesByUserId: vi.fn(),
+    markEntryPaid: vi.fn(),
+  } as unknown as IRecurringBillRepository;
+}
+```
+
+- [ ] **Step 3: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p packages/application/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add packages/application/src/services.ts packages/application/src/__tests__/mocks/repos.ts
+git commit -m "feat(application): add LedgerEntryRepo and RecurringBillRepo service tags"
+```
+
+---
+
+## Task 7: create-ledger-entry Use Case
+
+**Files:**
+
+- Create: `packages/application/src/wallet/create-ledger-entry.ts`
+- Create: `packages/application/src/wallet/__tests__/create-ledger-entry.test.ts`
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/application/src/wallet/__tests__/create-ledger-entry.test.ts
+import { describe, it, expect, vi } from "vitest";
+import { Effect } from "effect";
+import { createLedgerEntry } from "../create-ledger-entry";
+import { LedgerEntryRepo } from "../../services";
+import { mockLedgerEntryRepo } from "../../__tests__/mocks/repos";
+import { LEDGER_CATEGORY, LEDGER_ENTRY_SOURCE, LEDGER_SYNC_STATUS, LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
+
+const makeMockEntry = (overrides = {}) => ({
+  id: "entry-1",
+  userId: "user-1",
+  type: "expense" as const,
+  amount: 5000,
+  currency: "PEN",
+  category: LEDGER_CATEGORY.FOOD,
+  description: "Lunch",
+  date: new Date("2026-05-06"),
+  receiptUrl: null,
+  note: null,
+  source: LEDGER_ENTRY_SOURCE.MANUAL,
+  sourceId: null,
+  syncStatus: LEDGER_SYNC_STATUS.DETACHED,
+  status: LEDGER_ENTRY_STATUS.CONFIRMED,
+  confirmedAt: new Date("2026-05-06"),
+  createdAt: new Date("2026-05-06"),
+  updatedAt: new Date("2026-05-06"),
+  ...overrides,
+});
+
+describe("createLedgerEntry", () => {
+  it("creates a confirmed manual expense entry", async () => {
+    const repo = mockLedgerEntryRepo();
+    const mockEntry = makeMockEntry();
+    vi.mocked(repo.create).mockResolvedValue(mockEntry);
+
+    const result = await Effect.runPromise(
+      createLedgerEntry(
+        {
+          type: "expense",
+          amount: 5000,
+          currency: "PEN",
+          category: LEDGER_CATEGORY.FOOD,
+          description: "Lunch",
+          date: new Date("2026-05-06"),
+        },
+        "user-1",
+      ).pipe(Effect.provide(LedgerEntryRepo.of(repo))),
+    );
+
+    expect(result.status).toBe(LEDGER_ENTRY_STATUS.CONFIRMED);
+    expect(result.source).toBe(LEDGER_ENTRY_SOURCE.MANUAL);
+    expect(result.syncStatus).toBe(LEDGER_SYNC_STATUS.DETACHED);
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1", amount: 5000, type: "expense" }),
+    );
+  });
+
+  it("creates a confirmed manual income entry", async () => {
+    const repo = mockLedgerEntryRepo();
+    const mockEntry = makeMockEntry({ type: "income", amount: 200000, category: LEDGER_CATEGORY.SALARY });
+    vi.mocked(repo.create).mockResolvedValue(mockEntry);
+
+    const result = await Effect.runPromise(
+      createLedgerEntry(
+        {
+          type: "income",
+          amount: 200000,
+          currency: "PEN",
+          category: LEDGER_CATEGORY.SALARY,
+          description: "May salary",
+          date: new Date("2026-05-01"),
+        },
+        "user-1",
+      ).pipe(Effect.provide(LedgerEntryRepo.of(repo))),
+    );
+
+    expect(result.type).toBe("income");
+    expect(result.amount).toBe(200000);
+  });
+});
+```
+
+- [ ] **Step 2: Run test — confirm it fails**
+
+```bash
+bun run test packages/application/src/wallet/__tests__/create-ledger-entry.test.ts
+```
+
+Expected: FAIL — "Cannot find module '../create-ledger-entry'"
+
+- [ ] **Step 3: Implement the use case**
+
+```typescript
+// packages/application/src/wallet/create-ledger-entry.ts
+import { Effect } from "effect";
+import {
+  LEDGER_ENTRY_SOURCE,
+  LEDGER_SYNC_STATUS,
+  LEDGER_ENTRY_STATUS,
+} from "@rakoi/domain/constants";
+import type { LedgerCategory } from "@rakoi/domain/constants";
+import type { LedgerEntry } from "@rakoi/domain/types";
+import { LedgerEntryRepo } from "../services";
+import { InternalError } from "../errors";
+
+export type CreateLedgerEntryInput = {
+  type: "income" | "expense";
+  amount: number;
+  currency: string;
+  category: LedgerCategory;
+  description: string;
+  date: Date;
+  note?: string;
+  receiptUrl?: string;
+};
+
+export const createLedgerEntry = (
+  data: CreateLedgerEntryInput,
+  userId: string,
+): Effect.Effect<LedgerEntry, InternalError, LedgerEntryRepo> =>
+  Effect.gen(function* () {
+    const repo = yield* LedgerEntryRepo;
+
+    const entry = yield* Effect.tryPromise({
+      try: () =>
+        repo.create({
+          userId,
+          type: data.type,
+          amount: data.amount,
+          currency: data.currency,
+          category: data.category,
+          description: data.description.trim(),
+          date: data.date,
+          note: data.note ?? null,
+          receiptUrl: data.receiptUrl ?? null,
+          source: LEDGER_ENTRY_SOURCE.MANUAL,
+          sourceId: null,
+          syncStatus: LEDGER_SYNC_STATUS.DETACHED,
+          status: LEDGER_ENTRY_STATUS.CONFIRMED,
+          confirmedAt: new Date(),
+        }),
+      catch: () => new InternalError({ operation: "createLedgerEntry" }),
+    });
+
+    return entry;
+  });
+```
+
+- [ ] **Step 4: Run test — confirm it passes**
+
+```bash
+bun run test packages/application/src/wallet/__tests__/create-ledger-entry.test.ts
+```
+
+Expected: PASS (2 tests)
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/application/src/wallet/
+git commit -m "feat(application): add createLedgerEntry use case"
+```
+
+---
+
+## Task 8: create-ledger-entry-from-expense Use Case
+
+**Files:**
+
+- Create: `packages/application/src/wallet/create-ledger-entry-from-expense.ts`
+- Create: `packages/application/src/wallet/__tests__/create-ledger-entry-from-expense.test.ts`
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/application/src/wallet/__tests__/create-ledger-entry-from-expense.test.ts
+import { describe, it, expect, vi } from "vitest";
+import { Effect } from "effect";
+import { createLedgerEntryFromExpense } from "../create-ledger-entry-from-expense";
+import { LedgerEntryRepo } from "../../services";
+import { mockLedgerEntryRepo } from "../../__tests__/mocks/repos";
+import { LEDGER_ENTRY_SOURCE, LEDGER_SYNC_STATUS, LEDGER_ENTRY_STATUS, LEDGER_CATEGORY } from "@rakoi/domain/constants";
+
+const makeMockEntry = (overrides = {}) => ({
+  id: "entry-1",
+  userId: "user-1",
+  type: "expense" as const,
+  amount: 6000,
+  currency: "USD",
+  category: LEDGER_CATEGORY.GROUP_EXPENSE,
+  description: "Dinner with friends",
+  date: new Date("2026-05-05"),
+  receiptUrl: null,
+  note: null,
+  source: LEDGER_ENTRY_SOURCE.GROUP_EXPENSE,
+  sourceId: "expense-xyz",
+  syncStatus: LEDGER_SYNC_STATUS.SYNCED,
+  status: LEDGER_ENTRY_STATUS.CONFIRMED,
+  confirmedAt: new Date("2026-05-05"),
+  createdAt: new Date("2026-05-05"),
+  updatedAt: new Date("2026-05-05"),
+  ...overrides,
+});
+
+describe("createLedgerEntryFromExpense", () => {
+  it("creates a synced confirmed entry using the split amount", async () => {
+    const repo = mockLedgerEntryRepo();
+    vi.mocked(repo.create).mockResolvedValue(makeMockEntry());
+
+    const result = await Effect.runPromise(
+      createLedgerEntryFromExpense(
+        {
+          expenseId: "expense-xyz",
+          splitAmount: 6000,
+          currency: "USD",
+          description: "Dinner with friends",
+          date: new Date("2026-05-05"),
+        },
+        "user-1",
+      ).pipe(Effect.provide(LedgerEntryRepo.of(repo))),
+    );
+
+    expect(result.source).toBe(LEDGER_ENTRY_SOURCE.GROUP_EXPENSE);
+    expect(result.sourceId).toBe("expense-xyz");
+    expect(result.syncStatus).toBe(LEDGER_SYNC_STATUS.SYNCED);
+    expect(result.amount).toBe(6000);
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 6000, syncStatus: LEDGER_SYNC_STATUS.SYNCED }),
+    );
+  });
+
+  it("does not call repo.create when splitAmount is 0", async () => {
+    const repo = mockLedgerEntryRepo();
+
+    const result = await Effect.runPromise(
+      createLedgerEntryFromExpense(
+        { expenseId: "exp-1", splitAmount: 0, currency: "PEN", description: "Test", date: new Date() },
+        "user-1",
+      ).pipe(Effect.provide(LedgerEntryRepo.of(repo))),
+    );
+
+    expect(result).toBeNull();
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+});
+```
+
+- [ ] **Step 2: Run test — confirm it fails**
+
+```bash
+bun run test packages/application/src/wallet/__tests__/create-ledger-entry-from-expense.test.ts
+```
+
+Expected: FAIL
+
+- [ ] **Step 3: Implement the use case**
+
+```typescript
+// packages/application/src/wallet/create-ledger-entry-from-expense.ts
+import { Effect } from "effect";
+import {
+  LEDGER_CATEGORY,
+  LEDGER_ENTRY_SOURCE,
+  LEDGER_SYNC_STATUS,
+  LEDGER_ENTRY_STATUS,
+} from "@rakoi/domain/constants";
+import type { LedgerEntry } from "@rakoi/domain/types";
+import { LedgerEntryRepo } from "../services";
+import { InternalError } from "../errors";
+
+export type CreateLedgerEntryFromExpenseInput = {
+  expenseId: string;
+  splitAmount: number;
+  currency: string;
+  description: string;
+  date: Date;
+};
+
+export const createLedgerEntryFromExpense = (
+  data: CreateLedgerEntryFromExpenseInput,
+  userId: string,
+): Effect.Effect<LedgerEntry | null, InternalError, LedgerEntryRepo> =>
+  Effect.gen(function* () {
+    if (data.splitAmount === 0) return null;
+
+    const repo = yield* LedgerEntryRepo;
+
+    const entry = yield* Effect.tryPromise({
+      try: () =>
+        repo.create({
+          userId,
+          type: "expense",
+          amount: data.splitAmount,
+          currency: data.currency,
+          category: LEDGER_CATEGORY.GROUP_EXPENSE,
+          description: data.description,
+          date: data.date,
+          note: null,
+          receiptUrl: null,
+          source: LEDGER_ENTRY_SOURCE.GROUP_EXPENSE,
+          sourceId: data.expenseId,
+          syncStatus: LEDGER_SYNC_STATUS.SYNCED,
+          status: LEDGER_ENTRY_STATUS.CONFIRMED,
+          confirmedAt: new Date(),
+        }),
+      catch: () => new InternalError({ operation: "createLedgerEntryFromExpense" }),
+    });
+
+    return entry;
+  });
+```
+
+- [ ] **Step 4: Run test — confirm it passes**
+
+```bash
+bun run test packages/application/src/wallet/__tests__/create-ledger-entry-from-expense.test.ts
+```
+
+Expected: PASS (2 tests)
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/application/src/wallet/
+git commit -m "feat(application): add createLedgerEntryFromExpense use case"
+```
+
+---
+
+## Task 9: confirm-ledger-entry Use Case
+
+**Files:**
+
+- Create: `packages/application/src/wallet/confirm-ledger-entry.ts`
+- Create: `packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts`
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts
+import { describe, it, expect, vi } from "vitest";
+import { Effect } from "effect";
+import { confirmLedgerEntry, EntryNotFound, EntryAlreadyConfirmed } from "../confirm-ledger-entry";
+import { LedgerEntryRepo, RecurringBillRepo } from "../../services";
+import { mockLedgerEntryRepo, mockRecurringBillRepo } from "../../__tests__/mocks/repos";
+import { LEDGER_ENTRY_SOURCE, LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
+
+const pendingEntry = {
+  id: "entry-1",
+  userId: "user-1",
+  type: "expense" as const,
+  amount: 30000,
+  currency: "PEN",
+  category: "services",
+  description: "Accountant — May 2026",
+  date: new Date("2026-05-15"),
+  receiptUrl: null,
+  note: null,
+  source: LEDGER_ENTRY_SOURCE.RECURRING_BILL,
+  sourceId: "bill-entry-1",
+  syncStatus: "detached",
+  status: LEDGER_ENTRY_STATUS.PENDING,
+  confirmedAt: null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+describe("confirmLedgerEntry", () => {
+  it("transitions pending to confirmed with note and receipt", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    vi.mocked(ledgerRepo.findById).mockResolvedValue(pendingEntry);
+    vi.mocked(ledgerRepo.update).mockResolvedValue({
+      ...pendingEntry,
+      status: LEDGER_ENTRY_STATUS.CONFIRMED,
+      confirmedAt: new Date(),
+      note: "Paid via transfer",
+      amount: 30000,
+    });
+    vi.mocked(billRepo.markEntryPaid).mockResolvedValue({} as any);
+
+    const result = await Effect.runPromise(
+      confirmLedgerEntry(
+        { entryId: "entry-1", note: "Paid via transfer" },
+        "user-1",
+      ).pipe(
+        Effect.provide(LedgerEntryRepo.of(ledgerRepo)),
+        Effect.provide(RecurringBillRepo.of(billRepo)),
+      ),
+    );
+
+    expect(result.status).toBe(LEDGER_ENTRY_STATUS.CONFIRMED);
+    expect(billRepo.markEntryPaid).toHaveBeenCalledWith("bill-entry-1", expect.objectContaining({ ledgerEntryId: "entry-1" }));
+  });
+
+  it("fails with EntryNotFound when entry does not exist", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    vi.mocked(ledgerRepo.findById).mockResolvedValue(null);
+
+    await expect(
+      Effect.runPromise(
+        confirmLedgerEntry({ entryId: "missing" }, "user-1").pipe(
+          Effect.provide(LedgerEntryRepo.of(ledgerRepo)),
+          Effect.provide(RecurringBillRepo.of(billRepo)),
+        ),
+      ),
+    ).rejects.toBeInstanceOf(EntryNotFound);
+  });
+
+  it("fails with EntryAlreadyConfirmed when entry is already confirmed", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    vi.mocked(ledgerRepo.findById).mockResolvedValue({
+      ...pendingEntry,
+      status: LEDGER_ENTRY_STATUS.CONFIRMED,
+    });
+
+    await expect(
+      Effect.runPromise(
+        confirmLedgerEntry({ entryId: "entry-1" }, "user-1").pipe(
+          Effect.provide(LedgerEntryRepo.of(ledgerRepo)),
+          Effect.provide(RecurringBillRepo.of(billRepo)),
+        ),
+      ),
+    ).rejects.toBeInstanceOf(EntryAlreadyConfirmed);
+  });
+});
+```
+
+- [ ] **Step 2: Run test — confirm it fails**
+
+```bash
+bun run test packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts
+```
+
+Expected: FAIL
+
+- [ ] **Step 3: Implement the use case**
+
+```typescript
+// packages/application/src/wallet/confirm-ledger-entry.ts
+import { Effect, Data } from "effect";
+import { LEDGER_ENTRY_SOURCE, LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
+import type { LedgerEntry } from "@rakoi/domain/types";
+import { LedgerEntryRepo, RecurringBillRepo } from "../services";
+import { InternalError } from "../errors";
+
+export class EntryNotFound extends Data.TaggedError("EntryNotFound") {}
+export class EntryAlreadyConfirmed extends Data.TaggedError("EntryAlreadyConfirmed") {}
+
+export type ConfirmLedgerEntryInput = {
+  entryId: string;
+  amount?: number;
+  note?: string;
+  receiptUrl?: string;
+};
+
+export const confirmLedgerEntry = (
+  data: ConfirmLedgerEntryInput,
+  userId: string,
+): Effect.Effect<LedgerEntry, EntryNotFound | EntryAlreadyConfirmed | InternalError, LedgerEntryRepo | RecurringBillRepo> =>
+  Effect.gen(function* () {
+    const ledgerRepo = yield* LedgerEntryRepo;
+    const billRepo = yield* RecurringBillRepo;
+
+    const entry = yield* Effect.tryPromise({
+      try: () => ledgerRepo.findById(data.entryId),
+      catch: () => new InternalError({ operation: "confirmLedgerEntry" }),
+    });
+
+    if (!entry || entry.userId !== userId) yield* Effect.fail(new EntryNotFound());
+    if (entry!.status === LEDGER_ENTRY_STATUS.CONFIRMED) yield* Effect.fail(new EntryAlreadyConfirmed());
+
+    const now = new Date();
+    const updated = yield* Effect.tryPromise({
+      try: () =>
+        ledgerRepo.update(data.entryId, {
+          status: LEDGER_ENTRY_STATUS.CONFIRMED,
+          confirmedAt: now,
+          ...(data.amount !== undefined && { amount: data.amount }),
+          ...(data.note !== undefined && { note: data.note }),
+          ...(data.receiptUrl !== undefined && { receiptUrl: data.receiptUrl }),
+        }),
+      catch: () => new InternalError({ operation: "confirmLedgerEntry" }),
+    });
+
+    // If from a recurring bill entry, mark it paid too
+    if (entry!.source === LEDGER_ENTRY_SOURCE.RECURRING_BILL && entry!.sourceId) {
+      yield* Effect.tryPromise({
+        try: () =>
+          billRepo.markEntryPaid(entry!.sourceId!, {
+            paidAt: now,
+            ledgerEntryId: data.entryId,
+          }),
+        catch: () => new InternalError({ operation: "confirmLedgerEntry:markBillPaid" }),
+      });
+    }
+
+    return updated;
+  });
+```
+
+- [ ] **Step 4: Run test — confirm it passes**
+
+```bash
+bun run test packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts
+```
+
+Expected: PASS (3 tests)
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/application/src/wallet/
+git commit -m "feat(application): add confirmLedgerEntry use case"
+```
+
+---
+
+## Task 10: sync-ledger-entry + ensure-monthly-bill-entries + get-wallet-dashboard
+
+**Files:**
+
+- Create: `packages/application/src/wallet/sync-ledger-entry.ts`
+- Create: `packages/application/src/wallet/ensure-monthly-bill-entries.ts`
+- Create: `packages/application/src/wallet/get-wallet-dashboard.ts`
+- Create: `packages/application/src/wallet/create-recurring-bill.ts`
+- Create: `packages/application/src/wallet/update-recurring-bill.ts`
+
+- [ ] **Step 1: Implement sync-ledger-entry**
+
+```typescript
+// packages/application/src/wallet/sync-ledger-entry.ts
+import { Effect, Data } from "effect";
+import { LEDGER_ENTRY_SOURCE, LEDGER_SYNC_STATUS } from "@rakoi/domain/constants";
+import type { LedgerEntry } from "@rakoi/domain/types";
+import { LedgerEntryRepo, ExpenseRepo } from "../services";
+import { InternalError } from "../errors";
+
+export class EntryNotFound extends Data.TaggedError("EntryNotFound") {}
+export class EntryNotSyncable extends Data.TaggedError("EntryNotSyncable") {}
+
+export const syncLedgerEntry = (
+  entryId: string,
+  userId: string,
+): Effect.Effect<LedgerEntry, EntryNotFound | EntryNotSyncable | InternalError, LedgerEntryRepo | ExpenseRepo> =>
+  Effect.gen(function* () {
+    const ledgerRepo = yield* LedgerEntryRepo;
+    const expenseRepo = yield* ExpenseRepo;
+
+    const entry = yield* Effect.tryPromise({
+      try: () => ledgerRepo.findById(entryId),
+      catch: () => new InternalError({ operation: "syncLedgerEntry" }),
+    });
+
+    if (!entry || entry.userId !== userId) yield* Effect.fail(new EntryNotFound());
+    if (entry!.source !== LEDGER_ENTRY_SOURCE.GROUP_EXPENSE || !entry!.sourceId) {
+      yield* Effect.fail(new EntryNotSyncable());
+    }
+
+    const splits = yield* Effect.tryPromise({
+      try: () => expenseRepo.getSplitsForExpense(entry!.sourceId!),
+      catch: () => new InternalError({ operation: "syncLedgerEntry:getSplits" }),
+    });
+
+    const userSplit = splits.find((s) => s.memberId === userId);
+    const newAmount = userSplit?.amount ?? entry!.amount;
+
+    const updated = yield* Effect.tryPromise({
+      try: () =>
+        ledgerRepo.update(entryId, {
+          amount: newAmount,
+          syncStatus: LEDGER_SYNC_STATUS.SYNCED,
+        }),
+      catch: () => new InternalError({ operation: "syncLedgerEntry:update" }),
+    });
+
+    return updated;
+  });
+```
+
+- [ ] **Step 2: Implement ensure-monthly-bill-entries**
+
+```typescript
+// packages/application/src/wallet/ensure-monthly-bill-entries.ts
+import { Effect } from "effect";
+import {
+  LEDGER_CATEGORY,
+  LEDGER_ENTRY_SOURCE,
+  LEDGER_SYNC_STATUS,
+  LEDGER_ENTRY_STATUS,
+} from "@rakoi/domain/constants";
+import type { RecurringBillEntry } from "@rakoi/domain/types";
+import { LedgerEntryRepo, RecurringBillRepo } from "../services";
+import { InternalError } from "../errors";
+
+function getDueDate(year: number, month: number, dueDayOfMonth: number): Date {
+  // month is 1-indexed here
+  const lastDay = new Date(year, month, 0).getDate(); // day 0 of next month = last day of this month
+  const day = Math.min(dueDayOfMonth, lastDay);
+  return new Date(year, month - 1, day);
+}
+
+export const ensureMonthlyBillEntries = (
+  userId: string,
+  month: string, // "YYYY-MM"
+): Effect.Effect<RecurringBillEntry[], InternalError, LedgerEntryRepo | RecurringBillRepo> =>
+  Effect.gen(function* () {
+    const ledgerRepo = yield* LedgerEntryRepo;
+    const billRepo = yield* RecurringBillRepo;
+
+    const [yearStr, monStr] = month.split("-");
+    const year = Number(yearStr);
+    const mon = Number(monStr);
+
+    const activeBills = yield* Effect.tryPromise({
+      try: () => billRepo.findActiveBillsByUserId(userId),
+      catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:findBills" }),
+    });
+
+    const created: RecurringBillEntry[] = [];
+
+    for (const bill of activeBills) {
+      const existing = yield* Effect.tryPromise({
+        try: () => billRepo.findEntryByBillAndMonth(bill.id, month),
+        catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:findEntry" }),
+      });
+
+      if (existing) continue;
+
+      const dueDate = getDueDate(year, mon, bill.dueDayOfMonth);
+
+      // Create the pending LedgerEntry first
+      const ledgerEntry = yield* Effect.tryPromise({
+        try: () =>
+          ledgerRepo.create({
+            userId,
+            type: "expense",
+            amount: bill.amount,
+            currency: bill.currency,
+            category: bill.category,
+            description: `${bill.name} — ${new Date(year, mon - 1).toLocaleString("en-US", { month: "long", year: "numeric" })}`,
+            date: dueDate,
+            note: null,
+            receiptUrl: null,
+            source: LEDGER_ENTRY_SOURCE.RECURRING_BILL,
+            sourceId: null, // filled in after bill entry is created
+            syncStatus: LEDGER_SYNC_STATUS.DETACHED,
+            status: LEDGER_ENTRY_STATUS.PENDING,
+            confirmedAt: null,
+          }),
+        catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:createLedger" }),
+      });
+
+      const billEntry = yield* Effect.tryPromise({
+        try: () =>
+          billRepo.createEntry({
+            recurringBillId: bill.id,
+            userId,
+            month,
+            dueDate,
+          }),
+        catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:createEntry" }),
+      });
+
+      // Link ledger entry back to bill entry
+      yield* Effect.tryPromise({
+        try: () => ledgerRepo.update(ledgerEntry.id, { sourceId: billEntry.id }),
+        catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:linkEntry" }),
+      });
+
+      created.push(billEntry);
+    }
+
+    return created;
+  });
+```
+
+- [ ] **Step 3: Implement get-wallet-dashboard**
+
+```typescript
+// packages/application/src/wallet/get-wallet-dashboard.ts
+import { Effect } from "effect";
+import type { LedgerEntry, RecurringBillEntry } from "@rakoi/domain/types";
+import { LedgerEntryRepo, RecurringBillRepo } from "../services";
+import { InternalError } from "../errors";
+
+export type WalletDashboard = {
+  month: string;
+  totalIn: number;
+  totalOut: number;
+  netBalance: number;
+  pendingBills: RecurringBillEntry[];
+  recentEntries: LedgerEntry[];
+};
+
+export const getWalletDashboard = (
+  userId: string,
+  month: string,
+): Effect.Effect<WalletDashboard, InternalError, LedgerEntryRepo | RecurringBillRepo> =>
+  Effect.gen(function* () {
+    const ledgerRepo = yield* LedgerEntryRepo;
+    const billRepo = yield* RecurringBillRepo;
+
+    const [summary, recentEntries, pendingBills] = yield* Effect.all([
+      Effect.tryPromise({
+        try: () => ledgerRepo.getMonthlySummary(userId, month),
+        catch: () => new InternalError({ operation: "getWalletDashboard:summary" }),
+      }),
+      Effect.tryPromise({
+        try: () => ledgerRepo.findByUserId(userId, { month, limit: 20 }),
+        catch: () => new InternalError({ operation: "getWalletDashboard:entries" }),
+      }),
+      Effect.tryPromise({
+        try: () => billRepo.findPendingEntriesByUserId(userId, month),
+        catch: () => new InternalError({ operation: "getWalletDashboard:pendingBills" }),
+      }),
+    ]);
+
+    return {
+      month,
+      totalIn: summary.totalIn,
+      totalOut: summary.totalOut,
+      netBalance: summary.totalIn - summary.totalOut,
+      pendingBills,
+      recentEntries,
+    };
+  });
+```
+
+- [ ] **Step 4: Implement create-recurring-bill and update-recurring-bill**
+
+```typescript
+// packages/application/src/wallet/create-recurring-bill.ts
+import { Effect } from "effect";
+import type { LedgerCategory } from "@rakoi/domain/constants";
+import type { RecurringBill } from "@rakoi/domain/types";
+import { RecurringBillRepo } from "../services";
+import { InternalError } from "../errors";
+
+export type CreateRecurringBillInput = {
+  name: string;
+  amount: number;
+  currency: string;
+  category: LedgerCategory;
+  dueDayOfMonth: number;
+};
+
+export const createRecurringBill = (
+  data: CreateRecurringBillInput,
+  userId: string,
+): Effect.Effect<RecurringBill, InternalError, RecurringBillRepo> =>
+  Effect.gen(function* () {
+    const repo = yield* RecurringBillRepo;
+
+    const bill = yield* Effect.tryPromise({
+      try: () =>
+        repo.createBill({
+          userId,
+          name: data.name.trim(),
+          amount: data.amount,
+          currency: data.currency,
+          category: data.category,
+          dueDayOfMonth: Math.min(Math.max(data.dueDayOfMonth, 1), 31),
+        }),
+      catch: () => new InternalError({ operation: "createRecurringBill" }),
+    });
+
+    return bill;
+  });
+```
+
+```typescript
+// packages/application/src/wallet/update-recurring-bill.ts
+import { Effect, Data } from "effect";
+import type { RecurringBill } from "@rakoi/domain/types";
+import { RecurringBillRepo } from "../services";
+import { InternalError } from "../errors";
+
+export class BillNotFound extends Data.TaggedError("BillNotFound") {}
+
+export type UpdateRecurringBillInput = {
+  billId: string;
+  name?: string;
+  amount?: number;
+  currency?: string;
+  category?: string;
+  dueDayOfMonth?: number;
+  active?: boolean;
+};
+
+export const updateRecurringBill = (
+  data: UpdateRecurringBillInput,
+  userId: string,
+): Effect.Effect<RecurringBill, BillNotFound | InternalError, RecurringBillRepo> =>
+  Effect.gen(function* () {
+    const repo = yield* RecurringBillRepo;
+
+    const existing = yield* Effect.tryPromise({
+      try: () => repo.findBillById(data.billId),
+      catch: () => new InternalError({ operation: "updateRecurringBill" }),
+    });
+
+    if (!existing || existing.userId !== userId) yield* Effect.fail(new BillNotFound());
+
+    const updated = yield* Effect.tryPromise({
+      try: () => {
+        const { billId, ...updates } = data;
+        return repo.updateBill(billId, updates);
+      },
+      catch: () => new InternalError({ operation: "updateRecurringBill:update" }),
+    });
+
+    return updated;
+  });
+```
+
+- [ ] **Step 5: Verify type-check for all wallet use cases**
+
+```bash
+bunx tsc --noEmit -p packages/application/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/application/src/wallet/
+git commit -m "feat(application): add wallet use cases (sync, ensure-bills, dashboard, recurring)"
+```
+
+---
+
+## Task 11: API Contract
+
+**Files:**
+
+- Create: `packages/api-contract/src/wallet.contract.ts`
+- Modify: `packages/api-contract/src/index.ts`
+
+- [ ] **Step 1: Create the wallet contract**
+
+```typescript
+// packages/api-contract/src/wallet.contract.ts
+import { z } from "zod";
+import { oc } from "@orpc/contract";
+
+const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
+
+const apiResponse = <T extends z.ZodType>(data: T) =>
+  z.object({ data: data.nullable(), error: errorSchema.nullable() });
+
+// ── Shared schemas ──────────────────────────────────────────
+
+const ledgerEntrySchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  type: z.enum(["income", "expense"]),
+  amount: z.number(),
+  currency: z.string(),
+  category: z.string(),
+  description: z.string(),
+  date: z.coerce.date(),
+  receiptUrl: z.string().nullable(),
+  note: z.string().nullable(),
+  source: z.string(),
+  sourceId: z.string().nullable(),
+  syncStatus: z.string(),
+  status: z.string(),
+  confirmedAt: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+const recurringBillSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+  category: z.string(),
+  dueDayOfMonth: z.number(),
+  active: z.boolean(),
+  createdAt: z.coerce.date(),
+});
+
+const recurringBillEntrySchema = z.object({
+  id: z.string(),
+  recurringBillId: z.string(),
+  userId: z.string(),
+  month: z.string(),
+  dueDate: z.coerce.date(),
+  paidAt: z.coerce.date().nullable(),
+  ledgerEntryId: z.string().nullable(),
+  createdAt: z.coerce.date(),
+});
+
+const walletDashboardSchema = z.object({
+  month: z.string(),
+  totalIn: z.number(),
+  totalOut: z.number(),
+  netBalance: z.number(),
+  pendingBills: z.array(recurringBillEntrySchema),
+  recentEntries: z.array(ledgerEntrySchema),
+});
+
+// ── Contract ─────────────────────────────────────────────────
+
+export const walletContract = oc.router({
+  getDashboard: oc
+    .route({ method: "GET", path: "/wallet/dashboard" })
+    .input(z.object({ month: z.string().optional() }))
+    .output(apiResponse(walletDashboardSchema)),
+
+  listEntries: oc
+    .route({ method: "GET", path: "/wallet/entries" })
+    .input(z.object({ month: z.string().optional(), limit: z.number().optional(), offset: z.number().optional() }))
+    .output(apiResponse(z.array(ledgerEntrySchema))),
+
+  createEntry: oc
+    .route({ method: "POST", path: "/wallet/entries" })
+    .input(
+      z.object({
+        type: z.enum(["income", "expense"]),
+        amount: z.number().int().positive(),
+        currency: z.string(),
+        category: z.string(),
+        description: z.string().min(1),
+        date: z.coerce.date(),
+        note: z.string().optional(),
+        receiptUrl: z.string().url().optional(),
+      }),
+    )
+    .output(apiResponse(ledgerEntrySchema)),
+
+  confirmEntry: oc
+    .route({ method: "PATCH", path: "/wallet/entries/{id}/confirm" })
+    .input(
+      z.object({
+        id: z.string(),
+        amount: z.number().int().positive().optional(),
+        note: z.string().optional(),
+        receiptUrl: z.string().url().optional(),
+      }),
+    )
+    .output(apiResponse(ledgerEntrySchema)),
+
+  syncEntry: oc
+    .route({ method: "PATCH", path: "/wallet/entries/{id}/sync" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponse(ledgerEntrySchema)),
+
+  listBills: oc
+    .route({ method: "GET", path: "/wallet/bills" })
+    .input(z.object({}))
+    .output(apiResponse(z.array(recurringBillSchema))),
+
+  createBill: oc
+    .route({ method: "POST", path: "/wallet/bills" })
+    .input(
+      z.object({
+        name: z.string().min(1),
+        amount: z.number().int().positive(),
+        currency: z.string(),
+        category: z.string(),
+        dueDayOfMonth: z.number().int().min(1).max(31),
+      }),
+    )
+    .output(apiResponse(recurringBillSchema)),
+
+  updateBill: oc
+    .route({ method: "PATCH", path: "/wallet/bills/{id}" })
+    .input(
+      z.object({
+        id: z.string(),
+        name: z.string().min(1).optional(),
+        amount: z.number().int().positive().optional(),
+        currency: z.string().optional(),
+        category: z.string().optional(),
+        dueDayOfMonth: z.number().int().min(1).max(31).optional(),
+        active: z.boolean().optional(),
+      }),
+    )
+    .output(apiResponse(recurringBillSchema)),
+});
+
+export type WalletContract = typeof walletContract;
+export type LedgerEntryRow = z.infer<typeof ledgerEntrySchema>;
+export type RecurringBillRow = z.infer<typeof recurringBillSchema>;
+export type RecurringBillEntryRow = z.infer<typeof recurringBillEntrySchema>;
+export type WalletDashboardRow = z.infer<typeof walletDashboardSchema>;
+```
+
+- [ ] **Step 2: Export from api-contract index**
+
+Open `packages/api-contract/src/index.ts` and add:
+
+```typescript
+export { walletContract } from "./wallet.contract";
+export type { WalletContract, LedgerEntryRow, RecurringBillRow, RecurringBillEntryRow, WalletDashboardRow } from "./wallet.contract";
+```
+
+- [ ] **Step 3: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p packages/api-contract/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add packages/api-contract/src/
+git commit -m "feat(api-contract): add wallet contract (dashboard, entries, bills)"
+```
+
+---
+
+## Task 12: API Router + Splits Integration
+
+**Files:**
+
+- Create: `apps/rakoi-api/src/modules/wallet/wallet.router.ts`
+- Modify: `apps/rakoi-api/src/index.ts`
+- Modify: `apps/rakoi-api/src/modules/expenses/expense.router.ts`
+
+- [ ] **Step 1: Check how createAppLayer is defined**
+
+```bash
+grep -n "createAppLayer\|appLayer" apps/rakoi-api/src/modules/expenses/expense.router.ts | head -20
+```
+
+Note the pattern — use the same `appLayer` approach in the wallet router.
+
+- [ ] **Step 2: Create wallet.router.ts**
+
+Model this after `apps/rakoi-api/src/modules/expenses/expense.router.ts`. The wallet router uses the same `appLayer`, `authMiddleware`, and `run` pattern:
+
+```typescript
+// apps/rakoi-api/src/modules/wallet/wallet.router.ts
+import { Effect } from "effect";
+import { ORPCError } from "@orpc/server";
+import { os } from "@orpc/server";
+import { walletContract } from "@rakoi/api-contract";
+import { authMiddleware } from "../../middleware/auth";
+import { createAppLayer } from "../../lib/app-layer"; // adjust import to match your project
+import {
+  createLedgerEntry,
+  confirmLedgerEntry,
+  syncLedgerEntry,
+  createRecurringBill,
+  updateRecurringBill,
+  ensureMonthlyBillEntries,
+  getWalletDashboard,
+} from "@rakoi/application/wallet";
+import { EntryNotFound, EntryAlreadyConfirmed } from "@rakoi/application/wallet/confirm-ledger-entry";
+import { BillNotFound } from "@rakoi/application/wallet/update-recurring-bill";
+import { logError } from "../../lib/logger"; // adjust to match your project
+
+const impl = os.$contract(walletContract);
+const run = Effect.runPromise;
+
+function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export const walletRouter = {
+  getDashboard: impl.getDashboard.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const month = input.month ?? currentMonth();
+    const appLayer = createAppLayer(context.db);
+
+    // Lazy generation before fetching dashboard
+    await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer)));
+
+    const dashboard = await run(
+      getWalletDashboard(userId, month).pipe(Effect.provide(appLayer)),
+    );
+    return { data: dashboard, error: null };
+  }),
+
+  listEntries: impl.listEntries.use(authMiddleware).handler(async ({ input, context }) => {
+    const { LedgerEntryRepository } = await import("@rakoi/infra-db");
+    const repo = new LedgerEntryRepository(context.db);
+    const entries = await repo.findByUserId(context.user.id, {
+      month: input.month,
+      limit: input.limit ?? 20,
+      offset: input.offset ?? 0,
+    });
+    return { data: entries, error: null };
+  }),
+
+  createEntry: impl.createEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const appLayer = createAppLayer(context.db);
+    try {
+      const entry = await run(
+        createLedgerEntry(input, context.user.id).pipe(Effect.provide(appLayer)),
+      );
+      return { data: entry, error: null };
+    } catch (e) {
+      logError("wallet:createEntry", String(e), { userId: context.user.id });
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to create entry" });
+    }
+  }),
+
+  confirmEntry: impl.confirmEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const { id, ...rest } = input;
+    const appLayer = createAppLayer(context.db);
+    try {
+      const entry = await run(
+        confirmLedgerEntry({ entryId: id, ...rest }, context.user.id).pipe(
+          Effect.provide(appLayer),
+        ),
+      );
+      return { data: entry, error: null };
+    } catch (e) {
+      if (e instanceof EntryNotFound) throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      if (e instanceof EntryAlreadyConfirmed) throw new ORPCError("BAD_REQUEST", { message: "Entry already confirmed" });
+      logError("wallet:confirmEntry", String(e), { userId: context.user.id });
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to confirm entry" });
+    }
+  }),
+
+  syncEntry: impl.syncEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const appLayer = createAppLayer(context.db);
+    try {
+      const entry = await run(
+        syncLedgerEntry(input.id, context.user.id).pipe(Effect.provide(appLayer)),
+      );
+      return { data: entry, error: null };
+    } catch (e) {
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to sync entry" });
+    }
+  }),
+
+  listBills: impl.listBills.use(authMiddleware).handler(async ({ context }) => {
+    const { RecurringBillRepository } = await import("@rakoi/infra-db");
+    const repo = new RecurringBillRepository(context.db);
+    const bills = await repo.findActiveBillsByUserId(context.user.id);
+    return { data: bills, error: null };
+  }),
+
+  createBill: impl.createBill.use(authMiddleware).handler(async ({ input, context }) => {
+    const appLayer = createAppLayer(context.db);
+    try {
+      const bill = await run(
+        createRecurringBill(input, context.user.id).pipe(Effect.provide(appLayer)),
+      );
+      return { data: bill, error: null };
+    } catch (e) {
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to create bill" });
+    }
+  }),
+
+  updateBill: impl.updateBill.use(authMiddleware).handler(async ({ input, context }) => {
+    const { id, ...rest } = input;
+    const appLayer = createAppLayer(context.db);
+    try {
+      const bill = await run(
+        updateRecurringBill({ billId: id, ...rest }, context.user.id).pipe(
+          Effect.provide(appLayer),
+        ),
+      );
+      return { data: bill, error: null };
+    } catch (e) {
+      if (e instanceof BillNotFound) throw new ORPCError("NOT_FOUND", { message: "Bill not found" });
+      throw new ORPCError("BAD_REQUEST", { message: "Failed to update bill" });
+    }
+  }),
+};
+```
+
+> **Note:** Replace `createAppLayer`, `logError`, and import paths to match the exact patterns in `expense.router.ts`. Run `grep -n "createAppLayer\|from.*lib" apps/rakoi-api/src/modules/expenses/expense.router.ts | head -10` to find the exact paths.
+
+- [ ] **Step 3: Mount wallet router in src/index.ts**
+
+Open `apps/rakoi-api/src/index.ts`. Find where the expense router is mounted (e.g., `...expenseRouter`) and add the wallet router alongside it:
+
+```typescript
+import { walletRouter } from "./modules/wallet/wallet.router";
+// then in the router composition:
+...walletRouter,
+```
+
+- [ ] **Step 4: Add Splits → Wallet sync in expense router**
+
+Open `apps/rakoi-api/src/modules/expenses/expense.router.ts`.
+
+In the `createExpense` handler, **after** the expense is successfully created, add:
+
+```typescript
+// After: expense = await run(createExpenseUseCase(...))
+// Add: sync split to wallet for each member
+const splits = await expenseRepo.getSplitsForExpense(expense.id);
+for (const split of splits) {
+  if (split.amount > 0) {
+    // Look up the userId for this memberId
+    const member = await memberRepo.findById(split.memberId);
+    if (member?.userId) {
+      await run(
+        createLedgerEntryFromExpense(
+          {
+            expenseId: expense.id,
+            splitAmount: split.amount,
+            currency: expense.currencyCode,
+            description: expense.description,
+            date: expense.createdAt,
+          },
+          member.userId,
+        ).pipe(Effect.provide(appLayer)),
+      ).catch(() => {
+        // Non-fatal: wallet sync failure should not block expense creation
+        logError("wallet:syncOnCreate", "failed to create ledger entry", { expenseId: expense.id });
+      });
+    }
+  }
+}
+```
+
+In the `updateExpense` handler, **after** the expense is successfully updated, add:
+
+```typescript
+// After: expense = await run(updateExpenseUseCase(...))
+// Add: mark related ledger entries out of sync
+const { LedgerEntryRepository } = await import("@rakoi/infra-db");
+const ledgerRepo = new LedgerEntryRepository(context.db);
+await ledgerRepo.markOutOfSyncBySourceId(expense.id).catch(() => {
+  logError("wallet:markOutOfSync", "failed", { expenseId: expense.id });
+});
+```
+
+> Import `createLedgerEntryFromExpense` from `@rakoi/application/wallet/create-ledger-entry-from-expense` at the top of the expense router file.
+
+- [ ] **Step 5: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add apps/rakoi-api/src/
+git commit -m "feat(api): add wallet router and Splits→Wallet sync integration"
+```
+
+---
+
+## Task 13: Web — Header Navigation
+
+**Files:**
+
+- Modify: `apps/rakoi-web/src/components/header.tsx`
+
+- [ ] **Step 1: Update the header to show Wallet | Splits toggle**
+
+Open `apps/rakoi-web/src/components/header.tsx`. Replace the current logo Link with a logo + nav group:
+
+```typescript
+import { Link, useRouterState } from "@tanstack/react-router";
+
+// Inside the component, before the return:
+const pathname = useRouterState({ select: (s) => s.location.pathname });
+const isWallet = pathname.startsWith("/wallet");
+const isSplits = pathname.startsWith("/groups") || pathname.startsWith("/splits");
+
+// In the JSX, replace the single Link with:
+<div className="flex items-center gap-4">
+  <Link to="/groups" className="flex items-center gap-2 no-underline">
+    <img src="/logo.svg" alt="Rakoi" className="h-[30px] w-auto shrink-0" />
+    <span className="font-display font-bold text-[17px] text-fg leading-none">Rakoi</span>
+  </Link>
+
+  {isAuthenticated && (
+    <nav className="flex items-center gap-1 bg-surface rounded-lg p-0.5">
+      <Link
+        to="/wallet"
+        className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors no-underline ${
+          isWallet
+            ? "bg-bg text-fg shadow-sm"
+            : "text-fg-secondary hover:text-fg"
+        }`}
+      >
+        Wallet
+      </Link>
+      <Link
+        to="/groups"
+        className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors no-underline ${
+          isSplits
+            ? "bg-bg text-fg shadow-sm"
+            : "text-fg-secondary hover:text-fg"
+        }`}
+      >
+        Splits
+      </Link>
+    </nav>
+  )}
+</div>
+```
+
+- [ ] **Step 2: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+```
+
+Expected: no errors (TanStack Router types resolve after routes exist — create stubs in next task if needed).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/components/header.tsx
+git commit -m "feat(web): add Wallet | Splits navigation to header"
+```
+
+---
+
+## Task 14: Web — /wallet Route (Dashboard)
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`
+
+- [ ] **Step 1: Create route stub (fixes TanStack Router types)**
+
+```typescript
+// apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx
+import { createFileRoute } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/_authenticated/wallet/")({
+  component: WalletPage,
+});
+
+function WalletPage() {
+  return <div className="p-4 text-fg">Wallet — coming soon</div>;
+}
+```
+
+- [ ] **Step 2: Verify route tree regenerates**
+
+Start the dev server briefly to regenerate `routeTree.gen.ts`, then stop it:
+
+```bash
+# The user runs the dev server locally — check that routeTree.gen.ts now includes the wallet route
+grep "wallet" apps/rakoi-web/src/routeTree.gen.ts
+```
+
+Expected: wallet route appears.
+
+- [ ] **Step 3: Add orpc hook for wallet dashboard**
+
+Create the query hook:
+
+```typescript
+// apps/rakoi-web/src/hooks/use-wallet-dashboard.ts
+import { useQuery } from "@tanstack/react-query";
+import { orpc } from "@/lib/api-client";
+
+export function useWalletDashboard(month?: string) {
+  return useQuery(
+    orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+  );
+}
+
+export function useWalletEntries(month?: string) {
+  return useQuery(
+    orpc.wallet.listEntries.queryOptions({ input: { month } }),
+  );
+}
+```
+
+- [ ] **Step 4: Build the full dashboard route**
+
+Replace the stub with the real component:
+
+```typescript
+// apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx
+import { createFileRoute } from "@tanstack/react-router";
+import { useWalletDashboard } from "@/hooks/use-wallet-dashboard";
+import { orpc } from "@/lib/api-client";
+
+export const Route = createFileRoute("/_authenticated/wallet/")({
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(
+      orpc.wallet.getDashboard.queryOptions({ input: {} }),
+    ),
+  component: WalletPage,
+});
+
+function formatAmount(amount: number, currency: string, type: "income" | "expense") {
+  const formatted = (amount / 100).toFixed(2);
+  const sign = type === "income" ? "+" : "-";
+  return `${sign}${currency} ${formatted}`;
+}
+
+function currentYearMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function WalletPage() {
+  const { data: response, isPending } = useWalletDashboard();
+  const dashboard = response?.data;
+
+  if (isPending) {
+    return (
+      <div className="p-4 space-y-3">
+        <div className="h-24 bg-surface rounded-xl animate-pulse" />
+        <div className="h-40 bg-surface rounded-xl animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!dashboard) {
+    return <div className="p-4 text-negative text-sm">Failed to load wallet.</div>;
+  }
+
+  return (
+    <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+      {/* Monthly summary */}
+      <div className="bg-surface rounded-xl p-4 space-y-3">
+        <p className="text-xs font-medium text-fg-muted uppercase tracking-wide">
+          {new Date(dashboard.month + "-01").toLocaleString("en-US", { month: "long", year: "numeric" })}
+        </p>
+        <div className="flex justify-between">
+          <div>
+            <p className="text-xs text-fg-secondary">In</p>
+            <p className="font-display text-lg font-semibold text-positive">
+              +{(dashboard.totalIn / 100).toFixed(2)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-fg-secondary">Out</p>
+            <p className="font-display text-lg font-semibold text-negative">
+              -{(dashboard.totalOut / 100).toFixed(2)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-fg-secondary">Net</p>
+            <p
+              className={`font-display text-lg font-semibold ${
+                dashboard.netBalance >= 0 ? "text-positive" : "text-negative"
+              }`}
+            >
+              {dashboard.netBalance >= 0 ? "+" : "-"}
+              {Math.abs(dashboard.netBalance / 100).toFixed(2)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Pending bills */}
+      {dashboard.pendingBills.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-fg">Pending bills</h2>
+          {dashboard.pendingBills.map((bill) => (
+            <div
+              key={bill.id}
+              className="flex items-center justify-between bg-surface rounded-lg px-4 py-3 border border-warning-border"
+            >
+              <div>
+                <p className="text-sm font-medium text-fg">{bill.recurringBillId}</p>
+                <p className="text-xs text-fg-muted">
+                  Due {new Date(bill.dueDate).toLocaleDateString()}
+                </p>
+              </div>
+              <span className="text-xs px-2 py-0.5 rounded-sm bg-warning-muted text-warning font-medium">
+                Pending
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Entry list */}
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-fg">Recent entries</h2>
+        {dashboard.recentEntries.length === 0 && (
+          <p className="text-sm text-fg-muted text-center py-8">
+            No entries this month. Add your first income or expense.
+          </p>
+        )}
+        {dashboard.recentEntries.map((entry) => (
+          <div
+            key={entry.id}
+            className="flex items-center justify-between bg-surface rounded-lg px-4 py-3"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-fg truncate">{entry.description}</p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <p className="text-xs text-fg-muted">
+                  {new Date(entry.date).toLocaleDateString()}
+                </p>
+                {entry.source === "group_expense" && entry.syncStatus === "out_of_sync" && (
+                  <span className="text-xs px-1.5 py-0.5 rounded-sm bg-warning-muted text-warning">
+                    Split updated — sync?
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {entry.status === "pending" && (
+                <span className="text-xs px-2 py-0.5 rounded-sm bg-warning-muted text-warning">
+                  Pending
+                </span>
+              )}
+              <p
+                className={`font-display text-sm font-semibold tabular-nums ${
+                  entry.type === "income" ? "text-positive" : "text-negative"
+                }`}
+              >
+                {entry.type === "income" ? "+" : "-"}
+                {(entry.amount / 100).toFixed(2)}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 5: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add apps/rakoi-web/src/routes/_authenticated/wallet/ apps/rakoi-web/src/hooks/use-wallet-dashboard.ts
+git commit -m "feat(web): add /wallet dashboard route"
+```
+
+---
+
+## Task 15: Web — /wallet/bills Route
+
+**Files:**
+
+- Create: `apps/rakoi-web/src/routes/_authenticated/wallet/bills.tsx`
+
+- [ ] **Step 1: Create the bills management route**
+
+```typescript
+// apps/rakoi-web/src/routes/_authenticated/wallet/bills.tsx
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { orpc, api } from "@/lib/api-client";
+import { Button } from "@rakoi/web-ui/button";
+import { Input } from "@rakoi/web-ui/input";
+import { Label } from "@rakoi/web-ui/label";
+import { Dialog, DialogContent, DialogTrigger } from "@rakoi/web-ui/dialog";
+import { toast } from "sonner";
+import { captureException } from "@/lib/analytics";
+
+export const Route = createFileRoute("/_authenticated/wallet/bills")({
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(orpc.wallet.listBills.queryOptions({ input: {} })),
+  component: BillsPage,
+});
+
+function BillsPage() {
+  const queryClient = useQueryClient();
+  const { data: response, isPending } = useQuery(
+    orpc.wallet.listBills.queryOptions({ input: {} }),
+  );
+  const bills = response?.data ?? [];
+  const [open, setOpen] = useState(false);
+
+  const toggleBill = useMutation({
+    ...orpc.wallet.updateBill.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
+      toast.success("Bill updated");
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:toggleBill" });
+      toast.error("Failed to update bill");
+    },
+  });
+
+  const createBill = useMutation({
+    ...orpc.wallet.createBill.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
+      toast.success("Bill created");
+      setOpen(false);
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:createBill" });
+      toast.error("Failed to create bill");
+    },
+  });
+
+  if (isPending) {
+    return (
+      <div className="p-4 space-y-3">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-16 bg-surface rounded-lg animate-pulse" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-lg mx-auto px-4 py-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-base font-semibold text-fg">Recurring bills</h1>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger render={<Button size="sm">Add bill</Button>} />
+          <DialogContent>
+            <CreateBillForm
+              onSubmit={(data) => createBill.mutate(data)}
+              isPending={createBill.isPending}
+            />
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {bills.length === 0 && (
+        <p className="text-sm text-fg-muted text-center py-12">
+          No recurring bills yet. Add your first one.
+        </p>
+      )}
+
+      {bills.map((bill) => (
+        <div
+          key={bill.id}
+          className="flex items-center justify-between bg-surface rounded-lg px-4 py-3"
+        >
+          <div>
+            <p className="text-sm font-medium text-fg">{bill.name}</p>
+            <p className="text-xs text-fg-muted">
+              Due day {bill.dueDayOfMonth} · {bill.currency} {(bill.amount / 100).toFixed(2)}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant={bill.active ? "outline" : "ghost"}
+            onClick={() => toggleBill.mutate({ id: bill.id, active: !bill.active })}
+          >
+            {bill.active ? "Active" : "Inactive"}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type CreateBillFormProps = {
+  onSubmit: (data: {
+    name: string;
+    amount: number;
+    currency: string;
+    category: string;
+    dueDayOfMonth: number;
+  }) => void;
+  isPending: boolean;
+};
+
+function CreateBillForm({ onSubmit, isPending }: CreateBillFormProps) {
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("PEN");
+  const [category, setCategory] = useState("services");
+  const [dueDay, setDueDay] = useState("1");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      name,
+      amount: Math.round(parseFloat(amount) * 100),
+      currency,
+      category,
+      dueDayOfMonth: parseInt(dueDay, 10),
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4 p-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="name">Bill name</Label>
+        <Input
+          id="name"
+          placeholder="Netflix, Water, Accountant…"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="amount">Amount</Label>
+          <Input
+            id="amount"
+            type="number"
+            step="0.01"
+            placeholder="0.00"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            required
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="currency">Currency</Label>
+          <Input
+            id="currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="dueDay">Due day of month</Label>
+        <Input
+          id="dueDay"
+          type="number"
+          min="1"
+          max="31"
+          value={dueDay}
+          onChange={(e) => setDueDay(e.target.value)}
+          required
+        />
+      </div>
+      <Button type="submit" className="w-full" disabled={isPending}>
+        {isPending ? "Creating…" : "Create bill"}
+      </Button>
+    </form>
+  );
+}
+```
+
+- [ ] **Step 2: Verify type-check**
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+```
+
+Expected: no errors.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add apps/rakoi-web/src/routes/_authenticated/wallet/bills.tsx
+git commit -m "feat(web): add /wallet/bills recurring bills management route"
+```
+
+---
+
+## Task 16: DB Migration
+
+> **Do not run this yourself.** The user runs all DB migrations manually.
+
+- [ ] **Step 1: Notify the user that schemas are ready**
+
+Tell the user: "All three new Drizzle schemas are in place (`ledger_entries`, `recurring_bills`, `recurring_bill_entries`). Run `bun run db:push` from the monorepo root when ready to apply them."
+
+- [ ] **Step 2: Verify final type-check across all packages**
+
+```bash
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json && bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+```
+
+Expected: no errors in either app.
+
+- [ ] **Step 3: Run all unit tests**
+
+```bash
+bun run test:unit
+```
+
+Expected: all wallet use case tests pass, no regressions in existing tests.
+
+- [ ] **Step 4: Final commit**
+
+```bash
+git add .
+git commit -m "feat: complete Wallet module — domain, infra, application, API, and web routes"
+```
+
+---
+
+## Implementation Notes
+
+### createAppLayer import
+
+Before writing the router, run this to find the exact import path:
+
+```bash
+grep -rn "createAppLayer" apps/rakoi-api/src/ | head -5
+```
+
+### Bill entry pending query with IS NULL
+
+Drizzle's `isNull()` helper should be used instead of `eq(col, null)` in the `findPendingEntriesByUserId` repo method:
+
+```typescript
+import { isNull } from "drizzle-orm";
+// use: isNull(recurringBillEntryTable.paidAt)
+```
+
+Update `packages/infra-db/src/repositories/recurring-bill.repository.ts` Task 5 Step 2 accordingly.
+
+### Dialog trigger render prop
+
+`@rakoi/web-ui` uses `@base-ui/react` — triggers use `render` prop:
+
+```typescript
+<DialogTrigger render={<Button size="sm">Add bill</Button>} />
+```
+
+Not `<DialogTrigger asChild>`.
+
+### Wallet route auth guard
+
+The wallet routes live under `_authenticated/` — the existing auth layout handles session checking. No additional guard needed.

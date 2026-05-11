@@ -10,6 +10,8 @@ import type {
   INotificationRepository,
   IBillingPeriodRepository,
   IRecurringConfigRepository,
+  ILedgerEntryRepository,
+  IRecurringBillRepository,
 } from "@rakoi/domain/repositories";
 
 export function mockGroupRepo(): IGroupRepository {
@@ -138,4 +140,40 @@ export function mockRecurringConfigRepo(): IRecurringConfigRepository {
     update: vi.fn(),
     setActive: vi.fn(),
   } as unknown as IRecurringConfigRepository;
+}
+
+export function mockLedgerEntryRepo(): ILedgerEntryRepository {
+  return {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByUserId: vi.fn(),
+    findBySourceId: vi.fn(),
+    update: vi.fn(),
+    markOutOfSyncBySourceId: vi.fn(),
+    getMonthlySummary: vi.fn(),
+    deleteLedgerEntry: vi.fn(),
+    resetLedgerEntryToPending: vi.fn(),
+    softDeletePendingEntriesForBillEntries: vi.fn(),
+  } as unknown as ILedgerEntryRepository;
+}
+
+export function mockRecurringBillRepo(): IRecurringBillRepository {
+  return {
+    createBill: vi.fn(),
+    findBillById: vi.fn(),
+    findActiveBillsByUserId: vi.fn(),
+    findAllBillsByUserId: vi.fn(),
+    findPendingBillCardsForMonth: vi.fn(),
+    deleteBill: vi.fn(),
+    updateBill: vi.fn(),
+    createEntry: vi.fn(),
+    findEntryByBillAndMonth: vi.fn(),
+    findPendingEntriesByUserId: vi.fn(),
+    markEntryPaid: vi.fn(),
+    updateBillEntryOverride: vi.fn(),
+    unconfirmBillEntry: vi.fn(),
+    softDeleteBill: vi.fn(),
+    softDeleteBillEntries: vi.fn(),
+    findAllActiveUserIds: vi.fn(),
+  } as unknown as IRecurringBillRepository;
 }

@@ -60,6 +60,9 @@ import {
   SettlementOverpaid,
   AlreadySettled,
 } from "@rakoi/application/errors";
+import { createLedgerEntryFromExpense } from "@rakoi/application/wallet";
+import { LedgerEntryRepoLive } from "@rakoi/infra-db/layers";
+import { LedgerEntryRepository } from "@rakoi/infra-db/repositories";
 
 const db = createDatabaseClient(env.DATABASE_URL);
 
@@ -74,6 +77,8 @@ const appLayer = Layer.mergeAll(
   NotificationRepoLive(db),
 );
 
+const walletLayer = LedgerEntryRepoLive(db);
+
 // Direct repo instances for getBalances (inline, no use case) and new handlers
 const memberRepo = new GroupMemberRepository(db);
 const groupRepo = new GroupRepository(db);
@@ -83,6 +88,7 @@ const settlementRepo = new SettlementRepository(db);
 const paymentRepo = new PaymentRepository(db);
 const inviteRepo = new GroupInviteRepository(db);
 const notificationRepo = new NotificationRepository(db);
+const ledgerRepo = new LedgerEntryRepository(db);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function run<T>(effect: Effect.Effect<T, any, never>): Promise<T> {
@@ -279,6 +285,41 @@ export const groupsRouter = impl.router({
       logError("api:createExpense", String(e), { userId });
       throw new ORPCError("BAD_REQUEST", { message: "Failed to create expense" });
     }
+
+    // Non-fatal: create ledger entries for each member with a positive split
+    (async () => {
+      try {
+        const splits = await expenseRepo.getSplitsForExpense(expense.id);
+        const activeMembers = await memberRepo.getActiveMembers(groupId);
+        const memberUserMap: Record<string, string | null> = {};
+        for (const m of activeMembers) {
+          memberUserMap[m.memberId] = m.userId ?? null;
+        }
+        await Promise.all(
+          splits
+            .filter((s) => s.amount > 0)
+            .map((s) => {
+              const memberUserId = memberUserMap[s.memberId];
+              if (!memberUserId) return Promise.resolve();
+              return run(
+                createLedgerEntryFromExpense(
+                  {
+                    expenseId: expense.id,
+                    splitAmount: s.amount,
+                    currency: expense.currencyCode,
+                    description: expense.description,
+                    date: expense.createdAt,
+                  },
+                  memberUserId,
+                ).pipe(Effect.provide(walletLayer)),
+              );
+            }),
+        );
+      } catch (e) {
+        logError("api:createExpense:walletSync", String(e), { expenseId: expense.id });
+      }
+    })();
+
     return { data: expense, error: null };
   }),
 
@@ -303,6 +344,12 @@ export const groupsRouter = impl.router({
       logError("api:updateExpense", String(e), { userId });
       throw new ORPCError("BAD_REQUEST", { message: "Failed to update expense" });
     }
+
+    // Non-fatal: mark related ledger entries out of sync
+    ledgerRepo.markOutOfSyncBySourceId(expense.id).catch((e) => {
+      logError("api:updateExpense:walletSync", String(e), { expenseId: expense.id });
+    });
+
     return { data: expense, error: null };
   }),
 

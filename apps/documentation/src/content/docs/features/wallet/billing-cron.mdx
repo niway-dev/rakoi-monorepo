@@ -1,0 +1,133 @@
+---
+title: Billing Email Cron
+description: Daily Cloudflare cron that generates monthly bill entries and sends reminder emails at the start, middle, and end of each month.
+---
+
+# Billing Email Cron
+
+## Status
+
+| Field       | Value                                                          |
+| ----------- | -------------------------------------------------------------- |
+| Status      | ✅ Complete                                                    |
+| Implemented | 2026-05-11                                                     |
+| Author      | Cristian Sotomayor                                             |
+| Parent      | [Wallet](index)                                                |
+| Source plan | `docs/superpowers/plans/2026-05-10-billing-email-cron-plan.md` |
+
+## What It Does
+
+A Cloudflare Worker `scheduled()` handler fires once daily and performs three time-gated actions:
+
+| Day          | Action                                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Day 1        | Materializes `recurring_bill_entry` + `ledger_entry` rows for every user's active bills via `ensureMonthlyBillEntries`. Sends a **Beginning of Month** summary email listing total bills due this month. |
+| Day 15       | For users with at least one unpaid bill, sends a **Mid-Month Reminder** showing how many bills are still pending.                                                                                        |
+| Last day − 3 | For users with any pending bills, sends an **End of Month Alert** with a `daysLeft` countdown.                                                                                                           |
+
+On all other days the cron returns immediately without doing any work.
+
+## Architecture
+
+```
+wrangler.jsonc  →  scheduled trigger ("0 13 * * *" — 08:00 AM Peru / 13:00 UTC)
+         │
+         ▼
+apps/rakoi-api/src/index.ts  — exports { fetch, scheduled }
+         │
+         ▼
+apps/rakoi-api/src/cron/billing-cron.ts
+  ├── handleScheduled()   — wires real deps (DB, EmailService, Effect runner)
+  └── runBillingCron(deps: CronDeps)   — pure function, injectable for tests
+```
+
+### CronDeps interface
+
+```typescript
+interface CronDeps {
+  now: Date;
+  billRepo: IRecurringBillRepository;
+  fetchUsers: (userIds: string[]) => Promise<{ id: string; name: string; email: string }[]>;
+  sendEmail: <T extends EmailTemplate>(template: T, to: string, data: TemplateDataMap[T]) => Promise<void>;
+  ensureEntries: (userId: string, month: string) => Promise<void>;
+  appUrl: string;
+}
+```
+
+`sendEmail` is injected as a generic function rather than the concrete `IEmailProvider`. This keeps cron tests free of React rendering — no `@react-email/render` in the test environment.
+
+### Date arithmetic — UTC only
+
+All date comparisons use UTC methods (`getUTCDate()`, `getUTCFullYear()`, `getUTCMonth()`). Using local methods in a server timezone of UTC−5 (Peru) causes `new Date("2026-05-01").getDate()` to return 30 — which makes Day 1 logic never fire.
+
+`lastDayOfMonth` is computed via `Date.UTC(year, month + 1, 0)` (day-0 of the next month equals the last day of this month).
+
+### Idempotency
+
+`ensureMonthlyBillEntries` checks for an existing `(billId, month)` pair in `recurring_bill_entries` before inserting. Running the cron multiple times on the same day is safe — no duplicate rows are created.
+
+### Per-user error isolation
+
+Day 1 wraps each user's work in a try/catch. A database error for one user does not abort the loop — all other users are still processed.
+
+## Email Templates
+
+Provided by `@rakoi/infra-email` (`packages/infra-email/`):
+
+| Template constant   | Template name      | When sent    |
+| ------------------- | ------------------ | ------------ |
+| `BILLING_BEGINNING` | Beginning of Month | Day 1        |
+| `BILLING_MID_MONTH` | Mid-Month Reminder | Day 15       |
+| `BILLING_END_MONTH` | End of Month Alert | Last day − 3 |
+
+Email is sent via `ResendEmailProvider` using the official `resend` SDK. `RESEND_FROM_EMAIL` and `RESEND_API_KEY` are required env vars; `APP_URL` is used for CTA links in the email body.
+
+## Files Changed
+
+| Path                                                     | Purpose                                                     |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| `apps/rakoi-api/src/cron/billing-cron.ts`                | Core cron logic + Cloudflare adapter                        |
+| `apps/rakoi-api/src/cron/__tests__/billing-cron.test.ts` | 43 unit tests covering all three days and edge cases        |
+| `apps/rakoi-api/src/index.ts`                            | Changed from `export default app` to `{ fetch, scheduled }` |
+| `apps/rakoi-api/.env.example`                            | Added `RESEND_FROM_EMAIL`, `APP_URL`                        |
+| `apps/rakoi-api/wrangler.jsonc`                          | `triggers.crons` already set to `"0 13 * * *"`              |
+
+## Env Vars
+
+| Var                 | Example                 | Notes                   |
+| ------------------- | ----------------------- | ----------------------- |
+| `RESEND_API_KEY`    | `re_…`                  | Resend API key          |
+| `RESEND_FROM_EMAIL` | `hola@rakoi.app`        | Sender address          |
+| `APP_URL`           | `https://app.rakoi.app` | Used in email CTA links |
+
+## Decisions
+
+| Decision                                                             | Why                                                                                                                                                                                                        |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Daily cron + in-process day check instead of three separate triggers | `lastDay - 3` varies by month (Feb has 25, long months have 28). Cron syntax cannot express this, so checking inside the function is required. A single daily trigger is simpler than three separate ones. |
+| `sendEmail` injected as a generic function, not `IEmailProvider`     | Avoids pulling `@react-email/render` into the test environment. Tests provide a simple `vi.fn()` without React rendering overhead.                                                                         |
+| All date arithmetic in UTC                                           | The server runtime uses UTC. Local methods return a different date in Peru (UTC−5), breaking the Day 1 guard.                                                                                              |
+| `fetchUsers` filters to `emailVerified: true`                        | Sending billing emails to unverified addresses would bounce and could hurt sender reputation.                                                                                                              |
+
+## Testing
+
+```bash
+bun run test:unit
+# or specifically
+bunx vitest run apps/rakoi-api/src/cron/__tests__/billing-cron.test.ts
+```
+
+43 tests covering:
+
+- Day 1: `ensureEntries` called per user + beginning-of-month email sent
+- Day 15: mid-month email only for users with pending bills
+- End-of-month (lastDay − 3): end-month email with correct `daysLeft`
+- Off days: no email sent, early return
+- Per-user error isolation: one failing user does not block others
+- Idempotency: email count matches user count even when called twice
+
+## Related
+
+- [Wallet](index) — parent feature index
+- `packages/infra-email/` — email templates and provider abstraction
+- `packages/application/src/wallet/ensure-monthly-bill-entries.ts` — the use case called on Day 1

@@ -10,3 +10,5 @@ export { ShareSummaryRepository } from "./share-summary.repository";
 export { PaymentRepository } from "./payment.repository";
 export { BillingPeriodRepository } from "./billing-period.repository";
 export { RecurringConfigRepository } from "./recurring-config.repository";
+export { LedgerEntryRepository } from "./ledger-entry.repository";
+export { RecurringBillRepository } from "./recurring-bill.repository";

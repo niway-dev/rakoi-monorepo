@@ -154,3 +154,64 @@ export type ShareSummary = {
   deactivatedAt: Date | null;
   createdAt: Date;
 };
+
+import type { LedgerEntryType } from "../constants/ledger";
+
+export type LedgerEntry = {
+  id: string;
+  userId: string;
+  type: LedgerEntryType;
+  amount: number;
+  currency: string;
+  category: string;
+  description: string;
+  date: Date;
+  receiptUrl: string | null;
+  note: string | null;
+  source: string;
+  sourceId: string | null;
+  syncStatus: string;
+  status: string;
+  confirmedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type RecurringBill = {
+  id: string;
+  userId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  category: string;
+  dueDayOfMonth: number;
+  active: boolean;
+  createdAt: Date;
+};
+
+export type RecurringBillEntry = {
+  id: string;
+  recurringBillId: string;
+  userId: string;
+  month: string;
+  dueDate: Date;
+  paidAt: Date | null;
+  ledgerEntryId: string | null;
+  amountOverride: number | null;
+  note: string | null;
+  createdAt: Date;
+};
+
+export type PendingBillCard = {
+  entryId: string | null; // ledger_entry.id — null if no ledger entry yet (LEFT JOIN safety)
+  billEntryId: string; // recurring_bill_entry.id — used for override mutation
+  billId: string; // recurring_bill.id
+  name: string;
+  category: string;
+  amount: number; // centimos: COALESCE(amountOverride, bill.amount)
+  baseAmount: number; // centimos: bill template amount, always from recurring_bill.amount
+  currency: string;
+  dueDate: Date;
+  note: string | null;
+  status: string; // ledger_entry.status: 'pending' | 'skipped'
+};

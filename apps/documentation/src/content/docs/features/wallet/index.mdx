@@ -1,0 +1,49 @@
+---
+title: Wallet
+description: Personal income/expense ledger with monthly bills, split-aware entries, and a monthly dashboard.
+---
+
+# Wallet
+
+A per-user financial ledger separate from the Splits module. The wallet tracks personal income and expenses for the current month, surfaces upcoming recurring bills, and ingests group expense splits as ledger entries so the user's monthly net reflects shared spending.
+
+## Architecture Overview
+
+- Domain: `packages/domain/src/constants/ledger.ts` — `LEDGER_ENTRY_STATUS`, `LEDGER_ENTRY_SYNC_STATUS`, `LEDGER_ENTRY_SOURCE`, `LEDGER_ENTRY_TYPE`
+- Domain types: `packages/domain/src/types/entities.ts` — `LedgerEntry`, `RecurringBill`, `RecurringBillEntry` (and `PendingBillCard` after Plan A)
+- Domain repositories: `packages/domain/src/repositories/ledger-entry.repository.ts`, `recurring-bill.repository.ts`
+- Application: `packages/application/src/wallet/` — `createLedgerEntry`, `createLedgerEntryFromExpense`, `confirmLedgerEntry`, `syncLedgerEntry`, `skipBillEntry`, `unconfirmBillEntry`, `updateBillEntryOverride`, `createRecurringBill`, `updateRecurringBill`, `ensureMonthlyBillEntries`, `getWalletDashboard`
+- Infrastructure: `packages/infra-db/src/repositories/ledger-entry.repository.ts`, `recurring-bill.repository.ts`
+- API contract: `packages/api-contract/src/wallet.contract.ts`
+- API router: `apps/rakoi-api/src/modules/wallet/wallet.router.ts`
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/wallet/` — `index.tsx` (dashboard), `bills.tsx` (bills management)
+- Web hooks: `apps/rakoi-web/src/hooks/use-wallet-dashboard.ts` (legacy wrapper — newer code calls `useQuery(orpc.wallet.*.queryOptions(...))` directly)
+
+## Sub-Features
+
+| Feature                              | Status | Date       | Summary                                                                                                                                      |
+| ------------------------------------ | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [API Layer (Plan A)](plan-a)         | ✅     | 2026-05-10 | SKIPPED status, PendingBillCard, skipEntry + deleteBill endpoints, all-bills listing.                                                        |
+| [Dashboard](dashboard)               | ✅     | 2026-05-10 | Monthly net + in/out, pending bills with skip/mark-paid actions, day-grouped paginated entry list, add-entry FAB.                            |
+| Bills management                     | ✅     | 2026-05-10 | `/wallet/bills` page to create, edit, and toggle recurring bill templates.                                                                   |
+| [Bill Corrections](bill-corrections) | ✅     | 2026-05-10 | Undo paid bill to pending, undo skip back to pending, override occurrence amount, skipped bills visible with undo button.                    |
+| [Entry Editing](entry-editing)       | ✅     | 2026-05-11 | Edit and delete manual ledger entries from the dashboard. API-level source guard prevents modifying group expense or recurring-bill entries. |
+| [Billing Email Cron](billing-cron)   | ✅     | 2026-05-11 | Daily Cloudflare cron sends beginning/mid/end-of-month reminder emails for recurring bills. Materializes bill entries on Day 1.              |
+
+## Shared Decisions
+
+| Decision                                                                                                                                                                    | Why                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ledger entries store amounts as integer centimos in the smallest currency unit                                                                                              | Matches the rest of the codebase (see `architecture/constants-pattern.mdx`); avoids float drift in summations.                                                         |
+| `recurring_bill` is a template; monthly `recurring_bill_entry` rows are pre-materialized via `ensureMonthlyBillEntries` and link to a pending `ledger_entry` per occurrence | Lets the dashboard render upcoming bills as ordinary ledger rows once paid, while keeping the bill schedule independent of payment status.                             |
+| Group expense splits sync into the wallet via `createLedgerEntryFromExpense` with `source = "group_expense"` and `syncStatus` to flag upstream changes                      | The wallet is the single user-facing ledger; Splits feeds it. The `out_of_sync` status surfaces "split changed after you recorded it" without auto-mutating user data. |
+| Wire types live in `@rakoi/api-contract` (`LedgerEntryRow`, `RecurringBillRow`, `WalletDashboardRow`); domain types coexist for branded IDs and use-case I/O                | Matches the project-wide domain modeling strategy — contract types are the source of truth for web/server consumers. See `architecture/domain-modeling-strategy.mdx`.  |
+| Web routes call `orpc.wallet.*.queryOptions/mutationOptions` directly, not through a per-resource hook                                                                      | The oRPC client is isomorphic and already gives ergonomic per-call options; an extra hook layer adds indirection without value.                                        |
+
+## Shared Gotchas
+
+- ⚠️ `dashboard.month` is a `YYYY-MM` string everywhere — the SSR loader, the component initial state, and the query input MUST use the same `currentMonthStr()` helper so the SSR-prefetched cache hydrates on the client. Any divergence produces a flash of skeleton on first paint.
+- ⚠️ Dates on `LedgerEntryRow` are `string` over the wire (JSON), even though the Zod schema declares `z.coerce.date()`. `OpenAPILink` does not run output validation. Use `new Date(s)` at the leaf where a real `Date` is needed.
+- ⚠️ The `useWalletDashboard` hook at `apps/rakoi-web/src/hooks/use-wallet-dashboard.ts` is no longer used by the dashboard route after Plan B — kept for now in case mobile or future consumers want it. Do not call it from new web code; use `orpc.wallet.getDashboard.queryOptions(...)` directly so the SSR loader and the consumer share a `queryKey`.
+- ⚠️ `LedgerEntry.type` is `LedgerEntryType` (from `@rakoi/domain/constants`), not a raw `"income" | "expense"` string union. Web components must import `LedgerEntryType`, `LEDGER_ENTRY_TYPE`, `CURRENCIES`, and `Currency` from `@rakoi/domain/constants` — never re-declare these literals inline.
+- ⚠️ `CURRENCY_INFO` is typed as `Record<Currency, …>`. Access it as `CURRENCY_INFO[x as Currency]` when `x` comes from a `string`-typed field (e.g., `LedgerEntryRow.currency`). The old cast `(CURRENCY_INFO as Record<string, …>)[x]` is banned.

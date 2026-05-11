@@ -1,0 +1,152 @@
+---
+title: Bill Corrections
+description: "Undo a paid bill back to pending, override this month's occurrence amount, and see skipped bills in the pending section."
+---
+
+# Bill Corrections
+
+## Status
+
+| Field       | Value                                                               |
+| ----------- | ------------------------------------------------------------------- |
+| Status      | ✅ Complete                                                         |
+| Implemented | 2026-05-10                                                          |
+| Author      | Cristian Sotomayor                                                  |
+| Parent      | [Wallet](index)                                                     |
+| Source plan | `docs/superpowers/plans/2026-05-10-wallet-bill-corrections-plan.md` |
+
+## What It Does
+
+Three related corrections to recurring-bill UX:
+
+1. **Undo paid bill** — A confirmed recurring-bill entry shows an "↩ Undo" badge. Clicking it resets the `LedgerEntry` back to `pending` without deleting the row, and clears `paidAt` on the `RecurringBillEntry`. The bill reappears in the Pending Bills section.
+
+2. **Override occurrence amount** — A pending bill card has an "✏️ Edit amount" button. It opens a dialog where the user sets a one-time override amount and optional note for this month's occurrence only. The bill template is not touched.
+
+3. **Skipped bills stay visible with undo** — When a bill is skipped, it remains in the Pending Bills section with a "Skipped" badge and dimmed styling. An "↩ Undo skip" button lets the user reactivate the bill back to pending. Previously skipped bills disappeared entirely.
+
+A fourth cosmetic change: the bill-template edit dialog (on `/wallet/bills`) shows a banner reading "Changes apply to future bills only".
+
+## Schema Changes
+
+One migration adds two nullable columns to `recurring_bill_entries`:
+
+```sql
+ALTER TABLE recurring_bill_entries
+  ADD COLUMN amount_override integer,
+  ADD COLUMN note            text;
+```
+
+`amount_override` is in centimos. When set, it overrides the template amount for that month's occurrence only.
+
+## Implementation
+
+### Files Changed
+
+| Path                                                              | Purpose                                                                                                                                           |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/infra-db/src/schema/recurring-bill-entry.ts`            | Added `amountOverride` and `note` columns                                                                                                         |
+| `packages/domain/src/types/entities.ts`                           | `RecurringBillEntry` gained `amountOverride`, `note`; `PendingBillCard` gained `billEntryId`, `baseAmount`, `note`, `status`, nullable `entryId`  |
+| `packages/domain/src/repositories/recurring-bill.repository.ts`   | Added `updateBillEntryOverride` and `unconfirmBillEntry` to the interface                                                                         |
+| `packages/domain/src/repositories/ledger-entry.repository.ts`     | Added `deleteLedgerEntry`, `resetLedgerEntryToPending`; added `status` option to `findByUserId` opts                                              |
+| `packages/infra-db/src/repositories/recurring-bill.repository.ts` | Implemented new methods; rewrote `findPendingBillCardsForMonth` (see below)                                                                       |
+| `packages/infra-db/src/repositories/ledger-entry.repository.ts`   | Implemented `resetLedgerEntryToPending`; added `status` filter to `findByUserId`                                                                  |
+| `packages/application/src/wallet/unconfirm-bill-entry.ts`         | New use case                                                                                                                                      |
+| `packages/application/src/wallet/update-bill-entry-override.ts`   | New use case                                                                                                                                      |
+| `packages/application/src/wallet/get-wallet-dashboard.ts`         | Passes `status: "confirmed"` to `findByUserId`                                                                                                    |
+| `packages/application/src/wallet/index.ts`                        | Exports the two new use cases and their error types                                                                                               |
+| `packages/api-contract/src/wallet.contract.ts`                    | `pendingBillCardSchema` extended with `status` and nullable `entryId`; two new routes added                                                       |
+| `apps/rakoi-api/src/modules/wallet/wallet.router.ts`              | Two new handlers wired                                                                                                                            |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`       | Undo badge on `EntryRow`; `EditOccurrenceAmountDialog`; skipped-bill rendering in `PendingBillRow`; `unconfirmMutation`; `editingBillEntry` state |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/bills.tsx`       | "Changes apply to future bills only" banner in edit dialog                                                                                        |
+| `apps/rakoi-web/vite.config.ts`                                   | `routeFileIgnorePattern` to stop TanStack Router treating test files as routes                                                                    |
+
+### New API Routes
+
+| Method  | Path                                         | Use case                  |
+| ------- | -------------------------------------------- | ------------------------- |
+| `POST`  | `/api/v1/wallet/bill-entries/{id}/unconfirm` | `unconfirmBillEntry`      |
+| `PATCH` | `/api/v1/wallet/bill-entries/{id}/override`  | `updateBillEntryOverride` |
+
+The `id` for `unconfirm` is the **LedgerEntry** id (what the UI holds after marking as paid). The `id` for `override` is the **RecurringBillEntry** id (`bill.billEntryId` on the card).
+
+### `findPendingBillCardsForMonth` Rewrite
+
+This is the most critical change. The original query had two bugs:
+
+**Bug 1 — Wrong JOIN direction:** The original query joined `recurring_bill_entries` to `ledger_entries` via `recurring_bill_entry.ledger_entry_id`. That field is `NULL` until `confirmLedgerEntry` runs (it is only written by `markEntryPaid`). The correct direction is `ledger_entry.source_id = recurring_bill_entry.id`, because `ensureMonthlyBillEntries` sets `sourceId` at creation time.
+
+**Bug 2 — INNER JOIN drops skipped entries:** The INNER JOIN was also dropping pending entries that had no ledger match due to the wrong direction. After fixing the direction, the INNER JOIN started working — but it still excluded skipped entries via `ne(status, SKIPPED)`. Changed to LEFT JOIN and removed the SKIPPED filter so all unpaid entries (pending and skipped) appear.
+
+The rewritten query:
+
+- Uses LEFT JOIN on `ledger_entries` keyed by `source_id`
+- Returns both pending and skipped entries (no status filter in WHERE)
+- Includes `status` in the SELECT (COALESCE-defaulted to `'pending'` for the LEFT JOIN null case)
+- Uses COALESCE for `currency` so the LEFT JOIN null case falls back to `recurring_bill.currency`
+
+### LedgerEntry Status Lifecycle for Recurring Bills
+
+```
+created by ensureMonthlyBillEntries
+         │
+         ▼
+      PENDING ◄──────────────────────────── unconfirmBillEntry (undo paid)
+         │                                         │
+         ├── skipBillEntry ──► SKIPPED ────────────┘
+         │                      │
+         │              unconfirmBillEntry (undo skip)
+         │
+         └── confirmLedgerEntry ──► CONFIRMED
+```
+
+- Entries are **never deleted** by user actions. Only the status changes.
+- `resetLedgerEntryToPending` sets `status = 'pending'`, `confirmedAt = null`. The LedgerEntry row stays in place.
+- The dashboard entries list filters to `status = 'confirmed'` so PENDING recurring-bill entries do not appear in the entries section after an undo.
+
+## Decisions
+
+| Decision                                                             | Why                                                                                                                                                                                   |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unconfirmBillEntry` resets to PENDING instead of deleting           | The LedgerEntry is the audit trail. Deleting it would remove the evidence that the bill was ever touched. Resetting to pending lets the user mark it paid again.                      |
+| `entryId` is nullable on `PendingBillCard`                           | LEFT JOIN safety. In practice every bill entry has a ledger entry (created atomically by `ensureMonthlyBillEntries`), but the LEFT JOIN means the type must reflect the possibility.  |
+| `amountOverride` lives on `recurring_bill_entry`, not `ledger_entry` | The override is a billing-schedule concern, not a ledger concern. The ledger entry amount is recalculated from COALESCE at query time.                                                |
+| Skipped bills show in Pending Bills section                          | Hiding them created confusion — users could not see what they had skipped. Showing them with a badge preserves context without allowing accidental re-action.                         |
+| Dashboard entries list filtered to `status = 'confirmed'`            | Without the filter, a PENDING recurring-bill entry (after undo) would appear in the entries list alongside confirmed entries, showing a misleading "Paid" badge and incorrect totals. |
+
+## Gotchas
+
+- ⚠️ The `id` param for `unconfirmBillEntry` is the **LedgerEntry** id, not the `RecurringBillEntry` id. The use case starts from the ledger entry to validate ownership and source before touching the bill entry.
+- ⚠️ `PendingBillCard.entryId` is `string | null`. Guard before calling `skipEntry.mutate` or `confirmEntry.mutate` — both require a non-null entry id. The UI already guards via `bill.entryId && skipEntry.mutate(...)`.
+- ⚠️ `PendingBillCard.billEntryId` is always non-null and is the correct key for the list render (`key={bill.billEntryId}`) — use it instead of `entryId` which could be null.
+- ⚠️ The `routeFileIgnorePattern` added to `vite.config.ts` is required to prevent TanStack Router from treating `__tests__/*.test.tsx` files as route files. Without it, the dev server emits warnings and the route tree may become invalid.
+
+## Testing
+
+```bash
+# Application use cases (38 files, 251 tests)
+bun run test:unit
+
+# Type-check the API and web apps
+bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
+```
+
+Use cases covered:
+
+| Use case                             | Tests | File                                                                            |
+| ------------------------------------ | ----- | ------------------------------------------------------------------------------- |
+| `unconfirmBillEntry`                 | 5     | `packages/application/src/wallet/__tests__/unconfirm-bill-entry.test.ts`        |
+| `updateBillEntryOverride`            | 5     | `packages/application/src/wallet/__tests__/update-bill-entry-override.test.ts`  |
+| `getWalletDashboard` (status filter) | 4     | `packages/application/src/wallet/__tests__/get-wallet-dashboard.test.ts`        |
+| `skipBillEntry`                      | 5     | `packages/application/src/wallet/__tests__/skip-bill-entry.test.ts`             |
+| `confirmLedgerEntry`                 | 3     | `packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts`        |
+| `ensureMonthlyBillEntries`           | 3     | `packages/application/src/wallet/__tests__/ensure-monthly-bill-entries.test.ts` |
+
+The `findPendingBillCardsForMonth` LEFT JOIN + skipped inclusion is SQL-level logic — per project convention, `@rakoi/infra-db` repositories have no unit tests (trust Drizzle + Neon).
+
+## Related
+
+- [Wallet](index) — parent feature index
+- [Dashboard](dashboard) — the UI surface this feature extends
+- [API Layer (Plan A)](plan-a) — original recurring-bill backend

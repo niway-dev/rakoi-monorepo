@@ -9,6 +9,7 @@ export default defineConfig({
     recurring: "src/recurring/index.ts",
     services: "src/services.ts",
     errors: "src/errors/index.ts",
+    wallet: "src/wallet/index.ts",
   },
 
   exports: {
@@ -22,7 +23,7 @@ export default defineConfig({
 
   dts: true,
 
-  external: [],
+  external: [/^@rakoi\/.*/],
 
   target: "es2022",
 

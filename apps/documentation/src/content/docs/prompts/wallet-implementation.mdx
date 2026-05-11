@@ -1,0 +1,274 @@
+---
+title: "Wallet — Implementation Prompt"
+description: "Paste this into a new Claude Code session to implement the Wallet module from scratch."
+---
+
+Use this prompt to start a new Claude Code session that implements the Wallet module from scratch. Paste this entire file as your first message.
+
+---
+
+## Context
+
+You are implementing the **Wallet** module for Rakoi — a group expense splitting app. Rakoi currently has one section called **Splits** (group expenses, settlements, payments). You are adding a second top-level section called **Wallet** — a personal finance tracker.
+
+The full design spec lives at:
+`docs/superpowers/specs/2026-05-06-wallet-design.md`
+
+Read it before writing any code.
+
+The implementation plan lives at:
+`apps/documentation/src/content/docs/plans/wallet-module-plan.mdx`
+
+Follow it step by step.
+
+---
+
+## What Wallet Does
+
+- Users log personal income and expenses (manual entries)
+- Recurring bills (Netflix, water, accountant) generate monthly pending entries that the user marks as paid — optionally adding a note and receipt image
+- When a group expense is created in Splits, a confirmed `LedgerEntry` is automatically created for each member whose split amount > 0, using their split amount (not the total paid)
+- If the underlying split is later edited, the entry is marked `out_of_sync` and the user can sync or dismiss
+- The main screen shows: net balance this month, total in, total out, pending bills, recent entries
+
+---
+
+## Architecture Rules (non-negotiable)
+
+This project uses DDD + Hexagonal Architecture with strict layer dependencies:
+
+```
+domain ← application ← infra-db ← (api router wires them)
+```
+
+- `packages/domain/` — branded IDs, constants (`as const` objects), entity docs
+- `packages/application/` — use cases, Effect-based, depend only on domain interfaces
+- `packages/infra-db/` — Drizzle schemas, repository implementations
+- `packages/api-contract/` — Zod schemas for API boundary (z.coerce.date() for dates)
+- `apps/rakoi-api/` — Hono + oRPC router, composes use cases + repos
+- `apps/rakoi-web/` — TanStack Router + Query frontend
+
+**Never import `infra-db` from `application`. Never import `application` from `domain`.**
+
+---
+
+## New Domain Entities
+
+### LedgerEntry
+
+```
+id              LedgerEntryId
+userId          UserId
+type            "income" | "expense"
+amount          integer (centimos — smallest currency unit)
+currency        string
+category        LedgerCategory
+description     string
+date            Date
+receiptUrl      string?
+note            string?
+source          "manual" | "group_expense" | "recurring_bill"
+sourceId        string?          — expenseId or recurringBillEntryId
+syncStatus      "synced" | "out_of_sync" | "detached"
+status          "pending" | "confirmed"
+confirmedAt     Date?
+createdAt       Date
+updatedAt       Date
+```
+
+| Source           | Initial status | syncStatus |
+| ---------------- | -------------- | ---------- |
+| `manual`         | `confirmed`    | `detached` |
+| `group_expense`  | `confirmed`    | `synced`   |
+| `recurring_bill` | `pending`      | `detached` |
+
+### RecurringBill
+
+```
+id              RecurringBillId
+userId          UserId
+name            string
+amount          integer
+currency        string
+category        LedgerCategory
+dueDayOfMonth   integer (1–31)
+active          boolean
+createdAt       Date
+```
+
+### RecurringBillEntry
+
+```
+id              RecurringBillEntryId
+recurringBillId RecurringBillId
+userId          UserId
+month           string ("YYYY-MM")
+dueDate         Date
+paidAt          Date?
+ledgerEntryId   LedgerEntryId?
+createdAt       Date
+```
+
+---
+
+## New Constants (in `packages/domain/src/constants/`)
+
+Use `as const` objects — never TS enums or DB tables.
+
+```ts
+export const LEDGER_CATEGORY = {
+  SALARY: "salary",
+  FREELANCE: "freelance",
+  INCOME_OTHER: "income_other",
+  FOOD: "food",
+  TRANSPORT: "transport",
+  ENTERTAINMENT: "entertainment",
+  HEALTH: "health",
+  HOUSING: "housing",
+  UTILITIES: "utilities",
+  SERVICES: "services",
+  GROUP_EXPENSE: "group_expense",
+  EXPENSE_OTHER: "expense_other",
+} as const;
+
+export const LEDGER_ENTRY_STATUS = {
+  PENDING: "pending",
+  CONFIRMED: "confirmed",
+} as const;
+
+export const LEDGER_ENTRY_SOURCE = {
+  MANUAL: "manual",
+  GROUP_EXPENSE: "group_expense",
+  RECURRING_BILL: "recurring_bill",
+} as const;
+
+export const LEDGER_SYNC_STATUS = {
+  SYNCED: "synced",
+  OUT_OF_SYNC: "out_of_sync",
+  DETACHED: "detached",
+} as const;
+```
+
+---
+
+## New Application Use Cases (`packages/application/src/wallet/`)
+
+| File                                  | Input                                                                           | Output                                                           | Notes                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `create-ledger-entry.ts`              | userId, type, amount, currency, category, description, date, note?, receiptUrl? | LedgerEntry                                                      | Manual entries only; status=confirmed, syncStatus=detached                                                                           |
+| `create-ledger-entry-from-expense.ts` | userId, expenseId, splitAmount, currency, description, date                     | LedgerEntry                                                      | Called by API router after createExpense; status=confirmed, syncStatus=synced                                                        |
+| `confirm-ledger-entry.ts`             | entryId, userId, amount?, note?, receiptUrl?                                    | LedgerEntry                                                      | Transitions pending→confirmed; also sets RecurringBillEntry.paidAt when source=recurring_bill                                        |
+| `sync-ledger-entry.ts`                | entryId, userId                                                                 | LedgerEntry                                                      | Pulls current split amount from source expense; sets syncStatus=synced                                                               |
+| `create-recurring-bill.ts`            | userId, name, amount, currency, category, dueDayOfMonth                         | RecurringBill                                                    |                                                                                                                                      |
+| `update-recurring-bill.ts`            | billId, userId, updates                                                         | RecurringBill                                                    | Supports toggling active                                                                                                             |
+| `ensure-monthly-bill-entries.ts`      | userId, month (YYYY-MM)                                                         | RecurringBillEntry[]                                             | Idempotent; creates missing bill entries + pending LedgerEntries for the month; dueDayOfMonth > month length → use last day of month |
+| `get-wallet-dashboard.ts`             | userId, month (YYYY-MM)                                                         | `{ totalIn, totalOut, netBalance, pendingBills, recentEntries }` | Confirmed entries only for totals                                                                                                    |
+
+---
+
+## Splits → Wallet Integration
+
+The expense domain stays pure. The **API router** orchestrates:
+
+```
+POST /api/v1/expenses
+  1. createExpense()                          — existing, unchanged
+  2. createLedgerEntryFromExpense(userId)     — for each member with splitAmount > 0
+
+PATCH /api/v1/expenses/:id
+  1. updateExpense()                          — existing, unchanged
+  2. markLedgerEntriesOutOfSync(expenseId)   — marks synced entries as out_of_sync
+```
+
+**Only the split amount syncs — never the payment amount.**
+Settlement payments are NOT synced to Wallet.
+
+---
+
+## New API Routes (`packages/api-contract/src/wallet.contract.ts`)
+
+```
+GET  /wallet/dashboard
+GET  /wallet/entries
+POST /wallet/entries
+PATCH /wallet/entries/:id/confirm
+PATCH /wallet/entries/:id/sync
+POST /wallet/bills
+GET  /wallet/bills
+PATCH /wallet/bills/:id
+```
+
+All responses follow the existing pattern: `{ data: T | null, error: { message: string } | null }`.
+
+---
+
+## New Web Routes (`apps/rakoi-web/src/routes/wallet/`)
+
+- `/wallet` — monthly dashboard + entry list + pending bills
+- `/wallet/bills` — recurring bills management
+
+Update the header navigation (`apps/rakoi-web/src/components/header.tsx`) to show `Wallet | Splits` toggle. The current "Groups" label becomes "Splits".
+
+---
+
+## Testing Policy (Iron Law)
+
+**No production code without a failing test first.** TDD is mandatory — not optional, not for later.
+
+- Write one failing test
+- Confirm it fails for the expected reason
+- Write minimum code to pass
+- Refactor while green
+- Repeat per behavior
+
+Test location: `packages/application/src/wallet/__tests__/`
+Use mock repos from `packages/application/src/__tests__/mocks/repos.ts` — create new wallet mocks following the same pattern.
+
+---
+
+## Conventions to Follow
+
+- Amounts: integers in smallest currency unit (S/1.00 = 100 centimos)
+- Soft deletes: use `deleted_at` timestamp, not boolean flags
+- Branded IDs: use `LedgerEntryId`, `RecurringBillId`, `RecurringBillEntryId` in all function signatures
+- Repository pattern: one repo per concern (`LedgerEntryRepository`, `RecurringBillRepository`)
+- Server functions in `apps/rakoi-web/src/server-functions/` must NOT export anything other than the `createServerFn` result — other exports leak infra to the client bundle
+- Web consumers import types from `@rakoi/api-contract`, never from `@rakoi/application`
+- Do NOT run `bun run db:push` — the user runs all migrations manually
+
+---
+
+## Files to Create/Modify (summary)
+
+**New files:**
+
+- `packages/domain/src/constants/ledger.ts`
+- `packages/domain/docs/entities/ledger-entry.md`
+- `packages/domain/docs/entities/recurring-bill.md`
+- `packages/infra-db/src/schema/ledger-entry.ts`
+- `packages/infra-db/src/schema/recurring-bill.ts`
+- `packages/infra-db/src/schema/recurring-bill-entry.ts`
+- `packages/infra-db/src/repositories/ledger-entry.repository.ts`
+- `packages/infra-db/src/repositories/recurring-bill.repository.ts`
+- `packages/application/src/wallet/create-ledger-entry.ts` (+ test)
+- `packages/application/src/wallet/create-ledger-entry-from-expense.ts` (+ test)
+- `packages/application/src/wallet/confirm-ledger-entry.ts` (+ test)
+- `packages/application/src/wallet/sync-ledger-entry.ts` (+ test)
+- `packages/application/src/wallet/create-recurring-bill.ts` (+ test)
+- `packages/application/src/wallet/update-recurring-bill.ts` (+ test)
+- `packages/application/src/wallet/ensure-monthly-bill-entries.ts` (+ test)
+- `packages/application/src/wallet/get-wallet-dashboard.ts` (+ test)
+- `packages/api-contract/src/wallet.contract.ts`
+- `apps/rakoi-api/src/modules/wallet/wallet.router.ts`
+- `apps/rakoi-web/src/routes/wallet/index.tsx`
+- `apps/rakoi-web/src/routes/wallet/bills.tsx`
+
+**Modified files:**
+
+- `packages/domain/src/types/entities.ts` — add new entity types
+- `packages/domain/src/index.ts` — export new constants and types
+- `packages/infra-db/src/index.ts` — export new repos and schemas
+- `apps/rakoi-api/src/index.ts` — mount wallet router
+- `apps/rakoi-api/src/modules/expenses/expense.router.ts` — add Wallet sync after create/update
+- `apps/rakoi-web/src/components/header.tsx` — add Wallet | Splits navigation
+- `apps/rakoi-web/src/routeTree.gen.ts` — auto-regenerated, do not edit manually

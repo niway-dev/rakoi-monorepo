@@ -84,6 +84,11 @@ export default defineConfig({
           collapsed: true,
           autogenerate: { directory: "plans" },
         },
+        {
+          label: "Prompts",
+          collapsed: true,
+          autogenerate: { directory: "prompts" },
+        },
       ],
     }),
   ],

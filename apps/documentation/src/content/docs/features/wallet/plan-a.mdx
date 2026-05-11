@@ -1,0 +1,90 @@
+---
+title: "Wallet API Layer (Plan A)"
+description: "SKIPPED status, PendingBillCard type, skipEntry and deleteBill endpoints, and all-bills listing."
+---
+
+# Wallet API Layer — Plan A
+
+Plan A adds the backend pieces the new wallet UI needs: enriched pending bill data, a skip-month action, hard-delete for bills, and all-bills listing.
+
+## What Was Added
+
+### Domain Constants
+
+- `LEDGER_ENTRY_STATUS.SKIPPED` — new status for ledger entries that a user skips for a month
+- File: `packages/domain/src/constants/ledger.ts`
+
+### Domain Types
+
+- `PendingBillCard` — enriched pending bill shape joining three tables
+- Fields: entryId, billId, name, category, amount, currency, dueDate
+- File: `packages/domain/src/types/entities.ts`
+
+### Repository Interface
+
+Three new methods on `IRecurringBillRepository`:
+
+- `findPendingBillCardsForMonth(userId, month)` — JOIN query returning PendingBillCard[]
+- `findAllBillsByUserId(userId)` — returns ALL bills (not just active ones)
+- `deleteBill(id, userId)` — hard delete with ownership guard
+
+### Infra Implementation
+
+`packages/infra-db/src/repositories/recurring-bill.repository.ts`:
+
+- `findPendingBillCardsForMonth` JOINs: recurring_bill_entries → recurring_bills → ledger_entries. Filters by userId, month, paidAt IS NULL, and status != SKIPPED.
+- `findAllBillsByUserId` replaces `findActiveBillsByUserId` for the list-bills endpoint.
+- `deleteBill` uses AND(eq(id), eq(userId)) so a user can never delete another user's bill.
+
+### Application Use Case
+
+`skipBillEntry(entryId, userId)` — Effect use case that:
+
+1. Fetches the ledger entry and verifies ownership (fails with EntryNotFound if missing or wrong user)
+2. Checks status is PENDING (fails with EntryAlreadyConfirmed if already confirmed or skipped)
+3. Updates status to SKIPPED
+4. File: `packages/application/src/wallet/skip-bill-entry.ts`
+
+### API Contract
+
+`packages/api-contract/src/wallet.contract.ts`:
+
+- `pendingBillCardSchema` — Zod schema for the enriched bill card shape
+- `walletDashboardSchema.pendingBills` updated from `recurringBillEntrySchema` to `pendingBillCardSchema`
+- `skipEntry` route: PATCH /wallet/entries/:id/skip
+- `deleteBill` route: DELETE /wallet/bills/:id
+- `PendingBillCardRow` — exported wire type
+
+### API Router
+
+`apps/rakoi-api/src/modules/wallet/wallet.router.ts`:
+
+- `skipEntry` handler — calls `skipBillEntry` use case, maps EntryNotFound to 404, EntryAlreadyConfirmed to 400
+- `deleteBill` handler — verifies ownership via findBillById, then deletes; returns ok: true
+- `listBills` — now calls `findAllBillsByUserId` (not `findActiveBillsByUserId`)
+
+## Key Decisions
+
+| Decision                                                                             | Why                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PendingBillCard` is a separate type from `RecurringBillEntry`                       | The pending bills list needs name, category, amount, and currency from the bill and ledger — data that is NOT on the `recurring_bill_entry` row. A JOIN result is a different shape from a single-table entity. |
+| `skipBillEntry` reuses `EntryAlreadyConfirmed` for both confirmed and skipped states | Both states mean "this entry is no longer pending and cannot be acted on again." Adding `EntryAlreadySkipped` would duplicate error handling at every call site with no behavioral difference for the caller.   |
+| `deleteBill` is a hard delete                                                        | Bills are user-created templates with no shared ownership. There is no audit trail requirement. A soft delete would require filtering `active=false` bills from all queries permanently.                        |
+| `listBills` returns all bills (active and inactive)                                  | The bills UI has a "show inactive" toggle that filters client-side. Returning only active bills would break that feature. The filtering happens in the component, not the API.                                  |
+| `findPendingBillCardsForMonth` filters `status != SKIPPED` on ledger_entry           | Once a bill is skipped, its ledger entry status is set to "skipped". Excluding it prevents the dashboard from showing already-skipped bills in the pending list on next load.                                   |
+
+## Testing
+
+| Component                       | Test File                                                                | Coverage                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| LEDGER_ENTRY_STATUS.SKIPPED     | `packages/domain/src/constants/__tests__/ledger.test.ts`                 | Constants, VALUES array, isValidLedgerEntryStatus                           |
+| PendingBillCard schema          | `packages/api-contract/src/__tests__/wallet.test.ts`                     | Schema validation, date coercion, invalid input rejection                   |
+| skipBillEntry use case          | `packages/application/src/wallet/__tests__/skip-bill-entry.test.ts`      | 5 cases: success, not found, wrong user, already confirmed, already skipped |
+| getWalletDashboard              | `packages/application/src/wallet/__tests__/get-wallet-dashboard.test.ts` | Updated to use findPendingBillCardsForMonth mock                            |
+| skipEntry + deleteBill handlers | `apps/rakoi-api/src/modules/wallet/__tests__/wallet.router.test.ts`      | Error mapping, ownership guard, success paths                               |
+
+## Related
+
+- [Wallet](index) — parent feature index
+- [Dashboard](dashboard) — the UI Plan B that consumes the Plan A endpoints
+- `docs/superpowers/plans/2026-05-10-wallet-ui-plan-a-api.md` — the original plan document this implements

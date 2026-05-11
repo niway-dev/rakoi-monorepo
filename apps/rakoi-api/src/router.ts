@@ -6,6 +6,7 @@ import { notificationsRouter } from "./modules/notifications/notifications.route
 import { friendsRouter } from "./modules/friends/friends.router";
 import { sharingRouter } from "./modules/sharing/sharing.router";
 import { recurringRouter } from "./modules/recurring/recurring.router";
+import { walletRouter } from "./modules/wallet/wallet.router";
 
 const impl = implement(contract).$context<{ headers: Headers }>();
 
@@ -16,6 +17,7 @@ export const appRouter = impl.router({
   friends: friendsRouter,
   sharing: sharingRouter,
   recurring: recurringRouter,
+  wallet: walletRouter,
 });
 
 export type AppRouter = typeof appRouter;

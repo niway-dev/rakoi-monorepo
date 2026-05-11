@@ -30,6 +30,7 @@
   "dependencies": {
     "@orpc/contract": "catalog:",
     "@orpc/openapi-client": "catalog:",
+    "@rakoi/domain": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
