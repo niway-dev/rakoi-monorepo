@@ -22,3 +22,5 @@ export { updateRecurringBill, BillNotFound } from "./update-recurring-bill";
 export type { UpdateRecurringBillInput } from "./update-recurring-bill";
 
 export { skipBillEntry } from "./skip-bill-entry";
+
+export { unconfirmBillEntry, BillEntryNotFound } from "./unconfirm-bill-entry";
