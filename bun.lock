@@ -91,6 +91,7 @@
         "@rakoi/domain": "workspace:*",
         "@rakoi/infra-auth": "workspace:*",
         "@rakoi/infra-db": "workspace:*",
+        "@rakoi/infra-email": "workspace:*",
         "@rakoi/infra-env": "workspace:*",
         "better-auth": "catalog:",
         "drizzle-orm": "^0.45.1",

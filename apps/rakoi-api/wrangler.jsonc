@@ -8,4 +8,11 @@
   "observability": {
     "enabled": true,
   },
+  "triggers": {
+    "crons": ["0 9 * * *"],
+  },
+  "vars": {
+    "RESEND_FROM_EMAIL": "notification@rakoi.app",
+    "APP_URL": "https://rakoi.app",
+  },
 }

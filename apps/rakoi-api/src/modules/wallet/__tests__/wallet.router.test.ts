@@ -72,6 +72,8 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
 const skipBillEntryMock = vi.fn();
 const unconfirmBillEntryMock = vi.fn();
 const updateBillEntryOverrideMock = vi.fn();
+const ensureMonthlyBillEntriesMock = vi.fn();
+const getWalletDashboardMock = vi.fn();
 
 vi.mock("@rakoi/application/wallet", async () => {
   // Re-export the real error classes so instanceof checks in the router work correctly.
@@ -83,6 +85,8 @@ vi.mock("@rakoi/application/wallet", async () => {
     skipBillEntry: (...args: unknown[]) => skipBillEntryMock(...args),
     unconfirmBillEntry: (...args: unknown[]) => unconfirmBillEntryMock(...args),
     updateBillEntryOverride: (...args: unknown[]) => updateBillEntryOverrideMock(...args),
+    ensureMonthlyBillEntries: (...args: unknown[]) => ensureMonthlyBillEntriesMock(...args),
+    getWalletDashboard: (...args: unknown[]) => getWalletDashboardMock(...args),
   };
 });
 
@@ -357,6 +361,35 @@ describe("walletRouter handlers", () => {
       await expect(
         callHandler(walletRouter.listBills as never, { input: {}, context: ctx }),
       ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  describe("getDashboard", () => {
+    beforeEach(() => {
+      getWalletDashboardMock.mockReturnValue(Effect.succeed({}));
+      ensureMonthlyBillEntriesMock.mockReturnValue(Effect.succeed(undefined));
+    });
+
+    it("calls ensureMonthlyBillEntries when input month equals current month", async () => {
+      const now = new Date();
+      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+      await callHandler(walletRouter.getDashboard as never, {
+        input: { month },
+        context: ctx,
+      });
+
+      expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", month);
+    });
+
+    it("does not call ensureMonthlyBillEntries for a past month", async () => {
+      await callHandler(walletRouter.getDashboard as never, {
+        input: { month: "2024-01" },
+        context: ctx,
+      });
+
+      expect(ensureMonthlyBillEntriesMock).not.toHaveBeenCalled();
     });
   });
 });

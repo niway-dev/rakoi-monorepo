@@ -61,12 +61,13 @@ export const walletRouter = impl.router({
     const userId = context.user.id;
     const month = input.month ?? currentMonth();
     try {
-      // Ensure recurring bill entries exist for this month (non-fatal if partial failure)
-      await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer))).catch(
-        (e) => {
-          logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
-        },
-      );
+      if (month === currentMonth()) {
+        await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer))).catch(
+          (e) => {
+            logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
+          },
+        );
+      }
 
       const dashboard = await run(getWalletDashboard(userId, month).pipe(Effect.provide(appLayer)));
       return { data: dashboard, error: null };
