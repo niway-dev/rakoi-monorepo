@@ -51,4 +51,16 @@ export interface IRecurringBillRepository {
     id: string,
     data: { paidAt: Date; ledgerEntryId: string },
   ): Promise<RecurringBillEntry>;
+
+  updateBillEntryOverride(
+    billEntryId: string,
+    userId: string,
+    amountOverride: number | null,
+    note: string | null,
+  ): Promise<RecurringBillEntry>;
+
+  unconfirmBillEntry(
+    billEntryId: string,
+    userId: string,
+  ): Promise<{ clearedLedgerEntryId: string | null }>;
 }

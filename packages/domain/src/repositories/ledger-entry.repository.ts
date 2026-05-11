@@ -42,4 +42,6 @@ export interface ILedgerEntryRepository {
   markOutOfSyncBySourceId(sourceId: string): Promise<void>;
 
   getMonthlySummary(userId: string, month: string): Promise<{ totalIn: number; totalOut: number }>;
+
+  deleteLedgerEntry(id: string, userId: string): Promise<void>;
 }

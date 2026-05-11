@@ -195,15 +195,20 @@ export type RecurringBillEntry = {
   dueDate: Date;
   paidAt: Date | null;
   ledgerEntryId: string | null;
+  amountOverride: number | null;
+  note: string | null;
   createdAt: Date;
 };
 
 export type PendingBillCard = {
   entryId: string; // ledger_entry.id — used for confirm/skip mutations
+  billEntryId: string; // recurring_bill_entry.id — used for override mutation
   billId: string; // recurring_bill.id
   name: string;
   category: string;
-  amount: number; // centimos
+  amount: number; // centimos: COALESCE(amountOverride, bill.amount)
+  baseAmount: number; // centimos: bill template amount, always from recurring_bill.amount
   currency: string;
   dueDate: Date;
+  note: string | null;
 };
