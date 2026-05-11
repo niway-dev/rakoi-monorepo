@@ -30,6 +30,8 @@ const createdBillEntry = {
   dueDate: new Date("2026-05-15"),
   paidAt: null,
   ledgerEntryId: null,
+  amountOverride: null,
+  note: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
