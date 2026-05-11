@@ -21,9 +21,13 @@ import {
   updateRecurringBill,
   ensureMonthlyBillEntries,
   getWalletDashboard,
+  unconfirmBillEntry,
+  updateBillEntryOverride,
   EntryNotFound,
   EntryAlreadyConfirmed,
   BillNotFound,
+  BillEntryNotFound,
+  InvalidAmount,
 } from "@rakoi/application/wallet";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
@@ -262,4 +266,47 @@ export const walletRouter = impl.router({
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete bill" });
     }
   }),
+
+  unconfirmBillEntry: impl.unconfirmBillEntry
+    .use(authMiddleware)
+    .handler(async ({ input, context }) => {
+      const userId = context.user.id;
+      const { id } = input;
+      try {
+        await run(unconfirmBillEntry({ entryId: id, userId }).pipe(Effect.provide(appLayer)));
+        return { data: { ok: true }, error: null };
+      } catch (e) {
+        if (e instanceof BillEntryNotFound) {
+          throw new ORPCError("NOT_FOUND", { message: "Bill entry not found" });
+        }
+        logError("api:unconfirmBillEntry", String(e), { userId, entryId: id });
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to unconfirm bill entry" });
+      }
+    }),
+
+  updateBillEntryOverride: impl.updateBillEntryOverride
+    .use(authMiddleware)
+    .handler(async ({ input, context }) => {
+      const userId = context.user.id;
+      const { id, amountOverride, note } = input;
+      try {
+        const entry = await run(
+          updateBillEntryOverride({ billEntryId: id, userId, amountOverride, note }).pipe(
+            Effect.provide(appLayer),
+          ),
+        );
+        return { data: entry, error: null };
+      } catch (e) {
+        if (e instanceof BillEntryNotFound) {
+          throw new ORPCError("NOT_FOUND", { message: "Bill entry not found" });
+        }
+        if (e instanceof InvalidAmount) {
+          throw new ORPCError("BAD_REQUEST", { message: "Amount must be positive" });
+        }
+        logError("api:updateBillEntryOverride", String(e), { userId, billEntryId: id });
+        throw new ORPCError("INTERNAL_SERVER_ERROR", {
+          message: "Failed to update bill entry override",
+        });
+      }
+    }),
 });

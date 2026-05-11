@@ -15,7 +15,12 @@ import { Effect } from "effect";
 
 // ── Real error classes (needed for `instanceof` checks inside the handlers) ──────
 // Import before mocking so we get the real Data.TaggedError subclasses.
-import { EntryNotFound, EntryAlreadyConfirmed } from "@rakoi/application/wallet";
+import {
+  EntryNotFound,
+  EntryAlreadyConfirmed,
+  BillEntryNotFound,
+  InvalidAmount,
+} from "@rakoi/application/wallet";
 
 // ── Hoisted mocks ─────────────────────────────────────────────────────────────────
 // These vi.mock calls are hoisted by Vitest to the top of the file before any imports.
@@ -60,6 +65,8 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
 
 // skipBillEntry mock — returns a resolved Effect by default; tests override as needed.
 const skipBillEntryMock = vi.fn();
+const unconfirmBillEntryMock = vi.fn();
+const updateBillEntryOverrideMock = vi.fn();
 
 vi.mock("@rakoi/application/wallet", async () => {
   // Re-export the real error classes so instanceof checks in the router work correctly.
@@ -69,6 +76,8 @@ vi.mock("@rakoi/application/wallet", async () => {
   return {
     ...actual,
     skipBillEntry: (...args: unknown[]) => skipBillEntryMock(...args),
+    unconfirmBillEntry: (...args: unknown[]) => unconfirmBillEntryMock(...args),
+    updateBillEntryOverride: (...args: unknown[]) => updateBillEntryOverrideMock(...args),
   };
 });
 
@@ -191,6 +200,103 @@ describe("walletRouter handlers", () => {
 
       await expect(
         callHandler(walletRouter.deleteBill as never, { input: { id: "b_1" }, context: ctx }),
+      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  describe("unconfirmBillEntry", () => {
+    it("returns { ok: true } on success", async () => {
+      unconfirmBillEntryMock.mockReturnValue(Effect.succeed(undefined));
+
+      const result = await callHandler(walletRouter.unconfirmBillEntry as never, {
+        input: { id: "e_1" },
+        context: ctx,
+      });
+
+      expect(result).toEqual({ data: { ok: true }, error: null });
+      expect(unconfirmBillEntryMock).toHaveBeenCalledWith({ entryId: "e_1", userId: "u_1" });
+    });
+
+    it("throws NOT_FOUND when BillEntryNotFound is thrown", async () => {
+      unconfirmBillEntryMock.mockReturnValue(Effect.fail(new BillEntryNotFound()));
+
+      await expect(
+        callHandler(walletRouter.unconfirmBillEntry as never, {
+          input: { id: "e_1" },
+          context: ctx,
+        }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("throws INTERNAL_SERVER_ERROR on unknown error", async () => {
+      unconfirmBillEntryMock.mockReturnValue(Effect.die(new Error("unexpected db error")));
+
+      await expect(
+        callHandler(walletRouter.unconfirmBillEntry as never, {
+          input: { id: "e_1" },
+          context: ctx,
+        }),
+      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  describe("updateBillEntryOverride", () => {
+    const updatedEntry = {
+      id: "e_1",
+      userId: "u_1",
+      amountOverride: 5000,
+      note: "adjusted",
+    };
+
+    it("returns the updated entry on success", async () => {
+      updateBillEntryOverrideMock.mockReturnValue(Effect.succeed(updatedEntry));
+
+      const result = await callHandler(walletRouter.updateBillEntryOverride as never, {
+        input: { id: "e_1", amountOverride: 5000, note: "adjusted" },
+        context: ctx,
+      });
+
+      expect(result).toEqual({ data: updatedEntry, error: null });
+      expect(updateBillEntryOverrideMock).toHaveBeenCalledWith({
+        billEntryId: "e_1",
+        userId: "u_1",
+        amountOverride: 5000,
+        note: "adjusted",
+      });
+    });
+
+    it("throws NOT_FOUND when BillEntryNotFound is thrown", async () => {
+      updateBillEntryOverrideMock.mockReturnValue(Effect.fail(new BillEntryNotFound()));
+
+      await expect(
+        callHandler(walletRouter.updateBillEntryOverride as never, {
+          input: { id: "e_1", amountOverride: 5000, note: null },
+          context: ctx,
+        }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("throws BAD_REQUEST when InvalidAmount is thrown", async () => {
+      updateBillEntryOverrideMock.mockReturnValue(Effect.fail(new InvalidAmount()));
+
+      await expect(
+        callHandler(walletRouter.updateBillEntryOverride as never, {
+          input: { id: "e_1", amountOverride: -100, note: null },
+          context: ctx,
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("throws INTERNAL_SERVER_ERROR on unknown error", async () => {
+      updateBillEntryOverrideMock.mockReturnValue(Effect.die(new Error("db crash")));
+
+      await expect(
+        callHandler(walletRouter.updateBillEntryOverride as never, {
+          input: { id: "e_1", amountOverride: 5000, note: null },
+          context: ctx,
+        }),
       ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     });
   });
