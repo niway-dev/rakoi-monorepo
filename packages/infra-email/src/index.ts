@@ -6,3 +6,4 @@ export { billingMidMonthEmail } from "./templates/billing-mid-month";
 export type { BillingMidMonthData } from "./templates/billing-mid-month";
 export { billingEndMonthEmail } from "./templates/billing-end-month";
 export type { BillingEndMonthData } from "./templates/billing-end-month";
+export type { BillItem } from "./templates/utils";
