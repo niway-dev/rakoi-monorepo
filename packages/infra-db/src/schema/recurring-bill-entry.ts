@@ -12,7 +12,7 @@ export const recurringBillEntryTable = createTable(
       .$defaultFn(() => crypto.randomUUID()),
     recurringBillId: text("recurring_bill_id")
       .notNull()
-      .references(() => recurringBillTable.id, { onDelete: "cascade" }),
+      .references(() => recurringBillTable.id),
     userId: text("user_id")
       .notNull()
       .references(() => userTable.id, { onDelete: "cascade" }),
@@ -23,6 +23,7 @@ export const recurringBillEntryTable = createTable(
     amountOverride: integer("amount_override"),
     note: text("note"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [
     index("recurringBillEntry_userId_idx").on(table.userId),

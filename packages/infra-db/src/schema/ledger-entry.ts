@@ -29,6 +29,7 @@ export const ledgerEntryTable = createTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [
     index("ledgerEntry_userId_idx").on(table.userId),

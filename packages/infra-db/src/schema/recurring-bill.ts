@@ -18,6 +18,7 @@ export const recurringBillTable = createTable(
     dueDayOfMonth: integer("due_day_of_month").notNull(),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at"),
   },
   (table) => [
     index("recurringBill_userId_idx").on(table.userId),
