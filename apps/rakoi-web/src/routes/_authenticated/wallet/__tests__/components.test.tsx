@@ -47,7 +47,7 @@ import {
   MarkAsPaidDrawer,
   EditOccurrenceAmountDialog,
 } from "../index";
-import { BillCard } from "../bills";
+import { BillCard, BillDialog } from "../bills";
 
 // ── Fixtures ────────────────────────────────────────────────────
 
@@ -195,7 +195,14 @@ describe("<PendingBillRow />", () => {
   });
 
   it("renders the bill name, formatted amount and category label", () => {
-    render(<PendingBillRow bill={makeBill()} onSkip={() => {}} onMarkPaid={() => {}} />);
+    render(
+      <PendingBillRow
+        bill={makeBill()}
+        onSkip={() => {}}
+        onMarkPaid={() => {}}
+        onEditAmount={() => {}}
+      />,
+    );
     expect(screen.getByText("Netflix")).toBeInTheDocument();
     expect(screen.getByText(/S\/15\.99/)).toBeInTheDocument();
     expect(screen.getByText(/entertainment/i)).toBeInTheDocument();
@@ -207,6 +214,7 @@ describe("<PendingBillRow />", () => {
         bill={makeBill({ dueDate: "2026-05-05" })}
         onSkip={() => {}}
         onMarkPaid={() => {}}
+        onEditAmount={() => {}}
       />,
     );
     expect(screen.getByText(/Overdue/i)).toBeInTheDocument();
@@ -220,6 +228,7 @@ describe("<PendingBillRow />", () => {
         bill={makeBill({ dueDate: "2026-05-12" })}
         onSkip={() => {}}
         onMarkPaid={() => {}}
+        onEditAmount={() => {}}
       />,
     );
     expect(screen.getByText(/Due in 2d/)).toBeInTheDocument();
@@ -233,6 +242,7 @@ describe("<PendingBillRow />", () => {
         bill={makeBill({ dueDate: "2026-05-25" })}
         onSkip={() => {}}
         onMarkPaid={() => {}}
+        onEditAmount={() => {}}
       />,
     );
     const card = container.firstElementChild as HTMLElement;
@@ -244,7 +254,14 @@ describe("<PendingBillRow />", () => {
   it("invokes onSkip and onMarkPaid when their buttons are clicked", async () => {
     const onSkip = vi.fn();
     const onMarkPaid = vi.fn();
-    render(<PendingBillRow bill={makeBill()} onSkip={onSkip} onMarkPaid={onMarkPaid} />);
+    render(
+      <PendingBillRow
+        bill={makeBill()}
+        onSkip={onSkip}
+        onMarkPaid={onMarkPaid}
+        onEditAmount={vi.fn()}
+      />,
+    );
     vi.useRealTimers(); // userEvent needs real timers
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /skip month/i }));
@@ -656,5 +673,51 @@ describe("BillCard", () => {
     render(<BillCard bill={makeBillRow()} onEdit={vi.fn()} onToggle={vi.fn()} />);
     const dueParagraph = screen.getByText(/of every month/i).closest("p");
     expect(dueParagraph?.querySelector("svg")).toBeInTheDocument();
+  });
+});
+
+// ── BillDialog — edit mode info banner ──────────────────────────
+
+describe("BillDialog — edit mode info banner", () => {
+  it("shows future-only notice when editing an existing bill", () => {
+    const existingBill = makeBillRow({
+      id: "rb_1",
+      userId: "u_1",
+      name: "Netflix",
+      amount: 4999,
+      currency: "PEN",
+      category: "entertainment",
+      dueDayOfMonth: 15,
+      active: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const { getByText } = render(
+      <BillDialog
+        open={true}
+        bill={existingBill}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onDelete={vi.fn()}
+        isSubmitting={false}
+        isDeleting={false}
+      />,
+    );
+    expect(getByText(/Changes apply to future bills only/i)).toBeInTheDocument();
+  });
+
+  it("does not show future-only notice when creating a new bill", () => {
+    const { queryByText } = render(
+      <BillDialog
+        open={true}
+        bill={null}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onDelete={vi.fn()}
+        isSubmitting={false}
+        isDeleting={false}
+      />,
+    );
+    expect(queryByText(/Changes apply to future bills only/i)).not.toBeInTheDocument();
   });
 });

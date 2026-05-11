@@ -238,6 +238,12 @@ export function BillDialog({
             {isEdit ? "Edit bill" : "New recurring bill"}
           </p>
 
+          {isEdit && (
+            <p className="text-xs text-fg-secondary bg-surface border border-border rounded-md px-3 py-2">
+              Changes apply to future bills only
+            </p>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="bd-name">Name</Label>
             <Input
