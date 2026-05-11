@@ -165,13 +165,6 @@ describe("walletRouter handlers", () => {
   describe("deleteBill", () => {
     const ownedBill = { id: "b_1", userId: "u_1", name: "Netflix" };
 
-    beforeEach(() => {
-      billRepoMock.findBillById.mockReset();
-      billRepoMock.softDeleteBill.mockReset();
-      billRepoMock.softDeleteBillEntries.mockReset();
-      ledgerRepoMock.softDeletePendingEntriesForBillEntries.mockReset();
-    });
-
     it("soft-deletes bill, entries, and pending ledger entries on success", async () => {
       billRepoMock.findBillById.mockResolvedValue(ownedBill);
       billRepoMock.softDeleteBill.mockResolvedValue(undefined);
@@ -231,6 +224,8 @@ describe("walletRouter handlers", () => {
     it("throws INTERNAL_SERVER_ERROR when softDeleteBill fails", async () => {
       billRepoMock.findBillById.mockResolvedValue(ownedBill);
       billRepoMock.softDeleteBill.mockRejectedValue(new Error("db crash"));
+      // softDeleteBillEntries and ledgerRepo are intentionally not mocked — softDeleteBill rejects first,
+      // so the handler never reaches the downstream calls.
 
       await expect(
         callHandler(walletRouter.deleteBill as never, { input: { id: "b_1" }, context: ctx }),
