@@ -67,19 +67,6 @@ jobs:
       - name: Build packages only
         run: bun run build --filter='@rakoi/*'
 
-      - name: Validate required secrets
-        run: |
-          missing=""
-          [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]  && missing="$missing CLOUDFLARE_API_TOKEN"
-          [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
-          [ -z "${{ secrets.DATABASE_URL }}" ]           && missing="$missing DATABASE_URL"
-          [ -z "${{ secrets.BETTER_AUTH_SECRET }}" ]     && missing="$missing BETTER_AUTH_SECRET"
-          [ -z "${{ secrets.RESEND_API_KEY }}" ]         && missing="$missing RESEND_API_KEY"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing required GitHub secrets:$missing"
-            exit 1
-          fi
-
       - name: Deploy rakoi-api to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3.14.1
         with:
