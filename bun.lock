@@ -251,6 +251,15 @@
         "typescript": "catalog:",
       },
     },
+    "packages/infra-email": {
+      "name": "@rakoi/infra-email",
+      "devDependencies": {
+        "@rakoi/config": "workspace:*",
+        "tsdown": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "^2.1.0",
+      },
+    },
     "packages/infra-env": {
       "name": "@rakoi/infra-env",
       "dependencies": {
@@ -1157,6 +1166,8 @@
     "@rakoi/infra-cloudflare": ["@rakoi/infra-cloudflare@workspace:packages/infra-cloudflare"],
 
     "@rakoi/infra-db": ["@rakoi/infra-db@workspace:packages/infra-db"],
+
+    "@rakoi/infra-email": ["@rakoi/infra-email@workspace:packages/infra-email"],
 
     "@rakoi/infra-env": ["@rakoi/infra-env@workspace:packages/infra-env"],
 
