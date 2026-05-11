@@ -1,5 +1,17 @@
 import type { ObjectProperties } from "../types";
 
+export const LEDGER_ENTRY_TYPE = {
+  INCOME: "income",
+  EXPENSE: "expense",
+} as const;
+
+export type LedgerEntryType = ObjectProperties<typeof LEDGER_ENTRY_TYPE>;
+
+export const LEDGER_ENTRY_TYPE_VALUES = [
+  LEDGER_ENTRY_TYPE.INCOME,
+  LEDGER_ENTRY_TYPE.EXPENSE,
+] as const;
+
 export const LEDGER_CATEGORY = {
   SALARY: "salary",
   FREELANCE: "freelance",

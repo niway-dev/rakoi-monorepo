@@ -155,10 +155,12 @@ export type ShareSummary = {
   createdAt: Date;
 };
 
+import type { LedgerEntryType } from "../constants/ledger";
+
 export type LedgerEntry = {
   id: string;
   userId: string;
-  type: "income" | "expense";
+  type: LedgerEntryType;
   amount: number;
   currency: string;
   category: string;
@@ -201,7 +203,7 @@ export type RecurringBillEntry = {
 };
 
 export type PendingBillCard = {
-  entryId: string; // ledger_entry.id — used for confirm/skip mutations
+  entryId: string | null; // ledger_entry.id — null if no ledger entry yet (LEFT JOIN safety)
   billEntryId: string; // recurring_bill_entry.id — used for override mutation
   billId: string; // recurring_bill.id
   name: string;
@@ -211,4 +213,5 @@ export type PendingBillCard = {
   currency: string;
   dueDate: Date;
   note: string | null;
+  status: string; // ledger_entry.status: 'pending' | 'skipped'
 };

@@ -1,9 +1,11 @@
 import type { LedgerEntry } from "../types/entities";
+import type { LedgerEntryType } from "../constants/ledger";
+import type { Currency } from "../constants/currency";
 
 export interface ILedgerEntryRepository {
   create(data: {
     userId: string;
-    type: "income" | "expense";
+    type: LedgerEntryType;
     amount: number;
     currency: string;
     category: string;
@@ -30,7 +32,12 @@ export interface ILedgerEntryRepository {
   update(
     id: string,
     data: Partial<{
+      type: LedgerEntryType;
       amount: number;
+      currency: Currency;
+      category: string;
+      description: string;
+      date: Date;
       note: string | null;
       receiptUrl: string | null;
       syncStatus: string;

@@ -61,6 +61,8 @@ export {
   type BillingPeriodStatus,
 } from "./billing-period-status";
 export {
+  LEDGER_ENTRY_TYPE,
+  LEDGER_ENTRY_TYPE_VALUES,
   LEDGER_CATEGORY,
   LEDGER_CATEGORY_VALUES,
   LEDGER_ENTRY_STATUS,
@@ -75,6 +77,7 @@ export {
   isValidLedgerEntryStatus,
   isValidLedgerEntrySource,
   isValidLedgerSyncStatus,
+  type LedgerEntryType,
   type LedgerCategory,
   type LedgerEntryStatus,
   type LedgerEntrySource,
