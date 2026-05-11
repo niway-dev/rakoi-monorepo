@@ -19,6 +19,9 @@
     "check-types": "tsc -b",
     "clean": "rm -rf dist"
   },
+  "dependencies": {
+    "resend": "^4.0.0"
+  },
   "devDependencies": {
     "@rakoi/config": "workspace:*",
     "tsdown": "catalog:",
