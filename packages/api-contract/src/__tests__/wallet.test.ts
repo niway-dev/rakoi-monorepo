@@ -14,12 +14,15 @@ describe("wallet.contract", () => {
     it("validates valid pending bill card data", () => {
       const validData = {
         entryId: "entry-123",
+        billEntryId: "rbe-123",
         billId: "bill-456",
         name: "Electricity Bill",
         category: "utilities",
         amount: 10000,
+        baseAmount: 10000,
         currency: "PEN",
         dueDate: "2026-05-15",
+        note: null,
       };
 
       const result = pendingBillCardSchema.safeParse(validData);
@@ -27,12 +30,15 @@ describe("wallet.contract", () => {
       if (result.success) {
         expect(result.data).toEqual({
           entryId: "entry-123",
+          billEntryId: "rbe-123",
           billId: "bill-456",
           name: "Electricity Bill",
           category: "utilities",
           amount: 10000,
+          baseAmount: 10000,
           currency: "PEN",
           dueDate: expect.any(Date),
+          note: null,
         });
       }
     });
@@ -40,12 +46,15 @@ describe("wallet.contract", () => {
     it("coerces ISO date strings to Date objects", () => {
       const data = {
         entryId: "entry-123",
+        billEntryId: "rbe-123",
         billId: "bill-456",
         name: "Water Bill",
         category: "utilities",
         amount: 5000,
+        baseAmount: 5000,
         currency: "PEN",
         dueDate: "2026-05-20T10:30:00Z",
+        note: null,
       };
 
       const result = pendingBillCardSchema.safeParse(data);
@@ -86,12 +95,15 @@ describe("wallet.contract", () => {
     it("rejects empty strings in required fields", () => {
       const invalidData = {
         entryId: "",
+        billEntryId: "rbe-456",
         billId: "bill-456",
         name: "Gas Bill",
         category: "utilities",
         amount: 3000,
+        baseAmount: 3000,
         currency: "PEN",
         dueDate: "2026-05-15",
+        note: null,
       };
 
       const result = pendingBillCardSchema.safeParse(invalidData);
@@ -110,12 +122,15 @@ describe("wallet.contract", () => {
         pendingBills: [
           {
             entryId: "entry-1",
+            billEntryId: "rbe-1",
             billId: "bill-1",
             name: "Electricity",
             category: "utilities",
             amount: 10000,
+            baseAmount: 10000,
             currency: "PEN",
             dueDate: "2026-05-15",
+            note: null,
           },
         ],
         recentEntries: [],
@@ -174,6 +189,55 @@ describe("wallet.contract", () => {
         expect(walletContract).toHaveProperty(routeName);
         expectTypeOf(walletContract[routeName as keyof typeof walletContract]).not.toBeNever();
       });
+    });
+  });
+
+  describe("pendingBillCardSchema — new fields", () => {
+    it("validates billEntryId, baseAmount, and note", () => {
+      const result = pendingBillCardSchema.safeParse({
+        entryId: "le_1",
+        billEntryId: "rbe_1",
+        billId: "rb_1",
+        name: "Accountant",
+        category: "services",
+        amount: 11000,
+        baseAmount: 10000,
+        currency: "PEN",
+        dueDate: "2026-05-25",
+        note: "raised fee this month",
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.billEntryId).toBe("rbe_1");
+        expect(result.data.baseAmount).toBe(10000);
+        expect(result.data.note).toBe("raised fee this month");
+      }
+    });
+
+    it("accepts null note", () => {
+      const result = pendingBillCardSchema.safeParse({
+        entryId: "le_1",
+        billEntryId: "rbe_1",
+        billId: "rb_1",
+        name: "Accountant",
+        category: "services",
+        amount: 10000,
+        baseAmount: 10000,
+        currency: "PEN",
+        dueDate: "2026-05-25",
+        note: null,
+      });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe("walletContract — new routes", () => {
+    it("has unconfirmBillEntry route", () => {
+      expect(walletContract.unconfirmBillEntry).toBeDefined();
+    });
+
+    it("has updateBillEntryOverride route", () => {
+      expect(walletContract.updateBillEntryOverride).toBeDefined();
     });
   });
 

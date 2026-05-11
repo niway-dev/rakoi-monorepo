@@ -52,17 +52,22 @@ const recurringBillEntrySchema = z.object({
   dueDate: z.coerce.date(),
   paidAt: z.coerce.date().nullable(),
   ledgerEntryId: z.string().nullable(),
+  amountOverride: z.number().nullable(),
+  note: z.string().nullable(),
   createdAt: z.coerce.date(),
 });
 
 const pendingBillCardSchema = z.object({
   entryId: z.string(),
+  billEntryId: z.string(),
   billId: z.string(),
   name: z.string(),
   category: z.string(),
   amount: z.number(),
+  baseAmount: z.number(),
   currency: z.string(),
   dueDate: z.coerce.date(),
+  note: z.string().nullable(),
 });
 
 const walletDashboardSchema = z.object({
@@ -169,6 +174,22 @@ export const walletContract = {
     .route({ method: "DELETE", path: "/wallet/bills/{id}" })
     .input(z.object({ id: z.string() }))
     .output(apiResponseSchema(z.object({ ok: z.boolean() }))),
+
+  unconfirmBillEntry: oc
+    .route({ method: "POST", path: "/wallet/bill-entries/{id}/unconfirm" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponseSchema(z.object({ ok: z.boolean() }))),
+
+  updateBillEntryOverride: oc
+    .route({ method: "PATCH", path: "/wallet/bill-entries/{id}/override" })
+    .input(
+      z.object({
+        id: z.string(),
+        amountOverride: z.number().int().positive().nullable(),
+        note: z.string().nullable(),
+      }),
+    )
+    .output(apiResponseSchema(recurringBillEntrySchema)),
 };
 
 // ── Inferred types (canonical for API consumers — Jsonified to match the wire: Date → string) ──
