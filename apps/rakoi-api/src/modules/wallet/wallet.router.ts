@@ -258,7 +258,9 @@ export const walletRouter = impl.router({
       if (!bill || bill.userId !== userId) {
         throw new ORPCError("NOT_FOUND", { message: "Bill not found" });
       }
-      await billRepo.deleteBill(id, userId);
+      await billRepo.softDeleteBill(id, userId);
+      const { ids: billEntryIds } = await billRepo.softDeleteBillEntries(id);
+      await ledgerRepo.softDeletePendingEntriesForBillEntries(billEntryIds);
       return { data: { ok: true }, error: null };
     } catch (e) {
       if (e instanceof ORPCError) throw e;

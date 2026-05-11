@@ -52,12 +52,17 @@ vi.mock("@rakoi/infra-db/layers", async () => {
 // billRepoMock is the shared mock object for RecurringBillRepository methods.
 const billRepoMock = {
   findBillById: vi.fn(),
-  deleteBill: vi.fn(),
+  softDeleteBill: vi.fn(),
+  softDeleteBillEntries: vi.fn(),
   findAllBillsByUserId: vi.fn(),
 };
 
+const ledgerRepoMock = {
+  softDeletePendingEntriesForBillEntries: vi.fn(),
+};
+
 vi.mock("@rakoi/infra-db/repositories", () => ({
-  LedgerEntryRepository: vi.fn(() => ({})),
+  LedgerEntryRepository: vi.fn(() => ledgerRepoMock),
   RecurringBillRepository: vi.fn(() => billRepoMock),
   ExpenseRepository: vi.fn(() => ({})),
   GroupMemberRepository: vi.fn(() => ({})),
@@ -160,9 +165,18 @@ describe("walletRouter handlers", () => {
   describe("deleteBill", () => {
     const ownedBill = { id: "b_1", userId: "u_1", name: "Netflix" };
 
-    it("returns { ok: true } when bill exists and belongs to user", async () => {
+    beforeEach(() => {
+      billRepoMock.findBillById.mockReset();
+      billRepoMock.softDeleteBill.mockReset();
+      billRepoMock.softDeleteBillEntries.mockReset();
+      ledgerRepoMock.softDeletePendingEntriesForBillEntries.mockReset();
+    });
+
+    it("soft-deletes bill, entries, and pending ledger entries on success", async () => {
       billRepoMock.findBillById.mockResolvedValue(ownedBill);
-      billRepoMock.deleteBill.mockResolvedValue(undefined);
+      billRepoMock.softDeleteBill.mockResolvedValue(undefined);
+      billRepoMock.softDeleteBillEntries.mockResolvedValue({ ids: ["rbe_1", "rbe_2"] });
+      ledgerRepoMock.softDeletePendingEntriesForBillEntries.mockResolvedValue(undefined);
 
       const result = await callHandler(walletRouter.deleteBill as never, {
         input: { id: "b_1" },
@@ -171,7 +185,27 @@ describe("walletRouter handlers", () => {
 
       expect(result).toEqual({ data: { ok: true }, error: null });
       expect(billRepoMock.findBillById).toHaveBeenCalledWith("b_1");
-      expect(billRepoMock.deleteBill).toHaveBeenCalledWith("b_1", "u_1");
+      expect(billRepoMock.softDeleteBill).toHaveBeenCalledWith("b_1", "u_1");
+      expect(billRepoMock.softDeleteBillEntries).toHaveBeenCalledWith("b_1");
+      expect(ledgerRepoMock.softDeletePendingEntriesForBillEntries).toHaveBeenCalledWith([
+        "rbe_1",
+        "rbe_2",
+      ]);
+    });
+
+    it("handles bill with no entries (empty ids array)", async () => {
+      billRepoMock.findBillById.mockResolvedValue(ownedBill);
+      billRepoMock.softDeleteBill.mockResolvedValue(undefined);
+      billRepoMock.softDeleteBillEntries.mockResolvedValue({ ids: [] });
+      ledgerRepoMock.softDeletePendingEntriesForBillEntries.mockResolvedValue(undefined);
+
+      const result = await callHandler(walletRouter.deleteBill as never, {
+        input: { id: "b_1" },
+        context: ctx,
+      });
+
+      expect(result).toEqual({ data: { ok: true }, error: null });
+      expect(ledgerRepoMock.softDeletePendingEntriesForBillEntries).toHaveBeenCalledWith([]);
     });
 
     it("throws NOT_FOUND when bill does not exist", async () => {
@@ -181,7 +215,7 @@ describe("walletRouter handlers", () => {
         callHandler(walletRouter.deleteBill as never, { input: { id: "b_1" }, context: ctx }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-      expect(billRepoMock.deleteBill).not.toHaveBeenCalled();
+      expect(billRepoMock.softDeleteBill).not.toHaveBeenCalled();
     });
 
     it("throws NOT_FOUND when bill belongs to different user", async () => {
@@ -191,12 +225,12 @@ describe("walletRouter handlers", () => {
         callHandler(walletRouter.deleteBill as never, { input: { id: "b_1" }, context: ctx }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-      expect(billRepoMock.deleteBill).not.toHaveBeenCalled();
+      expect(billRepoMock.softDeleteBill).not.toHaveBeenCalled();
     });
 
-    it("throws INTERNAL_SERVER_ERROR on repo error", async () => {
+    it("throws INTERNAL_SERVER_ERROR when softDeleteBill fails", async () => {
       billRepoMock.findBillById.mockResolvedValue(ownedBill);
-      billRepoMock.deleteBill.mockRejectedValue(new Error("db crash"));
+      billRepoMock.softDeleteBill.mockRejectedValue(new Error("db crash"));
 
       await expect(
         callHandler(walletRouter.deleteBill as never, { input: { id: "b_1" }, context: ctx }),
