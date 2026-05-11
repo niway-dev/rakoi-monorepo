@@ -24,3 +24,6 @@ export type { UpdateRecurringBillInput } from "./update-recurring-bill";
 export { skipBillEntry } from "./skip-bill-entry";
 
 export { unconfirmBillEntry, BillEntryNotFound } from "./unconfirm-bill-entry";
+
+export { updateBillEntryOverride, InvalidAmount } from "./update-bill-entry-override";
+export type { UpdateBillEntryOverrideInput } from "./update-bill-entry-override";
