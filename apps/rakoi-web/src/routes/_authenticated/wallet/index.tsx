@@ -194,10 +194,12 @@ export function PendingBillRow({
   bill,
   onSkip,
   onMarkPaid,
+  onEditAmount,
 }: {
   bill: PendingBillCardRow;
   onSkip: () => void;
   onMarkPaid: () => void;
+  onEditAmount: () => void;
 }) {
   const u = urgency(toDateKey(bill.dueDate));
   const badgeClass =
@@ -243,6 +245,9 @@ export function PendingBillRow({
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
         <Button variant="ghost" size="sm" onClick={onSkip}>
           Skip month
+        </Button>
+        <Button variant="outline" size="sm" onClick={onEditAmount}>
+          ✏️ Edit amount
         </Button>
         <Button size="sm" onClick={onMarkPaid}>
           <Check size={14} /> Mark as paid
@@ -534,6 +539,123 @@ export function AddEntryDialog({
   );
 }
 
+// ── Edit occurrence amount dialog ─────────────────────────────
+
+export function EditOccurrenceAmountDialog({
+  bill,
+  onClose,
+  month,
+}: {
+  bill: PendingBillCardRow | null;
+  onClose: () => void;
+  month?: string;
+}) {
+  const queryClient = useQueryClient();
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (bill) {
+      setAmount((bill.amount / 100).toFixed(2));
+      setNote(bill.note ?? "");
+    }
+  }, [bill]);
+
+  const updateOverride = useMutation({
+    ...orpc.wallet.updateBillEntryOverride.mutationOptions(),
+    onSuccess: () => {
+      if (month) {
+        queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      }
+      toast.success("Amount updated for this month");
+      onClose();
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:updateBillEntryOverride" });
+      toast.error("Failed to update amount");
+    },
+  });
+
+  if (!bill) return null;
+
+  const currencySymbol =
+    (CURRENCY_INFO as Record<string, { symbol: string }>)[bill.currency]?.symbol ?? bill.currency;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bill) return;
+    updateOverride.mutate({
+      id: bill.billEntryId,
+      amountOverride: Math.round(parseFloat(amount) * 100),
+      note: note || null,
+    });
+  }
+
+  return (
+    <Dialog open={!!bill} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <CategoryIcon category={bill.category} size={44} />
+            <div>
+              <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
+                Edit amount
+              </p>
+              <p className="font-display text-lg font-bold text-fg">{bill.name}</p>
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between rounded-lg bg-surface-hover border border-border-subtle px-4 py-3">
+            <span className="text-sm text-fg-secondary">Base amount</span>
+            <span className="text-sm font-medium text-fg-secondary">
+              {currencySymbol} {(bill.baseAmount / 100).toFixed(2)} {bill.currency}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="eoa-amount">Amount this month</Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
+                {currencySymbol}
+              </span>
+              <Input
+                id="eoa-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="pl-8"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="eoa-note">Note (optional)</Label>
+            <textarea
+              id="eoa-note"
+              placeholder="e.g. Price increase this month"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={updateOverride.isPending}>
+              {updateOverride.isPending ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Mark as paid drawer ────────────────────────────────────────────────────
 
 type MarkAsPaidPayload = { id: string; amount?: number; note?: string };
@@ -644,6 +766,7 @@ export function WalletPage() {
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [paidEntry, setPaidEntry] = useState<PendingBillCardRow | null>(null);
+  const [editingBillEntry, setEditingBillEntry] = useState<PendingBillCardRow | null>(null);
   const PAGE = 8;
 
   const { data: response, isPending } = useQuery(
@@ -817,6 +940,7 @@ export function WalletPage() {
                 bill={bill}
                 onSkip={() => skipEntry.mutate({ id: bill.entryId })}
                 onMarkPaid={() => setPaidEntry(bill)}
+                onEditAmount={() => setEditingBillEntry(bill)}
               />
             ))}
         </div>
@@ -929,6 +1053,12 @@ export function WalletPage() {
         onClose={() => setPaidEntry(null)}
         onSubmit={(data) => confirmEntry.mutate(data)}
         isPending={confirmEntry.isPending}
+      />
+
+      <EditOccurrenceAmountDialog
+        bill={editingBillEntry}
+        onClose={() => setEditingBillEntry(null)}
+        month={month}
       />
 
       <WalletTabBar />

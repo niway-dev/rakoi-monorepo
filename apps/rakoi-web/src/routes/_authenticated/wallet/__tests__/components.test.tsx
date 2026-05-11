@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
   LedgerEntryRow,
   WalletDashboardRow,
@@ -26,6 +27,9 @@ vi.mock("@/lib/api-client", () => ({
       updateBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       deleteBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       unconfirmBillEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      updateBillEntryOverride: {
+        mutationOptions: vi.fn().mockReturnValue({ mutationFn: vi.fn() }),
+      },
     },
   },
 }));
@@ -41,6 +45,7 @@ import {
   EntryRow,
   AddEntryDialog,
   MarkAsPaidDrawer,
+  EditOccurrenceAmountDialog,
 } from "../index";
 import { BillCard } from "../bills";
 
@@ -49,12 +54,15 @@ import { BillCard } from "../bills";
 function makeBill(overrides: Partial<PendingBillCardRow> = {}): PendingBillCardRow {
   return {
     entryId: "be1",
+    billEntryId: "rbe1",
     billId: "b1",
     name: "Netflix",
     category: "entertainment",
     amount: 1599,
+    baseAmount: 1599,
     currency: "PEN",
     dueDate: "2026-05-20",
+    note: null,
     ...overrides,
   };
 }
@@ -561,6 +569,45 @@ describe("EntryRow — Undo badge", () => {
     );
     await userEvent.click(getByText(/Undo/i));
     expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── EditOccurrenceAmountDialog ──────────────────────────────────
+
+function makeQC() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+}
+
+function withQC(ui: React.ReactElement) {
+  return <QueryClientProvider client={makeQC()}>{ui}</QueryClientProvider>;
+}
+
+describe("EditOccurrenceAmountDialog", () => {
+  it("renders base amount as non-editable text, not an input", () => {
+    const { getByText, queryByDisplayValue } = render(
+      withQC(
+        <EditOccurrenceAmountDialog bill={makeBill({ baseAmount: 10000 })} onClose={vi.fn()} />,
+      ),
+    );
+    expect(getByText(/Base amount/i)).toBeInTheDocument();
+    expect(getByText(/100\.00/)).toBeInTheDocument();
+    // base amount must NOT be an input
+    expect(queryByDisplayValue("100.00")).toBeNull();
+  });
+
+  it("pre-fills new amount input with current effective amount", () => {
+    const { getByRole } = render(
+      withQC(
+        <EditOccurrenceAmountDialog
+          bill={makeBill({ amount: 11000, baseAmount: 10000 })}
+          onClose={vi.fn()}
+        />,
+      ),
+    );
+    const input = getByRole("spinbutton"); // number input
+    expect((input as HTMLInputElement).value).toBe("110.00");
   });
 });
 

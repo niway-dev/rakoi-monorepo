@@ -51,6 +51,11 @@ vi.mock("@/lib/api-client", () => ({
           ...opts,
         }),
       },
+      updateBillEntryOverride: {
+        mutationOptions: () => ({
+          mutationFn: vi.fn(),
+        }),
+      },
     },
   },
 }));
@@ -122,12 +127,15 @@ function makeBill(overrides: Partial<PendingBillCardRow> = {}): PendingBillCardR
   due.setDate(due.getDate() + 5);
   return {
     entryId: "be1",
+    billEntryId: "rbe1",
     billId: "b1",
     name: "Netflix",
     category: "entertainment",
     amount: 1599,
+    baseAmount: 1599,
     currency: "PEN",
     dueDate: due.toISOString().split("T")[0]!,
+    note: null,
     ...overrides,
   };
 }
