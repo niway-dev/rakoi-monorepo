@@ -23,6 +23,7 @@ describe("wallet.contract", () => {
         currency: "PEN",
         dueDate: "2026-05-15",
         note: null,
+        status: "pending",
       };
 
       const result = pendingBillCardSchema.safeParse(validData);
@@ -39,6 +40,7 @@ describe("wallet.contract", () => {
           currency: "PEN",
           dueDate: expect.any(Date),
           note: null,
+          status: "pending",
         });
       }
     });
@@ -55,6 +57,7 @@ describe("wallet.contract", () => {
         currency: "PEN",
         dueDate: "2026-05-20T10:30:00Z",
         note: null,
+        status: "pending",
       };
 
       const result = pendingBillCardSchema.safeParse(data);
@@ -104,6 +107,7 @@ describe("wallet.contract", () => {
         currency: "PEN",
         dueDate: "2026-05-15",
         note: null,
+        status: "pending",
       };
 
       const result = pendingBillCardSchema.safeParse(invalidData);
@@ -131,6 +135,7 @@ describe("wallet.contract", () => {
             currency: "PEN",
             dueDate: "2026-05-15",
             note: null,
+            status: "pending",
           },
         ],
         recentEntries: [],
@@ -205,6 +210,7 @@ describe("wallet.contract", () => {
         currency: "PEN",
         dueDate: "2026-05-25",
         note: "raised fee this month",
+        status: "pending",
       });
       expect(result.success).toBe(true);
       if (result.success) {
@@ -226,6 +232,7 @@ describe("wallet.contract", () => {
         currency: "PEN",
         dueDate: "2026-05-25",
         note: null,
+        status: "pending",
       });
       expect(result.success).toBe(true);
     });

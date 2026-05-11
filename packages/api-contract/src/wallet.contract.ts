@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
+import { LEDGER_ENTRY_TYPE_VALUES, CURRENCY_VALUES } from "@rakoi/domain/constants";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -15,7 +16,7 @@ const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
 const ledgerEntrySchema = z.object({
   id: z.string(),
   userId: z.string(),
-  type: z.enum(["income", "expense"]),
+  type: z.enum(LEDGER_ENTRY_TYPE_VALUES),
   amount: z.number(),
   currency: z.string(),
   category: z.string(),
@@ -58,7 +59,7 @@ const recurringBillEntrySchema = z.object({
 });
 
 const pendingBillCardSchema = z.object({
-  entryId: z.string(),
+  entryId: z.string().nullable(),
   billEntryId: z.string(),
   billId: z.string(),
   name: z.string(),
@@ -68,6 +69,7 @@ const pendingBillCardSchema = z.object({
   currency: z.string(),
   dueDate: z.coerce.date(),
   note: z.string().nullable(),
+  status: z.string(),
 });
 
 const walletDashboardSchema = z.object({
@@ -102,7 +104,7 @@ export const walletContract = {
     .route({ method: "POST", path: "/wallet/entries", successStatus: 201 })
     .input(
       z.object({
-        type: z.enum(["income", "expense"]),
+        type: z.enum(LEDGER_ENTRY_TYPE_VALUES),
         amount: z.number().int().positive(),
         currency: z.string(),
         category: z.string(),
@@ -174,6 +176,27 @@ export const walletContract = {
     .route({ method: "DELETE", path: "/wallet/bills/{id}" })
     .input(z.object({ id: z.string() }))
     .output(apiResponseSchema(z.object({ ok: z.boolean() }))),
+
+  deleteEntry: oc
+    .route({ method: "DELETE", path: "/wallet/entries/{id}" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponseSchema(z.object({ ok: z.boolean() }))),
+
+  updateEntry: oc
+    .route({ method: "PATCH", path: "/wallet/entries/{id}" })
+    .input(
+      z.object({
+        id: z.string(),
+        type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
+        amount: z.number().int().positive().optional(),
+        currency: z.enum(CURRENCY_VALUES).optional(),
+        category: z.string().optional(),
+        description: z.string().min(1).optional(),
+        date: z.coerce.date().optional(),
+        note: z.string().nullable().optional(),
+      }),
+    )
+    .output(apiResponseSchema(ledgerEntrySchema)),
 
   unconfirmBillEntry: oc
     .route({ method: "POST", path: "/wallet/bill-entries/{id}/unconfirm" })
