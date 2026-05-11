@@ -4,6 +4,7 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { auth } from "./lib/auth";
 import { appRouter } from "./router";
 import { logError } from "./utils/log";
+import { handleScheduled } from "./cron/billing-cron";
 
 const app = new Hono();
 
@@ -56,4 +57,9 @@ app.all("/api/v1/*", async (c) => {
   return c.notFound();
 });
 
-export default app;
+export default {
+  fetch: app.fetch.bind(app),
+  async scheduled(_event: ScheduledEvent, _env: unknown, ctx: ExecutionContext) {
+    ctx.waitUntil(handleScheduled());
+  },
+};
