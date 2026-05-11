@@ -174,5 +174,6 @@ export function mockRecurringBillRepo(): IRecurringBillRepository {
     unconfirmBillEntry: vi.fn(),
     softDeleteBill: vi.fn(),
     softDeleteBillEntries: vi.fn(),
+    findAllActiveUserIds: vi.fn(),
   } as unknown as IRecurringBillRepository;
 }

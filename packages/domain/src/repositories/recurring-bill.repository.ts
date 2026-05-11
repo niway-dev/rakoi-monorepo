@@ -64,4 +64,6 @@ export interface IRecurringBillRepository {
   softDeleteBill(billId: string, userId: string): Promise<void>;
 
   softDeleteBillEntries(billId: string): Promise<{ ids: string[] }>;
+
+  findAllActiveUserIds(): Promise<string[]>;
 }

@@ -209,4 +209,12 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         ),
       );
   }
+
+  async findAllActiveUserIds(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ userId: recurringBillTable.userId })
+      .from(recurringBillTable)
+      .where(and(eq(recurringBillTable.active, true), isNull(recurringBillTable.deletedAt)));
+    return rows.map((r) => r.userId);
+  }
 }
