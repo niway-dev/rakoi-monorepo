@@ -23,7 +23,7 @@ export default defineConfig({
 
   dts: true,
 
-  external: [],
+  external: [/^@rakoi\/.*/],
 
   target: "es2022",
 
