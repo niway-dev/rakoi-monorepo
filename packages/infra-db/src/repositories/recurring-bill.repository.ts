@@ -105,7 +105,12 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     const rows = await this.db
       .update(recurringBillEntryTable)
       .set({ deletedAt: new Date() })
-      .where(eq(recurringBillEntryTable.recurringBillId, billId))
+      .where(
+        and(
+          eq(recurringBillEntryTable.recurringBillId, billId),
+          isNull(recurringBillEntryTable.deletedAt),
+        ),
+      )
       .returning({ id: recurringBillEntryTable.id });
     return { ids: rows.map((r) => r.id) };
   }

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { orpc } from "@/lib/api-client";
 import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
@@ -108,6 +108,14 @@ export function BillCard({
 }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  const prevIsDeleting = useRef(false);
+  useEffect(() => {
+    if (prevIsDeleting.current && !isDeleting) {
+      setShowDeleteConfirm(false);
+    }
+    prevIsDeleting.current = isDeleting;
+  }, [isDeleting]);
+
   return (
     <>
       <div
@@ -175,7 +183,6 @@ export function BillCard({
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={() => {
           onDelete();
-          setShowDeleteConfirm(false);
         }}
         isDeleting={isDeleting}
       />
