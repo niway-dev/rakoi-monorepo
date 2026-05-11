@@ -25,6 +25,7 @@ vi.mock("@/lib/api-client", () => ({
       createBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       updateBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       deleteBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
+      unconfirmBillEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
     },
   },
 }));
@@ -498,6 +499,68 @@ describe("<MarkAsPaidDrawer />", () => {
       />,
     );
     expect((screen.getByLabelText(/confirmed amount/i) as HTMLInputElement).value).toBe("25.00");
+  });
+});
+
+// ── EntryRow — Undo badge ────────────────────────────────────────
+
+describe("EntryRow — Undo badge", () => {
+  const makeUndoEntry = (overrides = {}): LedgerEntryRow =>
+    ({
+      id: "le_1",
+      userId: "u_1",
+      type: "expense",
+      amount: 10000,
+      currency: "PEN",
+      category: "services",
+      description: "test — May 2026",
+      date: "2026-05-01T00:00:00.000Z",
+      receiptUrl: null,
+      note: null,
+      source: "recurring_bill",
+      sourceId: "rbe_1",
+      syncStatus: "detached",
+      status: "confirmed",
+      confirmedAt: "2026-05-01T00:00:00.000Z",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z",
+      ...overrides,
+    }) as LedgerEntryRow;
+
+  it("renders Undo badge when onUndo is provided and source is recurring_bill", () => {
+    const onUndo = vi.fn();
+    const { getByText } = render(
+      <EntryRow entry={makeUndoEntry()} onSync={vi.fn()} onDismissSync={vi.fn()} onUndo={onUndo} />,
+    );
+    expect(getByText(/Undo/i)).toBeInTheDocument();
+  });
+
+  it("does not render Undo badge when onUndo is not provided", () => {
+    const { queryByText } = render(
+      <EntryRow entry={makeUndoEntry()} onSync={vi.fn()} onDismissSync={vi.fn()} />,
+    );
+    expect(queryByText(/Undo/i)).not.toBeInTheDocument();
+  });
+
+  it("does not render Undo badge for non-recurring_bill entries even with onUndo", () => {
+    const { queryByText } = render(
+      <EntryRow
+        entry={makeUndoEntry({ source: "manual" })}
+        onSync={vi.fn()}
+        onDismissSync={vi.fn()}
+        onUndo={vi.fn()}
+      />,
+    );
+    expect(queryByText(/Undo/i)).not.toBeInTheDocument();
+  });
+
+  it("calls onUndo when Undo badge is clicked", async () => {
+    const onUndo = vi.fn();
+    const { getByText } = render(
+      <EntryRow entry={makeUndoEntry()} onSync={vi.fn()} onDismissSync={vi.fn()} onUndo={onUndo} />,
+    );
+    await userEvent.click(getByText(/Undo/i));
+    expect(onUndo).toHaveBeenCalledTimes(1);
   });
 });
 

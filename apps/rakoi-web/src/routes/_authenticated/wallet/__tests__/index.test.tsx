@@ -14,6 +14,7 @@ const createEntryFn = vi.fn();
 const confirmEntryFn = vi.fn();
 const syncEntryFn = vi.fn();
 const skipEntryFn = vi.fn();
+const unconfirmBillEntryFn = vi.fn();
 
 vi.mock("@/lib/api-client", () => ({
   orpc: {
@@ -42,6 +43,12 @@ vi.mock("@/lib/api-client", () => ({
       skipEntry: {
         mutationOptions: () => ({
           mutationFn: (input: unknown) => skipEntryFn(input),
+        }),
+      },
+      unconfirmBillEntry: {
+        mutationOptions: (opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => ({
+          mutationFn: (input: unknown) => unconfirmBillEntryFn(input),
+          ...opts,
         }),
       },
     },

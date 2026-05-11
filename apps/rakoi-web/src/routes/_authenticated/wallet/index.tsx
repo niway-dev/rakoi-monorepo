@@ -258,10 +258,12 @@ export function EntryRow({
   entry,
   onSync,
   onDismissSync,
+  onUndo,
 }: {
   entry: LedgerEntryRow;
   onSync: () => void;
   onDismissSync: () => void;
+  onUndo?: () => void;
 }) {
   const isOOS = entry.syncStatus === "out_of_sync";
   return (
@@ -277,9 +279,19 @@ export function EntryRow({
               </span>
             )}
             {entry.source === "recurring_bill" && (
-              <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
-                <Check size={10} /> Paid
-              </span>
+              <>
+                <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
+                  <Check size={10} /> Paid
+                </span>
+                {onUndo && (
+                  <button
+                    onClick={onUndo}
+                    className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent text-bg cursor-pointer"
+                  >
+                    ↩ Undo
+                  </button>
+                )}
+              </>
             )}
           </div>
           <p className="text-xs text-fg-muted mt-0.5">{entry.category.replace(/_/g, " ")}</p>
@@ -689,6 +701,19 @@ export function WalletPage() {
     },
   });
 
+  const unconfirmMutation = useMutation(
+    orpc.wallet.unconfirmBillEntry.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+        toast.success("Payment undone");
+      },
+      onError: (error) => {
+        captureException(error, { source: "wallet:unconfirmBillEntry" });
+        toast.error("Failed to undo payment");
+      },
+    }),
+  );
+
   function shiftMonth(delta: number) {
     const [yStr, mStr] = month.split("-");
     const y = Number(yStr);
@@ -843,6 +868,11 @@ export function WalletPage() {
                       key={e.id}
                       entry={e}
                       onSync={() => syncEntry.mutate({ id: e.id })}
+                      onUndo={
+                        e.source === "recurring_bill"
+                          ? () => unconfirmMutation.mutate({ id: e.id })
+                          : undefined
+                      }
                       onDismissSync={() => {
                         queryClient.setQueryData(
                           orpc.wallet.getDashboard.queryOptions({ input: { month } }).queryKey,
