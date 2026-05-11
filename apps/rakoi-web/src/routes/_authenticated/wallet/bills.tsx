@@ -155,6 +155,7 @@ export function BillCard({
             variant="ghost"
             size="sm"
             className="text-negative hover:bg-negative-muted px-2.5"
+            aria-label={`Delete ${bill.name}`}
             onClick={() => setShowDeleteConfirm(true)}
           >
             <Trash2 size={13} />

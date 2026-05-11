@@ -801,7 +801,7 @@ describe("<BillCard /> delete confirmation", () => {
         onDelete={onDelete}
       />,
     );
-    const trashBtn = screen.getAllByRole("button").find((b) => b.className.includes("negative"))!;
+    const trashBtn = screen.getByRole("button", { name: /delete netflix/i });
     await userEvent.click(trashBtn);
     expect(onDelete).not.toHaveBeenCalled();
     expect(screen.getByText(/Delete Netflix/i)).toBeInTheDocument();
@@ -817,7 +817,7 @@ describe("<BillCard /> delete confirmation", () => {
         onDelete={onDelete}
       />,
     );
-    const trashBtn = screen.getAllByRole("button").find((b) => b.className.includes("negative"))!;
+    const trashBtn = screen.getByRole("button", { name: /delete netflix/i });
     await userEvent.click(trashBtn);
     await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
     expect(onDelete).toHaveBeenCalledOnce();
@@ -833,7 +833,7 @@ describe("<BillCard /> delete confirmation", () => {
         onDelete={onDelete}
       />,
     );
-    const trashBtn = screen.getAllByRole("button").find((b) => b.className.includes("negative"))!;
+    const trashBtn = screen.getByRole("button", { name: /delete netflix/i });
     await userEvent.click(trashBtn);
     await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(onDelete).not.toHaveBeenCalled();
