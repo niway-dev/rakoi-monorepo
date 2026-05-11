@@ -15,6 +15,8 @@ const confirmEntryFn = vi.fn();
 const syncEntryFn = vi.fn();
 const skipEntryFn = vi.fn();
 const unconfirmBillEntryFn = vi.fn();
+const deleteEntryFn = vi.fn();
+const updateEntryFn = vi.fn();
 
 vi.mock("@/lib/api-client", () => ({
   orpc: {
@@ -54,6 +56,16 @@ vi.mock("@/lib/api-client", () => ({
       updateBillEntryOverride: {
         mutationOptions: () => ({
           mutationFn: vi.fn(),
+        }),
+      },
+      deleteEntry: {
+        mutationOptions: () => ({
+          mutationFn: (input: unknown) => deleteEntryFn(input),
+        }),
+      },
+      updateEntry: {
+        mutationOptions: () => ({
+          mutationFn: (input: unknown) => updateEntryFn(input),
         }),
       },
     },
@@ -187,6 +199,8 @@ beforeEach(() => {
   confirmEntryFn.mockReset();
   syncEntryFn.mockReset();
   skipEntryFn.mockReset();
+  deleteEntryFn.mockReset();
+  updateEntryFn.mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
   vi.mocked(captureException).mockReset();
