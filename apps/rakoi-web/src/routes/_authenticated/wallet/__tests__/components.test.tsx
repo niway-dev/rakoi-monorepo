@@ -47,7 +47,7 @@ import {
   MarkAsPaidDrawer,
   EditOccurrenceAmountDialog,
 } from "../index";
-import { BillCard, BillDialog } from "../bills";
+import { BillCard, BillDialog, DeleteBillConfirmModal } from "../bills";
 
 // ── Fixtures ────────────────────────────────────────────────────
 
@@ -63,6 +63,7 @@ function makeBill(overrides: Partial<PendingBillCardRow> = {}): PendingBillCardR
     currency: "PEN",
     dueDate: "2026-05-20",
     note: null,
+    status: "pending",
     ...overrides,
   };
 }
@@ -201,6 +202,7 @@ describe("<PendingBillRow />", () => {
         onSkip={() => {}}
         onMarkPaid={() => {}}
         onEditAmount={() => {}}
+        onUnskip={() => {}}
       />,
     );
     expect(screen.getByText("Netflix")).toBeInTheDocument();
@@ -215,6 +217,7 @@ describe("<PendingBillRow />", () => {
         onSkip={() => {}}
         onMarkPaid={() => {}}
         onEditAmount={() => {}}
+        onUnskip={() => {}}
       />,
     );
     expect(screen.getByText(/Overdue/i)).toBeInTheDocument();
@@ -229,6 +232,7 @@ describe("<PendingBillRow />", () => {
         onSkip={() => {}}
         onMarkPaid={() => {}}
         onEditAmount={() => {}}
+        onUnskip={() => {}}
       />,
     );
     expect(screen.getByText(/Due in 2d/)).toBeInTheDocument();
@@ -243,6 +247,7 @@ describe("<PendingBillRow />", () => {
         onSkip={() => {}}
         onMarkPaid={() => {}}
         onEditAmount={() => {}}
+        onUnskip={() => {}}
       />,
     );
     const card = container.firstElementChild as HTMLElement;
@@ -260,6 +265,7 @@ describe("<PendingBillRow />", () => {
         onSkip={onSkip}
         onMarkPaid={onMarkPaid}
         onEditAmount={vi.fn()}
+        onUnskip={vi.fn()}
       />,
     );
     vi.useRealTimers(); // userEvent needs real timers
@@ -652,6 +658,7 @@ describe("BillCard", () => {
         bill={makeBillRow({ category: "entertainment" })}
         onEdit={vi.fn()}
         onToggle={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
     expect(screen.getByText("Entertainment")).toBeInTheDocument();
@@ -664,15 +671,172 @@ describe("BillCard", () => {
         bill={makeBillRow({ category: "utilities" })}
         onEdit={vi.fn()}
         onToggle={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
     expect(screen.getByText("Utilities")).toBeInTheDocument();
   });
 
   it("renders an svg icon on the due-date line", () => {
-    render(<BillCard bill={makeBillRow()} onEdit={vi.fn()} onToggle={vi.fn()} />);
+    render(
+      <BillCard bill={makeBillRow()} onEdit={vi.fn()} onToggle={vi.fn()} onDelete={vi.fn()} />,
+    );
     const dueParagraph = screen.getByText(/of every month/i).closest("p");
     expect(dueParagraph?.querySelector("svg")).toBeInTheDocument();
+  });
+});
+
+// ── DeleteBillConfirmModal ──────────────────────────────────────
+
+describe("<DeleteBillConfirmModal />", () => {
+  it("renders the bill name in the title", () => {
+    render(
+      <DeleteBillConfirmModal
+        billName="Netflix"
+        open={true}
+        onClose={() => {}}
+        onConfirm={() => {}}
+        isDeleting={false}
+      />,
+    );
+    expect(screen.getByText(/Delete Netflix/i)).toBeInTheDocument();
+  });
+
+  it("shows both consequence bullets", () => {
+    render(
+      <DeleteBillConfirmModal
+        billName="Netflix"
+        open={true}
+        onClose={() => {}}
+        onConfirm={() => {}}
+        isDeleting={false}
+      />,
+    );
+    expect(screen.getByText(/Future reminders will stop appearing/i)).toBeInTheDocument();
+    expect(screen.getByText(/Confirmed payments are preserved/i)).toBeInTheDocument();
+  });
+
+  it("calls onClose when Cancel is clicked", async () => {
+    const onClose = vi.fn();
+    render(
+      <DeleteBillConfirmModal
+        billName="Netflix"
+        open={true}
+        onClose={onClose}
+        onConfirm={() => {}}
+        isDeleting={false}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("calls onConfirm when Delete is clicked", async () => {
+    const onConfirm = vi.fn();
+    render(
+      <DeleteBillConfirmModal
+        billName="Netflix"
+        open={true}
+        onClose={() => {}}
+        onConfirm={onConfirm}
+        isDeleting={false}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("shows loading text on Delete button when isDeleting is true", () => {
+    render(
+      <DeleteBillConfirmModal
+        billName="Netflix"
+        open={true}
+        onClose={() => {}}
+        onConfirm={() => {}}
+        isDeleting={true}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /deleting/i })).toBeDisabled();
+  });
+
+  it("does not render when open is false", () => {
+    render(
+      <DeleteBillConfirmModal
+        billName="Netflix"
+        open={false}
+        onClose={() => {}}
+        onConfirm={() => {}}
+        isDeleting={false}
+      />,
+    );
+    expect(screen.queryByText(/Delete Netflix/i)).not.toBeInTheDocument();
+  });
+});
+
+// ── BillCard with confirmation ──────────────────────────────────
+
+describe("<BillCard /> delete confirmation", () => {
+  function makeRecurringBill(overrides = {}): RecurringBillRow {
+    return {
+      id: "rb1",
+      userId: "u1",
+      name: "Netflix",
+      amount: 3990,
+      currency: "PEN",
+      category: "entertainment",
+      dueDayOfMonth: 15,
+      active: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      ...overrides,
+    } as RecurringBillRow;
+  }
+
+  it("opens confirmation modal and does NOT call onDelete when trash is clicked", async () => {
+    const onDelete = vi.fn();
+    render(
+      <BillCard
+        bill={makeRecurringBill()}
+        onEdit={() => {}}
+        onToggle={() => {}}
+        onDelete={onDelete}
+      />,
+    );
+    const trashBtn = screen.getAllByRole("button").find((b) => b.className.includes("negative"))!;
+    await userEvent.click(trashBtn);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(screen.getByText(/Delete Netflix/i)).toBeInTheDocument();
+  });
+
+  it("calls onDelete when the modal Delete button is confirmed", async () => {
+    const onDelete = vi.fn();
+    render(
+      <BillCard
+        bill={makeRecurringBill()}
+        onEdit={() => {}}
+        onToggle={() => {}}
+        onDelete={onDelete}
+      />,
+    );
+    const trashBtn = screen.getAllByRole("button").find((b) => b.className.includes("negative"))!;
+    await userEvent.click(trashBtn);
+    await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    expect(onDelete).toHaveBeenCalledOnce();
+  });
+
+  it("does not call onDelete when Cancel is clicked in the modal", async () => {
+    const onDelete = vi.fn();
+    render(
+      <BillCard
+        bill={makeRecurringBill()}
+        onEdit={() => {}}
+        onToggle={() => {}}
+        onDelete={onDelete}
+      />,
+    );
+    const trashBtn = screen.getAllByRole("button").find((b) => b.className.includes("negative"))!;
+    await userEvent.click(trashBtn);
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });
 
@@ -698,9 +862,7 @@ describe("BillDialog — edit mode info banner", () => {
         bill={existingBill}
         onClose={vi.fn()}
         onSubmit={vi.fn()}
-        onDelete={vi.fn()}
         isSubmitting={false}
-        isDeleting={false}
       />,
     );
     expect(getByText(/Changes apply to future bills only/i)).toBeInTheDocument();
@@ -713,9 +875,7 @@ describe("BillDialog — edit mode info banner", () => {
         bill={null}
         onClose={vi.fn()}
         onSubmit={vi.fn()}
-        onDelete={vi.fn()}
         isSubmitting={false}
-        isDeleting={false}
       />,
     );
     expect(queryByText(/Changes apply to future bills only/i)).not.toBeInTheDocument();

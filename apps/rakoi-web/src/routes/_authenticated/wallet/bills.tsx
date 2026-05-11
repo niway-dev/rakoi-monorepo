@@ -97,61 +97,138 @@ export function BillCard({
   bill,
   onEdit,
   onToggle,
+  onDelete,
+  isDeleting = false,
 }: {
   bill: RecurringBillRow;
   onEdit: () => void;
   onToggle: () => void;
+  onDelete: () => void;
+  isDeleting?: boolean;
 }) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
   return (
-    <div
-      className={`bg-surface border border-border rounded-xl p-4 flex flex-col gap-3 ${!bill.active ? "opacity-60" : ""}`}
-    >
-      <div className="flex items-start gap-3">
-        <CategoryIcon category={bill.category} size={44} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[15px] font-semibold text-fg truncate">{bill.name}</p>
-            <span
-              role="switch"
-              aria-checked={bill.active}
-              tabIndex={0}
-              onClick={onToggle}
-              onKeyDown={(e) => {
-                if (e.key === " " || e.key === "Enter") onToggle();
-              }}
-              className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer shrink-0 ${bill.active ? "bg-accent" : "bg-border"}`}
-            >
+    <>
+      <div
+        className={`bg-surface border border-border rounded-xl p-4 flex flex-col gap-3 ${!bill.active ? "opacity-60" : ""}`}
+      >
+        <div className="flex items-start gap-3">
+          <CategoryIcon category={bill.category} size={44} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[15px] font-semibold text-fg truncate">{bill.name}</p>
               <span
-                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${bill.active ? "translate-x-4" : ""}`}
-              />
-            </span>
+                role="switch"
+                aria-checked={bill.active}
+                tabIndex={0}
+                onClick={onToggle}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") onToggle();
+                }}
+                className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer shrink-0 ${bill.active ? "bg-accent" : "bg-border"}`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${bill.active ? "translate-x-4" : ""}`}
+                />
+              </span>
+            </div>
+            <p className="text-xs text-fg-muted mt-0.5">
+              {CATEGORY_LABELS[bill.category] ?? bill.category.replace(/_/g, " ")}
+            </p>
           </div>
-          <p className="text-xs text-fg-muted mt-0.5">
-            {CATEGORY_LABELS[bill.category] ?? bill.category.replace(/_/g, " ")}
+        </div>
+
+        <div>
+          <p className="font-display text-[22px] font-semibold text-fg tabular-nums leading-none">
+            {formatMoney(bill.amount, bill.currency)}
+            <span className="text-xs font-medium text-fg-muted ml-1.5">/ month</span>
           </p>
+          <p className="text-xs text-fg-secondary mt-1 flex items-center gap-1">
+            <Calendar size={11} />
+            Due {ordinal(bill.dueDayOfMonth)} of every month
+          </p>
+        </div>
+
+        <div className="flex gap-2 pt-2 border-t border-border-subtle">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-negative hover:bg-negative-muted px-2.5"
+            onClick={() => setShowDeleteConfirm(true)}
+          >
+            <Trash2 size={13} />
+          </Button>
+          <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
+            <Pencil size={13} /> Edit
+          </Button>
+          <Button variant="ghost" size="sm" className="flex-1" onClick={onToggle}>
+            {bill.active ? "Pause" : "Activate"}
+          </Button>
         </div>
       </div>
 
-      <div>
-        <p className="font-display text-[22px] font-semibold text-fg tabular-nums leading-none">
-          {formatMoney(bill.amount, bill.currency)}
-          <span className="text-xs font-medium text-fg-muted ml-1.5">/ month</span>
-        </p>
-        <p className="text-xs text-fg-secondary mt-1 flex items-center gap-1">
-          <Calendar size={11} />
-          Due {ordinal(bill.dueDayOfMonth)} of every month
-        </p>
-      </div>
+      <DeleteBillConfirmModal
+        billName={bill.name}
+        open={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={() => {
+          onDelete();
+          setShowDeleteConfirm(false);
+        }}
+        isDeleting={isDeleting}
+      />
+    </>
+  );
+}
 
-      <div className="flex gap-2 pt-2 border-t border-border-subtle">
-        <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
-          <Pencil size={13} /> Edit
-        </Button>
-        <Button variant="ghost" size="sm" className="flex-1" onClick={onToggle}>
-          {bill.active ? "Pause" : "Activate"}
-        </Button>
-      </div>
-    </div>
+// ── DeleteBillConfirmModal ────────────────────────────────────
+
+export function DeleteBillConfirmModal({
+  billName,
+  open,
+  onClose,
+  onConfirm,
+  isDeleting,
+}: {
+  billName: string;
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  isDeleting: boolean;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <div className="p-5 space-y-4">
+          <p className="font-display text-lg font-bold text-fg">Delete {billName}?</p>
+          <ul className="space-y-2 text-sm text-fg-secondary">
+            <li className="flex items-start gap-2">
+              <span className="mt-0.5 text-fg-muted">•</span>
+              Future reminders will stop appearing in your dashboard
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-0.5 text-fg-muted">•</span>
+              Confirmed payments are preserved in your history
+            </li>
+          </ul>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              className="flex-1 bg-negative hover:bg-negative/90 text-white"
+              onClick={onConfirm}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting…" : "Delete"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -173,9 +250,7 @@ export function BillDialog({
   bill,
   onClose,
   onSubmit,
-  onDelete,
   isSubmitting,
-  isDeleting,
 }: {
   open: boolean;
   bill: RecurringBillRow | null;
@@ -188,9 +263,7 @@ export function BillDialog({
     dueDayOfMonth: number;
     active: boolean;
   }) => void;
-  onDelete: () => void;
   isSubmitting: boolean;
-  isDeleting: boolean;
 }) {
   const isEdit = !!bill;
   const [name, setName] = useState(bill?.name ?? "");
@@ -354,18 +427,6 @@ export function BillDialog({
           </div>
 
           <div className="flex gap-2">
-            {isEdit && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-negative hover:bg-negative-muted px-3"
-                onClick={onDelete}
-                disabled={isDeleting}
-              >
-                <Trash2 size={14} />
-              </Button>
-            )}
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
               Cancel
             </Button>
@@ -449,7 +510,7 @@ export function BillsPage() {
     },
     onError: (error) => {
       captureException(error, { source: "wallet:deleteBill" });
-      toast.error("Failed to delete bill");
+      toast.error("Could not delete bill. Please try again.");
     },
   });
 
@@ -558,6 +619,8 @@ export function BillsPage() {
                   bill={b}
                   onEdit={() => setEditing(b)}
                   onToggle={() => toggleBill.mutate({ id: b.id, active: !b.active })}
+                  onDelete={() => deleteBill.mutate({ id: b.id })}
+                  isDeleting={deleteBill.isPending && deleteBill.variables?.id === b.id}
                 />
               ))}
             </div>
@@ -577,6 +640,8 @@ export function BillsPage() {
                     bill={b}
                     onEdit={() => setEditing(b)}
                     onToggle={() => toggleBill.mutate({ id: b.id, active: !b.active })}
+                    onDelete={() => deleteBill.mutate({ id: b.id })}
+                    isDeleting={deleteBill.isPending && deleteBill.variables?.id === b.id}
                   />
                 ))}
               </div>
@@ -600,9 +665,7 @@ export function BillsPage() {
             createBill.mutate(data);
           }
         }}
-        onDelete={() => editing && deleteBill.mutate({ id: editing.id })}
         isSubmitting={createBill.isPending || editBill.isPending}
-        isDeleting={deleteBill.isPending}
       />
 
       <WalletTabBar />
