@@ -153,6 +153,7 @@ export function mockLedgerEntryRepo(): ILedgerEntryRepository {
     getMonthlySummary: vi.fn(),
     deleteLedgerEntry: vi.fn(),
     resetLedgerEntryToPending: vi.fn(),
+    softDeletePendingEntriesForBillEntries: vi.fn(),
   } as unknown as ILedgerEntryRepository;
 }
 
@@ -171,5 +172,7 @@ export function mockRecurringBillRepo(): IRecurringBillRepository {
     markEntryPaid: vi.fn(),
     updateBillEntryOverride: vi.fn(),
     unconfirmBillEntry: vi.fn(),
+    softDeleteBill: vi.fn(),
+    softDeleteBillEntries: vi.fn(),
   } as unknown as IRecurringBillRepository;
 }

@@ -46,4 +46,6 @@ export interface ILedgerEntryRepository {
   deleteLedgerEntry(id: string, userId: string): Promise<void>;
 
   resetLedgerEntryToPending(id: string, userId: string): Promise<void>;
+
+  softDeletePendingEntriesForBillEntries(billEntryIds: string[]): Promise<void>;
 }

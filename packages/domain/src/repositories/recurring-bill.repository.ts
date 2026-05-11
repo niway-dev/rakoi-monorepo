@@ -60,4 +60,8 @@ export interface IRecurringBillRepository {
   ): Promise<RecurringBillEntry>;
 
   unconfirmBillEntry(billEntryId: string, userId: string): Promise<void>;
+
+  softDeleteBill(billId: string, userId: string): Promise<void>;
+
+  softDeleteBillEntries(billId: string): Promise<{ ids: string[] }>;
 }
