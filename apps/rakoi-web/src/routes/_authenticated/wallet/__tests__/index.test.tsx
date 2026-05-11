@@ -308,9 +308,11 @@ describe("<WalletPage /> — filter & pagination", () => {
   });
 
   it("paginates by 8 entries and reveals more with the 'Load more' button", async () => {
-    const entries: LedgerEntryRow[] = Array.from({ length: 10 }).map((_, i) =>
-      makeEntry({ id: `e${i}`, description: `Entry ${i}` }),
-    );
+    const entries: LedgerEntryRow[] = Array.from({ length: 10 }).map((_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      return makeEntry({ id: `e${i}`, description: `Entry ${i}`, date: d.toISOString() });
+    });
     getDashboardFn.mockResolvedValue(makeDashboardResponse({ recentEntries: entries }));
     renderPage();
     await waitFor(() => expect(screen.getByText("Entry 0")).toBeInTheDocument());

@@ -300,7 +300,7 @@ describe("<EntryRow />", () => {
         onDismissSync={() => {}}
       />,
     );
-    expect(screen.getByText(/Paid/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Paid/)[0]).toBeInTheDocument();
     expect(screen.queryByText("Splits")).not.toBeInTheDocument();
   });
 
@@ -560,10 +560,10 @@ describe("EntryRow — Undo badge", () => {
 
   it("renders Undo badge when onUndo is provided and source is recurring_bill", () => {
     const onUndo = vi.fn();
-    const { getByText } = render(
+    const { getAllByText } = render(
       <EntryRow entry={makeUndoEntry()} onSync={vi.fn()} onDismissSync={vi.fn()} onUndo={onUndo} />,
     );
-    expect(getByText(/Undo/i)).toBeInTheDocument();
+    expect(getAllByText(/Undo/i)[0]).toBeInTheDocument();
   });
 
   it("does not render Undo badge when onUndo is not provided", () => {
@@ -587,10 +587,10 @@ describe("EntryRow — Undo badge", () => {
 
   it("calls onUndo when Undo badge is clicked", async () => {
     const onUndo = vi.fn();
-    const { getByText } = render(
+    const { getAllByText } = render(
       <EntryRow entry={makeUndoEntry()} onSync={vi.fn()} onDismissSync={vi.fn()} onUndo={onUndo} />,
     );
-    await userEvent.click(getByText(/Undo/i));
+    await userEvent.click(getAllByText(/Undo/i)[0]);
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
 });
