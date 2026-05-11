@@ -119,4 +119,10 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
 
     return { totalIn: row?.totalIn ?? 0, totalOut: row?.totalOut ?? 0 };
   }
+
+  async deleteLedgerEntry(id: string, userId: string): Promise<void> {
+    await this.db
+      .delete(ledgerEntryTable)
+      .where(and(eq(ledgerEntryTable.id, id), eq(ledgerEntryTable.userId, userId)));
+  }
 }

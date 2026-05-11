@@ -1,4 +1,4 @@
-import { eq, and, isNull, ne, asc } from "drizzle-orm";
+import { eq, and, isNull, ne, asc, sql } from "drizzle-orm";
 import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
 import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
 import { recurringBillTable, recurringBillEntryTable, ledgerEntryTable } from "../schema";
@@ -53,12 +53,15 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     const rows = await this.db
       .select({
         entryId: ledgerEntryTable.id,
+        billEntryId: recurringBillEntryTable.id,
         billId: recurringBillTable.id,
         name: recurringBillTable.name,
         category: recurringBillTable.category,
-        amount: ledgerEntryTable.amount,
+        amount: sql<number>`COALESCE(${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount})`,
+        baseAmount: recurringBillTable.amount,
         currency: ledgerEntryTable.currency,
         dueDate: recurringBillEntryTable.dueDate,
+        note: recurringBillEntryTable.note,
       })
       .from(recurringBillEntryTable)
       .innerJoin(
@@ -143,5 +146,45 @@ export class RecurringBillRepository implements IRecurringBillRepository {
       .returning();
     if (!entry) throw new Error("Bill entry not found");
     return entry;
+  }
+
+  async updateBillEntryOverride(
+    billEntryId: string,
+    userId: string,
+    amountOverride: number | null,
+    note: string | null,
+  ) {
+    const [entry] = await this.db
+      .update(recurringBillEntryTable)
+      .set({ amountOverride, note })
+      .where(
+        and(
+          eq(recurringBillEntryTable.id, billEntryId),
+          eq(recurringBillEntryTable.userId, userId),
+        ),
+      )
+      .returning();
+    if (!entry) throw new Error("Bill entry not found");
+    return entry;
+  }
+
+  async unconfirmBillEntry(billEntryId: string, userId: string) {
+    const [entry] = await this.db
+      .select()
+      .from(recurringBillEntryTable)
+      .where(
+        and(
+          eq(recurringBillEntryTable.id, billEntryId),
+          eq(recurringBillEntryTable.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (!entry) throw new Error("Bill entry not found");
+    const clearedLedgerEntryId = entry.ledgerEntryId;
+    await this.db
+      .update(recurringBillEntryTable)
+      .set({ paidAt: null, ledgerEntryId: null })
+      .where(eq(recurringBillEntryTable.id, billEntryId));
+    return { clearedLedgerEntryId };
   }
 }

@@ -151,6 +151,7 @@ export function mockLedgerEntryRepo(): ILedgerEntryRepository {
     update: vi.fn(),
     markOutOfSyncBySourceId: vi.fn(),
     getMonthlySummary: vi.fn(),
+    deleteLedgerEntry: vi.fn(),
   } as unknown as ILedgerEntryRepository;
 }
 
@@ -167,5 +168,7 @@ export function mockRecurringBillRepo(): IRecurringBillRepository {
     findEntryByBillAndMonth: vi.fn(),
     findPendingEntriesByUserId: vi.fn(),
     markEntryPaid: vi.fn(),
+    updateBillEntryOverride: vi.fn(),
+    unconfirmBillEntry: vi.fn(),
   } as unknown as IRecurringBillRepository;
 }
