@@ -270,6 +270,40 @@ export const walletRouter = impl.router({
     }
   }),
 
+  deleteEntry: impl.deleteEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const entry = await ledgerRepo.findById(id);
+      if (!entry || entry.userId !== userId || entry.source !== "manual") {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      await ledgerRepo.deleteLedgerEntry(id, userId);
+      return { data: { ok: true }, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:deleteEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete entry" });
+    }
+  }),
+
+  updateEntry: impl.updateEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id, ...fields } = input;
+    try {
+      const entry = await ledgerRepo.findById(id);
+      if (!entry || entry.userId !== userId || entry.source !== "manual") {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      const updated = await ledgerRepo.update(id, fields);
+      return { data: updated, error: null };
+    } catch (e) {
+      if (e instanceof ORPCError) throw e;
+      logError("api:updateEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update entry" });
+    }
+  }),
+
   unconfirmBillEntry: impl.unconfirmBillEntry
     .use(authMiddleware)
     .handler(async ({ input, context }) => {

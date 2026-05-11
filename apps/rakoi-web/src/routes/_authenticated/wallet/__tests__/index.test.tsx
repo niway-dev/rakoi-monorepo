@@ -136,6 +136,7 @@ function makeBill(overrides: Partial<PendingBillCardRow> = {}): PendingBillCardR
     currency: "PEN",
     dueDate: due.toISOString().split("T")[0]!,
     note: null,
+    status: "pending",
     ...overrides,
   };
 }

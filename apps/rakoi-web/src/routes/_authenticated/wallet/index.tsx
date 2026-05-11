@@ -6,7 +6,13 @@ import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { WalletTabBar } from "@/components/wallet-tab-bar";
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
+import {
+  CURRENCY_INFO,
+  CURRENCIES,
+  LEDGER_ENTRY_TYPE,
+  type Currency,
+  type LedgerEntryType,
+} from "@rakoi/domain/constants";
 import type { LedgerEntryRow, WalletDashboardRow, PendingBillCardRow } from "@rakoi/api-contract";
 import {
   DollarSign,
@@ -27,6 +33,8 @@ import {
   RefreshCw,
   AlertCircle,
   Check,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 export function currentMonthStr(): string {
@@ -103,8 +111,7 @@ export function dayLabel(dateStr: string): string {
 }
 
 export function formatMoney(centimos: number, currency: string): string {
-  const info = (CURRENCY_INFO as Record<string, { symbol: string }>)[currency];
-  const symbol = info?.symbol ?? currency;
+  const symbol = CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
   return `${symbol}${(Math.abs(centimos) / 100).toFixed(2)}`;
 }
 
@@ -121,7 +128,7 @@ export function AmountPill({
   currency,
 }: {
   amount: number;
-  type: "income" | "expense";
+  type: LedgerEntryType;
   currency: string;
 }) {
   const isIncome = type === "income";
@@ -141,9 +148,8 @@ export function AmountPill({
 
 export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
   const isNeg = dashboard.netBalance < 0;
-  const currency = "PEN"; // TODO: derive from entries when multi-currency is supported
-  const info = (CURRENCY_INFO as Record<string, { symbol: string }>)[currency];
-  const symbol = info?.symbol ?? currency;
+  const currency = CURRENCIES.PEN; // TODO: derive from entries when multi-currency is supported
+  const symbol = CURRENCY_INFO[currency].symbol;
 
   return (
     <div className="bg-surface border border-border rounded-xl p-5">
@@ -195,12 +201,15 @@ export function PendingBillRow({
   onSkip,
   onMarkPaid,
   onEditAmount,
+  onUnskip,
 }: {
   bill: PendingBillCardRow;
   onSkip: () => void;
   onMarkPaid: () => void;
   onEditAmount: () => void;
+  onUnskip: () => void;
 }) {
+  const isSkipped = bill.status === "skipped";
   const u = urgency(toDateKey(bill.dueDate));
   const badgeClass =
     u.tone === "negative"
@@ -211,12 +220,14 @@ export function PendingBillRow({
 
   return (
     <div
-      className={`bg-surface border rounded-xl p-4 space-y-3 ${
-        u.tone === "negative"
-          ? "border-negative-border bg-red-50/40"
-          : u.tone === "warning"
-            ? "border-warning-border"
-            : "border-border"
+      className={`border rounded-xl p-4 space-y-3 ${
+        isSkipped
+          ? "border-border bg-surface-hover opacity-70"
+          : u.tone === "negative"
+            ? "bg-surface border-negative-border bg-red-50/40"
+            : u.tone === "warning"
+              ? "bg-surface border-warning-border"
+              : "bg-surface border-border"
       }`}
     >
       <div className="flex items-center gap-3">
@@ -224,34 +235,50 @@ export function PendingBillRow({
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-fg truncate">{bill.name}</p>
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-            <span
-              className={`inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold border ${badgeClass}`}
-            >
-              {u.label}
-            </span>
+            {isSkipped ? (
+              <span className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold border bg-surface text-fg-muted border-border">
+                Skipped
+              </span>
+            ) : (
+              <span
+                className={`inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold border ${badgeClass}`}
+              >
+                {u.label}
+              </span>
+            )}
             <span className="text-xs text-fg-muted">{bill.category.replace(/_/g, " ")}</span>
           </div>
         </div>
         <span
           className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold tabular-nums border ${
-            u.tone === "negative"
-              ? "bg-negative-muted text-negative border-negative-border"
-              : "bg-warning-muted text-warning border-warning-border"
+            isSkipped
+              ? "bg-surface text-fg-muted border-border line-through"
+              : u.tone === "negative"
+                ? "bg-negative-muted text-negative border-negative-border"
+                : "bg-warning-muted text-warning border-warning-border"
           }`}
         >
           {formatMoney(bill.amount, bill.currency)}
         </span>
       </div>
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-        <Button variant="ghost" size="sm" onClick={onSkip}>
-          Skip month
-        </Button>
-        <Button variant="outline" size="sm" onClick={onEditAmount}>
-          ✏️ Edit amount
-        </Button>
-        <Button size="sm" onClick={onMarkPaid}>
-          <Check size={14} /> Mark as paid
-        </Button>
+        {isSkipped ? (
+          <Button variant="outline" size="sm" onClick={onUnskip}>
+            ↩ Undo skip
+          </Button>
+        ) : (
+          <>
+            <Button variant="ghost" size="sm" onClick={onSkip}>
+              Skip month
+            </Button>
+            <Button variant="outline" size="sm" onClick={onEditAmount}>
+              ✏️ Edit amount
+            </Button>
+            <Button size="sm" onClick={onMarkPaid}>
+              <Check size={14} /> Mark as paid
+            </Button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -264,11 +291,15 @@ export function EntryRow({
   onSync,
   onDismissSync,
   onUndo,
+  onEdit,
+  onDelete,
 }: {
   entry: LedgerEntryRow;
   onSync: () => void;
   onDismissSync: () => void;
   onUndo?: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const isOOS = entry.syncStatus === "out_of_sync";
   return (
@@ -284,29 +315,74 @@ export function EntryRow({
               </span>
             )}
             {entry.source === "recurring_bill" && (
-              <>
-                <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
-                  <Check size={10} /> Paid
-                </span>
-                {onUndo && (
-                  <button
-                    onClick={onUndo}
-                    className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent text-bg cursor-pointer"
-                  >
-                    ↩ Undo
-                  </button>
-                )}
-              </>
+              <span className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
+                <Check size={10} /> Paid
+              </span>
+            )}
+            {entry.source === "recurring_bill" && onUndo && (
+              <button
+                onClick={onUndo}
+                className="hidden sm:inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent text-bg cursor-pointer"
+              >
+                ↩ Undo
+              </button>
+            )}
+            {entry.source === "manual" && onEdit && (
+              <button
+                onClick={onEdit}
+                className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-surface-hover text-fg-secondary border border-border-subtle cursor-pointer"
+              >
+                <Pencil size={9} /> Edit
+              </button>
+            )}
+            {entry.source === "manual" && onDelete && (
+              <button
+                onClick={onDelete}
+                className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-negative-muted text-negative border border-negative-border cursor-pointer"
+              >
+                <Trash2 size={9} /> Delete
+              </button>
             )}
           </div>
           <p className="text-xs text-fg-muted mt-0.5">{entry.category.replace(/_/g, " ")}</p>
+          {entry.source === "recurring_bill" && (
+            <div className="flex sm:hidden items-center gap-2 mt-1.5">
+              <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
+                <Check size={10} /> Paid
+              </span>
+              {onUndo && (
+                <button
+                  onClick={onUndo}
+                  className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent text-bg cursor-pointer"
+                >
+                  ↩ Undo
+                </button>
+              )}
+            </div>
+          )}
+          {entry.source === "manual" && (onEdit || onDelete) && (
+            <div className="flex sm:hidden items-center gap-1.5 mt-1.5">
+              {onEdit && (
+                <button
+                  onClick={onEdit}
+                  className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-surface-hover text-fg-secondary border border-border-subtle cursor-pointer"
+                >
+                  <Pencil size={9} /> Edit
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  onClick={onDelete}
+                  className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-negative-muted text-negative border border-negative-border cursor-pointer"
+                >
+                  <Trash2 size={9} /> Delete
+                </button>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <AmountPill
-            amount={entry.amount}
-            type={entry.type as "income" | "expense"}
-            currency={entry.currency}
-          />
+          <AmountPill amount={entry.amount} type={entry.type} currency={entry.currency} />
           <span className="text-[11px] text-fg-muted">{entry.currency}</span>
         </div>
       </div>
@@ -350,7 +426,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 type AddEntryPayload = {
-  type: "income" | "expense";
+  type: LedgerEntryType;
   amount: number;
   currency: string;
   category: string;
@@ -370,20 +446,20 @@ export function AddEntryDialog({
   onSubmit: (data: AddEntryPayload) => void;
   isPending: boolean;
 }) {
-  const [type, setType] = useState<"income" | "expense">("expense");
+  const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("PEN");
+  const [currency, setCurrency] = useState<string>(CURRENCIES.PEN);
   const [category, setCategory] = useState("expense_other");
   const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]!);
   const [note, setNote] = useState("");
 
   useEffect(() => {
     if (open) {
-      setType("expense");
+      setType(LEDGER_ENTRY_TYPE.EXPENSE);
       setDescription("");
       setAmount("");
-      setCurrency("PEN");
+      setCurrency(CURRENCIES.PEN);
       setCategory("expense_other");
       setDate(new Date().toISOString().split("T")[0]!);
       setNote("");
@@ -392,13 +468,12 @@ export function AddEntryDialog({
 
   const visibleCats = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
-  function handleTypeChange(next: "income" | "expense") {
+  function handleTypeChange(next: LedgerEntryType) {
     setType(next);
-    setCategory(next === "income" ? "income_other" : "expense_other");
+    setCategory(next === LEDGER_ENTRY_TYPE.INCOME ? "income_other" : "expense_other");
   }
 
-  const currencySymbol =
-    (CURRENCY_INFO as Record<string, { symbol: string }>)[currency]?.symbol ?? currency;
+  const currencySymbol = CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -421,18 +496,18 @@ export function AddEntryDialog({
 
           {/* Type toggle */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
-            {(["expense", "income"] as const).map((t) => (
+            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => handleTypeChange(t)}
                 className={`h-9 rounded-md text-sm font-semibold transition-colors ${
                   type === t
-                    ? `bg-surface shadow-sm ${t === "expense" ? "text-negative" : "text-positive"}`
+                    ? `bg-surface shadow-sm ${t === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
                     : "text-fg-secondary"
                 }`}
               >
-                {t === "expense" ? "↗ Expense" : "↘ Income"}
+                {t === LEDGER_ENTRY_TYPE.EXPENSE ? "↗ Expense" : "↘ Income"}
               </button>
             ))}
           </div>
@@ -441,7 +516,9 @@ export function AddEntryDialog({
             <Label htmlFor="ae-desc">Description</Label>
             <Input
               id="ae-desc"
-              placeholder={type === "income" ? "Salary, Freelance…" : "Lunch, Netflix…"}
+              placeholder={
+                type === LEDGER_ENTRY_TYPE.INCOME ? "Salary, Freelance…" : "Lunch, Netflix…"
+              }
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               required
@@ -530,7 +607,191 @@ export function AddEntryDialog({
               Cancel
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
-              {isPending ? "Adding…" : `Add ${type}`}
+              {isPending
+                ? "Adding…"
+                : type === LEDGER_ENTRY_TYPE.INCOME
+                  ? "Add income"
+                  : "Add expense"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Edit entry dialog ──────────────────────────────────────────
+
+type EditEntryPayload = {
+  id: string;
+  type?: LedgerEntryType;
+  amount?: number;
+  currency?: Currency;
+  category?: string;
+  description?: string;
+  date?: Date;
+  note?: string | null;
+};
+
+export function EditEntryDialog({
+  entry,
+  onClose,
+  onSubmit,
+  isPending,
+}: {
+  entry: LedgerEntryRow | null;
+  onClose: () => void;
+  onSubmit: (data: EditEntryPayload) => void;
+  isPending: boolean;
+}) {
+  const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState<string>(CURRENCIES.PEN);
+  const [category, setCategory] = useState("expense_other");
+  const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (entry) {
+      setType(entry.type);
+      setDescription(entry.description);
+      setAmount((entry.amount / 100).toFixed(2));
+      setCurrency(entry.currency);
+      setCategory(entry.category);
+      setDate(new Date(entry.date).toISOString().split("T")[0]!);
+      setNote(entry.note ?? "");
+    }
+  }, [entry]);
+
+  const visibleCats = type === LEDGER_ENTRY_TYPE.INCOME ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const currencySymbol = CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!entry) return;
+    onSubmit({
+      id: entry.id,
+      type,
+      amount: Math.round(parseFloat(amount) * 100),
+      currency: currency as Currency,
+      category,
+      description,
+      date: new Date(date),
+      note: note || null,
+    });
+  }
+
+  return (
+    <Dialog open={!!entry} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <p className="font-display text-lg font-bold text-fg">Edit entry</p>
+
+          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
+            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setType(t)}
+                className={`h-9 rounded-md text-sm font-semibold transition-colors ${
+                  type === t
+                    ? `bg-surface shadow-sm ${t === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
+                    : "text-fg-secondary"
+                }`}
+              >
+                {t === LEDGER_ENTRY_TYPE.EXPENSE ? "↗ Expense" : "↘ Income"}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ee-desc">Description</Label>
+            <Input
+              id="ee-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ee-amount">Amount</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
+                  {currencySymbol}
+                </span>
+                <Input
+                  id="ee-amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="pl-8"
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ee-currency">Currency</Label>
+              <Input
+                id="ee-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                maxLength={3}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <div className="flex flex-wrap gap-2">
+              {visibleCats.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setCategory(c.value)}
+                  className={`h-7 px-3 rounded-full text-xs font-semibold border transition-colors ${
+                    category === c.value
+                      ? "bg-accent text-bg border-accent"
+                      : "bg-surface-hover text-fg-secondary border-border-subtle"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ee-date">Date</Label>
+            <Input
+              id="ee-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ee-note">Note (optional)</Label>
+            <textarea
+              id="ee-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={isPending}>
+              {isPending ? "Saving…" : "Save changes"}
             </Button>
           </div>
         </form>
@@ -578,8 +839,7 @@ export function EditOccurrenceAmountDialog({
 
   if (!bill) return null;
 
-  const currencySymbol =
-    (CURRENCY_INFO as Record<string, { symbol: string }>)[bill.currency]?.symbol ?? bill.currency;
+  const currencySymbol = CURRENCY_INFO[bill.currency as Currency]?.symbol ?? bill.currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -683,12 +943,11 @@ export function MarkAsPaidDrawer({
 
   if (!entry) return null;
 
-  const currencySymbol =
-    (CURRENCY_INFO as Record<string, { symbol: string }>)[entry.currency]?.symbol ?? entry.currency;
+  const currencySymbol = CURRENCY_INFO[entry.currency as Currency]?.symbol ?? entry.currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!entry) return;
+    if (!entry?.entryId) return;
     onSubmit({
       id: entry.entryId,
       amount: amount ? Math.round(parseFloat(amount) * 100) : undefined,
@@ -762,11 +1021,12 @@ export function MarkAsPaidDrawer({
 export function WalletPage() {
   const queryClient = useQueryClient();
   const [month, setMonth] = useState(currentMonthStr);
-  const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
+  const [filter, setFilter] = useState<"all" | LedgerEntryType>("all");
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [paidEntry, setPaidEntry] = useState<PendingBillCardRow | null>(null);
   const [editingBillEntry, setEditingBillEntry] = useState<PendingBillCardRow | null>(null);
+  const [editingEntry, setEditingEntry] = useState<LedgerEntryRow | null>(null);
   const PAGE = 8;
 
   const { data: response, isPending } = useQuery(
@@ -824,6 +1084,31 @@ export function WalletPage() {
     },
   });
 
+  const deleteEntry = useMutation({
+    ...orpc.wallet.deleteEntry.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      toast.success("Entry deleted");
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:deleteEntry" });
+      toast.error("Failed to delete entry");
+    },
+  });
+
+  const updateEntry = useMutation({
+    ...orpc.wallet.updateEntry.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      toast.success("Entry updated");
+      setEditingEntry(null);
+    },
+    onError: (error) => {
+      captureException(error, { source: "wallet:updateEntry" });
+      toast.error("Failed to update entry");
+    },
+  });
+
   const unconfirmMutation = useMutation(
     orpc.wallet.unconfirmBillEntry.mutationOptions({
       onSuccess: () => {
@@ -854,8 +1139,8 @@ export function WalletPage() {
   const filteredEntries = useMemo(() => {
     if (!dashboard) return [] as LedgerEntryRow[];
     const entries = dashboard.recentEntries.filter((e) => {
-      if (filter === "income") return e.type === "income";
-      if (filter === "expense") return e.type === "expense";
+      if (filter === LEDGER_ENTRY_TYPE.INCOME) return e.type === LEDGER_ENTRY_TYPE.INCOME;
+      if (filter === LEDGER_ENTRY_TYPE.EXPENSE) return e.type === LEDGER_ENTRY_TYPE.EXPENSE;
       return true;
     });
     return [...entries].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -936,11 +1221,12 @@ export function WalletPage() {
             .sort((a, b) => toDateKey(a.dueDate).localeCompare(toDateKey(b.dueDate)))
             .map((bill) => (
               <PendingBillRow
-                key={bill.entryId}
+                key={bill.billEntryId}
                 bill={bill}
-                onSkip={() => skipEntry.mutate({ id: bill.entryId })}
+                onSkip={() => bill.entryId && skipEntry.mutate({ id: bill.entryId })}
                 onMarkPaid={() => setPaidEntry(bill)}
                 onEditAmount={() => setEditingBillEntry(bill)}
+                onUnskip={() => bill.entryId && unconfirmMutation.mutate({ id: bill.entryId })}
               />
             ))}
         </div>
@@ -956,7 +1242,7 @@ export function WalletPage() {
             </span>
           </div>
           <div className="flex items-center gap-0.5 p-0.5 bg-surface-hover border border-border-subtle rounded-lg">
-            {(["all", "income", "expense"] as const).map((f) => (
+            {(["all", LEDGER_ENTRY_TYPE.INCOME, LEDGER_ENTRY_TYPE.EXPENSE] as const).map((f) => (
               <button
                 key={f}
                 aria-selected={filter === f}
@@ -968,7 +1254,7 @@ export function WalletPage() {
                   filter === f ? "bg-surface text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
                 }`}
               >
-                {f === "all" ? "All" : f === "income" ? "In" : "Out"}
+                {f === "all" ? "All" : f === LEDGER_ENTRY_TYPE.INCOME ? "In" : "Out"}
               </button>
             ))}
           </div>
@@ -995,6 +1281,14 @@ export function WalletPage() {
                       onUndo={
                         e.source === "recurring_bill"
                           ? () => unconfirmMutation.mutate({ id: e.id })
+                          : undefined
+                      }
+                      onEdit={e.source === "manual" ? () => setEditingEntry(e) : undefined}
+                      onDelete={
+                        e.source === "manual"
+                          ? () => {
+                              if (confirm("Delete this entry?")) deleteEntry.mutate({ id: e.id });
+                            }
                           : undefined
                       }
                       onDismissSync={() => {
@@ -1053,6 +1347,13 @@ export function WalletPage() {
         onClose={() => setPaidEntry(null)}
         onSubmit={(data) => confirmEntry.mutate(data)}
         isPending={confirmEntry.isPending}
+      />
+
+      <EditEntryDialog
+        entry={editingEntry}
+        onClose={() => setEditingEntry(null)}
+        onSubmit={(data) => updateEntry.mutate(data)}
+        isPending={updateEntry.isPending}
       />
 
       <EditOccurrenceAmountDialog
