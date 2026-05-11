@@ -22,7 +22,7 @@ export interface ILedgerEntryRepository {
 
   findByUserId(
     userId: string,
-    opts?: { month?: string; limit?: number; offset?: number },
+    opts?: { month?: string; limit?: number; offset?: number; status?: string },
   ): Promise<LedgerEntry[]>;
 
   findBySourceId(sourceId: string): Promise<LedgerEntry[]>;

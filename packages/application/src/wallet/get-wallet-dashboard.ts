@@ -26,7 +26,7 @@ export const getWalletDashboard = (
         catch: () => new InternalError({ operation: "getWalletDashboard:summary" }),
       }),
       Effect.tryPromise({
-        try: () => ledgerRepo.findByUserId(userId, { month }),
+        try: () => ledgerRepo.findByUserId(userId, { month, status: "confirmed" }),
         catch: () => new InternalError({ operation: "getWalletDashboard:entries" }),
       }),
       Effect.tryPromise({

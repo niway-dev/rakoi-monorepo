@@ -47,7 +47,10 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
     return entry ? toEntity(entry) : null;
   }
 
-  async findByUserId(userId: string, opts?: { month?: string; limit?: number; offset?: number }) {
+  async findByUserId(
+    userId: string,
+    opts?: { month?: string; limit?: number; offset?: number; status?: string },
+  ) {
     const conditions = [eq(ledgerEntryTable.userId, userId)];
 
     if (opts?.month) {
@@ -56,6 +59,10 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
       const end = new Date(year!, mon!, 1);
       conditions.push(gte(ledgerEntryTable.date, start));
       conditions.push(lt(ledgerEntryTable.date, end));
+    }
+
+    if (opts?.status !== undefined) {
+      conditions.push(eq(ledgerEntryTable.status, opts.status));
     }
 
     let query = this.db
