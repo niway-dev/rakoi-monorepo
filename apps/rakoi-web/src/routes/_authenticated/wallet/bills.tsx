@@ -48,7 +48,11 @@ const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg:
   utilities: { Icon: Zap, bg: "bg-accent-muted", fg: "text-accent" },
   services: { Icon: Settings, bg: "bg-accent-muted", fg: "text-accent" },
   group_expense: { Icon: Users, bg: "bg-accent-muted", fg: "text-accent" },
-  expense_other: { Icon: CreditCard, bg: "bg-surface", fg: "text-fg-secondary" },
+  expense_other: {
+    Icon: CreditCard,
+    bg: "bg-surface",
+    fg: "text-fg-secondary",
+  },
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -308,7 +312,14 @@ export function BillDialog({
     e.preventDefault();
     const cents = Math.round(parseFloat(amount || "0") * 100);
     if (!cents || !name.trim()) return;
-    onSubmit({ name: name.trim(), amount: cents, currency, category, dueDayOfMonth: day, active });
+    onSubmit({
+      name: name.trim(),
+      amount: cents,
+      currency,
+      category,
+      dueDayOfMonth: day,
+      active,
+    });
   }
 
   return (
@@ -575,16 +586,13 @@ export function BillsPage() {
 
       {/* Search + filter */}
       <div className="flex gap-3 flex-wrap">
-        <div className="flex-1 min-w-48 relative">
-          <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none"
-          />
+        <div className="flex items-center gap-2 px-3 flex-1 min-w-48 h-8 rounded-md border border-border focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/50 transition-colors">
+          <Search size={14} className="text-fg-muted shrink-0 pointer-events-none" />
           <Input
             placeholder="Search bills…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            className="border-0 focus-visible:ring-0 p-0 h-full rounded-none"
           />
         </div>
         <label className="flex items-center gap-2.5 px-3 bg-surface border border-border rounded-lg h-10 text-sm text-fg-secondary cursor-pointer select-none">

@@ -80,6 +80,11 @@ export default defineConfig({
           ],
         },
         {
+          label: "Frontend",
+          collapsed: true,
+          autogenerate: { directory: "frontend" },
+        },
+        {
           label: "Plans",
           collapsed: true,
           autogenerate: { directory: "plans" },
