@@ -340,7 +340,7 @@ export function BillDialog({
             <div className="space-y-1.5">
               <Label htmlFor="bd-amount">Amount</Label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-secondary font-display pointer-events-none">
                   {currencySymbol}
                 </span>
                 <Input
