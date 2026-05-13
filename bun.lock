@@ -219,12 +219,13 @@
       },
       "devDependencies": {
         "@types/node": "^22.14.1",
+        "@types/react": "^19.2.7",
         "tsdown": "catalog:",
         "typescript": "catalog:",
         "vitest": "^2.1.0",
       },
       "peerDependencies": {
-        "react": "*",
+        "react": "^19",
       },
     },
     "packages/infra-auth": {
