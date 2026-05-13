@@ -5,11 +5,11 @@ import { Button, Card, CardContent, Input, Label, Skeleton } from "@rakoi/web-ui
 import { ArrowLeft, Play, Pause, Zap, Plus, Repeat } from "lucide-react";
 import { useMutation, useQueryClient, useQuery, queryOptions } from "@tanstack/react-query";
 import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
-import type { RecurringFrequency } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import { useGroupDetail, groupDetailQueryOptions, groupDetailKeys } from "@/hooks/use-group-detail";
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
+import { useTranslations } from "@rakoi/i18n";
 
 const recurringKeys = {
   all: ["recurring-configs"] as const,
@@ -31,14 +31,8 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/recurring"
   component: RecurringConfigPage,
 });
 
-const FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
-  [RECURRING_FREQUENCIES.WEEKLY]: "Weekly",
-  [RECURRING_FREQUENCIES.BIWEEKLY]: "Every 2 weeks",
-  [RECURRING_FREQUENCIES.MONTHLY]: "Monthly",
-  [RECURRING_FREQUENCIES.YEARLY]: "Yearly",
-};
-
-function RecurringConfigPage() {
+export function RecurringConfigPage() {
+  const t = useTranslations("recurring");
   const { groupId } = Route.useParams();
   const { data: groupResponse, isPending: groupPending } = useGroupDetail(groupId);
   const { data: configsResponse, isPending: configsPending } = useQuery(
@@ -69,14 +63,12 @@ function RecurringConfigPage() {
               <ArrowLeft />
             </Button>
           </Link>
-          <h1 className="font-display font-bold text-xl text-fg tracking-tight">
-            Recurring Payments
-          </h1>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">{t("title")}</h1>
         </div>
         {isAdmin && (
           <Button variant="secondary" size="sm" onClick={() => setShowForm(!showForm)}>
             <Plus className="size-3.5" />
-            Add
+            {t("add")}
           </Button>
         )}
       </div>
@@ -85,11 +77,9 @@ function RecurringConfigPage() {
         <Card>
           <CardContent className="py-12 px-6 text-center">
             <Repeat className="size-8 text-fg-muted mx-auto mb-3" />
-            <p className="text-sm font-medium text-fg mb-1">No recurring payments yet</p>
+            <p className="text-sm font-medium text-fg mb-1">{t("emptyTitle")}</p>
             <p className="text-xs text-fg-muted max-w-xs mx-auto">
-              {isAdmin
-                ? "Set up recurring payments like subscriptions or shared bills to auto-generate expenses each period."
-                : "No recurring payments have been configured for this group yet."}
+              {isAdmin ? t("emptyAdminDesc") : t("emptyDesc")}
             </p>
             {isAdmin && (
               <Button
@@ -99,7 +89,7 @@ function RecurringConfigPage() {
                 onClick={() => setShowForm(true)}
               >
                 <Plus className="size-3.5" />
-                Add Recurring Payment
+                {t("addButton")}
               </Button>
             )}
           </CardContent>
@@ -149,7 +139,16 @@ function ConfigCard({
   currentMemberId: string | undefined;
   isAdmin: boolean;
 }) {
+  const t = useTranslations("recurring");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
+
+  const frequencyLabels: Partial<Record<string, string>> = {
+    [RECURRING_FREQUENCIES.WEEKLY]: t("freqWeekly"),
+    [RECURRING_FREQUENCIES.BIWEEKLY]: t("freqBiweekly"),
+    [RECURRING_FREQUENCIES.MONTHLY]: t("freqMonthly"),
+    [RECURRING_FREQUENCIES.YEARLY]: t("freqYearly"),
+  };
 
   const toggleMutation = useMutation({
     mutationFn: async () => {
@@ -163,11 +162,11 @@ function ConfigCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: recurringKeys.all });
-      toast.success(config.isActive ? "Paused" : "Resumed");
+      toast.success(config.isActive ? t("pausedToast") : t("resumedToast"));
     },
     onError: (err: Error) => {
       captureException(err, { source: "toggle_recurring", groupId });
-      toast.error(err.message || "Failed to update");
+      toast.error(err.message || t("updateFailed"));
     },
   });
 
@@ -184,11 +183,11 @@ function ConfigCard({
       track("billing_period_generated");
       queryClient.invalidateQueries({ queryKey: recurringKeys.all });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
-      toast.success("Billing period generated");
+      toast.success(t("generated"));
     },
     onError: (err: Error) => {
       captureException(err, { source: "generate_billing_period", groupId });
-      toast.error(err.message || "Failed to generate");
+      toast.error(err.message || t("generateFailed"));
     },
   });
 
@@ -218,30 +217,30 @@ function ConfigCard({
                 : "bg-negative-muted text-negative border border-negative-border"
             }`}
           >
-            {config.isActive ? "Active" : "Paused"}
+            {config.isActive ? t("active") : t("paused")}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div>
-            <p className="text-fg-muted uppercase tracking-wide mb-0.5">Amount</p>
+            <p className="text-fg-muted uppercase tracking-wide mb-0.5">{t("amount")}</p>
             <p className="font-display font-bold text-gold-400">
               {formatAmount(config.amount, currencyCode)}
             </p>
           </div>
           <div>
-            <p className="text-fg-muted uppercase tracking-wide mb-0.5">Frequency</p>
+            <p className="text-fg-muted uppercase tracking-wide mb-0.5">{t("frequency")}</p>
+            <p className="text-fg">{frequencyLabels[config.frequency] ?? config.frequency}</p>
+          </div>
+          <div>
+            <p className="text-fg-muted uppercase tracking-wide mb-0.5">{t("payer")}</p>
             <p className="text-fg">
-              {FREQUENCY_LABELS[config.frequency as RecurringFrequency] ?? config.frequency}
+              {config.payerId === currentMemberId ? tCommon("you") : payerName}
             </p>
           </div>
           <div>
-            <p className="text-fg-muted uppercase tracking-wide mb-0.5">Payer</p>
-            <p className="text-fg">{config.payerId === currentMemberId ? "You" : payerName}</p>
-          </div>
-          <div>
-            <p className="text-fg-muted uppercase tracking-wide mb-0.5">Members</p>
-            <p className="text-fg">{participantCount} people</p>
+            <p className="text-fg-muted uppercase tracking-wide mb-0.5">{t("membersLabel")}</p>
+            <p className="text-fg">{t("people", { count: String(participantCount) })}</p>
           </div>
         </div>
 
@@ -256,7 +255,7 @@ function ConfigCard({
                 disabled={toggleMutation.isPending}
               >
                 {config.isActive ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                {config.isActive ? "Pause" : "Resume"}
+                {config.isActive ? t("pause") : t("resume")}
               </Button>
               <Button
                 variant="secondary"
@@ -265,7 +264,7 @@ function ConfigCard({
                 disabled={generateMutation.isPending || !config.isActive}
               >
                 <Zap className="size-3.5" />
-                {generateMutation.isPending ? "..." : "Generate Now"}
+                {generateMutation.isPending ? tCommon("loading") : t("generateNow")}
               </Button>
             </div>
           </>
@@ -285,7 +284,16 @@ function RecurringSetupForm({
   currencyCode: string;
   onDone: () => void;
 }) {
+  const t = useTranslations("recurring");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
+
+  const frequencyLabels: Partial<Record<string, string>> = {
+    [RECURRING_FREQUENCIES.WEEKLY]: t("freqWeekly"),
+    [RECURRING_FREQUENCIES.BIWEEKLY]: t("freqBiweekly"),
+    [RECURRING_FREQUENCIES.MONTHLY]: t("freqMonthly"),
+    [RECURRING_FREQUENCIES.YEARLY]: t("freqYearly"),
+  };
 
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -298,10 +306,10 @@ function RecurringSetupForm({
   const createMutation = useMutation({
     mutationFn: async () => {
       const amountCentimos = Math.round(parseFloat(amount) * 100);
-      if (isNaN(amountCentimos) || amountCentimos <= 0) throw new Error("Invalid amount");
-      if (!name.trim()) throw new Error("Name is required");
-      if (!frequency) throw new Error("Select a frequency");
-      if (!payerId) throw new Error("Select who pays the bill");
+      if (isNaN(amountCentimos) || amountCentimos <= 0) throw new Error(t("form.invalidAmount"));
+      if (!name.trim()) throw new Error(t("form.nameRequired"));
+      if (!frequency) throw new Error(t("form.selectFrequency"));
+      if (!payerId) throw new Error(t("form.selectPayer"));
 
       const result = await api.recurring.createRecurringConfig({
         groupId,
@@ -320,35 +328,33 @@ function RecurringSetupForm({
       track("recurring_config_created");
       queryClient.invalidateQueries({ queryKey: recurringKeys.all });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
-      toast.success("Recurring payment created");
+      toast.success(t("form.created"));
       onDone();
     },
     onError: (err: Error) => {
       captureException(err, { source: "create_recurring_config", groupId });
-      toast.error(err.message || "Failed to create");
+      toast.error(err.message || t("form.createFailed"));
     },
   });
 
   return (
     <Card>
       <CardContent className="p-5 space-y-4">
-        <h2 className="font-display font-bold text-base text-fg">New Recurring Payment</h2>
+        <h2 className="font-display font-bold text-base text-fg">{t("form.newTitle")}</h2>
 
         <div>
-          <Label htmlFor="config-name">Name</Label>
+          <Label htmlFor="config-name">{t("form.nameLabel")}</Label>
           <Input
             id="config-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., YouTube Premium, Internet"
+            placeholder={t("form.namePlaceholder")}
           />
         </div>
 
         <div>
-          <Label htmlFor="config-amount">Total amount per period</Label>
-          <p className="text-xs text-fg-muted mt-0.5 mb-1.5">
-            The full bill amount, split between all members
-          </p>
+          <Label htmlFor="config-amount">{t("form.amountLabel")}</Label>
+          <p className="text-xs text-fg-muted mt-0.5 mb-1.5">{t("form.amountHint")}</p>
           <Input
             id="config-amount"
             type="number"
@@ -361,9 +367,9 @@ function RecurringSetupForm({
         </div>
 
         <div>
-          <Label>Frequency</Label>
+          <Label>{t("form.frequencyLabel")}</Label>
           <div className="flex flex-wrap gap-2 mt-1.5">
-            {Object.entries(FREQUENCY_LABELS).map(([value, label]) => (
+            {Object.entries(frequencyLabels).map(([value, label]) => (
               <Button
                 key={value}
                 variant={frequency === value ? "default" : "outline"}
@@ -377,7 +383,7 @@ function RecurringSetupForm({
         </div>
 
         <div>
-          <Label htmlFor="config-billing-day">Billing day (1-28)</Label>
+          <Label htmlFor="config-billing-day">{t("form.billingDayLabel")}</Label>
           <Input
             id="config-billing-day"
             type="number"
@@ -389,10 +395,8 @@ function RecurringSetupForm({
         </div>
 
         <div>
-          <Label>Who pays the bill?</Label>
-          <p className="text-xs text-fg-muted mt-0.5 mb-1.5">
-            This person pays the full amount and collects from others
-          </p>
+          <Label>{t("form.payerLabel")}</Label>
+          <p className="text-xs text-fg-muted mt-0.5 mb-1.5">{t("form.payerHint")}</p>
           <div className="flex flex-wrap gap-2">
             {members.map((m) => (
               <Button
@@ -408,27 +412,27 @@ function RecurringSetupForm({
         </div>
 
         <div>
-          <Label>Split mode</Label>
+          <Label>{t("form.splitModeLabel")}</Label>
           <div className="flex gap-2 mt-1.5">
             <Button
               variant={splitMode === "equal" ? "default" : "outline"}
               size="sm"
               onClick={() => setSplitMode("equal")}
             >
-              Equal
+              {t("form.equal")}
             </Button>
             <Button
               variant={splitMode === "custom" ? "default" : "outline"}
               size="sm"
               onClick={() => setSplitMode("custom")}
             >
-              Custom
+              {t("form.custom")}
             </Button>
           </div>
         </div>
 
         <div>
-          <Label htmlFor="config-start-date">Start date</Label>
+          <Label htmlFor="config-start-date">{t("form.startDateLabel")}</Label>
           <Input
             id="config-start-date"
             type="date"
@@ -444,10 +448,10 @@ function RecurringSetupForm({
             disabled={createMutation.isPending || !name || !amount || !frequency || !payerId}
             className="flex-1"
           >
-            {createMutation.isPending ? "Creating..." : "Create Recurring Payment"}
+            {createMutation.isPending ? t("form.creating") : t("form.createButton")}
           </Button>
           <Button variant="ghost" onClick={onDone}>
-            Cancel
+            {tCommon("cancel")}
           </Button>
         </div>
       </CardContent>
