@@ -346,8 +346,8 @@ describe("<WalletPage /> — add entry flow", () => {
     const user = userEvent.setup();
     await user.click(screen.getByLabelText(/addEntry/i));
 
-    // "addExpenseAction" is the i18n key fallback for the expense button
-    expect(screen.getByRole("button", { name: /addExpenseAction/i })).toBeInTheDocument();
+    // wallet.addExpenseAction resolves to "↗ Expense"
+    expect(screen.getByRole("button", { name: /↗ Expense/i })).toBeInTheDocument();
   });
 
   it("calls the createEntry mutation with the submitted payload and shows success toast", async () => {

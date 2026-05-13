@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslations } from "@rakoi/i18n";
 import type { GroupsListRowGroup } from "./groups-list-row";
 import { GroupsListRow } from "./groups-list-row";
 import { GroupsBadgeFilters } from "./groups-badge-filters";
@@ -32,6 +33,7 @@ export function GroupsSidebar({
   selectedId,
   onSelectGroup,
 }: GroupsSidebarProps) {
+  const t = useTranslations("groups");
   const { isMobile, close } = useGroupsShell();
 
   const categoryBadges = useMemo(() => computeDynamicBadges(groups), [groups]);
@@ -63,7 +65,7 @@ export function GroupsSidebar({
       <div className="flex-1 overflow-y-auto py-1.5 pb-4">
         {visible.length === 0 ? (
           <p className="px-4 py-8 text-center text-xs text-fg-muted">
-            No groups match your search.
+            {t("noSearchResults")}
           </p>
         ) : (
           visible.map((g) => (

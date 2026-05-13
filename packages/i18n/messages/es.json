@@ -47,6 +47,7 @@
     }
   },
   "groups": {
+    "groupLabel": "Grupo",
     "loadingGroups": "Cargando grupos...",
     "failedToLoad": "No se pudieron cargar los grupos.",
     "notFound": "Grupo no encontrado",
@@ -122,7 +123,24 @@
       "groupSettings": "Configuración del grupo",
       "openGroup": "Abrir grupo",
       "stats": "{members} miembros · {expenses} gastos · {total} en total"
-    }
+    },
+    "previewEmpty": {
+      "title": "Selecciona un grupo para ver el saldo",
+      "desc": "Elige cualquier grupo de la lista de la izquierda para ver su saldo, miembros y actividad reciente."
+    },
+    "activity": {
+      "title": "Actividad reciente",
+      "noActivity": "Sin actividad aún",
+      "expenseYouAdded": "Agregaste ''{description}''",
+      "expensePaid": "{payer} pagó ''{description}''",
+      "expenseMultiple": "Varios pagaron ''{description}''",
+      "settlementYouSettled": "Saldaste con {creditor}",
+      "settlementSettledWithYou": "{debtor} saldó contigo",
+      "settlementThirdParty": "{debtor} saldó con {creditor}"
+    },
+    "noSearchResults": "Ningún grupo coincide con tu búsqueda.",
+    "members": "Miembros",
+    "pinFailed": "No se pudo fijar el grupo"
   },
   "expenses": {
     "addTitle": "Agregar gasto",
@@ -141,6 +159,33 @@
     "updateFailed": "No se pudo actualizar el gasto",
     "deleted": "Gasto eliminado",
     "deleteFailed": "No se pudo eliminar el gasto",
+    "matrix": {
+      "title": "Gastos",
+      "noExpenses": "Aún no hay gastos. ¡Agrega el primero!",
+      "expensePersonHeader": "Gasto ↓ / Persona →",
+      "total": "Total",
+      "columnSum": "Suma de columna (= parte)",
+      "paidBy": "pagado por",
+      "splitEven": "equitativo",
+      "splitByAmount": "por monto",
+      "splitSharedExtras": "compartido + extras",
+      "viewingHint": "Viendo · haz clic en cualquier columna para cambiar",
+      "viewing": "Viendo",
+      "yourBreakdown": "Tu resumen",
+      "memberBreakdown": "Resumen de {name}",
+      "paid": "Pagado",
+      "share": "Parte",
+      "net": "Neto",
+      "owes": "Debe",
+      "yourBalance": "// Tu saldo — derivado de la columna",
+      "memberBalance": "// Saldo de {name} — derivado de la columna",
+      "shareEquals": "parte =",
+      "netPaid": "neto = pagado",
+      "legend": "Leyenda",
+      "legendInSplit": "en la división, no debe nada",
+      "legendNotIn": "no está en este gasto",
+      "legendPaid": "pagó este gasto"
+    },
     "form": {
       "amount": "Monto",
       "description": "Descripción",
@@ -224,6 +269,28 @@
   },
   "settlements": {
     "allSettled": "¡Todo saldado! 🎉",
+    "whoOwesWho": "¿Quién le debe a quién?",
+    "detailedButton": "Detallado ({count})",
+    "detailedBreakdown": "Desglose detallado",
+    "debt": "deuda",
+    "debts": "deudas",
+    "pays": "le paga a",
+    "ofAmount": "de {amount}",
+    "awaitingConfirmation": "⏳ Esperando confirmación de {name}",
+    "coversDebt": "Cubre tu deuda con:",
+    "coversDebts": "Cubre tus deudas con:",
+    "consolidationHint": "💡 En vez de pagarle directamente a {creditor}, pagarle a {consolidated} salda la misma deuda — menos transferencias para el grupo.",
+    "consolidationHintMultiple": "💡 En vez de {count} pagos separados, pagarle a {name} {amount} cubre todo en una sola transferencia.",
+    "chain": {
+      "consumedInExpense": "{name} consumió partes en {count} gasto",
+      "consumedInExpenses": "{name} consumió partes en {count} gastos",
+      "andPaidForShare": "y pagó {count} parte que consumió {creditor}",
+      "andPaidForShares": "y pagó {count} partes que consumió {creditor}",
+      "sum": "Total",
+      "rowSubtitle": "total {total} · pagado por {payer}",
+      "memberShare": "parte de {name}",
+      "memberConsumed": "{name} consumió"
+    },
     "paymentMethods": {
       "yape": "Yape",
       "plin": "Plin",
@@ -336,6 +403,31 @@
     "netThisMonth": "Neto este mes",
     "in": "↘ Entrada",
     "out": "↗ Salida",
+    "filterIn": "Entradas",
+    "filterOut": "Salidas",
+    "prevMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "amountUpdated": "Monto actualizado para este mes",
+    "amountUpdateFailed": "No se pudo actualizar el monto",
+    "deleteEntryTitle": "¿Eliminar entrada?",
+    "deleteEntryDesc": "Esta acción no se puede deshacer.",
+    "pause": "Pausar",
+    "activate": "Activar",
+    "dueOrdinalEveryMonth": "Vence el {ordinal} de cada mes",
+    "categories": {
+      "salary": "Salario",
+      "freelance": "Freelance",
+      "incomeOther": "Otros ingresos",
+      "food": "Comida",
+      "transport": "Transporte",
+      "entertainment": "Entretenimiento",
+      "health": "Salud",
+      "housing": "Vivienda",
+      "utilities": "Servicios básicos",
+      "services": "Servicios",
+      "expenseOther": "Otros gastos",
+      "groupExpense": "Gasto grupal"
+    },
     "pendingBills": "Facturas pendientes",
     "overdue": "Vencida · {days}d",
     "dueToday": "Vence hoy",
@@ -398,7 +490,7 @@
     "markPaidSheet": {
       "title": "Marcar como pagada",
       "confirmedAmount": "Monto confirmado",
-      "chargedNote": "El monto cobrado puede diferir del template de factura ({symbol}{amount}).",
+      "chargedNote": "El monto cobrado puede diferir de la plantilla de factura ({symbol}{amount}).",
       "note": "Nota (opcional)",
       "notePlaceholder": "Ej. Pagado por transferencia bancaria",
       "button": "Marcar como pagada"

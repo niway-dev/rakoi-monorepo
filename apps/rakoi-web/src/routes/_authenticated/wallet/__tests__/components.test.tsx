@@ -351,8 +351,8 @@ describe("<AddEntryDialog />", () => {
     render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
     // Title is now "form.addExpenseTitle" (i18n key returned by mock) - use heading element
     expect(screen.getAllByText(/addExpenseTitle/i).length).toBeGreaterThanOrEqual(1);
-    // The type toggle button has "addExpenseAction" key
-    expect(screen.getByRole("button", { name: /^addExpenseAction$/i })).toBeInTheDocument();
+    // The type toggle button resolves wallet.addExpenseAction → "↗ Expense"
+    expect(screen.getByRole("button", { name: /↗ Expense/i })).toBeInTheDocument();
     // The Expense placeholder is shown initially (i18n key: lunchPlaceholder)
     expect(screen.getByPlaceholderText(/lunchPlaceholder/i)).toBeInTheDocument();
   });
@@ -360,7 +360,7 @@ describe("<AddEntryDialog />", () => {
   it("changes placeholder and category fallback when switching to Income", async () => {
     render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /addIncomeAction/i }));
+    await user.click(screen.getByRole("button", { name: /income/i }));
     expect(screen.getByPlaceholderText(/salaryPlaceholder/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /addIncomeTitle/i })).toBeInTheDocument();
     // Category select now reflects the income default.

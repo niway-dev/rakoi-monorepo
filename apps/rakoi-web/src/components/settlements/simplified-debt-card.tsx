@@ -1,6 +1,7 @@
 // apps/rakoi-web/src/components/settlements/simplified-debt-card.tsx
 import { useState } from "react";
 import { Card } from "@rakoi/web-ui";
+import { useTranslations } from "@rakoi/i18n";
 import { CardHeader } from "./card-header";
 import { ConsolidationSummary } from "./consolidation-summary";
 import { OptimizedPayActions } from "./pay-actions";
@@ -20,6 +21,7 @@ export type SimplifiedDebtCardProps = {
 };
 
 export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
+  const t = useTranslations("settlements");
   const { debt, entry, currencyCode, groupId, currentMemberId, paymentsByPair, onComponentClick } =
     props;
   const [isExpanded, setIsExpanded] = useState(false);
@@ -33,7 +35,9 @@ export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
       ),
     );
 
-  const badge = hasPendingForCurrent ? `⏳ Awaiting confirmation from ${debt.toName}` : undefined;
+  const badge = hasPendingForCurrent
+    ? t("awaitingConfirmation", { name: debt.toName })
+    : undefined;
 
   return (
     <Card className="overflow-hidden">

@@ -1,4 +1,5 @@
 // apps/rakoi-web/src/components/settlements/consolidation-summary.tsx
+import { useTranslations } from "@rakoi/i18n";
 import { formatAmount } from "@/lib/format";
 import type { ConsolidationEntry } from "@/lib/balances";
 
@@ -13,13 +14,14 @@ export function ConsolidationSummary({
   consolidatedCreditorName: string;
   onComponentClick: (pairId: string) => void;
 }) {
+  const t = useTranslations("settlements");
   const total = entry.components.reduce((s, c) => s + c.amountAbsorbed, 0);
   const count = entry.components.length;
 
   return (
     <div className="space-y-3 px-4 pt-4 pb-4">
       <p className="text-xs text-fg-muted uppercase tracking-widest font-bold">
-        {count === 1 ? "Covers your debt with:" : "Covers your debts with:"}
+        {count === 1 ? t("coversDebt") : t("coversDebts")}
       </p>
       <ul className="space-y-1.5">
         {entry.components.map((c) => (
@@ -39,8 +41,15 @@ export function ConsolidationSummary({
       </ul>
       <p className="text-[11px] text-fg-secondary">
         {count === 1
-          ? `💡 Instead of paying ${entry.components[0]!.pairDebt.creditorName} directly, paying ${consolidatedCreditorName} settles the same debt — fewer transfers for the group.`
-          : `💡 Instead of ${count} separate payments, paying ${consolidatedCreditorName} ${formatAmount(total, currencyCode)} covers all of this in one transfer.`}
+          ? t("consolidationHint", {
+              creditor: entry.components[0]!.pairDebt.creditorName,
+              consolidated: consolidatedCreditorName,
+            })
+          : t("consolidationHintMultiple", {
+              count: String(count),
+              name: consolidatedCreditorName,
+              amount: formatAmount(total, currencyCode),
+            })}
       </p>
     </div>
   );

@@ -1,3 +1,4 @@
+import { useTranslations } from "@rakoi/i18n";
 import { getMemberColor } from "@/lib/member-color";
 import { formatNet } from "@/lib/format";
 
@@ -21,10 +22,12 @@ export function GroupsPreviewMembers({
   currencyCode,
   loading,
 }: GroupsPreviewMembersProps) {
+  const t = useTranslations("groups");
+  const tCommon = useTranslations("common");
   return (
     <div className="bg-surface border border-border rounded-xl px-3.5 py-3">
       <div className="text-[9px] font-mono text-fg-muted tracking-wider uppercase mb-2.5">
-        Members
+        {t("members")}
       </div>
       {loading || !members ? (
         <div data-testid="members-loading" className="flex flex-col gap-2">
@@ -58,7 +61,7 @@ export function GroupsPreviewMembers({
                   {initials}
                 </span>
                 <span className={`text-xs flex-1 ${isYou ? "font-semibold" : ""}`}>
-                  {isYou ? "You" : m.displayName}
+                  {isYou ? tCommon("you") : m.displayName}
                 </span>
                 <span
                   className={[

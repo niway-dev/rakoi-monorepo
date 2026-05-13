@@ -79,7 +79,7 @@ function GroupDetailPage() {
             </Button>
           </Link>
           <h1 className="font-display font-bold text-xl text-fg tracking-tight">
-            <span className="text-fg-muted font-normal">Group:</span> {group.name}
+            <span className="text-fg-muted font-normal">{t("groupLabel")}:</span> {group.name}
           </h1>
           <Badge className="ml-1">
             <Users className="mr-1" />

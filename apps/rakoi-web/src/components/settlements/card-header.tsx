@@ -1,6 +1,7 @@
 // apps/rakoi-web/src/components/settlements/card-header.tsx
 import { Avatar, AvatarFallback, Badge } from "@rakoi/web-ui";
 import { ArrowRight, ChevronDown } from "lucide-react";
+import { useTranslations } from "@rakoi/i18n";
 import { formatAmount } from "@/lib/format";
 
 export type CardHeaderProps = {
@@ -19,6 +20,8 @@ export type CardHeaderProps = {
 };
 
 export function CardHeader(props: CardHeaderProps) {
+  const t = useTranslations("settlements");
+  const tCommon = useTranslations("common");
   const {
     debtorId,
     debtorName,
@@ -68,11 +71,11 @@ export function CardHeader(props: CardHeaderProps) {
         <div className="flex-1 min-w-0">
           <p className="text-xs font-medium text-fg truncate">
             <span className={debtorIsYou ? "text-negative font-bold" : ""}>
-              {debtorIsYou ? "You" : debtorName}
+              {debtorIsYou ? tCommon("you") : debtorName}
             </span>
-            <span className="text-fg-muted"> pays </span>
+            <span className="text-fg-muted"> {t("pays")} </span>
             <span className={creditorIsYou ? "text-positive font-bold" : ""}>
-              {creditorIsYou ? "You" : creditorName}
+              {creditorIsYou ? tCommon("you") : creditorName}
             </span>
           </p>
           {badgeText && (
@@ -90,7 +93,7 @@ export function CardHeader(props: CardHeaderProps) {
           </p>
           {remainingAmount !== undefined && remainingAmount !== amount && (
             <p className="text-[10px] text-fg-muted tabular-nums">
-              of {formatAmount(amount, currencyCode)}
+              {t("ofAmount", { amount: formatAmount(amount, currencyCode) })}
             </p>
           )}
         </div>
@@ -114,7 +117,7 @@ export function CardHeader(props: CardHeaderProps) {
           </p>
           {remainingAmount !== undefined && remainingAmount !== amount && (
             <p className="text-[10px] text-fg-muted tabular-nums">
-              of {formatAmount(amount, currencyCode)}
+              {t("ofAmount", { amount: formatAmount(amount, currencyCode) })}
             </p>
           )}
         </div>

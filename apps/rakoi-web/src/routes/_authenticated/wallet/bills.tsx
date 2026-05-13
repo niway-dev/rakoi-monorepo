@@ -56,20 +56,29 @@ const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg:
   },
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  salary: "Salary",
-  freelance: "Freelance",
-  income_other: "Other income",
-  food: "Food & Dining",
-  transport: "Transport",
-  entertainment: "Entertainment",
-  health: "Health",
-  housing: "Housing",
-  utilities: "Utilities",
-  services: "Services",
-  group_expense: "Group expense",
-  expense_other: "Other expense",
+// Category key → wallet.categories.* subkey mapping
+const CATEGORY_KEY_MAP: Record<string, string> = {
+  salary: "salary",
+  freelance: "freelance",
+  income_other: "incomeOther",
+  food: "food",
+  transport: "transport",
+  entertainment: "entertainment",
+  health: "health",
+  housing: "housing",
+  utilities: "utilities",
+  services: "services",
+  group_expense: "groupExpense",
+  expense_other: "expenseOther",
 };
+
+type WalletTranslateFn = (key: string, params?: Record<string, string>) => string;
+
+function getCategoryLabel(category: string, tWallet: WalletTranslateFn): string {
+  const subKey = CATEGORY_KEY_MAP[category];
+  if (subKey) return tWallet(`categories.${subKey}`);
+  return category.replace(/_/g, " ");
+}
 
 export function CategoryIcon({ category, size = 40 }: { category: string; size?: number }) {
   const config = CATEGORY_CONFIG[category] ?? CATEGORY_CONFIG.expense_other!;
@@ -112,6 +121,8 @@ export function BillCard({
   isDeleting?: boolean;
 }) {
   const t = useTranslations("bills");
+  const tWallet = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const prevIsDeleting = useRef(false);
@@ -148,7 +159,7 @@ export function BillCard({
               </span>
             </div>
             <p className="text-xs text-fg-muted mt-0.5">
-              {CATEGORY_LABELS[bill.category] ?? bill.category.replace(/_/g, " ")}
+              {getCategoryLabel(bill.category, tWallet)}
             </p>
           </div>
         </div>
@@ -160,7 +171,7 @@ export function BillCard({
           </p>
           <p className="text-xs text-fg-secondary mt-1 flex items-center gap-1">
             <Calendar size={11} />
-            Due {ordinal(bill.dueDayOfMonth)} of every month
+            {tWallet("dueOrdinalEveryMonth", { ordinal: ordinal(bill.dueDayOfMonth) })}
           </p>
         </div>
 
@@ -175,10 +186,10 @@ export function BillCard({
             <Trash2 size={13} />
           </Button>
           <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
-            <Pencil size={13} /> Edit
+            <Pencil size={13} /> {tCommon("edit")}
           </Button>
           <Button variant="ghost" size="sm" className="flex-1" onClick={onToggle}>
-            {bill.active ? "Pause" : "Activate"}
+            {bill.active ? tWallet("pause") : tWallet("activate")}
           </Button>
         </div>
       </div>
@@ -253,16 +264,7 @@ export function DeleteBillConfirmModal({
 
 // ── BillDialog ────────────────────────────────────────────────
 
-const EXPENSE_CATEGORIES_BILL = [
-  { value: "food", label: "Food" },
-  { value: "transport", label: "Transport" },
-  { value: "entertainment", label: "Entertainment" },
-  { value: "health", label: "Health" },
-  { value: "housing", label: "Housing" },
-  { value: "utilities", label: "Utilities" },
-  { value: "services", label: "Services" },
-  { value: "expense_other", label: "Other expense" },
-];
+// Expense categories for bills — labels resolved via wallet.categories.* i18n keys inside BillDialog.
 
 export function BillDialog({
   open,
@@ -286,7 +288,19 @@ export function BillDialog({
 }) {
   const t = useTranslations("bills");
   const tCommon = useTranslations("common");
+  const tWallet = useTranslations("wallet");
   const isEdit = !!bill;
+
+  const expenseCategoriesBill = [
+    { value: "food", label: tWallet("categories.food") },
+    { value: "transport", label: tWallet("categories.transport") },
+    { value: "entertainment", label: tWallet("categories.entertainment") },
+    { value: "health", label: tWallet("categories.health") },
+    { value: "housing", label: tWallet("categories.housing") },
+    { value: "utilities", label: tWallet("categories.utilities") },
+    { value: "services", label: tWallet("categories.services") },
+    { value: "expense_other", label: tWallet("categories.expenseOther") },
+  ];
   const [name, setName] = useState(bill?.name ?? "");
   const [amount, setAmount] = useState(bill ? (bill.amount / 100).toFixed(2) : "");
   const [currency, setCurrency] = useState(bill?.currency ?? "PEN");
@@ -403,7 +417,7 @@ export function BillDialog({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
               >
-                {EXPENSE_CATEGORIES_BILL.map((c) => (
+                {expenseCategoriesBill.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>

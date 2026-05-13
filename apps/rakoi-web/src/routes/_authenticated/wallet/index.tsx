@@ -15,7 +15,11 @@ import {
   type Currency,
   type LedgerEntryType,
 } from "@rakoi/domain/constants";
-import type { LedgerEntryRow, WalletDashboardRow, PendingBillCardRow } from "@rakoi/api-contract";
+import type {
+  LedgerEntryRow,
+  WalletDashboardRow,
+  PendingBillCardRow,
+} from "@rakoi/api-contract";
 import {
   DollarSign,
   Briefcase,
@@ -47,14 +51,19 @@ export function currentMonthStr(): string {
 export const Route = createFileRoute("/_authenticated/wallet/")({
   loader: ({ context }) =>
     context.queryClient.ensureQueryData(
-      orpc.wallet.getDashboard.queryOptions({ input: { month: currentMonthStr() } }),
+      orpc.wallet.getDashboard.queryOptions({
+        input: { month: currentMonthStr() },
+      }),
     ),
   component: WalletPage,
 });
 
 // ── Category styling ────────────────────────────────────────────────────────
 
-const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg: string }> = {
+const CATEGORY_CONFIG: Record<
+  string,
+  { Icon: React.ElementType; bg: string; fg: string }
+> = {
   salary: { Icon: DollarSign, bg: "bg-positive-muted", fg: "text-positive" },
   freelance: { Icon: Briefcase, bg: "bg-positive-muted", fg: "text-positive" },
   income_other: { Icon: Wallet2, bg: "bg-positive-muted", fg: "text-positive" },
@@ -66,10 +75,20 @@ const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg:
   utilities: { Icon: Zap, bg: "bg-accent-muted", fg: "text-accent" },
   services: { Icon: Settings, bg: "bg-accent-muted", fg: "text-accent" },
   group_expense: { Icon: Users, bg: "bg-accent-muted", fg: "text-accent" },
-  expense_other: { Icon: CreditCard, bg: "bg-surface", fg: "text-fg-secondary" },
+  expense_other: {
+    Icon: CreditCard,
+    bg: "bg-surface",
+    fg: "text-fg-secondary",
+  },
 };
 
-export function CategoryIcon({ category, size = 36 }: { category: string; size?: number }) {
+export function CategoryIcon({
+  category,
+  size = 36,
+}: {
+  category: string;
+  size?: number;
+}) {
   const config = CATEGORY_CONFIG[category] ?? CATEGORY_CONFIG.expense_other!;
   const { Icon, bg, fg } = config;
   return (
@@ -94,10 +113,21 @@ export function urgency(dueDate: string): {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const days = Math.ceil((due.getTime() - today.getTime()) / 86400000);
-  const formatted = due.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  if (days < 0) return { label: `Overdue · ${Math.abs(days)}d`, tone: "negative", days, formatted };
-  if (days === 0) return { label: "Due today", tone: "warning", days, formatted };
-  if (days <= 3) return { label: `Due in ${days}d`, tone: "warning", days, formatted };
+  const formatted = due.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  if (days < 0)
+    return {
+      label: `Overdue · ${Math.abs(days)}d`,
+      tone: "negative",
+      days,
+      formatted,
+    };
+  if (days === 0)
+    return { label: "Due today", tone: "warning", days, formatted };
+  if (days <= 3)
+    return { label: `Due in ${days}d`, tone: "warning", days, formatted };
   return { label: `Due ${formatted}`, tone: "neutral", days, formatted };
 }
 
@@ -110,7 +140,11 @@ export function dayLabel(dateStr: string): string {
   if (date.getTime() === today.getTime()) return "TODAY";
   if (date.getTime() === yesterday.getTime()) return "YESTERDAY";
   return date
-    .toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })
+    .toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+    })
     .toUpperCase();
 }
 
@@ -168,7 +202,9 @@ export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
               isNeg ? "text-negative" : "text-positive"
             }`}
           >
-            <span className="text-lg text-fg-muted font-medium mr-1">{symbol}</span>
+            <span className="text-lg text-fg-muted font-medium mr-1">
+              {symbol}
+            </span>
             {isNeg ? "−" : "+"}
             {(Math.abs(dashboard.netBalance) / 100).toFixed(2)}
           </p>
@@ -260,7 +296,9 @@ export function PendingBillRow({
                 {urgencyLabel}
               </span>
             )}
-            <span className="text-xs text-fg-muted">{bill.category.replace(/_/g, " ")}</span>
+            <span className="text-xs text-fg-muted">
+              {bill.category.replace(/_/g, " ")}
+            </span>
           </div>
         </div>
         <span
@@ -316,6 +354,7 @@ export function EntryRow({
   onDelete?: () => void;
 }) {
   const t = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const isOOS = entry.syncStatus === "out_of_sync";
   return (
     <>
@@ -323,7 +362,9 @@ export function EntryRow({
         <CategoryIcon category={entry.category} size={36} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-medium text-fg truncate">{entry.description}</p>
+            <p className="text-sm font-medium text-fg truncate">
+              {entry.description}
+            </p>
             {entry.source === "group_expense" && (
               <span className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent-muted text-accent border border-accent-border">
                 {t("splits")}
@@ -347,7 +388,7 @@ export function EntryRow({
                 onClick={onEdit}
                 className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-surface-hover text-fg-secondary border border-border-subtle cursor-pointer"
               >
-                <Pencil size={9} /> Edit
+                <Pencil size={9} /> {tCommon("edit")}
               </button>
             )}
             {entry.source === "manual" && onDelete && (
@@ -355,11 +396,13 @@ export function EntryRow({
                 onClick={onDelete}
                 className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-negative-muted text-negative border border-negative-border cursor-pointer"
               >
-                <Trash2 size={9} /> Delete
+                <Trash2 size={9} /> {tCommon("delete")}
               </button>
             )}
           </div>
-          <p className="text-xs text-fg-muted mt-0.5">{entry.category.replace(/_/g, " ")}</p>
+          <p className="text-xs text-fg-muted mt-0.5">
+            {entry.category.replace(/_/g, " ")}
+          </p>
           {entry.source === "recurring_bill" && (
             <div className="flex sm:hidden items-center gap-2 mt-1.5">
               <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
@@ -382,7 +425,7 @@ export function EntryRow({
                   onClick={onEdit}
                   className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-surface-hover text-fg-secondary border border-border-subtle cursor-pointer"
                 >
-                  <Pencil size={9} /> Edit
+                  <Pencil size={9} /> {tCommon("edit")}
                 </button>
               )}
               {onDelete && (
@@ -390,14 +433,18 @@ export function EntryRow({
                   onClick={onDelete}
                   className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-negative-muted text-negative border border-negative-border cursor-pointer"
                 >
-                  <Trash2 size={9} /> Delete
+                  <Trash2 size={9} /> {tCommon("delete")}
                 </button>
               )}
             </div>
           )}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <AmountPill amount={entry.amount} type={entry.type} currency={entry.currency} />
+          <AmountPill
+            amount={entry.amount}
+            type={entry.type}
+            currency={entry.currency}
+          />
           <span className="text-[11px] text-fg-muted">{entry.currency}</span>
         </div>
       </div>
@@ -407,7 +454,10 @@ export function EntryRow({
           <span className="flex-1 text-fg-secondary">
             Split updated upstream — your entry is out of sync.
           </span>
-          <button onClick={onDismissSync} className="font-semibold hover:underline">
+          <button
+            onClick={onDismissSync}
+            className="font-semibold hover:underline"
+          >
             Dismiss
           </button>
           <button
@@ -424,21 +474,28 @@ export function EntryRow({
 
 // ── Add entry dialog ───────────────────────────────────────────────────────
 
-const INCOME_CATEGORIES = [
-  { value: "salary", label: "Salary" },
-  { value: "freelance", label: "Freelance" },
-  { value: "income_other", label: "Other income" },
-];
-const EXPENSE_CATEGORIES = [
-  { value: "food", label: "Food" },
-  { value: "transport", label: "Transport" },
-  { value: "entertainment", label: "Entertainment" },
-  { value: "health", label: "Health" },
-  { value: "housing", label: "Housing" },
-  { value: "utilities", label: "Utilities" },
-  { value: "services", label: "Services" },
-  { value: "expense_other", label: "Other expense" },
-];
+type TranslateFn = (key: string, params?: Record<string, string>) => string;
+
+function getIncomeCategories(t: TranslateFn) {
+  return [
+    { value: "salary", label: t("categories.salary") },
+    { value: "freelance", label: t("categories.freelance") },
+    { value: "income_other", label: t("categories.incomeOther") },
+  ];
+}
+
+function getExpenseCategories(t: TranslateFn) {
+  return [
+    { value: "food", label: t("categories.food") },
+    { value: "transport", label: t("categories.transport") },
+    { value: "entertainment", label: t("categories.entertainment") },
+    { value: "health", label: t("categories.health") },
+    { value: "housing", label: t("categories.housing") },
+    { value: "utilities", label: t("categories.utilities") },
+    { value: "services", label: t("categories.services") },
+    { value: "expense_other", label: t("categories.expenseOther") },
+  ];
+}
 
 type AddEntryPayload = {
   type: LedgerEntryType;
@@ -468,7 +525,9 @@ export function AddEntryDialog({
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<string>(CURRENCIES.PEN);
   const [category, setCategory] = useState("expense_other");
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]!);
+  const [date, setDate] = useState(
+    () => new Date().toISOString().split("T")[0]!,
+  );
   const [note, setNote] = useState("");
 
   useEffect(() => {
@@ -483,14 +542,18 @@ export function AddEntryDialog({
     }
   }, [open]);
 
-  const visibleCats = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const visibleCats =
+    type === "income" ? getIncomeCategories(t) : getExpenseCategories(t);
 
   function handleTypeChange(next: LedgerEntryType) {
     setType(next);
-    setCategory(next === LEDGER_ENTRY_TYPE.INCOME ? "income_other" : "expense_other");
+    setCategory(
+      next === LEDGER_ENTRY_TYPE.INCOME ? "income_other" : "expense_other",
+    );
   }
 
-  const currencySymbol = CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
+  const currencySymbol =
+    CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -517,7 +580,9 @@ export function AddEntryDialog({
 
           {/* Type toggle */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
-            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((entryType) => (
+            {(
+              [LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const
+            ).map((entryType) => (
               <button
                 key={entryType}
                 type="button"
@@ -578,13 +643,16 @@ export function AddEntryDialog({
                 onChange={(e) => setCurrency(e.target.value)}
                 className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
               >
-                {(Object.entries(CURRENCY_INFO) as [string, { symbol: string }][]).map(
-                  ([code, info]) => (
-                    <option key={code} value={code}>
-                      {info.symbol} {code}
-                    </option>
-                  ),
-                )}
+                {(
+                  Object.entries(CURRENCY_INFO) as [
+                    string,
+                    { symbol: string },
+                  ][]
+                ).map(([code, info]) => (
+                  <option key={code} value={code}>
+                    {info.symbol} {code}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -628,7 +696,12 @@ export function AddEntryDialog({
           </div>
 
           <div className="flex gap-3">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={onClose}
+            >
               {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
@@ -691,8 +764,12 @@ export function EditEntryDialog({
     }
   }, [entry]);
 
-  const visibleCats = type === LEDGER_ENTRY_TYPE.INCOME ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-  const currencySymbol = CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
+  const visibleCats =
+    type === LEDGER_ENTRY_TYPE.INCOME
+      ? getIncomeCategories(t)
+      : getExpenseCategories(t);
+  const currencySymbol =
+    CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -713,10 +790,14 @@ export function EditEntryDialog({
     <Dialog open={!!entry} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="font-display text-lg font-bold text-fg">{t("form.editEntryTitle")}</p>
+          <p className="font-display text-lg font-bold text-fg">
+            {t("form.editEntryTitle")}
+          </p>
 
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
-            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((entryType) => (
+            {(
+              [LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const
+            ).map((entryType) => (
               <button
                 key={entryType}
                 type="button"
@@ -816,7 +897,12 @@ export function EditEntryDialog({
           </div>
 
           <div className="flex gap-3">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={onClose}
+            >
               {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
@@ -857,20 +943,23 @@ export function EditOccurrenceAmountDialog({
     ...orpc.wallet.updateBillEntryOverride.mutationOptions(),
     onSuccess: () => {
       if (month) {
-        queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+        queryClient.invalidateQueries(
+          orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+        );
       }
-      toast.success("Amount updated for this month");
+      toast.success(t("amountUpdated"));
       onClose();
     },
     onError: (error) => {
       captureException(error, { source: "wallet:updateBillEntryOverride" });
-      toast.error("Failed to update amount");
+      toast.error(t("amountUpdateFailed"));
     },
   });
 
   if (!bill) return null;
 
-  const currencySymbol = CURRENCY_INFO[bill.currency as Currency]?.symbol ?? bill.currency;
+  const currencySymbol =
+    CURRENCY_INFO[bill.currency as Currency]?.symbol ?? bill.currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -892,14 +981,19 @@ export function EditOccurrenceAmountDialog({
               <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
                 {t("editAmountSheet.title")}
               </p>
-              <p className="font-display text-lg font-bold text-fg">{bill.name}</p>
+              <p className="font-display text-lg font-bold text-fg">
+                {bill.name}
+              </p>
             </div>
           </div>
 
           <div className="flex items-baseline justify-between rounded-lg bg-surface-hover border border-border-subtle px-4 py-3">
-            <span className="text-sm text-fg-secondary">{t("editAmountSheet.baseAmount")}</span>
+            <span className="text-sm text-fg-secondary">
+              {t("editAmountSheet.baseAmount")}
+            </span>
             <span className="text-sm font-medium text-fg-secondary">
-              {currencySymbol} {(bill.baseAmount / 100).toFixed(2)} {bill.currency}
+              {currencySymbol} {(bill.baseAmount / 100).toFixed(2)}{" "}
+              {bill.currency}
             </span>
           </div>
 
@@ -934,11 +1028,22 @@ export function EditOccurrenceAmountDialog({
           </div>
 
           <div className="flex gap-3">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={onClose}
+            >
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" className="flex-1" disabled={updateOverride.isPending}>
-              {updateOverride.isPending ? tCommon("saving") : t("editAmountSheet.save")}
+            <Button
+              type="submit"
+              className="flex-1"
+              disabled={updateOverride.isPending}
+            >
+              {updateOverride.isPending
+                ? tCommon("saving")
+                : t("editAmountSheet.save")}
             </Button>
           </div>
         </form>
@@ -976,7 +1081,8 @@ export function MarkAsPaidDrawer({
 
   if (!entry) return null;
 
-  const currencySymbol = CURRENCY_INFO[entry.currency as Currency]?.symbol ?? entry.currency;
+  const currencySymbol =
+    CURRENCY_INFO[entry.currency as Currency]?.symbol ?? entry.currency;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -998,12 +1104,16 @@ export function MarkAsPaidDrawer({
               <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
                 {t("markPaidSheet.title")}
               </p>
-              <p className="font-display text-lg font-bold text-fg">{entry.name}</p>
+              <p className="font-display text-lg font-bold text-fg">
+                {entry.name}
+              </p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="map-amount">{t("markPaidSheet.confirmedAmount")}</Label>
+            <Label htmlFor="map-amount">
+              {t("markPaidSheet.confirmedAmount")}
+            </Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
                 {currencySymbol}
@@ -1038,11 +1148,17 @@ export function MarkAsPaidDrawer({
           </div>
 
           <div className="flex gap-3">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={onClose}
+            >
               {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
-              <Check size={15} /> {isPending ? tCommon("saving") : t("markPaidSheet.button")}
+              <Check size={15} />{" "}
+              {isPending ? tCommon("saving") : t("markPaidSheet.button")}
             </Button>
           </div>
         </form>
@@ -1055,13 +1171,15 @@ export function MarkAsPaidDrawer({
 
 export function WalletPage() {
   const t = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
   const [month, setMonth] = useState(currentMonthStr);
   const [filter, setFilter] = useState<"all" | LedgerEntryType>("all");
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [paidEntry, setPaidEntry] = useState<PendingBillCardRow | null>(null);
-  const [editingBillEntry, setEditingBillEntry] = useState<PendingBillCardRow | null>(null);
+  const [editingBillEntry, setEditingBillEntry] =
+    useState<PendingBillCardRow | null>(null);
   const [editingEntry, setEditingEntry] = useState<LedgerEntryRow | null>(null);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const PAGE = 8;
@@ -1074,7 +1192,9 @@ export function WalletPage() {
   const createEntry = useMutation({
     ...orpc.wallet.createEntry.mutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      queryClient.invalidateQueries(
+        orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+      );
       toast.success(t("entryAdded"));
       setAddOpen(false);
     },
@@ -1087,7 +1207,9 @@ export function WalletPage() {
   const confirmEntry = useMutation({
     ...orpc.wallet.confirmEntry.mutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      queryClient.invalidateQueries(
+        orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+      );
       toast.success(t("markedPaid"));
       setPaidEntry(null);
     },
@@ -1100,7 +1222,9 @@ export function WalletPage() {
   const syncEntry = useMutation({
     ...orpc.wallet.syncEntry.mutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      queryClient.invalidateQueries(
+        orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+      );
       toast.success(t("entrySynced"));
     },
     onError: (error) => {
@@ -1112,7 +1236,9 @@ export function WalletPage() {
   const skipEntry = useMutation({
     ...orpc.wallet.skipEntry.mutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      queryClient.invalidateQueries(
+        orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+      );
       toast.success(t("billSkipped"));
     },
     onError: (error) => {
@@ -1124,7 +1250,9 @@ export function WalletPage() {
   const deleteEntry = useMutation({
     ...orpc.wallet.deleteEntry.mutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      queryClient.invalidateQueries(
+        orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+      );
       toast.success(t("entryDeleted"));
     },
     onError: (error) => {
@@ -1136,7 +1264,9 @@ export function WalletPage() {
   const updateEntry = useMutation({
     ...orpc.wallet.updateEntry.mutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+      queryClient.invalidateQueries(
+        orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+      );
       toast.success(t("entryUpdated"));
       setEditingEntry(null);
     },
@@ -1149,7 +1279,9 @@ export function WalletPage() {
   const unconfirmMutation = useMutation(
     orpc.wallet.unconfirmBillEntry.mutationOptions({
       onSuccess: () => {
-        queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
+        queryClient.invalidateQueries(
+          orpc.wallet.getDashboard.queryOptions({ input: { month } }),
+        );
         toast.success(t("paymentUndone"));
       },
       onError: (error) => {
@@ -1168,19 +1300,26 @@ export function WalletPage() {
     setPage(1);
   }
 
-  const monthLabel = new Date(month + "-01T00:00:00").toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthLabel = new Date(month + "-01T00:00:00").toLocaleDateString(
+    "en-US",
+    {
+      month: "long",
+      year: "numeric",
+    },
+  );
 
   const filteredEntries = useMemo(() => {
     if (!dashboard) return [] as LedgerEntryRow[];
     const entries = dashboard.recentEntries.filter((e) => {
-      if (filter === LEDGER_ENTRY_TYPE.INCOME) return e.type === LEDGER_ENTRY_TYPE.INCOME;
-      if (filter === LEDGER_ENTRY_TYPE.EXPENSE) return e.type === LEDGER_ENTRY_TYPE.EXPENSE;
+      if (filter === LEDGER_ENTRY_TYPE.INCOME)
+        return e.type === LEDGER_ENTRY_TYPE.INCOME;
+      if (filter === LEDGER_ENTRY_TYPE.EXPENSE)
+        return e.type === LEDGER_ENTRY_TYPE.EXPENSE;
       return true;
     });
-    return [...entries].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return [...entries].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
   }, [dashboard, filter]);
 
   const visibleEntries = filteredEntries.slice(0, page * PAGE);
@@ -1207,7 +1346,9 @@ export function WalletPage() {
   }
 
   if (!dashboard) {
-    return <div className="p-4 text-negative text-sm">Failed to load wallet.</div>;
+    return (
+      <div className="p-4 text-negative text-sm">Failed to load wallet.</div>
+    );
   }
 
   const pendingBills = dashboard.pendingBills;
@@ -1220,13 +1361,15 @@ export function WalletPage() {
           <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">
             {t("title")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-fg leading-tight">{monthLabel}</h1>
+          <h1 className="font-display text-2xl font-bold text-fg leading-tight">
+            {monthLabel}
+          </h1>
         </div>
         <div className="flex items-center gap-1 bg-surface border border-border rounded-lg p-1">
           <button
             onClick={() => shiftMonth(-1)}
             className="w-7 h-7 flex items-center justify-center rounded-md text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
-            aria-label="Previous month"
+            aria-label={t("prevMonth")}
           >
             <ChevronLeft size={16} />
           </button>
@@ -1236,7 +1379,7 @@ export function WalletPage() {
           <button
             onClick={() => shiftMonth(1)}
             className="w-7 h-7 flex items-center justify-center rounded-md text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
-            aria-label="Next month"
+            aria-label={t("nextMonth")}
           >
             <ChevronRight size={16} />
           </button>
@@ -1251,21 +1394,29 @@ export function WalletPage() {
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <AlertCircle size={14} className="text-fg-muted" />
-            <h2 className="text-sm font-semibold text-fg">{t("pendingBills")}</h2>
+            <h2 className="text-sm font-semibold text-fg">
+              {t("pendingBills")}
+            </h2>
             <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
               {pendingBills.length}
             </span>
           </div>
           {[...pendingBills]
-            .sort((a, b) => toDateKey(a.dueDate).localeCompare(toDateKey(b.dueDate)))
+            .sort((a, b) =>
+              toDateKey(a.dueDate).localeCompare(toDateKey(b.dueDate)),
+            )
             .map((bill) => (
               <PendingBillRow
                 key={bill.billEntryId}
                 bill={bill}
-                onSkip={() => bill.entryId && skipEntry.mutate({ id: bill.entryId })}
+                onSkip={() =>
+                  bill.entryId && skipEntry.mutate({ id: bill.entryId })
+                }
                 onMarkPaid={() => setPaidEntry(bill)}
                 onEditAmount={() => setEditingBillEntry(bill)}
-                onUnskip={() => bill.entryId && unconfirmMutation.mutate({ id: bill.entryId })}
+                onUnskip={() =>
+                  bill.entryId && unconfirmMutation.mutate({ id: bill.entryId })
+                }
               />
             ))}
         </div>
@@ -1281,7 +1432,13 @@ export function WalletPage() {
             </span>
           </div>
           <div className="flex items-center gap-0.5 p-0.5 bg-surface-hover border border-border-subtle rounded-lg">
-            {(["all", LEDGER_ENTRY_TYPE.INCOME, LEDGER_ENTRY_TYPE.EXPENSE] as const).map((f) => (
+            {(
+              [
+                "all",
+                LEDGER_ENTRY_TYPE.INCOME,
+                LEDGER_ENTRY_TYPE.EXPENSE,
+              ] as const
+            ).map((f) => (
               <button
                 key={f}
                 aria-selected={filter === f}
@@ -1290,10 +1447,16 @@ export function WalletPage() {
                   setPage(1);
                 }}
                 className={`h-7 px-3 rounded-md text-xs font-semibold transition-colors ${
-                  filter === f ? "bg-surface text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
+                  filter === f
+                    ? "bg-surface text-fg shadow-sm"
+                    : "text-fg-secondary hover:text-fg"
                 }`}
               >
-                {f === "all" ? t("all") : f === LEDGER_ENTRY_TYPE.INCOME ? "In" : "Out"}
+                {f === "all"
+                  ? t("all")
+                  : f === LEDGER_ENTRY_TYPE.INCOME
+                    ? t("filterIn")
+                    : t("filterOut")}
               </button>
             ))}
           </div>
@@ -1326,19 +1489,32 @@ export function WalletPage() {
                           ? () => unconfirmMutation.mutate({ id: e.id })
                           : undefined
                       }
-                      onEdit={e.source === "manual" ? () => setEditingEntry(e) : undefined}
-                      onDelete={e.source === "manual" ? () => setDeletingEntryId(e.id) : undefined}
+                      onEdit={
+                        e.source === "manual"
+                          ? () => setEditingEntry(e)
+                          : undefined
+                      }
+                      onDelete={
+                        e.source === "manual"
+                          ? () => setDeletingEntryId(e.id)
+                          : undefined
+                      }
                       onDismissSync={() => {
                         queryClient.setQueryData(
-                          orpc.wallet.getDashboard.queryOptions({ input: { month } }).queryKey,
+                          orpc.wallet.getDashboard.queryOptions({
+                            input: { month },
+                          }).queryKey,
                           (old) => {
                             if (!old?.data) return old;
                             return {
                               ...old,
                               data: {
                                 ...old.data,
-                                recentEntries: old.data.recentEntries.map((entry) =>
-                                  entry.id === e.id ? { ...entry, syncStatus: "synced" } : entry,
+                                recentEntries: old.data.recentEntries.map(
+                                  (entry) =>
+                                    entry.id === e.id
+                                      ? { ...entry, syncStatus: "synced" }
+                                      : entry,
                                 ),
                               },
                             };
@@ -1356,7 +1532,9 @@ export function WalletPage() {
         {hasMore && (
           <div className="text-center pt-4">
             <Button variant="outline" onClick={() => setPage((p) => p + 1)}>
-              {t("loadMore", { count: filteredEntries.length - visibleEntries.length })}
+              {t("loadMore", {
+                count: filteredEntries.length - visibleEntries.length,
+              })}
             </Button>
           </div>
         )}
@@ -1407,9 +1585,9 @@ export function WalletPage() {
           setDeletingEntryId(null);
         }}
         isLoading={deleteEntry.isPending}
-        title="Delete entry?"
-        description="This action can't be undone."
-        confirmLabel="Delete"
+        title={t("deleteEntryTitle")}
+        description={t("deleteEntryDesc")}
+        confirmLabel={tCommon("delete")}
       />
 
       <WalletTabBar />

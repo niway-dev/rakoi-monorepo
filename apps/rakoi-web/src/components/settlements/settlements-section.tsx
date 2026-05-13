@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
+import { useTranslations } from "@rakoi/i18n";
 import { api } from "@/lib/api-client";
 import { useBalancesDerived } from "./use-balances-derived";
 import { PairDebtCard } from "./pair-debt-card";
@@ -31,6 +32,7 @@ export function SettlementsSection({
   currentMemberId,
   currencyCode,
 }: SettlementsSectionProps) {
+  const t = useTranslations("settlements");
   const { data: response } = useQuery(settlementsBalancesQueryOptions(groupId));
   const [detailedOpen, setDetailedOpen] = useState(false);
 
@@ -96,7 +98,7 @@ export function SettlementsSection({
   if (pairDebts.length === 0) {
     return (
       <section>
-        <h2 className="font-display font-bold text-base text-fg mb-3">Who owes who?</h2>
+        <h2 className="font-display font-bold text-base text-fg mb-3">{t("whoOwesWho")}</h2>
         <EmptyState />
       </section>
     );
@@ -132,7 +134,7 @@ export function SettlementsSection({
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-display font-bold text-base text-fg">Who owes who?</h2>
+        <h2 className="font-display font-bold text-base text-fg">{t("whoOwesWho")}</h2>
         {simplifiedDebts.length > 0 && (
           <Button
             variant="outline"
@@ -140,7 +142,7 @@ export function SettlementsSection({
             className="text-xs h-7"
             onClick={() => setDetailedOpen(true)}
           >
-            Detailed ({pairDebts.length})
+            {t("detailedButton", { count: String(pairDebts.length) })}
           </Button>
         )}
       </div>
@@ -179,9 +181,9 @@ export function SettlementsSection({
         <DrawerContent className="p-5 max-h-[85vh] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-display font-bold text-base text-fg">
-              Detailed breakdown
+              {t("detailedBreakdown")}
               <span className="text-fg-muted font-normal text-xs ml-1.5">
-                ({pairDebts.length} debt{pairDebts.length !== 1 ? "s" : ""})
+                ({pairDebts.length} {pairDebts.length !== 1 ? t("debts") : t("debt")})
               </span>
             </h3>
           </div>
