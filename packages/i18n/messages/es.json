@@ -233,7 +233,8 @@
       "invalidAmount": "Monto inválido",
       "selectMethod": "Selecciona un método de pago",
       "exceedsTotal": "El monto supera el total",
-      "whatsappReminder": "Hola {name}, me debes {amount} en Rakoi. ¿Puedes pagar cuando puedas?"
+      "whatsappReminder": "Hola {name}, me debes {amount} en Rakoi. ¿Puedes pagar cuando puedas?",
+      "payWithAmount": "Pagar {amount}"
     },
     "pendingBanner": {
       "saysPaid": "{name} dice que pagó",

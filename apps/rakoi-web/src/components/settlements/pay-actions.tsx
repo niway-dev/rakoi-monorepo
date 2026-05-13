@@ -59,10 +59,6 @@ export function PayActions(props: PayActionsProps) {
   const [payMethod, setPayMethod] = useState("");
   const [payNote, setPayNote] = useState("");
 
-  const isCreditor = currentMemberId === creditorId;
-  const isDebtor = currentMemberId === debtorId;
-  if (isSettled || (!isCreditor && !isDebtor)) return null;
-
   const paymentMethodLabels: Record<string, string> = {
     [PAYMENT_METHODS.YAPE]: t("paymentMethods.yape"),
     [PAYMENT_METHODS.PLIN]: t("paymentMethods.plin"),
@@ -70,8 +66,6 @@ export function PayActions(props: PayActionsProps) {
     [PAYMENT_METHODS.TRANSFER]: t("paymentMethods.transfer"),
     [PAYMENT_METHODS.OTHER]: t("paymentMethods.other"),
   };
-
-  const defaultAmount = (amount / 100).toFixed(2);
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ["group-balances"] });
@@ -129,6 +123,12 @@ export function PayActions(props: PayActionsProps) {
       toast.error(err.message || t("payActions.payFailed"));
     },
   });
+
+  const isCreditor = currentMemberId === creditorId;
+  const isDebtor = currentMemberId === debtorId;
+  if (isSettled || (!isCreditor && !isDebtor)) return null;
+
+  const defaultAmount = (amount / 100).toFixed(2);
 
   return (
     <div className="border-t border-border px-4 py-2.5 flex items-center gap-2">
@@ -291,10 +291,6 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
     [PAYMENT_METHODS.OTHER]: t("paymentMethods.other"),
   };
 
-  if (!isCurrentUserDebtor && !components.some((c) => c.pairDebt.creditorId === currentMemberId)) {
-    return null;
-  }
-
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ["group-balances"] });
     queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
@@ -368,6 +364,10 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
     },
   });
 
+  if (!isCurrentUserDebtor && !components.some((c) => c.pairDebt.creditorId === currentMemberId)) {
+    return null;
+  }
+
   return (
     <div className="border-t border-border px-4 py-2.5 flex items-center gap-2">
       <Dialog
@@ -381,7 +381,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
           render={
             <Button variant="positive" size="sm">
               {isCurrentUserDebtor
-                ? `Pay ${formatAmount(totalAmount, currencyCode)}`
+                ? t("payActions.payWithAmount", { amount: formatAmount(totalAmount, currencyCode) })
                 : t("payActions.markPaid")}
             </Button>
           }
