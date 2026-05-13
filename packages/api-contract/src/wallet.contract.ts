@@ -94,8 +94,8 @@ export const walletContract = {
     .input(
       z.object({
         month: z.string().optional(),
-        limit: z.number().optional(),
-        offset: z.number().optional(),
+        limit: z.coerce.number().optional(),
+        offset: z.coerce.number().optional(),
       }),
     )
     .output(apiResponseSchema(z.array(ledgerEntrySchema))),

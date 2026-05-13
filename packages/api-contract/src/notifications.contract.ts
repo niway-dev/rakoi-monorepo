@@ -20,8 +20,8 @@ export const notificationsContract = {
     .route({ method: "GET", path: "/notifications" })
     .input(
       z.object({
-        limit: z.number().int().positive().optional(),
-        offset: z.number().int().nonnegative().optional(),
+        limit: z.coerce.number().int().positive().optional(),
+        offset: z.coerce.number().int().nonnegative().optional(),
       }),
     )
     .output(apiResponseSchema(z.array(notificationSchema))),
@@ -33,7 +33,7 @@ export const notificationsContract = {
 
   getRecentUnread: oc
     .route({ method: "GET", path: "/notifications/recent-unread" })
-    .input(z.object({ limit: z.number().int().positive().optional() }))
+    .input(z.object({ limit: z.coerce.number().int().positive().optional() }))
     .output(apiResponseSchema(z.array(notificationSchema))),
 
   markAsRead: oc

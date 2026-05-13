@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
+import { getNotificationUrl } from "@/lib/format";
 import { api } from "@/lib/api-client";
 
 const notificationsQueryOptions = () =>
@@ -47,6 +48,7 @@ function formatTimeAgo(dateInput: Date | string): string {
 
 function NotificationsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: response, isPending, error } = useQuery(notificationsQueryOptions());
   const notifications = (response?.data ?? []) as NotificationItem[];
@@ -87,9 +89,9 @@ function NotificationsPage() {
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const handleNotificationClick = (notification: NotificationItem) => {
-    if (!notification.isRead) {
-      markAsRead.mutate(notification.id);
-    }
+    if (!notification.isRead) markAsRead.mutate(notification.id);
+    const url = getNotificationUrl(notification.type, notification.data);
+    if (url) navigate({ to: url as never });
   };
 
   return (
@@ -143,39 +145,44 @@ function NotificationsPage() {
       ) : (
         <Card>
           <div className="divide-y divide-border-subtle">
-            {notifications.map((notification) => (
-              <button
-                key={notification.id}
-                type="button"
-                onClick={() => handleNotificationClick(notification)}
-                className={`w-full text-left flex items-start gap-3 px-5 py-4 hover:bg-surface-hover transition-colors cursor-pointer ${
-                  !notification.isRead ? "bg-accent-muted/5" : ""
-                }`}
-              >
-                <div className="mt-1 shrink-0">
-                  {notification.isRead ? (
-                    <Check className="size-4 text-fg-muted" />
-                  ) : (
-                    <span className="block size-2.5 rounded-full bg-accent mt-0.5" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p
-                    className={`text-xs leading-snug ${
-                      notification.isRead ? "text-fg-secondary" : "text-fg font-medium"
-                    }`}
-                  >
-                    {notification.title}
-                  </p>
-                  {notification.body && (
-                    <p className="text-xs text-fg-muted mt-0.5 line-clamp-2">{notification.body}</p>
-                  )}
-                  <p className="text-[11px] text-fg-muted mt-1">
-                    {formatTimeAgo(notification.createdAt)}
-                  </p>
-                </div>
-              </button>
-            ))}
+            {notifications.map((notification) => {
+              const url = getNotificationUrl(notification.type, notification.data);
+              return (
+                <button
+                  key={notification.id}
+                  type="button"
+                  onClick={() => handleNotificationClick(notification)}
+                  className={`w-full text-left flex items-start gap-3 px-5 py-4 hover:bg-surface-hover transition-colors ${url ? "cursor-pointer" : "cursor-default"} ${
+                    !notification.isRead ? "bg-accent-muted/5" : ""
+                  }`}
+                >
+                  <div className="mt-1 shrink-0">
+                    {notification.isRead ? (
+                      <Check className="size-4 text-fg-muted" />
+                    ) : (
+                      <span className="block size-2.5 rounded-full bg-accent mt-0.5" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className={`text-xs leading-snug ${
+                        notification.isRead ? "text-fg-secondary" : "text-fg font-medium"
+                      }`}
+                    >
+                      {notification.title}
+                    </p>
+                    {notification.body && (
+                      <p className="text-xs text-fg-muted mt-0.5 line-clamp-2">
+                        {notification.body}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-fg-muted mt-1">
+                      {formatTimeAgo(notification.createdAt)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </Card>
       )}
