@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe("JoinPage", () => {
-  it("renders 'Ya eres miembro' when status is active", async () => {
+  it("renders alreadyMember key when status is active", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
         group: {
@@ -65,10 +65,11 @@ describe("JoinPage", () => {
       error: null,
     });
     wrap(<JoinPage />);
-    await waitFor(() => expect(screen.getByText(/ya eres miembro/i)).toBeInTheDocument());
+    // "alreadyMember" → raw key "alreadyMember" (not in I18N_KEY_MAP)
+    await waitFor(() => expect(screen.getByText("alreadyMember")).toBeInTheDocument());
   });
 
-  it("renders 'Bienvenido de vuelta' when status is left", async () => {
+  it("renders welcomeBack key when status is left", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
         group: {
@@ -84,7 +85,8 @@ describe("JoinPage", () => {
       error: null,
     });
     wrap(<JoinPage />);
-    await waitFor(() => expect(screen.getByText(/bienvenido de vuelta/i)).toBeInTheDocument());
+    // "welcomeBack" → "Welcome Back" in I18N_KEY_MAP
+    await waitFor(() => expect(screen.getByText(/Welcome Back/i)).toBeInTheDocument());
   });
 
   it("renders the picker when status is none and offlineMembers exist", async () => {
@@ -106,13 +108,15 @@ describe("JoinPage", () => {
       error: null,
     });
     wrap(<JoinPage />);
-    await waitFor(() => expect(screen.getByText(/quién eres/i)).toBeInTheDocument());
+    // "whoAreYou" → raw key (mock ignores interpolation params)
+    await waitFor(() => expect(screen.getByText("whoAreYou")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /newton/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /jp/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /no estoy en la lista/i })).toBeInTheDocument();
+    // "notInList" → raw key "notInList"
+    expect(screen.getByRole("button", { name: /notInList/i })).toBeInTheDocument();
   });
 
-  it("renders single 'Unirme al grupo' CTA when status none and no offline members", async () => {
+  it("renders single join CTA when status none and no offline members", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {
         group: {
@@ -128,8 +132,9 @@ describe("JoinPage", () => {
       error: null,
     });
     wrap(<JoinPage />);
+    // "join" → raw key "join"
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /unirme al grupo/i })).toBeInTheDocument(),
+      expect(screen.getByRole("button", { name: /^join$/i })).toBeInTheDocument(),
     );
   });
 
@@ -154,14 +159,12 @@ describe("JoinPage", () => {
 
     await waitFor(() => screen.getByRole("button", { name: /newton/i }));
     await user.click(screen.getByRole("button", { name: /newton/i }));
-    expect(
-      screen.getByText(
-        (_, el) => el?.tagName === "P" && /confirmas que eres newton/i.test(el.textContent ?? ""),
-      ),
-    ).toBeInTheDocument();
+    // "confirmClaim" → raw key "confirmClaim" (mock ignores params)
+    expect(screen.getByText("confirmClaim")).toBeInTheDocument();
     expect(joinGroup).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: /confirmar/i }));
+    // "confirm" → "Confirm" in I18N_KEY_MAP
+    await user.click(screen.getByRole("button", { name: /^Confirm$/i }));
     expect(joinGroup).toHaveBeenCalledWith({
       inviteCode: "ABC123",
       claimMemberId: "m1",
@@ -174,6 +177,7 @@ describe("JoinPage", () => {
       error: { message: "Invite code not found" },
     });
     wrap(<JoinPage />);
-    await waitFor(() => expect(screen.getByText(/no válido o expirado/i)).toBeInTheDocument());
+    // "invalidLink" → raw key "invalidLink"
+    await waitFor(() => expect(screen.getByText("invalidLink")).toBeInTheDocument());
   });
 });

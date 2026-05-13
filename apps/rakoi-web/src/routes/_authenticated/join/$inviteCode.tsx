@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, Button, Card, CardContent, Skeleton } from "@ra
 import { Users, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { track } from "@/lib/analytics";
+import { useTranslations } from "@rakoi/i18n";
 
 const joinPreviewQueryOptions = (inviteCode: string) =>
   queryOptions({
@@ -24,6 +25,8 @@ type ConfirmTarget =
   | null;
 
 export function JoinPage() {
+  const t = useTranslations("join");
+  const tCommon = useTranslations("common");
   const { inviteCode } = Route.useParams();
   const { data: response, isPending } = useQuery(joinPreviewQueryOptions(inviteCode));
   const navigate = useNavigate();
@@ -62,10 +65,10 @@ export function JoinPage() {
         <Card>
           <CardContent className="p-8 text-center">
             <p className="text-4xl mb-4">🔗</p>
-            <h1 className="text-xl font-semibold mb-2">Link no válido o expirado</h1>
-            <p className="text-fg-secondary mb-6">Este link es inválido o ya expiró.</p>
+            <h1 className="text-xl font-semibold mb-2">{t("invalidLink")}</h1>
+            <p className="text-fg-secondary mb-6">{t("invalidLinkDesc")}</p>
             <Link to="/groups">
-              <Button variant="outline">Ir a grupos</Button>
+              <Button variant="outline">{t("goToGroups")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -94,6 +97,8 @@ export function JoinPage() {
     );
   };
 
+  const memberLabel = group.memberCount === 1 ? t("member") : t("members");
+
   return (
     <div className="container mx-auto px-4 py-16 max-w-md">
       <Card>
@@ -104,16 +109,16 @@ export function JoinPage() {
           <div className="flex items-center justify-center gap-2 text-sm text-fg-secondary">
             <Users className="h-4 w-4" />
             <span>
-              {group.memberCount} miembro{group.memberCount !== 1 ? "s" : ""}
+              {group.memberCount} {memberLabel}
             </span>
           </div>
 
           {userMembershipStatus === "active" && (
             <div>
-              <p className="text-sm text-fg-secondary mb-4">Ya eres miembro de este grupo.</p>
+              <p className="text-sm text-fg-secondary mb-4">{t("alreadyMember")}</p>
               <Link to="/groups/$groupId" params={{ groupId: group.id }}>
                 <Button>
-                  Ir al grupo <ArrowRight className="h-4 w-4 ml-2" />
+                  {t("goToGroup")} <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
               </Link>
             </div>
@@ -121,23 +126,23 @@ export function JoinPage() {
 
           {userMembershipStatus === "left" && (
             <div className="space-y-3">
-              <p className="text-sm text-fg-secondary">Bienvenido de vuelta a este grupo.</p>
+              <p className="text-sm text-fg-secondary">{t("welcomeBack")}</p>
               <Button onClick={submitSelfAdd} disabled={joinMutation.isPending} className="w-full">
-                {joinMutation.isPending ? "Volviendo…" : "Volver al grupo"}
+                {joinMutation.isPending ? t("rejoining") : t("rejoin")}
               </Button>
             </div>
           )}
 
           {userMembershipStatus === "none" && offlineMembers.length === 0 && (
             <Button onClick={submitSelfAdd} disabled={joinMutation.isPending} className="w-full">
-              {joinMutation.isPending ? "Uniendo…" : "Unirme al grupo"}
+              {joinMutation.isPending ? t("joining") : t("join")}
             </Button>
           )}
 
           {userMembershipStatus === "none" && offlineMembers.length > 0 && !confirm && (
             <div className="space-y-3 text-left">
               <p className="text-sm text-fg-secondary text-center">
-                Alguien te invitó a {group.name}. ¿Quién eres?
+                {t("whoAreYou", { name: group.name })}
               </p>
               <div className="space-y-2">
                 {offlineMembers.map((m) => (
@@ -163,17 +168,14 @@ export function JoinPage() {
                 onClick={() => setConfirm({ kind: "self" })}
                 className="block w-full text-center text-xs text-fg-muted hover:text-fg underline pt-2"
               >
-                No estoy en la lista — agregarme como nuevo
+                {t("notInList")}
               </button>
             </div>
           )}
 
           {confirm && confirm.kind === "claim" && (
             <div className="space-y-3 text-left">
-              <p className="text-sm">
-                ¿Confirmas que eres <strong>{confirm.displayName}</strong>? Vas a heredar el
-                historial asignado a ese nombre.
-              </p>
+              <p className="text-sm">{t("confirmClaim", { name: confirm.displayName })}</p>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -182,7 +184,7 @@ export function JoinPage() {
                   onClick={() => setConfirm(null)}
                   disabled={joinMutation.isPending}
                 >
-                  Cancelar
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   size="sm"
@@ -190,7 +192,7 @@ export function JoinPage() {
                   onClick={() => submitClaim(confirm.memberId)}
                   disabled={joinMutation.isPending}
                 >
-                  {joinMutation.isPending ? "Confirmando…" : "Confirmar"}
+                  {joinMutation.isPending ? t("confirming") : t("confirm")}
                 </Button>
               </div>
             </div>
@@ -198,9 +200,7 @@ export function JoinPage() {
 
           {confirm && confirm.kind === "self" && (
             <div className="space-y-3 text-left">
-              <p className="text-sm">
-                Vas a agregarte como nuevo miembro a <strong>{group.name}</strong>.
-              </p>
+              <p className="text-sm">{t("confirmSelf", { name: group.name })}</p>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -209,7 +209,7 @@ export function JoinPage() {
                   onClick={() => setConfirm(null)}
                   disabled={joinMutation.isPending}
                 >
-                  Cancelar
+                  {tCommon("cancel")}
                 </Button>
                 <Button
                   size="sm"
@@ -217,15 +217,13 @@ export function JoinPage() {
                   onClick={submitSelfAdd}
                   disabled={joinMutation.isPending}
                 >
-                  {joinMutation.isPending ? "Uniendo…" : "Confirmar"}
+                  {joinMutation.isPending ? t("joining") : t("confirm")}
                 </Button>
               </div>
             </div>
           )}
 
-          {joinMutation.isError && (
-            <p className="text-xs text-negative">No se pudo unir al grupo. Intenta de nuevo.</p>
-          )}
+          {joinMutation.isError && <p className="text-xs text-negative">{t("joinFailed")}</p>}
         </CardContent>
       </Card>
     </div>

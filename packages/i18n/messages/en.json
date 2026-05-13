@@ -330,7 +330,8 @@
     "acceptFailed": "Failed to accept request",
     "rejectFailed": "Failed to reject request",
     "accepted": "Friend request accepted",
-    "rejected": "Friend request rejected"
+    "rejected": "Friend request rejected",
+    "loadRequestsFailed": "Failed to load requests"
   },
   "notifications": {
     "title": "Notifications",
@@ -341,7 +342,12 @@
     "emptyDesc": "You're all caught up. Notifications will appear here when something happens.",
     "allMarkedRead": "All notifications marked as read",
     "markReadFailed": "Failed to mark notification as read",
-    "markAllFailed": "Failed to mark all as read"
+    "markAllFailed": "Failed to mark all as read",
+    "justNow": "just now",
+    "minutesAgo": "{n}m ago",
+    "hoursAgo": "{n}h ago",
+    "yesterday": "yesterday",
+    "daysAgo": "{n}d ago"
   },
   "join": {
     "invalidLink": "Invalid or expired link",
