@@ -6,8 +6,8 @@
       "dependsOn": ["^transit"]
     },
     "@rakoi/i18n#generate:types": {
-      "inputs": ["packages/i18n/messages/**", "packages/i18n/scripts/**"],
-      "outputs": ["packages/i18n/src/messages.generated.ts"]
+      "inputs": ["messages/**", "scripts/**"],
+      "outputs": ["src/messages.generated.ts"]
     },
     "build": {
       "dependsOn": ["@rakoi/i18n#generate:types", "^build"],
