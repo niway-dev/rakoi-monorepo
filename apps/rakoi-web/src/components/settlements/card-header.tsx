@@ -50,52 +50,75 @@ export function CardHeader(props: CardHeaderProps) {
     <button
       type="button"
       onClick={onToggle}
-      className="w-full text-left bg-transparent border-0 p-4 cursor-pointer flex items-center gap-3"
+      className="w-full text-left bg-transparent border-0 p-4 cursor-pointer"
     >
-      <Avatar size="sm">
-        <AvatarFallback className="bg-negative-muted text-negative font-bold">
-          {debtorName.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
-      <ArrowRight className="size-3.5 text-fg-muted shrink-0" />
-      <Avatar size="sm">
-        <AvatarFallback className="bg-positive-muted text-positive font-bold">
-          {creditorName.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <div className="flex items-center gap-3">
+        <Avatar size="sm">
+          <AvatarFallback className="bg-negative-muted text-negative font-bold">
+            {debtorName.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <ArrowRight className="size-3.5 text-fg-muted shrink-0" />
+        <Avatar size="sm">
+          <AvatarFallback className="bg-positive-muted text-positive font-bold">
+            {creditorName.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
 
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium text-fg truncate">
-          <span className={debtorIsYou ? "text-negative font-bold" : ""}>
-            {debtorIsYou ? "You" : debtorName}
-          </span>
-          <span className="text-fg-muted"> pays </span>
-          <span className={creditorIsYou ? "text-positive font-bold" : ""}>
-            {creditorIsYou ? "You" : creditorName}
-          </span>
-        </p>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium text-fg truncate">
+            <span className={debtorIsYou ? "text-negative font-bold" : ""}>
+              {debtorIsYou ? "You" : debtorName}
+            </span>
+            <span className="text-fg-muted"> pays </span>
+            <span className={creditorIsYou ? "text-positive font-bold" : ""}>
+              {creditorIsYou ? "You" : creditorName}
+            </span>
+          </p>
+          {badgeText && (
+            <Badge className="hidden sm:inline-flex mt-1 text-[10px] bg-gold-muted text-gold-400 border-gold-400/20">
+              {badgeText}
+            </Badge>
+          )}
+        </div>
+
+        <div className="hidden sm:block text-right shrink-0">
+          <p
+            className={`font-display font-extrabold text-xl tracking-tight ${amountClass} tabular-nums`}
+          >
+            {formatAmount(remainingAmount ?? amount, currencyCode)}
+          </p>
+          {remainingAmount !== undefined && remainingAmount !== amount && (
+            <p className="text-[10px] text-fg-muted tabular-nums">
+              of {formatAmount(amount, currencyCode)}
+            </p>
+          )}
+        </div>
+        <ChevronDown
+          className={`size-4 text-fg-muted shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+        />
+      </div>
+
+      {/* Mobile only: badge left + amount right on one row */}
+      <div className="sm:hidden mt-2 flex items-center gap-2">
         {badgeText && (
-          <Badge className="mt-1 text-[10px] bg-gold-muted text-gold-400 border-gold-400/20">
+          <Badge className="flex-1 min-w-0 text-[10px] bg-gold-muted text-gold-400 border-gold-400/20 truncate">
             {badgeText}
           </Badge>
         )}
-      </div>
-
-      <div className="text-right shrink-0">
-        <p
-          className={`font-display font-extrabold text-xl tracking-tight ${amountClass} tabular-nums`}
-        >
-          {formatAmount(remainingAmount ?? amount, currencyCode)}
-        </p>
-        {remainingAmount !== undefined && remainingAmount !== amount && (
-          <p className="text-[10px] text-fg-muted tabular-nums">
-            of {formatAmount(amount, currencyCode)}
+        <div className={`text-right shrink-0 ${!badgeText ? "ml-auto" : ""}`}>
+          <p
+            className={`font-display font-extrabold text-xl tracking-tight ${amountClass} tabular-nums`}
+          >
+            {formatAmount(remainingAmount ?? amount, currencyCode)}
           </p>
-        )}
+          {remainingAmount !== undefined && remainingAmount !== amount && (
+            <p className="text-[10px] text-fg-muted tabular-nums">
+              of {formatAmount(amount, currencyCode)}
+            </p>
+          )}
+        </div>
       </div>
-      <ChevronDown
-        className={`size-4 text-fg-muted shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-      />
     </button>
   );
 }
