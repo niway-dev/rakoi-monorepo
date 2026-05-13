@@ -17,10 +17,31 @@ function flatten(obj: Record<string, unknown>, prefix = ""): string[] {
   });
 }
 
+// Build nested TypeScript interface body string for IntlMessages augmentation.
+function buildInterfaceBody(obj: Record<string, unknown>, indent = "    "): string {
+  return Object.entries(obj)
+    .map(([k, v]) => {
+      if (typeof v === "object" && v !== null && !Array.isArray(v)) {
+        const nested = buildInterfaceBody(v as Record<string, unknown>, indent + "  ");
+        return `${indent}${k}: { ${nested} }`;
+      }
+      return `${indent}${k}: string`;
+    })
+    .join("; ");
+}
+
 const keys = flatten(en);
 const union = keys.map((k) => `  | '${k}'`).join("\n");
+const interfaceBody = buildInterfaceBody(en);
 
 const output = `// AUTO-GENERATED — do not edit. Run bun run generate:types to regenerate.
+
+// use-intl IntlMessages augmentation — enables native useTranslations typing.
+declare module "use-intl" {
+  interface IntlMessages {
+${interfaceBody}
+  }
+}
 
 export type MessageKey =
 ${union}

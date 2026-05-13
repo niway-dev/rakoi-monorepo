@@ -39,7 +39,7 @@ export default function SignInScreen() {
       }
 
       router.replace("/(tabs)");
-    } catch (error) {
+    } catch (_error) {
       Alert.alert("Error", "An unexpected error occurred");
     } finally {
       setLoading(false);

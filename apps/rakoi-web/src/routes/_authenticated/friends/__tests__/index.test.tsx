@@ -127,7 +127,7 @@ describe("FriendsPage", () => {
       data: [{ userId: "u99", name: "Bob", email: "bob@example.com", image: null }],
       error: null,
     });
-    vi.mocked(api.friends.sendFriendRequest).mockResolvedValue({ data: {}, error: null });
+    vi.mocked(api.friends.sendFriendRequest).mockResolvedValue({ data: { id: "f1" }, error: null });
 
     renderWithQuery(<FriendsPage />);
 
@@ -193,12 +193,24 @@ describe("RequestsTab", () => {
     vi.mocked(api.friends.listFriends).mockResolvedValue({ data: [], error: null });
     vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
       data: {
-        received: [{ friendshipId: "f1", name: "Alice", email: "alice@x.com", image: null }],
+        received: [
+          {
+            friendshipId: "f1",
+            userId: "u1",
+            name: "Alice",
+            email: "alice@x.com",
+            image: null,
+            createdAt: new Date().toISOString(),
+          },
+        ],
         sent: [],
       },
       error: null,
     });
-    vi.mocked(api.friends.acceptFriendRequest).mockResolvedValue({ data: {}, error: null });
+    vi.mocked(api.friends.acceptFriendRequest).mockResolvedValue({
+      data: { accepted: true },
+      error: null,
+    });
 
     renderWithQuery(<FriendsPage />);
 
@@ -223,7 +235,9 @@ describe("RequestsTab", () => {
     vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
       data: {
         received: [],
-        sent: [{ friendshipId: "f2", name: "Carol" }],
+        sent: [
+          { friendshipId: "f2", userId: "u2", name: "Carol", createdAt: new Date().toISOString() },
+        ],
       },
       error: null,
     });

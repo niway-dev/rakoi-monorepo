@@ -130,7 +130,10 @@ describe("NotificationsPage", () => {
       data: [makeNotification({ isRead: false })],
       error: null,
     });
-    vi.mocked(api.notifications.markAllAsRead).mockResolvedValue({ data: {}, error: null });
+    vi.mocked(api.notifications.markAllAsRead).mockResolvedValue({
+      data: { success: true },
+      error: null,
+    });
 
     renderWithQuery(<NotificationsPage />);
 

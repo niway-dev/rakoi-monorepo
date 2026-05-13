@@ -7,6 +7,7 @@ import {
   Outlet,
   Scripts,
   createRootRouteWithContext,
+  useRouter,
   useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
@@ -163,7 +164,7 @@ function ErrorFallback({ error }: { error: unknown }) {
 
 function RootDocument() {
   const context = Route.useRouteContext();
-  const router = Route.useRouter();
+  const router = useRouter();
   const { isAuthenticated, session, theme, locale, messages } = context;
 
   useEffect(() => {
