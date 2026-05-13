@@ -95,7 +95,7 @@ describe("<MembersDrawer />", () => {
         onClose={() => {}}
       />,
     );
-    expect(screen.getByPlaceholderText(/name…/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/namePlaceholder|name/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /add/i })).toBeInTheDocument();
   });
 
@@ -113,7 +113,7 @@ describe("<MembersDrawer />", () => {
       />,
     );
     const user = userEvent.setup();
-    await user.type(screen.getByPlaceholderText(/name…/i), "Pedro");
+    await user.type(screen.getByPlaceholderText(/namePlaceholder|name/i), "Pedro");
     await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() =>
       expect(addOfflineMember).toHaveBeenCalledWith({
@@ -242,7 +242,7 @@ describe("<MembersDrawer /> — add offline — success/error paths", () => {
       />,
     );
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText(/name…/i);
+    const input = screen.getByPlaceholderText(/namePlaceholder|name/i);
     await user.type(input, "Ana");
     await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
@@ -263,7 +263,7 @@ describe("<MembersDrawer /> — add offline — success/error paths", () => {
       />,
     );
     const user = userEvent.setup();
-    const input = screen.getByPlaceholderText(/name…/i);
+    const input = screen.getByPlaceholderText(/namePlaceholder|name/i);
     await user.type(input, "Carlos");
     await user.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed"));

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useTranslations } from "@rakoi/i18n";
 import {
   Button,
   Card,
@@ -50,6 +51,8 @@ function formatSymbol(currencyCode: string): string {
 }
 
 function EditExpensePage() {
+  const t = useTranslations("expenses");
+  const tCommon = useTranslations("common");
   const { groupId, expenseId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -69,12 +72,12 @@ function EditExpensePage() {
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
       queryClient.invalidateQueries({ queryKey: ["group-balances"] });
-      toast.success("Expense deleted");
+      toast.success(t("deleted"));
       navigate({ to: "/groups/$groupId", params: { groupId } });
     },
     onError: (err: Error) => {
       captureException(err, { source: "delete_expense", groupId, expenseId });
-      toast.error(err.message || "Failed to delete expense");
+      toast.error(err.message || t("deleteFailed"));
     },
   });
 
@@ -99,12 +102,12 @@ function EditExpensePage() {
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
       queryClient.invalidateQueries({ queryKey: ["group-balances"] });
-      toast.success("Expense updated");
+      toast.success(t("updated"));
       navigate({ to: "/groups/$groupId", params: { groupId } });
     },
     onError: (err: Error) => {
       captureException(err, { source: "update_expense", groupId, expenseId });
-      toast.error(err.message || "Failed to update expense");
+      toast.error(err.message || t("updateFailed"));
     },
   });
 
@@ -131,13 +134,11 @@ function EditExpensePage() {
               <ArrowLeft />
             </Button>
           </Link>
-          <h1 className="font-display font-bold text-xl text-fg tracking-tight">
-            Expense Not Found
-          </h1>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">{t("notFound")}</h1>
         </div>
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-fg-secondary">This expense could not be found.</p>
+            <p className="text-fg-secondary">{t("notFoundDesc")}</p>
           </CardContent>
         </Card>
       </div>
@@ -173,32 +174,34 @@ function EditExpensePage() {
               <ArrowLeft />
             </Button>
           </Link>
-          <h1 className="font-display font-bold text-xl text-fg tracking-tight">Edit Expense</h1>
+          <h1 className="font-display font-bold text-xl text-fg tracking-tight">
+            {t("editTitle")}
+          </h1>
         </div>
         <Dialog>
           <DialogTrigger
             render={
               <Button variant="destructive" size="sm" disabled={deleteExpenseMutation.isPending}>
                 <Trash2 />
-                {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
+                {deleteExpenseMutation.isPending ? t("deleting") : t("deleteTitle")}
               </Button>
             }
           />
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Delete expense</DialogTitle>
+              <DialogTitle>{t("deleteTitle")}</DialogTitle>
               <DialogDescription>
-                Are you sure you want to delete "{expense.description}"? This cannot be undone.
+                {t("deleteConfirm", { description: expense.description })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+              <DialogClose render={<Button variant="outline" />}>{tCommon("cancel")}</DialogClose>
               <Button
                 variant="destructive"
                 onClick={() => deleteExpenseMutation.mutate()}
                 disabled={deleteExpenseMutation.isPending}
               >
-                {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
+                {deleteExpenseMutation.isPending ? t("deleting") : tCommon("delete")}
               </Button>
             </DialogFooter>
           </DialogContent>

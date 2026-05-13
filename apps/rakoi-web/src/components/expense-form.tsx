@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
+import { useTranslations } from "@rakoi/i18n";
 import { Button, Card, CardContent, Input, Label, Textarea, Checkbox } from "@rakoi/web-ui";
 import {
   SPLIT_TYPES,
@@ -36,16 +37,6 @@ type ExpenseFormProps = {
   onSubmit: (data: ExpenseFormData) => void;
   onAddMember?: () => void;
 };
-
-const SPLIT_MODES: { key: SplitType; label: string; desc: string }[] = [
-  { key: SPLIT_TYPES.EVEN, label: "Split evenly", desc: "Everyone pays the same" },
-  { key: SPLIT_TYPES.AMOUNTS, label: "By amount", desc: "You decide how much each person pays" },
-  {
-    key: SPLIT_TYPES.EXTRAS,
-    label: "Shared + extras",
-    desc: "Split the base evenly, then add personal extras",
-  },
-];
 
 function detectSplitType(initialValues: InitialValues): SplitType {
   if (
@@ -99,6 +90,12 @@ export function ExpenseForm({
   onSubmit,
   onAddMember,
 }: ExpenseFormProps) {
+  const t = useTranslations("expenses");
+  const SPLIT_MODES: { key: SplitType; label: string; desc: string }[] = [
+    { key: SPLIT_TYPES.EVEN, label: t("form.splitEvenly"), desc: t("form.splitEvenlyDesc") },
+    { key: SPLIT_TYPES.AMOUNTS, label: t("form.byAmount"), desc: t("form.byAmountDesc") },
+    { key: SPLIT_TYPES.EXTRAS, label: t("form.sharedExtras"), desc: t("form.sharedExtrasDesc") },
+  ];
   // --- Amount & description ---
   const [amountStr, setAmountStr] = useState(() =>
     initialValues ? (initialValues.amount / 100).toFixed(2) : "",
@@ -284,7 +281,7 @@ export function ExpenseForm({
       }));
       const total = payers.reduce((s, p) => s + p.amount, 0);
       if (total !== amountCentimos) {
-        toast.error("Payer amounts must equal the total");
+        toast.error(t("form.validationPayerTotal"));
         return;
       }
     } else {
@@ -298,7 +295,7 @@ export function ExpenseForm({
     if (splitMode === SPLIT_TYPES.EVEN) {
       const selected = Array.from(selectedSplitMembers);
       if (selected.length === 0) {
-        toast.error("Select at least one member for the split");
+        toast.error(t("form.validationOneMember"));
         return;
       }
       splits = splitEvenly(amountCentimos, selected);
@@ -313,7 +310,7 @@ export function ExpenseForm({
           amount: Math.round(Number.parseFloat(customAmounts[m.memberId] || "0") * 100),
         }));
       if (splits.length === 0) {
-        toast.error("Enter amounts for at least one member");
+        toast.error(t("form.validationEnterAmounts"));
         return;
       }
       const splitTotal = splits.reduce((s, sp) => s + sp.amount, 0);
@@ -357,7 +354,7 @@ export function ExpenseForm({
         <CardContent className="p-5 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="amount" className="text-xs text-fg-muted text-center block">
-              Amount
+              {t("form.amount")}
             </Label>
             <div className="flex items-baseline justify-center gap-1">
               <span className="text-2xl text-fg-secondary font-display">{currencySymbol}</span>
@@ -377,11 +374,11 @@ export function ExpenseForm({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="description" className="text-xs text-fg-muted">
-              Description
+              {t("form.description")}
             </Label>
             <Textarea
               id="description"
-              placeholder="What was this expense for?"
+              placeholder={t("form.descriptionPlaceholder")}
               value={description}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                 setDescription(e.target.value)
@@ -397,7 +394,7 @@ export function ExpenseForm({
       {/* Who paid */}
       <Card className="mb-4">
         <CardContent className="p-5 space-y-3">
-          <Label className="text-sm font-semibold">Who paid?</Label>
+          <Label className="text-sm font-semibold">{t("form.whoPaid")}</Label>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {members.map((member) => {
               const isSelected = selectedPayers.has(member.memberId);
@@ -513,10 +510,12 @@ export function ExpenseForm({
                   <span
                     className={`text-sm font-medium ${allSelected ? "text-accent" : "text-fg-secondary"}`}
                   >
-                    Split equally among all
+                    {t("form.splitEquallyAmong")}
                   </span>
                 </div>
-                <span className="text-xs text-fg-muted">{members.length} members</span>
+                <span className="text-xs text-fg-muted">
+                  {t("form.members", { count: members.length })}
+                </span>
               </button>
 
               {/* Member rows */}
@@ -552,7 +551,7 @@ export function ExpenseForm({
                     ) : isSelected ? (
                       <span className="text-sm text-fg-muted">—</span>
                     ) : (
-                      <span className="text-xs text-fg-muted">Won't pay</span>
+                      <span className="text-xs text-fg-muted">{t("form.wontPay")}</span>
                     )}
                   </button>
                 );
@@ -612,8 +611,10 @@ export function ExpenseForm({
               >
                 <span className={`text-xs ${customValid ? "text-positive" : "text-negative"}`}>
                   {customValid
-                    ? "Amounts match total"
-                    : `Off by ${currencySymbol}${((customTotal - amountCentimos) / 100).toFixed(2)}`}
+                    ? t("form.amountsMatch")
+                    : t("form.offBy", {
+                        amount: `${currencySymbol}${((customTotal - amountCentimos) / 100).toFixed(2)}`,
+                      })}
                 </span>
                 <span
                   className={`text-sm font-bold font-display ${customValid ? "text-positive" : "text-negative"}`}
@@ -631,17 +632,16 @@ export function ExpenseForm({
             <div className="space-y-3">
               {/* How it works */}
               <div className="px-3 py-2.5 rounded-lg bg-violet-500/8 border border-violet-500/15">
-                <p className="text-xs font-semibold text-violet-400 mb-1">How does this work?</p>
+                <p className="text-xs font-semibold text-violet-400 mb-1">{t("form.howItWorks")}</p>
                 <p className="text-xs text-fg-secondary leading-relaxed">
-                  Personal extras are subtracted from the total first. The rest is split equally
-                  among everyone.
+                  {t("form.sharedExtrasExplain")}
                 </p>
               </div>
 
               {/* Breakdown */}
               <div className="px-3 py-2.5 rounded-lg bg-surface-raised border border-border/50 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-xs text-fg-muted">Total</span>
+                  <span className="text-xs text-fg-muted">{t("form.total")}</span>
                   <span className="text-xs font-semibold font-display">
                     {currencySymbol}
                     {(amountCentimos / 100).toFixed(2)}
@@ -649,7 +649,7 @@ export function ExpenseForm({
                 </div>
                 {totalExtrasCentimos > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-xs text-violet-400">Personal extras</span>
+                    <span className="text-xs text-violet-400">{t("form.personalExtras")}</span>
                     <span className="text-xs font-semibold text-violet-400 font-display">
                       &minus; {currencySymbol}
                       {(totalExtrasCentimos / 100).toFixed(2)}
@@ -743,8 +743,10 @@ export function ExpenseForm({
                   >
                     <span className={`text-xs ${ok ? "text-positive" : "text-negative"}`}>
                       {ok
-                        ? "Total matches"
-                        : `Off by ${currencySymbol}${((total - amountCentimos) / 100).toFixed(2)}`}
+                        ? t("form.totalMatches")
+                        : t("form.offBy", {
+                            amount: `${currencySymbol}${((total - amountCentimos) / 100).toFixed(2)}`,
+                          })}
                       {ok &&
                         totalExtrasCentimos > 0 &&
                         ` \u00b7 ${(totalExtrasCentimos / 100).toFixed(2)} in extras`}
@@ -779,10 +781,8 @@ export function ExpenseForm({
                   +
                 </div>
                 <div>
-                  <div className="text-sm font-semibold">Splitting alone?</div>
-                  <div className="text-xs text-fg-secondary">
-                    Add members to split expenses fairly
-                  </div>
+                  <div className="text-sm font-semibold">{t("form.splittingAlone")}</div>
+                  <div className="text-xs text-fg-secondary">{t("form.addMembersHint")}</div>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -793,7 +793,7 @@ export function ExpenseForm({
                   className="flex-1 text-xs text-accent border-accent/20 bg-accent/10 hover:bg-accent/15"
                   disabled
                 >
-                  Add from friends
+                  {t("form.addFromFriends")}
                 </Button>
                 <Button
                   type="button"
@@ -803,7 +803,7 @@ export function ExpenseForm({
                   onClick={onAddMember}
                   disabled={!onAddMember}
                 >
-                  Add by name
+                  {t("form.addByName")}
                 </Button>
               </div>
             </div>
@@ -821,15 +821,15 @@ export function ExpenseForm({
           size="lg"
           disabled={isPending || !description.trim() || amountCentimos <= 0}
         >
-          {isPending ? "Saving..." : submitLabel}
+          {isPending ? t("saving") : submitLabel}
         </Button>
         <div className="flex justify-between px-1 pt-2">
           <span className="text-xs text-fg-muted">
             {splitMode === SPLIT_TYPES.EVEN
-              ? `Split evenly \u00b7 ${selectedSplitMembers.size} of ${members.length}`
+              ? `${t("form.splitEvenly")} \u00b7 ${selectedSplitMembers.size} of ${members.length}`
               : splitMode === SPLIT_TYPES.AMOUNTS
-                ? "By amount \u00b7 manual"
-                : `Shared + extras \u00b7 ${totalExtrasCentimos > 0 ? `${currencySymbol}${(totalExtrasCentimos / 100).toFixed(2)} in extras` : "no extras yet"}`}
+                ? `${t("form.byAmount")} \u00b7 manual`
+                : `${t("form.sharedExtras")} \u00b7 ${totalExtrasCentimos > 0 ? `${currencySymbol}${(totalExtrasCentimos / 100).toFixed(2)} in extras` : "no extras yet"}`}
           </span>
           <span className="text-sm font-bold text-gold-400 font-display">
             {currencySymbol}

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useTranslations } from "@rakoi/i18n";
 import { Card, CardContent } from "@rakoi/web-ui";
 import { Share2, Repeat, Users } from "lucide-react";
 
@@ -20,33 +21,48 @@ function TileContent({ icon, label }: { icon: React.ReactNode; label: string }) 
 }
 
 export function ActionsTiles({ groupId, onShareSummary, onMembers }: Props) {
+  const t = useTranslations("members");
   return (
     <div className="grid grid-cols-3 gap-2 items-stretch">
       <button
         type="button"
         onClick={onShareSummary}
         className="block h-full"
-        aria-label="Share summary"
+        aria-label={t("actionsTiles.shareSummary")}
       >
         <Card className="hover:bg-surface-raised transition-colors h-full">
-          <TileContent icon={<Share2 className="size-5 text-accent" />} label="Share summary" />
+          <TileContent
+            icon={<Share2 className="size-5 text-accent" />}
+            label={t("actionsTiles.shareSummary")}
+          />
         </Card>
       </button>
 
       <Link
         to="/groups/$groupId/recurring"
         params={{ groupId }}
-        aria-label="Recurring"
+        aria-label={t("actionsTiles.recurring")}
         className="block h-full"
       >
         <Card className="hover:bg-surface-raised transition-colors h-full">
-          <TileContent icon={<Repeat className="size-5 text-accent" />} label="Recurring" />
+          <TileContent
+            icon={<Repeat className="size-5 text-accent" />}
+            label={t("actionsTiles.recurring")}
+          />
         </Card>
       </Link>
 
-      <button type="button" onClick={onMembers} className="block h-full" aria-label="Members">
+      <button
+        type="button"
+        onClick={onMembers}
+        className="block h-full"
+        aria-label={t("actionsTiles.members")}
+      >
         <Card className="hover:bg-surface-raised transition-colors h-full">
-          <TileContent icon={<Users className="size-5 text-accent" />} label="Members" />
+          <TileContent
+            icon={<Users className="size-5 text-accent" />}
+            label={t("actionsTiles.members")}
+          />
         </Card>
       </button>
     </div>

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent, Skeleton, Badge, Drawer, DrawerContent } from "@rakoi/web-ui";
 import { ArrowLeft, Lock, Pin, PinOff, Plus, SearchX, Settings, Users } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
+import { useTranslations } from "@rakoi/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { formatAmount } from "@/lib/format";
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
 });
 
 function GroupDetailPage() {
+  const t = useTranslations("groups");
   const { groupId } = Route.useParams();
   const { data: response, isPending, error } = useGroupDetail(groupId);
   const { data: balancesResponse } = useQuery(settlementsBalancesQueryOptions(groupId));
@@ -91,7 +93,7 @@ function GroupDetailPage() {
               variant="ghost"
               size="icon-sm"
               onClick={() => setShowSettings(true)}
-              aria-label="Group settings"
+              aria-label={t("settings")}
             >
               <Settings className="size-4" />
             </Button>
@@ -107,19 +109,19 @@ function GroupDetailPage() {
         <div className="flex items-stretch gap-5">
           <div className="flex-1">
             <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-1">
-              Total spent
+              {t("totalSpent")}
             </p>
             <p className="font-display font-extrabold text-3xl text-gold-400 tracking-tight">
               {formatAmount(group.totalExpenses, group.currencyCode)}
             </p>
             <p className="text-[10px] text-fg-muted mt-0.5">
-              {group.expenseCount} expense{group.expenseCount !== 1 ? "s" : ""}
+              {group.expenseCount} {group.expenseCount !== 1 ? t("expenses") : t("expense")}
             </p>
           </div>
           <div className="w-px bg-border self-stretch" />
           <div className="flex-1">
             <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold mb-1">
-              Your part
+              {t("yourPart")}
             </p>
             <CompactBalanceDisplay balance={group.userBalance} currencyCode={group.currencyCode} />
           </div>
@@ -131,7 +133,7 @@ function GroupDetailPage() {
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
           <Button variant="secondary" className="w-full">
             <Plus />
-            Add something I paid for
+            {t("addExpense")}
           </Button>
         </Link>
       </div>
@@ -266,23 +268,24 @@ function MembersDrawerSkeleton() {
 // --- Shared Small Components ---
 
 function GroupLoadError({ code }: { code: string | undefined }) {
+  const t = useTranslations("groups");
   const variant =
     code === "FORBIDDEN"
       ? {
           icon: <Lock className="h-6 w-6 text-fg-muted" />,
-          title: "This group is private",
-          body: "You're not a member, so we can't show its expenses. Ask a member to share an invite link with you.",
+          title: t("private"),
+          body: t("privateDesc"),
         }
       : code === "NOT_FOUND"
         ? {
             icon: <SearchX className="h-6 w-6 text-fg-muted" />,
-            title: "Group not found",
-            body: "This group doesn't exist or has been deleted.",
+            title: t("notFound"),
+            body: t("notFoundDesc"),
           }
         : {
             icon: <SearchX className="h-6 w-6 text-fg-muted" />,
-            title: "Couldn't load this group",
-            body: "Something went wrong on our end. Please try again in a moment.",
+            title: t("loadError"),
+            body: t("loadErrorDesc"),
           };
 
   return (
@@ -297,7 +300,7 @@ function GroupLoadError({ code }: { code: string | undefined }) {
           <Link to="/groups" className="no-underline mt-2">
             <Button variant="outline" size="sm">
               <ArrowLeft />
-              Back to your groups
+              {t("backToGroups")}
             </Button>
           </Link>
         </CardContent>
@@ -313,9 +316,12 @@ function CompactBalanceDisplay({
   balance: number;
   currencyCode: string;
 }) {
+  const t = useTranslations("groups");
   if (balance === 0) {
     return (
-      <p className="font-display font-extrabold text-3xl text-fg-muted tracking-tight">Settled</p>
+      <p className="font-display font-extrabold text-3xl text-fg-muted tracking-tight">
+        {t("settled")}
+      </p>
     );
   }
   if (balance > 0) {
@@ -324,7 +330,7 @@ function CompactBalanceDisplay({
         <p className="font-display font-extrabold text-3xl text-positive tracking-tight">
           +{formatAmount(balance, currencyCode)}
         </p>
-        <p className="text-[10px] text-positive">You're owed</p>
+        <p className="text-[10px] text-positive">{t("youAreOwed")}</p>
       </div>
     );
   }
@@ -333,20 +339,21 @@ function CompactBalanceDisplay({
       <p className="font-display font-extrabold text-3xl text-negative tracking-tight">
         −{formatAmount(Math.abs(balance), currencyCode)}
       </p>
-      <p className="text-[10px] text-negative">You owe</p>
+      <p className="text-[10px] text-negative">{t("youOwe")}</p>
     </div>
   );
 }
 
 function PinButtonInline({ groupId, pinnedAt }: { groupId: string; pinnedAt: string | null }) {
+  const t = useTranslations("groups");
   const pinGroup = usePinGroup();
   return (
     <Button
       variant="ghost"
       size="icon-sm"
       onClick={() => pinGroup.mutate(groupId)}
-      aria-label={pinnedAt ? "Unpin group" : "Pin group"}
-      title={pinnedAt ? "Unpin group" : "Pin group"}
+      aria-label={pinnedAt ? t("unpin") : t("pin")}
+      title={pinnedAt ? t("unpin") : t("pin")}
     >
       {pinnedAt ? <PinOff className="size-4 text-yellow-400" /> : <Pin className="size-4" />}
     </Button>

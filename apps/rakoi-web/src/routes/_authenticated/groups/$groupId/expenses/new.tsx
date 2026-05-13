@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useTranslations } from "@rakoi/i18n";
 import { Button, Skeleton, Drawer, DrawerContent } from "@rakoi/web-ui";
 import { ArrowLeft } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +27,7 @@ function formatSymbol(currencyCode: string): string {
 }
 
 function AddExpensePage() {
+  const t = useTranslations("expenses");
   const { groupId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -57,12 +59,12 @@ function AddExpensePage() {
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
       queryClient.invalidateQueries({ queryKey: ["group-balances", groupId] });
-      toast.success("Expense added");
+      toast.success(t("added"));
       navigate({ to: "/groups/$groupId", params: { groupId } });
     },
     onError: (err: Error) => {
       captureException(err, { source: "create_expense", groupId });
-      toast.error(err.message || "Failed to add expense");
+      toast.error(err.message || t("addFailed"));
     },
   });
 
@@ -95,7 +97,7 @@ function AddExpensePage() {
             <ArrowLeft />
           </Button>
         </Link>
-        <h1 className="font-display font-bold text-xl text-fg tracking-tight">Add Expense</h1>
+        <h1 className="font-display font-bold text-xl text-fg tracking-tight">{t("addTitle")}</h1>
       </div>
 
       <ExpenseForm

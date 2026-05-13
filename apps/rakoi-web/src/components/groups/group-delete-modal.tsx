@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslations } from "@rakoi/i18n";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,8 @@ export function GroupDeleteModal({
   groupName,
   stats,
 }: GroupDeleteModalProps) {
+  const t = useTranslations("groups");
+  const tCommon = useTranslations("common");
   const [confirmText, setConfirmText] = useState("");
   const deleteGroup = useDeleteGroup();
   const isMatch = confirmText === groupName;
@@ -51,34 +54,36 @@ export function GroupDeleteModal({
       <DialogContent showCloseButton className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="text-negative flex items-center gap-2">
-            ⚠ Delete &ldquo;{groupName}&rdquo;?
+            {t("deleteModal.title", { name: groupName })}
           </DialogTitle>
-          <DialogDescription>
-            This action is irreversible. All members will immediately lose access.
-          </DialogDescription>
+          <DialogDescription>{t("deleteModal.irreversible")}</DialogDescription>
         </DialogHeader>
 
         <div className="rounded-lg bg-negative/5 border border-negative/20 p-3 text-xs space-y-1 text-fg-muted">
-          <p className="font-semibold text-fg mb-1.5">This will permanently delete:</p>
+          <p className="font-semibold text-fg mb-1.5">{t("deleteModal.willDelete")}</p>
           <p>
-            · {stats.memberCount} member{stats.memberCount !== 1 ? "s" : ""}
+            · {stats.memberCount}{" "}
+            {stats.memberCount !== 1 ? t("deleteModal.members") : t("deleteModal.member")}
           </p>
           <p>
-            · {stats.expenseCount} expense{stats.expenseCount !== 1 ? "s" : ""} (
+            · {stats.expenseCount}{" "}
+            {stats.expenseCount !== 1 ? t("deleteModal.expenses") : t("deleteModal.expense")} (
             {formatAmount(stats.totalExpenses, stats.currencyCode)} total)
           </p>
           {stats.pendingSettlementCount > 0 && (
             <p>
-              · {stats.pendingSettlementCount} pending settlement
-              {stats.pendingSettlementCount !== 1 ? "s" : ""}
+              · {stats.pendingSettlementCount}{" "}
+              {stats.pendingSettlementCount !== 1
+                ? t("deleteModal.settlements")
+                : t("deleteModal.settlement")}
             </p>
           )}
-          <p>· All balance history</p>
+          <p>{t("deleteModal.balanceHistory")}</p>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="confirm-name">
-            Type <span className="font-bold text-fg italic">{groupName}</span> to confirm:
+            {t("deleteModal.typeToConfirm", { name: groupName })}
           </Label>
           <Input
             id="confirm-name"
@@ -96,14 +101,14 @@ export function GroupDeleteModal({
             onClick={() => onOpenChange(false)}
             disabled={deleteGroup.isPending}
           >
-            Cancel
+            {tCommon("cancel")}
           </Button>
           <Button
             onClick={handleDelete}
             disabled={!isMatch || deleteGroup.isPending}
             className="bg-negative text-white hover:bg-negative/90"
           >
-            {deleteGroup.isPending ? "Deleting…" : "Delete group"}
+            {deleteGroup.isPending ? t("deleteModal.deleting") : t("deleteModal.deleteButton")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useTranslations } from "@rakoi/i18n";
 import { GroupsShell } from "@/components/groups/groups-shell";
 import { GroupsSidebar } from "@/components/groups/groups-sidebar";
 import { GroupsPreviewPane } from "@/components/groups/groups-preview-pane";
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/groups/")({
 });
 
 function GroupsPage() {
+  const t = useTranslations("groups");
   const { data: groupsResponse, isPending, error } = useGroups();
   const groups = groupsResponse?.data ?? [];
   const navigate = useNavigate();
@@ -33,10 +35,10 @@ function GroupsPage() {
   };
 
   if (isPending) {
-    return <div className="p-8 text-fg-muted text-sm">Loading groups...</div>;
+    return <div className="p-8 text-fg-muted text-sm">{t("loadingGroups")}</div>;
   }
   if (error) {
-    return <div className="p-8 text-negative text-sm">Failed to load groups.</div>;
+    return <div className="p-8 text-negative text-sm">{t("failedToLoad")}</div>;
   }
 
   return (
