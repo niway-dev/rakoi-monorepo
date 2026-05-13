@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { TIME_ZONE, type Locale } from "./config";
 
-type I18nContextValue = {
+export type I18nContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void | Promise<void>;
 };

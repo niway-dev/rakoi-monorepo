@@ -8,5 +8,5 @@ export {
   loadMessages,
   type Locale,
 } from "./config";
-export { I18nProvider, useLocale } from "./provider";
+export { I18nProvider, useLocale, type I18nContextValue } from "./provider";
 export { useTranslations } from "./use-translations";
