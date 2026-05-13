@@ -97,7 +97,11 @@ export function ExpensesMatrixDesktop({
                   type="button"
                   onClick={() => setSelectedMemberId(m.id)}
                   className={`${STICKY_TOP} flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle transition-colors`}
-                  style={isSelected ? { backgroundColor: `${color.hex}33` } : undefined}
+                  style={
+                    isSelected
+                      ? { backgroundImage: `linear-gradient(${color.hex}33, ${color.hex}33)` }
+                      : undefined
+                  }
                 >
                   <Avatar size="sm">
                     <AvatarFallback
@@ -140,7 +144,11 @@ export function ExpensesMatrixDesktop({
                 <div
                   key={m.id}
                   className={`${STICKY_BOTTOM} px-1 py-2 text-center border-l border-border-subtle font-mono tabular-nums text-xs font-bold ${color.tw.text} bg-surface-raised`}
-                  style={isSelected ? { backgroundColor: `${color.hex}33` } : undefined}
+                  style={
+                    isSelected
+                      ? { backgroundImage: `linear-gradient(${color.hex}33, ${color.hex}33)` }
+                      : undefined
+                  }
                 >
                   {(memberShares[m.id]! / 100).toFixed(2)}
                 </div>

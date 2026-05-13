@@ -179,7 +179,6 @@ describe("<MembersDrawer /> — remove flow", () => {
 
   it("calls removeGroupMember with correct memberId after confirmation", async () => {
     removeGroupMember.mockResolvedValue({ data: {}, error: null });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     wrap(
       <MembersDrawer
         members={baseMembers as never}
@@ -194,8 +193,10 @@ describe("<MembersDrawer /> — remove flow", () => {
     const user = userEvent.setup();
     // Open the action menu for the offline member
     await user.click(screen.getByRole("button", { name: /acciones/i }));
-    // Click the "Borrar" button that appears in the expanded menu
+    // Click "Remove" in the dropdown — this closes the menu and opens ConfirmDialog
     await user.click(screen.getByRole("button", { name: /remove/i }));
+    // Click the "Remove" confirm button inside the ConfirmDialog
+    await user.click(await screen.findByRole("button", { name: /remove/i }));
     await waitFor(() =>
       expect(removeGroupMember).toHaveBeenCalledWith({
         groupId: "g1",
@@ -206,7 +207,6 @@ describe("<MembersDrawer /> — remove flow", () => {
 
   it("shows toast.error when removeGroupMember rejects", async () => {
     removeGroupMember.mockRejectedValue(new Error("Network failure"));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     wrap(
       <MembersDrawer
         members={baseMembers as never}
@@ -220,7 +220,10 @@ describe("<MembersDrawer /> — remove flow", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /acciones/i }));
+    // Click "Remove" in the dropdown — opens ConfirmDialog
     await user.click(screen.getByRole("button", { name: /remove/i }));
+    // Confirm in the dialog
+    await user.click(await screen.findByRole("button", { name: /remove/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });

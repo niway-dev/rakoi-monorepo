@@ -55,7 +55,8 @@ describe("PairDebtCard", () => {
     );
     expect(screen.getByText(/Beto/)).toBeInTheDocument();
     expect(screen.getByText(/Ana/)).toBeInTheDocument();
-    expect(screen.getByText(/S\/21\.00/)).toBeInTheDocument();
+    // CardHeader renders the amount twice (desktop + mobile responsive copies)
+    expect(screen.getAllByText(/S\/21\.00/).length).toBeGreaterThan(0);
   });
 
   it("expands to show the chain rows on click", () => {

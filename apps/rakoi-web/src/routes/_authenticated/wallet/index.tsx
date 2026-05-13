@@ -6,6 +6,7 @@ import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { WalletTabBar } from "@/components/wallet-tab-bar";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   CURRENCY_INFO,
   CURRENCIES,
@@ -1027,6 +1028,7 @@ export function WalletPage() {
   const [paidEntry, setPaidEntry] = useState<PendingBillCardRow | null>(null);
   const [editingBillEntry, setEditingBillEntry] = useState<PendingBillCardRow | null>(null);
   const [editingEntry, setEditingEntry] = useState<LedgerEntryRow | null>(null);
+  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const PAGE = 8;
 
   const { data: response, isPending } = useQuery(
@@ -1284,13 +1286,7 @@ export function WalletPage() {
                           : undefined
                       }
                       onEdit={e.source === "manual" ? () => setEditingEntry(e) : undefined}
-                      onDelete={
-                        e.source === "manual"
-                          ? () => {
-                              if (confirm("Delete this entry?")) deleteEntry.mutate({ id: e.id });
-                            }
-                          : undefined
-                      }
+                      onDelete={e.source === "manual" ? () => setDeletingEntryId(e.id) : undefined}
                       onDismissSync={() => {
                         queryClient.setQueryData(
                           orpc.wallet.getDashboard.queryOptions({ input: { month } }).queryKey,
@@ -1360,6 +1356,19 @@ export function WalletPage() {
         bill={editingBillEntry}
         onClose={() => setEditingBillEntry(null)}
         month={month}
+      />
+
+      <ConfirmDialog
+        open={!!deletingEntryId}
+        onClose={() => setDeletingEntryId(null)}
+        onConfirm={() => {
+          if (deletingEntryId) deleteEntry.mutate({ id: deletingEntryId });
+          setDeletingEntryId(null);
+        }}
+        isLoading={deleteEntry.isPending}
+        title="Delete entry?"
+        description="This action can't be undone."
+        confirmLabel="Delete"
       />
 
       <WalletTabBar />

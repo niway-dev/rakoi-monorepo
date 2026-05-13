@@ -1,6 +1,9 @@
 name: Deploy to Production
 
 on:
+  pull_request:
+    branches:
+      - hotfix
   push:
     branches:
       - main

@@ -7,6 +7,7 @@ import { formatAmount } from "@/lib/format";
 import type { GroupMember } from "@rakoi/api-contract";
 import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -36,6 +37,7 @@ export function MembersDrawer({
   onClose,
 }: MembersDrawerProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [offlineName, setOfflineName] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const queryClient = useQueryClient();
@@ -143,14 +145,8 @@ export function MembersDrawer({
                     type="button"
                     className="w-full flex items-center gap-2 text-xs text-negative px-2 py-1.5 rounded-md hover:bg-negative/10"
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          `Remove "${member.displayName}" from the group? This can't be undone.`,
-                        )
-                      ) {
-                        removeMutation.mutate(member.id);
-                      }
                       setOpenMenuId(null);
+                      setRemovingMemberId(member.id);
                     }}
                     disabled={removeMutation.isPending}
                   >
@@ -167,6 +163,19 @@ export function MembersDrawer({
           );
         })}
       </div>
+
+      <ConfirmDialog
+        open={!!removingMemberId}
+        onClose={() => setRemovingMemberId(null)}
+        onConfirm={() => {
+          if (removingMemberId) removeMutation.mutate(removingMemberId);
+          setRemovingMemberId(null);
+        }}
+        isLoading={removeMutation.isPending}
+        title="Remove member?"
+        description={`"${members.find((m) => m.id === removingMemberId)?.displayName}" will be removed from the group. This can't be undone.`}
+        confirmLabel="Remove"
+      />
 
       <hr className="border-border my-3" />
 

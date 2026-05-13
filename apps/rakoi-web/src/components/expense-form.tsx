@@ -360,7 +360,7 @@ export function ExpenseForm({
               Amount
             </Label>
             <div className="flex items-baseline justify-center gap-1">
-              <span className="text-2xl text-fg-muted font-display">{currencySymbol}</span>
+              <span className="text-2xl text-fg-secondary font-display">{currencySymbol}</span>
               <Input
                 id="amount"
                 type="text"

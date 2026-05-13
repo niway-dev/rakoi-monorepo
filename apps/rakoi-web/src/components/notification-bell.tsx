@@ -1,9 +1,10 @@
-import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
-import { formatTimeAgo } from "@/lib/format";
+import { formatTimeAgo, getNotificationUrl } from "@/lib/format";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,12 +18,15 @@ type NotificationItem = {
   type: string;
   title: string;
   body: string | null;
+  data: string | null;
   isRead: boolean;
   createdAt: string;
 };
 
 export function NotificationBell() {
+  const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: countResponse } = useQuery({
     queryKey: ["unread-count"],
@@ -56,8 +60,15 @@ export function NotificationBell() {
   const count = countResponse?.data?.count ?? 0;
   const notifications = (unreadResponse?.data ?? []) as NotificationItem[];
 
+  const handleNotificationClick = (notification: NotificationItem) => {
+    if (!notification.isRead) markAsRead.mutate(notification.id);
+    setOpen(false);
+    const url = getNotificationUrl(notification.type, notification.data);
+    if (url) navigate({ to: url as never });
+  };
+
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         render={
           <button className="relative flex items-center justify-center size-9 rounded-full hover:bg-surface-hover transition-colors outline-none cursor-pointer" />
@@ -87,40 +98,47 @@ export function NotificationBell() {
           </div>
         ) : (
           <div className="max-h-[300px] overflow-y-auto">
-            {notifications.map((notification) => (
-              <div
-                key={notification.id}
-                className="flex items-start gap-3 px-4 py-3 hover:bg-surface-hover transition-colors group"
-              >
-                <span className="block size-2 rounded-full bg-accent mt-1.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-fg font-medium leading-snug">{notification.title}</p>
-                  {notification.body && (
-                    <p className="text-xs text-fg-muted mt-0.5 line-clamp-1">{notification.body}</p>
-                  )}
-                  <p className="text-[11px] text-fg-muted mt-0.5">
-                    {formatTimeAgo(notification.createdAt)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    markAsRead.mutate(notification.id);
-                  }}
-                  className="shrink-0 mt-0.5 p-1 rounded-md opacity-0 group-hover:opacity-100 hover:bg-surface-hover transition-all cursor-pointer"
-                  title="Mark as read"
+            {notifications.map((notification) => {
+              const url = getNotificationUrl(notification.type, notification.data);
+              return (
+                <div
+                  key={notification.id}
+                  className={`flex items-start gap-3 px-4 py-3 hover:bg-surface-hover transition-colors group ${url ? "cursor-pointer" : ""}`}
+                  onClick={() => handleNotificationClick(notification)}
                 >
-                  <Eye className="size-3.5 text-fg-muted" />
-                </button>
-              </div>
-            ))}
+                  <span className="block size-2 rounded-full bg-accent mt-1.5 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-fg font-medium leading-snug">{notification.title}</p>
+                    {notification.body && (
+                      <p className="text-xs text-fg-muted mt-0.5 line-clamp-1">
+                        {notification.body}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-fg-muted mt-0.5">
+                      {formatTimeAgo(notification.createdAt)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      markAsRead.mutate(notification.id);
+                    }}
+                    className="shrink-0 mt-0.5 p-1 rounded-md opacity-0 group-hover:opacity-100 hover:bg-surface-hover transition-all cursor-pointer"
+                    title="Mark as read"
+                  >
+                    <Eye className="size-3.5 text-fg-muted" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
 
         <DropdownMenuSeparator />
         <Link
           to="/notifications"
+          onClick={() => setOpen(false)}
           className="block px-4 py-2.5 text-center text-xs font-medium text-accent hover:bg-surface-hover transition-colors no-underline"
         >
           See all notifications

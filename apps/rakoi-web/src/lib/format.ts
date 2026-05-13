@@ -38,6 +38,17 @@ export function formatNet(amount: number, currencyCode: string): string {
   return `−${formatAmount(Math.abs(amount), currencyCode)}`;
 }
 
+export function getNotificationUrl(type: string, data: string | null): string | null {
+  if (data) {
+    try {
+      const parsed = JSON.parse(data) as Record<string, unknown>;
+      if (typeof parsed.group_id === "string") return `/groups/${parsed.group_id}`;
+    } catch {}
+  }
+  if (type === "friend_request" || type === "friend_accepted") return "/friends";
+  return null;
+}
+
 export function formatTimeAgo(dateInput: Date | string): string {
   const now = Date.now();
   const date = new Date(dateInput).getTime();
