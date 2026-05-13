@@ -213,7 +213,7 @@ function EditExpensePage() {
         currencySymbol={currencySymbol}
         currentMemberId={currentMemberId}
         isPending={updateExpenseMutation.isPending}
-        submitLabel="Update Expense"
+        submitLabel={t("updateButton")}
         initialValues={initialValues}
         onSubmit={handleSubmit}
         onAddMember={() => setShowMembers(true)}

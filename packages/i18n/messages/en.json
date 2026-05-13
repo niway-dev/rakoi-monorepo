@@ -167,7 +167,8 @@
       "copied": "Copied",
       "whatsapp": "WhatsApp",
       "linkCopied": "Link copied",
-      "copyFailed": "Couldn't copy the link"
+      "copyFailed": "Couldn't copy the link",
+      "whatsappText": "I'm inviting you to *{groupName}* on Rakoi.\n\nJoin here: {link}"
     },
     "actionsTiles": {
       "shareSummary": "Share summary",
@@ -186,7 +187,8 @@
       "regenerateDesc": "This will invalidate the previous link. Anyone using the old link will lose access.",
       "linkCopied": "Link copied",
       "copyFailed": "Couldn't copy the link",
-      "generateFailed": "Couldn't generate the link"
+      "generateFailed": "Couldn't generate the link",
+      "whatsappText": "View expenses for *{groupName}* on Rakoi (no account needed): {link}"
     }
   },
   "settlements": {

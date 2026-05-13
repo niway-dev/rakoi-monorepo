@@ -22,7 +22,7 @@ export function InviteCard({ inviteCode, groupName }: Props) {
   if (!inviteCode || !inviteUrl) return null;
 
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
-    `Te invito a *${groupName}* en Rakoi.\n\nÚnete: ${inviteUrl}`,
+    t("inviteCard.whatsappText", { groupName, link: inviteUrl }),
   )}`;
 
   const handleCopy = async () => {

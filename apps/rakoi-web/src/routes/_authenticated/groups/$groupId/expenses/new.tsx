@@ -105,7 +105,7 @@ function AddExpensePage() {
         currencySymbol={currencySymbol}
         currentMemberId={currentMemberId}
         isPending={createExpenseMutation.isPending}
-        submitLabel="Save Expense"
+        submitLabel={t("saveButton")}
         onSubmit={handleSubmit}
         onAddMember={() => setShowMembers(true)}
       />

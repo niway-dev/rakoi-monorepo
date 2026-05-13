@@ -205,7 +205,7 @@ export function MembersDrawer({
             disabled={!offlineName.trim() || isAdding}
           >
             {isAdding ? <Loader2 className="animate-spin" /> : <UserPlus className="size-3.5" />}
-            Add
+            {tCommon("add")}
           </Button>
         </div>
       </div>

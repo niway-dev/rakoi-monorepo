@@ -91,6 +91,7 @@ export function ExpenseForm({
   onAddMember,
 }: ExpenseFormProps) {
   const t = useTranslations("expenses");
+  const tCommon = useTranslations("common");
   const SPLIT_MODES: { key: SplitType; label: string; desc: string }[] = [
     { key: SPLIT_TYPES.EVEN, label: t("form.splitEvenly"), desc: t("form.splitEvenlyDesc") },
     { key: SPLIT_TYPES.AMOUNTS, label: t("form.byAmount"), desc: t("form.byAmountDesc") },
@@ -316,14 +317,17 @@ export function ExpenseForm({
       const splitTotal = splits.reduce((s, sp) => s + sp.amount, 0);
       if (Math.abs(splitTotal - amountCentimos) > 1) {
         toast.error(
-          `Split total (${(splitTotal / 100).toFixed(2)}) must equal expense amount (${(amountCentimos / 100).toFixed(2)})`,
+          t("form.validationSplitTotal", {
+            split: (splitTotal / 100).toFixed(2),
+            total: (amountCentimos / 100).toFixed(2),
+          }),
         );
         return;
       }
     } else {
       // Extras mode
       if (!extrasValid) {
-        toast.error("Extras exceed total amount");
+        toast.error(t("form.validationExtrasExceed"));
         return;
       }
       const extrasMapSubmit = new Map<string, number>();
@@ -436,7 +440,7 @@ export function ExpenseForm({
               <div className="flex size-9 items-center justify-center rounded-lg bg-surface-raised text-fg-muted text-sm">
                 +
               </div>
-              <span className="text-xs text-fg-muted">Add</span>
+              <span className="text-xs text-fg-muted">{tCommon("add")}</span>
             </button>
           </div>
           {/* Multi-payer amounts */}
@@ -473,7 +477,7 @@ export function ExpenseForm({
       {/* Split between */}
       <Card className="mb-4">
         <CardContent className="p-5 space-y-3">
-          <Label className="text-sm font-semibold">Split between</Label>
+          <Label className="text-sm font-semibold">{t("form.splitBetween")}</Label>
 
           {/* Mode tabs */}
           <div className="flex gap-1.5">
@@ -749,7 +753,7 @@ export function ExpenseForm({
                           })}
                       {ok &&
                         totalExtrasCentimos > 0 &&
-                        ` \u00b7 ${(totalExtrasCentimos / 100).toFixed(2)} in extras`}
+                        ` \u00b7 ${t("form.extrasTotal", { amount: (totalExtrasCentimos / 100).toFixed(2) })}`}
                     </span>
                     <span
                       className={`text-sm font-bold font-display ${ok ? "text-positive" : "text-negative"}`}
@@ -765,9 +769,8 @@ export function ExpenseForm({
               {totalExtrasCentimos === 0 && (
                 <div className="px-3 py-2.5 rounded-lg bg-surface-raised border border-dashed border-border/50">
                   <p className="text-xs text-fg-muted leading-relaxed">
-                    <span className="text-fg-secondary font-semibold">Example:</span> If someone
-                    ordered a {currencySymbol}38 takeout, add +38 to them. The shared base
-                    recalculates automatically.
+                    <span className="text-fg-secondary font-semibold">{t("form.example")}</span>{" "}
+                    {t("form.extrasExample", { amount: 38 })}
                   </p>
                 </div>
               )}
@@ -829,7 +832,7 @@ export function ExpenseForm({
               ? `${t("form.splitEvenly")} \u00b7 ${selectedSplitMembers.size} of ${members.length}`
               : splitMode === SPLIT_TYPES.AMOUNTS
                 ? `${t("form.byAmount")} \u00b7 manual`
-                : `${t("form.sharedExtras")} \u00b7 ${totalExtrasCentimos > 0 ? `${currencySymbol}${(totalExtrasCentimos / 100).toFixed(2)} in extras` : "no extras yet"}`}
+                : `${t("form.sharedExtras")} \u00b7 ${totalExtrasCentimos > 0 ? t("form.extrasTotal", { amount: `${currencySymbol}${(totalExtrasCentimos / 100).toFixed(2)}` }) : "no extras yet"}`}
           </span>
           <span className="text-sm font-bold text-gold-400 font-display">
             {currencySymbol}

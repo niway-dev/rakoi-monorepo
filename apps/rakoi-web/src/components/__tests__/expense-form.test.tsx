@@ -42,7 +42,7 @@ const getCardByHeading = (heading: RegExp) => {
   return card as HTMLElement;
 };
 const getPayerCard = () => getCardByHeading(/form\.whoPaid|who paid/i);
-const getSplitCard = () => getCardByHeading(/split between/i);
+const getSplitCard = () => getCardByHeading(/split between|form\.splitBetween/i);
 
 beforeEach(() => {
   toastError.mockClear();
@@ -263,7 +263,9 @@ describe("<ExpenseForm /> — by amount mode", () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledTimes(1);
-    expect(toastError.mock.calls[0]![0]).toMatch(/must equal expense amount/i);
+    expect(toastError.mock.calls[0]![0]).toMatch(
+      /must equal expense amount|form\.validationSplitTotal/i,
+    );
   });
 
   // NOT SKIPPED: userEvent hangs when moving focus between two @base-ui/react Input[type=number] fields.
@@ -387,7 +389,9 @@ describe("<ExpenseForm /> — shared + extras mode", () => {
     await user.click(getSaveButton());
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith("Extras exceed total amount");
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringMatching(/Extras exceed total amount|form\.validationExtrasExceed/i),
+    );
   });
 });
 

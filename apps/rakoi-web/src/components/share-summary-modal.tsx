@@ -75,7 +75,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
 
   const whatsappHref = shareUrl
     ? `https://wa.me/?text=${encodeURIComponent(
-        `View expenses for *${groupName}* on Rakoi (no account needed): ${shareUrl}`,
+        t("shareSummary.whatsappText", { groupName, link: shareUrl }),
       )}`
     : "#";
 

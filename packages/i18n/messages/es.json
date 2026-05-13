@@ -167,7 +167,8 @@
       "copied": "Copiado",
       "whatsapp": "WhatsApp",
       "linkCopied": "Enlace copiado",
-      "copyFailed": "No se pudo copiar el enlace"
+      "copyFailed": "No se pudo copiar el enlace",
+      "whatsappText": "Te invito a *{groupName}* en Rakoi.\n\nÚnete aquí: {link}"
     },
     "actionsTiles": {
       "shareSummary": "Compartir resumen",
@@ -186,7 +187,8 @@
       "regenerateDesc": "Esto invalidará el enlace anterior. Cualquiera que use el enlace antiguo perderá acceso.",
       "linkCopied": "Enlace copiado",
       "copyFailed": "No se pudo copiar el enlace",
-      "generateFailed": "No se pudo generar el enlace"
+      "generateFailed": "No se pudo generar el enlace",
+      "whatsappText": "Ve los gastos de *{groupName}* en Rakoi (sin necesidad de cuenta): {link}"
     }
   },
   "settlements": {
