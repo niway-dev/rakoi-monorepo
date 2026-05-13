@@ -53,18 +53,21 @@ describe("urgency", () => {
     expect(result.tone).toBe("negative");
     expect(result.label).toMatch(/Overdue/);
     expect(result.label).toMatch(/3d/);
+    expect(result.days).toBe(-3);
   });
 
   it("returns warning tone with 'Due today' when due date is today", () => {
     const result = urgency("2026-05-10");
     expect(result.tone).toBe("warning");
     expect(result.label).toBe("Due today");
+    expect(result.days).toBe(0);
   });
 
   it("returns warning tone when due in 1-3 days", () => {
     const result = urgency("2026-05-12");
     expect(result.tone).toBe("warning");
     expect(result.label).toBe("Due in 2d");
+    expect(result.days).toBe(2);
   });
 
   it("returns neutral tone with a formatted date label when due >3 days away", () => {
@@ -72,6 +75,7 @@ describe("urgency", () => {
     expect(result.tone).toBe("neutral");
     expect(result.label).toMatch(/Due /);
     expect(result.label).toMatch(/May 20/);
+    expect(result.formatted).toMatch(/May 20/);
   });
 });
 
@@ -96,6 +100,8 @@ describe("dayLabel", () => {
 
   it("returns an uppercased weekday + short date for older days", () => {
     const result = dayLabel("2026-05-05");
+    // dayLabel returns a string (not an object) — check that it's uppercase
+    expect(typeof result).toBe("string");
     expect(result).toBe(result.toUpperCase());
     expect(result).toMatch(/MAY 5/);
   });

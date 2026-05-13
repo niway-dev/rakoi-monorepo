@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { WalletTabBar } from "@/components/wallet-tab-bar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useTranslations } from "@rakoi/i18n";
 import {
   CURRENCY_INFO,
   CURRENCIES,
@@ -86,16 +87,18 @@ export function CategoryIcon({ category, size = 36 }: { category: string; size?:
 export function urgency(dueDate: string): {
   label: string;
   tone: "negative" | "warning" | "neutral";
+  days: number;
+  formatted: string;
 } {
   const due = new Date(dueDate + "T00:00:00");
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const days = Math.ceil((due.getTime() - today.getTime()) / 86400000);
-  if (days < 0) return { label: `Overdue · ${Math.abs(days)}d`, tone: "negative" };
-  if (days === 0) return { label: "Due today", tone: "warning" };
-  if (days <= 3) return { label: `Due in ${days}d`, tone: "warning" };
   const formatted = due.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return { label: `Due ${formatted}`, tone: "neutral" };
+  if (days < 0) return { label: `Overdue · ${Math.abs(days)}d`, tone: "negative", days, formatted };
+  if (days === 0) return { label: "Due today", tone: "warning", days, formatted };
+  if (days <= 3) return { label: `Due in ${days}d`, tone: "warning", days, formatted };
+  return { label: `Due ${formatted}`, tone: "neutral", days, formatted };
 }
 
 export function dayLabel(dateStr: string): string {
@@ -148,6 +151,7 @@ export function AmountPill({
 }
 
 export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
+  const t = useTranslations("wallet");
   const isNeg = dashboard.netBalance < 0;
   const currency = CURRENCIES.PEN; // TODO: derive from entries when multi-currency is supported
   const symbol = CURRENCY_INFO[currency].symbol;
@@ -157,7 +161,7 @@ export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
       <div className="flex justify-between items-start mb-4">
         <div>
           <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">
-            Net this month
+            {t("netThisMonth")}
           </p>
           <p
             className={`font-display text-5xl font-semibold leading-none mt-1 tabular-nums ${
@@ -176,7 +180,7 @@ export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-bg border border-border-subtle rounded-lg px-4 py-3">
           <p className="text-[11px] text-fg-muted uppercase tracking-widest font-semibold mb-1">
-            ↘ In
+            {t("in")}
           </p>
           <p className="font-display text-xl font-semibold text-positive tabular-nums">
             +{formatMoney(dashboard.totalIn, currency)}
@@ -184,7 +188,7 @@ export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
         </div>
         <div className="bg-bg border border-border-subtle rounded-lg px-4 py-3">
           <p className="text-[11px] text-fg-muted uppercase tracking-widest font-semibold mb-1">
-            ↗ Out
+            {t("out")}
           </p>
           <p className="font-display text-xl font-semibold text-negative tabular-nums">
             −{formatMoney(dashboard.totalOut, currency)}
@@ -210,8 +214,17 @@ export function PendingBillRow({
   onEditAmount: () => void;
   onUnskip: () => void;
 }) {
+  const t = useTranslations("wallet");
   const isSkipped = bill.status === "skipped";
   const u = urgency(toDateKey(bill.dueDate));
+  const urgencyLabel =
+    u.days < 0
+      ? t("overdue", { days: String(Math.abs(u.days)) })
+      : u.days === 0
+        ? t("dueToday")
+        : u.days <= 3
+          ? t("dueInDays", { days: String(u.days) })
+          : t("dueSoon", { formatted: u.formatted });
   const badgeClass =
     u.tone === "negative"
       ? "bg-negative-muted text-negative border-negative-border"
@@ -238,13 +251,13 @@ export function PendingBillRow({
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
             {isSkipped ? (
               <span className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold border bg-surface text-fg-muted border-border">
-                Skipped
+                {t("skipped")}
               </span>
             ) : (
               <span
                 className={`inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold border ${badgeClass}`}
               >
-                {u.label}
+                {urgencyLabel}
               </span>
             )}
             <span className="text-xs text-fg-muted">{bill.category.replace(/_/g, " ")}</span>
@@ -265,18 +278,18 @@ export function PendingBillRow({
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
         {isSkipped ? (
           <Button variant="outline" size="sm" onClick={onUnskip}>
-            ↩ Undo skip
+            {t("undoSkip")}
           </Button>
         ) : (
           <>
             <Button variant="ghost" size="sm" onClick={onSkip}>
-              Skip month
+              {t("skipMonth")}
             </Button>
             <Button variant="outline" size="sm" onClick={onEditAmount}>
-              ✏️ Edit amount
+              {t("editAmountAction")}
             </Button>
             <Button size="sm" onClick={onMarkPaid}>
-              <Check size={14} /> Mark as paid
+              <Check size={14} /> {t("markPaidAction")}
             </Button>
           </>
         )}
@@ -302,6 +315,7 @@ export function EntryRow({
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
+  const t = useTranslations("wallet");
   const isOOS = entry.syncStatus === "out_of_sync";
   return (
     <>
@@ -312,12 +326,12 @@ export function EntryRow({
             <p className="text-sm font-medium text-fg truncate">{entry.description}</p>
             {entry.source === "group_expense" && (
               <span className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent-muted text-accent border border-accent-border">
-                Splits
+                {t("splits")}
               </span>
             )}
             {entry.source === "recurring_bill" && (
               <span className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
-                <Check size={10} /> Paid
+                <Check size={10} /> {t("paid")}
               </span>
             )}
             {entry.source === "recurring_bill" && onUndo && (
@@ -325,7 +339,7 @@ export function EntryRow({
                 onClick={onUndo}
                 className="hidden sm:inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent text-bg cursor-pointer"
               >
-                ↩ Undo
+                {t("undo")}
               </button>
             )}
             {entry.source === "manual" && onEdit && (
@@ -349,14 +363,14 @@ export function EntryRow({
           {entry.source === "recurring_bill" && (
             <div className="flex sm:hidden items-center gap-2 mt-1.5">
               <span className="inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-positive-muted text-positive border border-positive-border">
-                <Check size={10} /> Paid
+                <Check size={10} /> {t("paid")}
               </span>
               {onUndo && (
                 <button
                   onClick={onUndo}
                   className="inline-flex items-center h-5 px-2 rounded-sm text-[11px] font-semibold bg-accent text-bg cursor-pointer"
                 >
-                  ↩ Undo
+                  {t("undo")}
                 </button>
               )}
             </div>
@@ -447,6 +461,8 @@ export function AddEntryDialog({
   onSubmit: (data: AddEntryPayload) => void;
   isPending: boolean;
 }) {
+  const t = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -493,32 +509,40 @@ export function AddEntryDialog({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="font-display text-lg font-bold text-fg">Add entry</p>
+          <p className="font-display text-lg font-bold text-fg">
+            {type === LEDGER_ENTRY_TYPE.INCOME
+              ? t("form.addIncomeTitle")
+              : t("form.addExpenseTitle")}
+          </p>
 
           {/* Type toggle */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
-            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((t) => (
+            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((entryType) => (
               <button
-                key={t}
+                key={entryType}
                 type="button"
-                onClick={() => handleTypeChange(t)}
+                onClick={() => handleTypeChange(entryType)}
                 className={`h-9 rounded-md text-sm font-semibold transition-colors ${
-                  type === t
-                    ? `bg-surface shadow-sm ${t === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
+                  type === entryType
+                    ? `bg-surface shadow-sm ${entryType === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
                     : "text-fg-secondary"
                 }`}
               >
-                {t === LEDGER_ENTRY_TYPE.EXPENSE ? "↗ Expense" : "↘ Income"}
+                {entryType === LEDGER_ENTRY_TYPE.EXPENSE
+                  ? t("addExpenseAction")
+                  : t("addIncomeAction")}
               </button>
             ))}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ae-desc">Description</Label>
+            <Label htmlFor="ae-desc">{t("form.description")}</Label>
             <Input
               id="ae-desc"
               placeholder={
-                type === LEDGER_ENTRY_TYPE.INCOME ? "Salary, Freelance…" : "Lunch, Netflix…"
+                type === LEDGER_ENTRY_TYPE.INCOME
+                  ? t("form.salaryPlaceholder")
+                  : t("form.lunchPlaceholder")
               }
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -528,7 +552,7 @@ export function AddEntryDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ae-amount">Amount</Label>
+              <Label htmlFor="ae-amount">{t("form.amount")}</Label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
                   {currencySymbol}
@@ -547,7 +571,7 @@ export function AddEntryDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ae-currency">Currency</Label>
+              <Label htmlFor="ae-currency">{t("form.currency")}</Label>
               <select
                 id="ae-currency"
                 value={currency}
@@ -566,7 +590,7 @@ export function AddEntryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ae-category">Category</Label>
+            <Label htmlFor="ae-category">{t("form.category")}</Label>
             <select
               id="ae-category"
               value={category}
@@ -582,7 +606,7 @@ export function AddEntryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ae-date">Date</Label>
+            <Label htmlFor="ae-date">{t("form.date")}</Label>
             <Input
               id="ae-date"
               type="date"
@@ -593,10 +617,10 @@ export function AddEntryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ae-note">Note (optional)</Label>
+            <Label htmlFor="ae-note">{t("form.note")}</Label>
             <textarea
               id="ae-note"
-              placeholder="Any extra detail…"
+              placeholder={t("form.notePlaceholder")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
@@ -605,14 +629,14 @@ export function AddEntryDialog({
 
           <div className="flex gap-3">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
               {isPending
-                ? "Adding…"
+                ? tCommon("loadingEllipsis")
                 : type === LEDGER_ENTRY_TYPE.INCOME
-                  ? "Add income"
-                  : "Add expense"}
+                  ? t("form.addIncomeTitle")
+                  : t("form.addExpenseTitle")}
             </Button>
           </div>
         </form>
@@ -645,6 +669,8 @@ export function EditEntryDialog({
   onSubmit: (data: EditEntryPayload) => void;
   isPending: boolean;
 }) {
+  const t = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -687,27 +713,29 @@ export function EditEntryDialog({
     <Dialog open={!!entry} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="font-display text-lg font-bold text-fg">Edit entry</p>
+          <p className="font-display text-lg font-bold text-fg">{t("form.editEntryTitle")}</p>
 
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
-            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((t) => (
+            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((entryType) => (
               <button
-                key={t}
+                key={entryType}
                 type="button"
-                onClick={() => setType(t)}
+                onClick={() => setType(entryType)}
                 className={`h-9 rounded-md text-sm font-semibold transition-colors ${
-                  type === t
-                    ? `bg-surface shadow-sm ${t === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
+                  type === entryType
+                    ? `bg-surface shadow-sm ${entryType === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
                     : "text-fg-secondary"
                 }`}
               >
-                {t === LEDGER_ENTRY_TYPE.EXPENSE ? "↗ Expense" : "↘ Income"}
+                {entryType === LEDGER_ENTRY_TYPE.EXPENSE
+                  ? t("addExpenseAction")
+                  : t("addIncomeAction")}
               </button>
             ))}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ee-desc">Description</Label>
+            <Label htmlFor="ee-desc">{t("form.description")}</Label>
             <Input
               id="ee-desc"
               value={description}
@@ -718,7 +746,7 @@ export function EditEntryDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ee-amount">Amount</Label>
+              <Label htmlFor="ee-amount">{t("form.amount")}</Label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
                   {currencySymbol}
@@ -736,7 +764,7 @@ export function EditEntryDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ee-currency">Currency</Label>
+              <Label htmlFor="ee-currency">{t("form.currency")}</Label>
               <Input
                 id="ee-currency"
                 value={currency}
@@ -747,7 +775,7 @@ export function EditEntryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Category</Label>
+            <Label>{t("form.category")}</Label>
             <div className="flex flex-wrap gap-2">
               {visibleCats.map((c) => (
                 <button
@@ -767,7 +795,7 @@ export function EditEntryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ee-date">Date</Label>
+            <Label htmlFor="ee-date">{t("form.date")}</Label>
             <Input
               id="ee-date"
               type="date"
@@ -778,7 +806,7 @@ export function EditEntryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ee-note">Note (optional)</Label>
+            <Label htmlFor="ee-note">{t("form.note")}</Label>
             <textarea
               id="ee-note"
               value={note}
@@ -789,10 +817,10 @@ export function EditEntryDialog({
 
           <div className="flex gap-3">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
-              {isPending ? "Saving…" : "Save changes"}
+              {isPending ? tCommon("saving") : tCommon("save")}
             </Button>
           </div>
         </form>
@@ -812,6 +840,8 @@ export function EditOccurrenceAmountDialog({
   onClose: () => void;
   month?: string;
 }) {
+  const t = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -860,21 +890,21 @@ export function EditOccurrenceAmountDialog({
             <CategoryIcon category={bill.category} size={44} />
             <div>
               <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
-                Edit amount
+                {t("editAmountSheet.title")}
               </p>
               <p className="font-display text-lg font-bold text-fg">{bill.name}</p>
             </div>
           </div>
 
           <div className="flex items-baseline justify-between rounded-lg bg-surface-hover border border-border-subtle px-4 py-3">
-            <span className="text-sm text-fg-secondary">Base amount</span>
+            <span className="text-sm text-fg-secondary">{t("editAmountSheet.baseAmount")}</span>
             <span className="text-sm font-medium text-fg-secondary">
               {currencySymbol} {(bill.baseAmount / 100).toFixed(2)} {bill.currency}
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="eoa-amount">Amount this month</Label>
+            <Label htmlFor="eoa-amount">{t("editAmountSheet.thisMonth")}</Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
                 {currencySymbol}
@@ -893,10 +923,10 @@ export function EditOccurrenceAmountDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="eoa-note">Note (optional)</Label>
+            <Label htmlFor="eoa-note">{t("editAmountSheet.note")}</Label>
             <textarea
               id="eoa-note"
-              placeholder="e.g. Price increase this month"
+              placeholder={t("editAmountSheet.notePlaceholder")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
@@ -905,10 +935,10 @@ export function EditOccurrenceAmountDialog({
 
           <div className="flex gap-3">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={updateOverride.isPending}>
-              {updateOverride.isPending ? "Saving…" : "Save"}
+              {updateOverride.isPending ? tCommon("saving") : t("editAmountSheet.save")}
             </Button>
           </div>
         </form>
@@ -932,6 +962,8 @@ export function MarkAsPaidDrawer({
   onSubmit: (data: MarkAsPaidPayload) => void;
   isPending: boolean;
 }) {
+  const t = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
 
@@ -964,14 +996,14 @@ export function MarkAsPaidDrawer({
             <CategoryIcon category={entry.category} size={44} />
             <div>
               <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
-                Mark as paid
+                {t("markPaidSheet.title")}
               </p>
               <p className="font-display text-lg font-bold text-fg">{entry.name}</p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="map-amount">Confirmed amount</Label>
+            <Label htmlFor="map-amount">{t("markPaidSheet.confirmedAmount")}</Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
                 {currencySymbol}
@@ -987,16 +1019,18 @@ export function MarkAsPaidDrawer({
               />
             </div>
             <p className="text-[11px] text-fg-muted">
-              Charged amount may differ from the bill template ({currencySymbol}
-              {(entry.amount / 100).toFixed(2)}).
+              {t("markPaidSheet.chargedNote", {
+                symbol: currencySymbol,
+                amount: (entry.amount / 100).toFixed(2),
+              })}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="map-note">Note (optional)</Label>
+            <Label htmlFor="map-note">{t("markPaidSheet.note")}</Label>
             <textarea
               id="map-note"
-              placeholder="e.g. Paid by bank transfer"
+              placeholder={t("markPaidSheet.notePlaceholder")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
@@ -1005,10 +1039,10 @@ export function MarkAsPaidDrawer({
 
           <div className="flex gap-3">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
-              <Check size={15} /> {isPending ? "Saving…" : "Mark as paid"}
+              <Check size={15} /> {isPending ? tCommon("saving") : t("markPaidSheet.button")}
             </Button>
           </div>
         </form>
@@ -1020,6 +1054,7 @@ export function MarkAsPaidDrawer({
 // ── Main page ──────────────────────────────────────────────────────────────
 
 export function WalletPage() {
+  const t = useTranslations("wallet");
   const queryClient = useQueryClient();
   const [month, setMonth] = useState(currentMonthStr);
   const [filter, setFilter] = useState<"all" | LedgerEntryType>("all");
@@ -1040,12 +1075,12 @@ export function WalletPage() {
     ...orpc.wallet.createEntry.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success("Entry added");
+      toast.success(t("entryAdded"));
       setAddOpen(false);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:createEntry" });
-      toast.error("Failed to add entry");
+      toast.error(t("entryAddFailed"));
     },
   });
 
@@ -1053,12 +1088,12 @@ export function WalletPage() {
     ...orpc.wallet.confirmEntry.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success("Marked as paid");
+      toast.success(t("markedPaid"));
       setPaidEntry(null);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:confirmEntry" });
-      toast.error("Failed to mark as paid");
+      toast.error(t("markPaidFailed"));
     },
   });
 
@@ -1066,11 +1101,11 @@ export function WalletPage() {
     ...orpc.wallet.syncEntry.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success("Entry synced");
+      toast.success(t("entrySynced"));
     },
     onError: (error) => {
       captureException(error, { source: "wallet:syncEntry" });
-      toast.error("Failed to sync entry");
+      toast.error(t("entrySyncFailed"));
     },
   });
 
@@ -1078,11 +1113,11 @@ export function WalletPage() {
     ...orpc.wallet.skipEntry.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success("Bill skipped for this month");
+      toast.success(t("billSkipped"));
     },
     onError: (error) => {
       captureException(error, { source: "wallet:skipEntry" });
-      toast.error("Failed to skip bill");
+      toast.error(t("skipFailed"));
     },
   });
 
@@ -1090,11 +1125,11 @@ export function WalletPage() {
     ...orpc.wallet.deleteEntry.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success("Entry deleted");
+      toast.success(t("entryDeleted"));
     },
     onError: (error) => {
       captureException(error, { source: "wallet:deleteEntry" });
-      toast.error("Failed to delete entry");
+      toast.error(t("entryDeleteFailed"));
     },
   });
 
@@ -1102,12 +1137,12 @@ export function WalletPage() {
     ...orpc.wallet.updateEntry.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success("Entry updated");
+      toast.success(t("entryUpdated"));
       setEditingEntry(null);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:updateEntry" });
-      toast.error("Failed to update entry");
+      toast.error(t("entryUpdateFailed"));
     },
   });
 
@@ -1115,11 +1150,11 @@ export function WalletPage() {
     orpc.wallet.unconfirmBillEntry.mutationOptions({
       onSuccess: () => {
         queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-        toast.success("Payment undone");
+        toast.success(t("paymentUndone"));
       },
       onError: (error) => {
         captureException(error, { source: "wallet:unconfirmBillEntry" });
-        toast.error("Failed to undo payment");
+        toast.error(t("undoFailed"));
       },
     }),
   );
@@ -1182,7 +1217,9 @@ export function WalletPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">Wallet</p>
+          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">
+            {t("title")}
+          </p>
           <h1 className="font-display text-2xl font-bold text-fg leading-tight">{monthLabel}</h1>
         </div>
         <div className="flex items-center gap-1 bg-surface border border-border rounded-lg p-1">
@@ -1214,7 +1251,7 @@ export function WalletPage() {
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <AlertCircle size={14} className="text-fg-muted" />
-            <h2 className="text-sm font-semibold text-fg">Pending bills</h2>
+            <h2 className="text-sm font-semibold text-fg">{t("pendingBills")}</h2>
             <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
               {pendingBills.length}
             </span>
@@ -1238,7 +1275,7 @@ export function WalletPage() {
       <div className="space-y-0">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Entries</h2>
+            <h2 className="text-sm font-semibold text-fg">{t("entries")}</h2>
             <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
               {filteredEntries.length}
             </span>
@@ -1256,7 +1293,7 @@ export function WalletPage() {
                   filter === f ? "bg-surface text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
                 }`}
               >
-                {f === "all" ? "All" : f === LEDGER_ENTRY_TYPE.INCOME ? "In" : "Out"}
+                {f === "all" ? t("all") : f === LEDGER_ENTRY_TYPE.INCOME ? "In" : "Out"}
               </button>
             ))}
           </div>
@@ -1264,15 +1301,19 @@ export function WalletPage() {
 
         {dayGroups.length === 0 ? (
           <div className="text-center py-10 border border-dashed border-border rounded-xl">
-            <p className="text-sm font-medium text-fg">No entries this month</p>
-            <p className="text-xs text-fg-muted mt-1">Add your first income or expense.</p>
+            <p className="text-sm font-medium text-fg">{t("noEntries")}</p>
+            <p className="text-xs text-fg-muted mt-1">{t("noEntriesDesc")}</p>
           </div>
         ) : (
           <div className="bg-surface border border-border rounded-xl divide-y divide-border-subtle overflow-hidden">
             {dayGroups.map(([day, entries]) => (
               <div key={day}>
                 <div className="px-4 pt-3 pb-1 text-[11px] font-semibold text-fg-muted uppercase tracking-widest">
-                  {dayLabel(day)}
+                  {dayLabel(day) === "TODAY"
+                    ? t("today")
+                    : dayLabel(day) === "YESTERDAY"
+                      ? t("yesterday")
+                      : dayLabel(day)}
                 </div>
                 <div className="px-3">
                   {entries.map((e) => (
@@ -1315,7 +1356,7 @@ export function WalletPage() {
         {hasMore && (
           <div className="text-center pt-4">
             <Button variant="outline" onClick={() => setPage((p) => p + 1)}>
-              Load more · {filteredEntries.length - visibleEntries.length} more
+              {t("loadMore", { count: filteredEntries.length - visibleEntries.length })}
             </Button>
           </div>
         )}
@@ -1324,7 +1365,7 @@ export function WalletPage() {
       {/* FAB */}
       <button
         onClick={() => setAddOpen(true)}
-        aria-label="Add entry"
+        aria-label={t("addEntry")}
         className="fixed right-5 bottom-20 w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-hover transition-colors z-20"
       >
         <Plus size={22} />

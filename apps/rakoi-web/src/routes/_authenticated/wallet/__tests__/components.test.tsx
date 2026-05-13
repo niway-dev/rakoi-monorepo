@@ -235,7 +235,8 @@ describe("<PendingBillRow />", () => {
         onUnskip={() => {}}
       />,
     );
-    expect(screen.getByText(/Due in 2d/)).toBeInTheDocument();
+    // Mock returns the i18n key for parameterized strings
+    expect(screen.getByText(/dueInDays/)).toBeInTheDocument();
     const card = container.firstElementChild as HTMLElement;
     expect(card.className).toMatch(/border-warning-border/);
   });
@@ -270,8 +271,8 @@ describe("<PendingBillRow />", () => {
     );
     vi.useRealTimers(); // userEvent needs real timers
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /skip month/i }));
-    await user.click(screen.getByRole("button", { name: /mark as paid/i }));
+    await user.click(screen.getByRole("button", { name: /skipMonth/i }));
+    await user.click(screen.getByRole("button", { name: /markPaidAction/i }));
     expect(onSkip).toHaveBeenCalledTimes(1);
     expect(onMarkPaid).toHaveBeenCalledTimes(1);
   });
@@ -300,8 +301,9 @@ describe("<EntryRow />", () => {
         onDismissSync={() => {}}
       />,
     );
-    expect(screen.getAllByText(/Paid/)[0]).toBeInTheDocument();
-    expect(screen.queryByText("Splits")).not.toBeInTheDocument();
+    // Mock returns i18n key "paid" for t("paid")
+    expect(screen.getAllByText(/paid/i)[0]).toBeInTheDocument();
+    expect(screen.queryByText("splits")).not.toBeInTheDocument();
   });
 
   it("does not render the out-of-sync banner when syncStatus is 'synced'", () => {
@@ -347,18 +349,20 @@ describe("<AddEntryDialog />", () => {
 
   it("renders the form with the Expense type selected by default when opened", () => {
     render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-    expect(screen.getByText(/^Add entry$/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /add expense/i })).toBeInTheDocument();
-    // The Expense placeholder is shown initially.
-    expect(screen.getByPlaceholderText(/lunch, netflix/i)).toBeInTheDocument();
+    // Title is now "form.addExpenseTitle" (i18n key returned by mock) - use heading element
+    expect(screen.getAllByText(/addExpenseTitle/i).length).toBeGreaterThanOrEqual(1);
+    // The type toggle button has "addExpenseAction" key
+    expect(screen.getByRole("button", { name: /^addExpenseAction$/i })).toBeInTheDocument();
+    // The Expense placeholder is shown initially (i18n key: lunchPlaceholder)
+    expect(screen.getByPlaceholderText(/lunchPlaceholder/i)).toBeInTheDocument();
   });
 
   it("changes placeholder and category fallback when switching to Income", async () => {
     render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /↘ Income/i }));
-    expect(screen.getByPlaceholderText(/salary, freelance/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /add income/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /addIncomeAction/i }));
+    expect(screen.getByPlaceholderText(/salaryPlaceholder/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /addIncomeTitle/i })).toBeInTheDocument();
     // Category select now reflects the income default.
     const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
     expect(categorySelect.value).toBe("income_other");
@@ -400,8 +404,9 @@ describe("<AddEntryDialog />", () => {
 
   it("disables the submit button and shows 'Adding…' when isPending is true", () => {
     render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={true} />);
-    const submit = screen.getByRole("button", { name: /adding…/i });
-    expect(submit).toBeDisabled();
+    // Mock maps "loadingEllipsis" → "Loading…" via I18N_KEY_MAP; disabled buttons aren't in role queries
+    const submitText = screen.getByText(/Loading…/);
+    expect(submitText.closest("button")).toBeDisabled();
   });
 
   it("invokes onClose when the Cancel button is clicked", async () => {
@@ -452,7 +457,8 @@ describe("<MarkAsPaidDrawer />", () => {
         isPending={false}
       />,
     );
-    const amountInput = screen.getByLabelText(/confirmed amount/i) as HTMLInputElement;
+    // Label is now "confirmedAmount" (i18n key fallback)
+    const amountInput = screen.getByLabelText(/confirmedAmount/i) as HTMLInputElement;
     expect(amountInput.value).toBe("15.99");
   });
 
@@ -466,8 +472,8 @@ describe("<MarkAsPaidDrawer />", () => {
       />,
     );
     expect(screen.getByText("Spotify")).toBeInTheDocument();
-    // Drawer renders "Mark as paid" twice (uppercase label + submit button).
-    expect(screen.getAllByText(/^Mark as paid$/i).length).toBeGreaterThanOrEqual(1);
+    // i18n key fallbacks: "markPaidSheet.title" for header, "markPaidSheet.button" for button
+    expect(screen.getAllByText(/markPaidSheet\.(title|button)/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it("submits the entryId, centimos amount, and note (when non-empty)", async () => {
@@ -483,7 +489,7 @@ describe("<MarkAsPaidDrawer />", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/note/i), "paid by debit");
     // Bypass jsdom step-alignment validation by dispatching submit directly.
-    const form = screen.getByLabelText(/confirmed amount/i).closest("form")!;
+    const form = screen.getByLabelText(/confirmedAmount/i).closest("form")!;
     fireEvent.submit(form);
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const payload = onSubmit.mock.calls[0]![0];
@@ -503,8 +509,8 @@ describe("<MarkAsPaidDrawer />", () => {
       />,
     );
     const user = userEvent.setup();
-    await user.clear(screen.getByLabelText(/confirmed amount/i));
-    await user.click(screen.getByRole("button", { name: /mark as paid/i }));
+    await user.clear(screen.getByLabelText(/confirmedAmount/i));
+    await user.click(screen.getByRole("button", { name: /markPaidSheet\.button/i }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const payload = onSubmit.mock.calls[0]![0];
     expect(payload.amount).toBeUndefined();
@@ -520,7 +526,7 @@ describe("<MarkAsPaidDrawer />", () => {
         isPending={false}
       />,
     );
-    expect((screen.getByLabelText(/confirmed amount/i) as HTMLInputElement).value).toBe("10.00");
+    expect((screen.getByLabelText(/confirmedAmount/i) as HTMLInputElement).value).toBe("10.00");
     rerender(
       <MarkAsPaidDrawer
         entry={makeBill({ entryId: "b", amount: 2500 })}
@@ -529,7 +535,7 @@ describe("<MarkAsPaidDrawer />", () => {
         isPending={false}
       />,
     );
-    expect((screen.getByLabelText(/confirmed amount/i) as HTMLInputElement).value).toBe("25.00");
+    expect((screen.getByLabelText(/confirmedAmount/i) as HTMLInputElement).value).toBe("25.00");
   });
 });
 
@@ -614,7 +620,8 @@ describe("EditOccurrenceAmountDialog", () => {
         <EditOccurrenceAmountDialog bill={makeBill({ baseAmount: 10000 })} onClose={vi.fn()} />,
       ),
     );
-    expect(getByText(/Base amount/i)).toBeInTheDocument();
+    // i18n key fallback: "editAmountSheet.baseAmount"
+    expect(getByText(/editAmountSheet\.baseAmount/i)).toBeInTheDocument();
     expect(getByText(/100\.00/)).toBeInTheDocument();
     // base amount must NOT be an input
     expect(queryByDisplayValue("100.00")).toBeNull();
@@ -699,7 +706,8 @@ describe("<DeleteBillConfirmModal />", () => {
         isDeleting={false}
       />,
     );
-    expect(screen.getByText(/Delete Netflix/i)).toBeInTheDocument();
+    // i18n mock returns "delete.title" for t("delete.title", { name: "Netflix" })
+    expect(screen.getByText(/delete\.title/i)).toBeInTheDocument();
   });
 
   it("shows both consequence bullets", () => {
@@ -712,8 +720,9 @@ describe("<DeleteBillConfirmModal />", () => {
         isDeleting={false}
       />,
     );
-    expect(screen.getByText(/Future reminders will stop appearing/i)).toBeInTheDocument();
-    expect(screen.getByText(/Confirmed payments are preserved/i)).toBeInTheDocument();
+    // i18n key fallbacks
+    expect(screen.getByText(/delete\.line1/i)).toBeInTheDocument();
+    expect(screen.getByText(/delete\.line2/i)).toBeInTheDocument();
   });
 
   it("calls onClose when Cancel is clicked", async () => {
@@ -804,7 +813,8 @@ describe("<BillCard /> delete confirmation", () => {
     const trashBtn = screen.getByRole("button", { name: /delete netflix/i });
     await userEvent.click(trashBtn);
     expect(onDelete).not.toHaveBeenCalled();
-    expect(screen.getByText(/Delete Netflix/i)).toBeInTheDocument();
+    // i18n mock returns "delete.title" for t("delete.title", { name: "Netflix" })
+    expect(screen.getByText(/delete\.title/i)).toBeInTheDocument();
   });
 
   it("calls onDelete when the modal Delete button is confirmed", async () => {
@@ -865,7 +875,8 @@ describe("BillDialog — edit mode info banner", () => {
         isSubmitting={false}
       />,
     );
-    expect(getByText(/Changes apply to future bills only/i)).toBeInTheDocument();
+    // i18n key fallback: "form.futureOnly"
+    expect(getByText(/form\.futureOnly/i)).toBeInTheDocument();
   });
 
   it("does not show future-only notice when creating a new bill", () => {
@@ -878,6 +889,6 @@ describe("BillDialog — edit mode info banner", () => {
         isSubmitting={false}
       />,
     );
-    expect(queryByText(/Changes apply to future bills only/i)).not.toBeInTheDocument();
+    expect(queryByText(/form\.futureOnly/i)).not.toBeInTheDocument();
   });
 });
