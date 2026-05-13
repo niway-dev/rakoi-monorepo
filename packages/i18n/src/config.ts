@@ -10,9 +10,12 @@ export function isLocale(value: unknown): value is Locale {
 
 export async function loadMessages(locale: Locale): Promise<Record<string, unknown>> {
   switch (locale) {
+    case "en":
+      return (await import("../messages/en.json")).default as Record<string, unknown>;
     case "es":
       return (await import("../messages/es.json")).default as Record<string, unknown>;
     default:
+      locale satisfies never;
       return (await import("../messages/en.json")).default as Record<string, unknown>;
   }
 }

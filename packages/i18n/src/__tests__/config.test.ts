@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isLocale, AVAILABLE_LOCALES, DEFAULT_LOCALE, COOKIE_KEY } from "../config";
+import { isLocale, AVAILABLE_LOCALES, DEFAULT_LOCALE, COOKIE_KEY, loadMessages } from "../config";
 
 describe("isLocale", () => {
   it("returns true for valid locales", () => {
@@ -34,5 +34,19 @@ describe("constants", () => {
     expect(AVAILABLE_LOCALES).toContain("en");
     expect(AVAILABLE_LOCALES).toContain("es");
     expect(AVAILABLE_LOCALES).toHaveLength(2);
+  });
+});
+
+describe("loadMessages", () => {
+  it("returns an object for en", async () => {
+    const messages = await loadMessages("en");
+    expect(typeof messages).toBe("object");
+    expect(messages).not.toBeNull();
+  });
+
+  it("returns an object for es", async () => {
+    const messages = await loadMessages("es");
+    expect(typeof messages).toBe("object");
+    expect(messages).not.toBeNull();
   });
 });
