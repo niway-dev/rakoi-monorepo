@@ -112,14 +112,16 @@
       "active": "{count} active",
       "startNew": "Start a new group",
       "startSubtitle": "Split a trip, dinner, or rent",
-      "join": "Join"
+      "join": "Join",
+      "joinTitle": "Join with invite code"
     },
     "previewHeader": {
       "backToGroups": "Back to groups",
       "pinGroup": "Pin group",
       "unpinGroup": "Unpin group",
       "groupSettings": "Group settings",
-      "openGroup": "Open group"
+      "openGroup": "Open group",
+      "stats": "{members} members · {expenses} expenses · {total} total"
     }
   },
   "expenses": {

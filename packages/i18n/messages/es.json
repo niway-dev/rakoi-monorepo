@@ -112,14 +112,16 @@
       "active": "{count} activos",
       "startNew": "Iniciar un nuevo grupo",
       "startSubtitle": "Divide un viaje, cena o alquiler",
-      "join": "Unirse"
+      "join": "Unirse",
+      "joinTitle": "Unirse con código de invitación"
     },
     "previewHeader": {
       "backToGroups": "Volver a grupos",
       "pinGroup": "Fijar grupo",
       "unpinGroup": "Desfijar grupo",
       "groupSettings": "Configuración del grupo",
-      "openGroup": "Abrir grupo"
+      "openGroup": "Abrir grupo",
+      "stats": "{members} miembros · {expenses} gastos · {total} en total"
     }
   },
   "expenses": {

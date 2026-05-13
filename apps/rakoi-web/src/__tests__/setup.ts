@@ -52,12 +52,14 @@ const I18N_KEY_MAP: Record<string, string> = {
   "sidebarHeader.startNew": "Start a new group",
   "sidebarHeader.startSubtitle": "Split a trip, dinner, or rent",
   "sidebarHeader.join": "Join",
+  "sidebarHeader.joinTitle": "Join with invite code",
   // groups.previewHeader
   "previewHeader.backToGroups": "Back to groups",
   "previewHeader.pinGroup": "Pin group",
   "previewHeader.unpinGroup": "Unpin group",
   "previewHeader.groupSettings": "Group settings",
   "previewHeader.openGroup": "Open group",
+  "previewHeader.stats": "{members} members · {expenses} expenses · {total} total",
   // notifications
   unreadCount: "{count} unread",
   noUnread: "No unread notifications",

@@ -56,8 +56,11 @@ export function GroupsPreviewHeader({
       <div className="flex-1 min-w-0">
         <div className="text-xl font-bold tracking-tight">{group.name}</div>
         <div className="text-[11px] text-fg-muted mt-0.5">
-          {group.memberCount} members · {group.expenseCount} expenses ·{" "}
-          {formatAmount(group.totalExpenses, group.currencyCode)} total
+          {t("previewHeader.stats", {
+            members: String(group.memberCount),
+            expenses: String(group.expenseCount),
+            total: formatAmount(group.totalExpenses, group.currencyCode),
+          })}
         </div>
       </div>
       <div className="flex items-center gap-1 shrink-0">

@@ -43,7 +43,7 @@ export function GroupsSidebarHeader({ totalGroups }: GroupsSidebarHeaderProps) {
           trigger={
             <button
               type="button"
-              title="Join with invite code"
+              title={t("sidebarHeader.joinTitle")}
               className="flex flex-col items-center justify-center gap-0.5 px-3 rounded-lg border border-border text-fg-muted cursor-pointer min-w-14"
             >
               <UserPlus className="size-3.5" />
