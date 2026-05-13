@@ -4,6 +4,7 @@ import { api } from "@/lib/api-client";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { groupKeys, groupsQueryOptions } from "@/hooks/use-groups";
+import { groupDetailQueryOptions } from "@/hooks/use-group-detail";
 
 export function usePinGroup() {
   const queryClient = useQueryClient();
@@ -33,8 +34,40 @@ export function usePinGroup() {
       captureException(error, { source: "toggle_group_pin" });
       toast.error(t("pinFailed"));
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: groupKeys.all });
+    onSuccess: (result, groupId) => {
+      const pinned = result?.data?.pinned ?? false;
+      const now = new Date().toISOString();
+
+      // Confirm the groups list optimistic update with the server-verified state
+      const listSnapshot = queryClient.getQueryData(groupsQueryOptions().queryKey);
+      queryClient.setQueryData(groupsQueryOptions().queryKey, (old: typeof listSnapshot) => {
+        if (!old?.data) return old;
+        return {
+          ...old,
+          data: old.data.map((g) =>
+            g.id === groupId ? { ...g, pinnedAt: pinned ? (g.pinnedAt ?? now) : null } : g,
+          ),
+        };
+      });
+
+      // Patch group detail cache in-place (uses userPinnedAt, not pinnedAt) — no refetch
+      const detailSnapshot = queryClient.getQueryData(groupDetailQueryOptions(groupId).queryKey);
+      queryClient.setQueryData(
+        groupDetailQueryOptions(groupId).queryKey,
+        (old: typeof detailSnapshot) => {
+          if (!old?.data) return old;
+          return {
+            ...old,
+            data: {
+              ...old.data,
+              group: {
+                ...old.data.group,
+                userPinnedAt: pinned ? (old.data.group.userPinnedAt ?? now) : null,
+              },
+            },
+          };
+        },
+      );
     },
   });
 }

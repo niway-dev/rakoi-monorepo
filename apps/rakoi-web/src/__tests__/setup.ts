@@ -160,6 +160,10 @@ const I18N_KEY_MAP: Record<string, string> = {
   noSearchResults: "No groups match your search.",
   members: "Members",
   pinFailed: "Failed to pin group",
+  filterAll: "All",
+  filterPinned: "📌 Pinned",
+  filterYouOwe: "You Owe",
+  filterOwedToYou: "Owed to You",
   // common
   you: "You",
 };

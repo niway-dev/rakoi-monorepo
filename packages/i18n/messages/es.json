@@ -140,7 +140,11 @@
     },
     "noSearchResults": "Ningún grupo coincide con tu búsqueda.",
     "members": "Miembros",
-    "pinFailed": "No se pudo fijar el grupo"
+    "pinFailed": "No se pudo fijar el grupo",
+    "filterAll": "Todos",
+    "filterPinned": "📌 Fijados",
+    "filterYouOwe": "Debes",
+    "filterOwedToYou": "Te deben"
   },
   "expenses": {
     "addTitle": "Agregar gasto",

@@ -140,7 +140,11 @@
     },
     "noSearchResults": "No groups match your search.",
     "members": "Members",
-    "pinFailed": "Failed to pin group"
+    "pinFailed": "Failed to pin group",
+    "filterAll": "All",
+    "filterPinned": "📌 Pinned",
+    "filterYouOwe": "You Owe",
+    "filterOwedToYou": "Owed to You"
   },
   "expenses": {
     "addTitle": "Add Expense",

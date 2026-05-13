@@ -1,4 +1,12 @@
+import { useTranslations } from "@rakoi/i18n";
 import type { BadgeFilter, FixedBadge, CategoryBadge } from "@/lib/groups/groups-badge-filters";
+
+const FIXED_BADGE_KEYS = {
+  all: "filterAll",
+  pinned: "filterPinned",
+  owe: "filterYouOwe",
+  owed: "filterOwedToYou",
+} as const;
 
 type Props = {
   fixedBadges: FixedBadge[];
@@ -8,12 +16,13 @@ type Props = {
 };
 
 export function GroupsBadgeFilters({ fixedBadges, categoryBadges, active, onChange }: Props) {
+  const t = useTranslations("groups");
   return (
     <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none flex-nowrap">
       {fixedBadges.map((badge) => (
         <BadgeButton
           key={badge.value}
-          label={badge.value === "pinned" ? "📌 Pinned" : badge.label}
+          label={t(FIXED_BADGE_KEYS[badge.value])}
           value={badge.value}
           active={active === badge.value}
           onClick={onChange}
