@@ -1,53 +1,49 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button, Card, CardContent } from "@rakoi/web-ui";
 import { ArrowRight, Layers, Shield, Smartphone, Users, Wallet } from "lucide-react";
+import { useTranslations } from "@rakoi/i18n";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const features = [
-  {
-    icon: Users,
-    title: "Groups",
-    description:
-      "Create groups for trips, roommates, or any shared spending. Invite members with a simple code.",
-  },
-  {
-    icon: Wallet,
-    title: "Expense Tracking",
-    description:
-      "Log expenses with multiple payers, split equally among members, and keep a clear history.",
-  },
-  {
-    icon: Layers,
-    title: "Simplified Debts",
-    description:
-      "Smart algorithm minimizes the number of transfers needed — settle up with fewer payments.",
-  },
-  {
-    icon: Shield,
-    title: "Settlements",
-    description:
-      "Mark debts as paid and keep a full history of who settled what, so nothing gets lost.",
-  },
-  {
-    icon: Smartphone,
-    title: "Multi-Currency",
-    description:
-      "Support for PEN and USD currencies. Each group picks its currency and amounts are stored precisely.",
-  },
-  {
-    icon: ArrowRight,
-    title: "Invite Links",
-    description:
-      "Share a group invite code so anyone can join with one click. Manage members with admin controls.",
-  },
-];
-
-function HomePage() {
+export function HomePage() {
+  const t = useTranslations("home");
   const context = Route.useRouteContext();
   const { isAuthenticated } = context;
+
+  const features = [
+    {
+      icon: Users,
+      title: t("features.groups"),
+      description: t("features.groupsDesc"),
+    },
+    {
+      icon: Wallet,
+      title: t("features.tracking"),
+      description: t("features.trackingDesc"),
+    },
+    {
+      icon: Layers,
+      title: t("features.debts"),
+      description: t("features.debtsDesc"),
+    },
+    {
+      icon: Shield,
+      title: t("features.settlements"),
+      description: t("features.settlementsDesc"),
+    },
+    {
+      icon: Smartphone,
+      title: t("features.currency"),
+      description: t("features.currencyDesc"),
+    },
+    {
+      icon: ArrowRight,
+      title: t("features.invites"),
+      description: t("features.invitesDesc"),
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-bg">
@@ -75,35 +71,34 @@ function HomePage() {
           {/* Headline */}
           <div className="space-y-1">
             <h1 className="font-display font-extrabold text-5xl md:text-6xl tracking-tight text-fg leading-[1.12]">
-              Split Expenses
+              {t("hero.title")}
             </h1>
             <h2 className="font-display font-extrabold text-5xl md:text-6xl tracking-tight text-accent leading-[1.12]">
-              Without the Drama
+              {t("hero.subtitle")}
             </h2>
           </div>
 
           <p className="text-base text-fg-secondary max-w-[480px] mx-auto leading-relaxed">
-            Track shared expenses with friends, roommates, or travel buddies. See who owes whom and
-            settle up with simplified debts.
+            {t("hero.desc")}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
             {isAuthenticated ? (
               <Link to="/groups">
                 <Button size="lg">
-                  Go to Dashboard <ArrowRight />
+                  {t("hero.ctaDashboard")} <ArrowRight />
                 </Button>
               </Link>
             ) : (
               <>
                 <Link to="/auth/signup">
                   <Button size="lg">
-                    Get Started <ArrowRight />
+                    {t("hero.ctaStart")} <ArrowRight />
                   </Button>
                 </Link>
                 <Link to="/auth/login">
                   <Button size="lg" variant="outline">
-                    Sign In
+                    {t("hero.ctaSignIn")}
                   </Button>
                 </Link>
               </>
@@ -115,28 +110,30 @@ function HomePage() {
       {/* Brand Story Section */}
       <div className="container mx-auto px-4 py-12">
         <div className="max-w-2xl mx-auto text-center space-y-6">
-          <p className="text-xs uppercase tracking-widest text-fg-muted font-medium">The name</p>
+          <p className="text-xs uppercase tracking-widest text-fg-muted font-medium">
+            {t("name.heading")}
+          </p>
           <h2 className="font-display font-bold text-2xl text-fg tracking-tight">
-            Rakoi is more than a name
+            {t("name.subheading")}
           </h2>
           <p className="text-sm text-fg-secondary leading-relaxed max-w-lg mx-auto">
-            From Quechua: three words that define exactly what we do.
+            {t("name.from")}
           </p>
           <div className="grid grid-cols-3 gap-4 pt-2">
             <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
-              <p className="font-display font-extrabold text-2xl text-accent">RA</p>
-              <p className="text-xs font-medium text-fg">rakiy</p>
-              <p className="text-xs text-fg-secondary">to split</p>
+              <p className="font-display font-extrabold text-2xl text-accent">{t("name.ra")}</p>
+              <p className="text-xs font-medium text-fg">{t("name.rakiy")}</p>
+              <p className="text-xs text-fg-secondary">{t("name.toSplit")}</p>
             </div>
             <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
-              <p className="font-display font-extrabold text-2xl text-accent">KO</p>
-              <p className="text-xs font-medium text-fg">qori</p>
-              <p className="text-xs text-fg-secondary">gold / money</p>
+              <p className="font-display font-extrabold text-2xl text-accent">{t("name.ko")}</p>
+              <p className="text-xs font-medium text-fg">{t("name.qori")}</p>
+              <p className="text-xs text-fg-secondary">{t("name.money")}</p>
             </div>
             <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
-              <p className="font-display font-extrabold text-2xl text-accent">I</p>
-              <p className="text-xs font-medium text-fg">ayni</p>
-              <p className="text-xs text-fg-secondary">reciprocity</p>
+              <p className="font-display font-extrabold text-2xl text-accent">{t("name.i")}</p>
+              <p className="text-xs font-medium text-fg">{t("name.ayni")}</p>
+              <p className="text-xs text-fg-secondary">{t("name.reciprocity")}</p>
             </div>
           </div>
         </div>
@@ -146,7 +143,7 @@ function HomePage() {
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-5xl mx-auto">
           <h2 className="font-display font-bold text-2xl text-fg text-center mb-10 tracking-tight">
-            Everything you need to split fair
+            {t("features.heading")}
           </h2>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -173,16 +170,15 @@ function HomePage() {
         >
           <CardContent className="text-center space-y-5 p-10">
             <h2 className="font-display font-bold text-2xl text-fg tracking-tight">
-              {isAuthenticated ? "Your Groups Await" : "Ready to Split?"}
+              {isAuthenticated ? t("cta.authenticatedHeading") : t("cta.anonymousHeading")}
             </h2>
             <p className="text-fg-secondary text-sm">
-              {isAuthenticated
-                ? "Head to your groups to track expenses and settle up."
-                : "Sign up and start splitting expenses with your friends."}
+              {isAuthenticated ? t("cta.authenticatedSubheading") : t("cta.anonymousSubheading")}
             </p>
             <Link to={isAuthenticated ? "/groups" : "/auth/signup"}>
               <Button size="lg">
-                {isAuthenticated ? "Go to Dashboard" : "Create Free Account"} <ArrowRight />
+                {isAuthenticated ? t("cta.authenticatedButton") : t("cta.anonymousButton")}{" "}
+                <ArrowRight />
               </Button>
             </Link>
           </CardContent>
@@ -191,7 +187,7 @@ function HomePage() {
 
       {/* Footer */}
       <footer className="container mx-auto px-4 py-8 border-t border-border">
-        <p className="text-center text-xs text-fg-muted">Rakoi — Split expenses, not friendships</p>
+        <p className="text-center text-xs text-fg-muted">{t("footer")}</p>
       </footer>
     </div>
   );
