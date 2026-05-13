@@ -5,8 +5,9 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
     children,
-    activeProps,
-    activeOptions,
+    activeProps: _activeProps,
+    activeOptions: _activeOptions,
+    inactiveProps: _inactiveProps,
     className,
     ...rest
   }: {
@@ -14,6 +15,7 @@ vi.mock("@tanstack/react-router", () => ({
     children: React.ReactNode;
     activeProps?: Record<string, unknown>;
     activeOptions?: Record<string, unknown>;
+    inactiveProps?: Record<string, unknown>;
     className?: string;
   }) => (
     <a href={to} className={className} {...rest}>

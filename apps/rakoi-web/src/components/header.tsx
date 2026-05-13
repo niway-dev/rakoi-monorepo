@@ -1,4 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useTranslations } from "@rakoi/i18n";
 
 import UserMenu from "./user-menu";
 import { NotificationBell } from "./notification-bell";
@@ -13,6 +14,7 @@ interface HeaderProps {
 }
 
 export default function Header({ isAuthenticated, userName, userEmail, theme }: HeaderProps) {
+  const t = useTranslations("nav");
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isWallet = pathname.startsWith("/wallet");
 
@@ -38,7 +40,7 @@ export default function Header({ isAuthenticated, userName, userEmail, theme }: 
                     : "text-fg-secondary border-transparent hover:text-fg"
                 }`}
               >
-                Wallet
+                {t("wallet")}
               </Link>
               <Link
                 to="/groups"
@@ -48,7 +50,7 @@ export default function Header({ isAuthenticated, userName, userEmail, theme }: 
                     : "text-fg-secondary border-transparent hover:text-fg"
                 }`}
               >
-                Splits
+                {t("splits")}
               </Link>
             </nav>
           )}

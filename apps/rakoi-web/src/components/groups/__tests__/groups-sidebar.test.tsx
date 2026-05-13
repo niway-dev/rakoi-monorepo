@@ -4,6 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroupsShell } from "../groups-shell";
 import { GroupsSidebar } from "../groups-sidebar";
 
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+}));
+
 vi.mock("@/hooks/use-groups", () => ({
   useGroups: vi.fn(() => ({ data: null, isPending: false })),
   groupsQueryOptions: vi.fn(() => ({ queryKey: ["groups"], queryFn: vi.fn() })),

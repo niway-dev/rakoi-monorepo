@@ -3,6 +3,7 @@ import { Pencil } from "lucide-react";
 import { Card, CardContent, Avatar, AvatarFallback } from "@rakoi/web-ui";
 import type { ExpenseRow } from "@rakoi/api-contract";
 import type { GroupMember } from "@rakoi/api-contract";
+import { useTranslations } from "@rakoi/i18n";
 import { formatDate } from "@/lib/format";
 import { expenseEmoji } from "@/lib/expense-emoji";
 import { getMemberColor } from "@/lib/member-color";
@@ -29,6 +30,16 @@ export interface ExpensesMatrixDesktopProps {
   matrix: UseExpensesMatrixResult;
 }
 
+function getSplitLabel(
+  splitType: string,
+  t: ReturnType<typeof useTranslations<"expenses">>,
+): string {
+  if (splitType === "even") return t("matrix.splitEven");
+  if (splitType === "by_amount") return t("matrix.splitByAmount");
+  if (splitType === "shared_extras") return t("matrix.splitSharedExtras");
+  return splitType;
+}
+
 export function ExpensesMatrixDesktop({
   groupId,
   expenses,
@@ -37,6 +48,8 @@ export function ExpensesMatrixDesktop({
   currencyCode,
   matrix,
 }: ExpensesMatrixDesktopProps) {
+  const t = useTranslations("expenses");
+  const tCommon = useTranslations("common");
   const {
     selectedMemberId,
     setSelectedMemberId,
@@ -51,10 +64,10 @@ export function ExpensesMatrixDesktop({
   if (expenses.length === 0) {
     return (
       <div>
-        <h2 className="font-display font-bold text-base text-fg mb-2">Expenses</h2>
+        <h2 className="font-display font-bold text-base text-fg mb-2">{t("matrix.title")}</h2>
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-fg-secondary text-xs">No expenses yet. Add your first one!</p>
+            <p className="text-fg-secondary text-xs">{t("matrix.noExpenses")}</p>
           </CardContent>
         </Card>
       </div>
@@ -66,7 +79,7 @@ export function ExpensesMatrixDesktop({
   return (
     <div>
       <h2 className="font-display font-bold text-base text-fg mb-2">
-        Expenses
+        {t("matrix.title")}
         <span className="text-fg-muted font-normal text-xs ml-1.5">({expenses.length})</span>
       </h2>
 
@@ -85,7 +98,7 @@ export function ExpensesMatrixDesktop({
             <div
               className={`px-3 py-2.5 ${STICKY_CORNER_TL} border-r border-b border-border-subtle font-mono uppercase tracking-wider text-fg-muted text-[10px]`}
             >
-              Expense ↓ / Person →
+              {t("matrix.expensePersonHeader")}
             </div>
             {members.map((m) => {
               const isYou = m.id === currentMemberId;
@@ -111,7 +124,7 @@ export function ExpensesMatrixDesktop({
                     </AvatarFallback>
                   </Avatar>
                   <span className={`text-[10px] font-semibold ${color.tw.text}`}>
-                    {isYou ? "You" : m.displayName}
+                    {isYou ? tCommon("you") : m.displayName}
                   </span>
                 </button>
               );
@@ -119,7 +132,7 @@ export function ExpensesMatrixDesktop({
             <div
               className={`px-2 py-2 ${STICKY_CORNER_TR} border-b border-l border-border-subtle font-mono text-[10px] text-gold-400 text-right uppercase tracking-wide`}
             >
-              Total
+              {t("matrix.total")}
             </div>
 
             {expenses.map((e) => (
@@ -129,13 +142,14 @@ export function ExpensesMatrixDesktop({
                 members={members}
                 selectedMemberId={selectedMemberId}
                 groupId={groupId}
+                getSplitLabel={(splitType) => getSplitLabel(splitType, t)}
               />
             ))}
 
             <div
               className={`px-3 py-2.5 ${STICKY_CORNER_BL} border-r font-mono uppercase tracking-wider text-fg-muted text-[10px]`}
             >
-              Column sum (= share)
+              {t("matrix.columnSum")}
             </div>
             {members.map((m) => {
               const isSelected = m.id === selectedMemberId;
@@ -188,12 +202,15 @@ function ExpenseGridRow({
   members,
   selectedMemberId,
   groupId,
+  getSplitLabel,
 }: {
   expense: ExpenseRow;
   members: GroupMember[];
   selectedMemberId: string;
   groupId: string;
+  getSplitLabel: (splitType: string) => string;
 }) {
+  const t = useTranslations("expenses");
   return (
     <>
       <div
@@ -203,7 +220,7 @@ function ExpenseGridRow({
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-fg truncate">{expense.description}</div>
           <div className="text-[10px] text-fg-muted font-mono">
-            {formatDate(expense.createdAt)} · {expense.splitType}
+            {formatDate(expense.createdAt)} · {getSplitLabel(expense.splitType)}
           </div>
         </div>
         <Link
@@ -251,7 +268,7 @@ function ExpenseGridRow({
                   className={`text-[8px] font-mono uppercase tracking-wider px-1 rounded ${color.tw.text}`}
                   style={{ backgroundColor: `${color.hex}26` }}
                 >
-                  paid by
+                  {t("matrix.paidBy")}
                 </span>
               )}
             </div>

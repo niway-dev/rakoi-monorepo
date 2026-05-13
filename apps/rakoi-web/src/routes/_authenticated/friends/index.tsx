@@ -16,6 +16,7 @@ import { Users, Search, Bell, UserPlus, Check, X, Clock, Loader2 } from "lucide-
 import { useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
+import { useTranslations } from "@rakoi/i18n";
 
 export const Route = createFileRoute("/_authenticated/friends/")({
   component: FriendsPage,
@@ -35,18 +36,20 @@ const pendingRequestsQueryOptions = () =>
     queryFn: () => api.friends.listPendingRequests({}),
   });
 
-function FriendsPage() {
+export function FriendsPage() {
+  const t = useTranslations("friends");
+  const tCommon = useTranslations("common");
   const [activeTab, setActiveTab] = useState<Tab>("friends");
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
-    { key: "friends", label: "Friends", icon: <Users className="size-3.5" /> },
-    { key: "search", label: "Search", icon: <Search className="size-3.5" /> },
-    { key: "requests", label: "Requests", icon: <Bell className="size-3.5" /> },
+    { key: "friends", label: t("title"), icon: <Users className="size-3.5" /> },
+    { key: "search", label: tCommon("search"), icon: <Search className="size-3.5" /> },
+    { key: "requests", label: t("requests"), icon: <Bell className="size-3.5" /> },
   ];
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <h1 className="font-display font-bold text-2xl text-fg tracking-tight mb-6">Friends</h1>
+      <h1 className="font-display font-bold text-2xl text-fg tracking-tight mb-6">{t("title")}</h1>
 
       <div className="flex gap-2 mb-6">
         {tabs.map((tab) => (
@@ -84,6 +87,7 @@ function RequestCountBadge() {
 // -- Friends Tab --
 
 function FriendsTab() {
+  const t = useTranslations("friends");
   const { data, isPending, error } = useQuery(friendsQueryOptions());
   const friends = data?.data ?? [];
 
@@ -109,7 +113,7 @@ function FriendsTab() {
     return (
       <Card>
         <CardContent className="p-8 text-center">
-          <p className="text-negative text-sm">Failed to load friends</p>
+          <p className="text-negative text-sm">{t("loadFailed")}</p>
         </CardContent>
       </Card>
     );
@@ -123,8 +127,8 @@ function FriendsTab() {
             <Users className="size-5 text-accent" />
           </div>
           <div>
-            <h2 className="font-display font-bold text-base text-fg mb-1">No friends yet</h2>
-            <p className="text-fg-secondary text-xs">Search for users to add them as friends.</p>
+            <h2 className="font-display font-bold text-base text-fg mb-1">{t("empty")}</h2>
+            <p className="text-fg-secondary text-xs">{t("emptyDesc")}</p>
           </div>
         </CardContent>
       </Card>
@@ -158,6 +162,8 @@ function FriendsTab() {
 // -- Search Tab --
 
 function SearchTab() {
+  const t = useTranslations("friends");
+  const tCommon = useTranslations("common");
   const [query, setQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const queryClient = useQueryClient();
@@ -179,13 +185,13 @@ function SearchTab() {
       return result.data;
     },
     onSuccess: () => {
-      toast.success("Friend request sent");
+      toast.success(t("requestSent"));
       queryClient.invalidateQueries({ queryKey: ["search-users"] });
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
     },
     onError: (err) => {
       captureException(err, { source: "send_friend_request" });
-      toast.error("Failed to send friend request");
+      toast.error(t("requestSendFailed"));
     },
   });
 
@@ -193,7 +199,7 @@ function SearchTab() {
     e.preventDefault();
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      toast.error("Enter at least 2 characters to search");
+      toast.error(t("minChars"));
       return;
     }
     setSearchTerm(trimmed);
@@ -205,7 +211,7 @@ function SearchTab() {
     <div className="space-y-4">
       <form onSubmit={handleSearch} className="flex gap-2">
         <Input
-          placeholder="Search by name or email..."
+          placeholder={t("searchPlaceholder")}
           value={query}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
           className="flex-1"
@@ -216,7 +222,7 @@ function SearchTab() {
           ) : (
             <Search className="size-3.5" />
           )}
-          Search
+          {tCommon("search")}
         </Button>
       </form>
 
@@ -240,7 +246,7 @@ function SearchTab() {
       {searchTerm && !isSearching && searchError && (
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-negative text-sm">Search failed. Please try again.</p>
+            <p className="text-negative text-sm">{t("searchFailed")}</p>
           </CardContent>
         </Card>
       )}
@@ -248,7 +254,7 @@ function SearchTab() {
       {searchTerm && !isSearching && !searchError && users.length === 0 && (
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-fg-secondary text-xs">No users found for "{searchTerm}"</p>
+            <p className="text-fg-secondary text-xs">{t("noResults", { term: searchTerm })}</p>
           </CardContent>
         </Card>
       )}
@@ -277,7 +283,7 @@ function SearchTab() {
                   onClick={() => sendRequest.mutate(user.userId)}
                 >
                   <UserPlus className="size-3.5" />
-                  Add
+                  {tCommon("add")}
                 </Button>
               </div>
             ))}
@@ -291,6 +297,7 @@ function SearchTab() {
 // -- Requests Tab --
 
 function RequestsTab() {
+  const t = useTranslations("friends");
   const { data, isPending, error } = useQuery(pendingRequestsQueryOptions());
   const queryClient = useQueryClient();
 
@@ -301,13 +308,13 @@ function RequestsTab() {
       return result.data;
     },
     onSuccess: () => {
-      toast.success("Friend request accepted");
+      toast.success(t("accepted"));
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
       queryClient.invalidateQueries({ queryKey: ["friends"] });
     },
     onError: (err) => {
       captureException(err, { source: "accept_friend_request" });
-      toast.error("Failed to accept request");
+      toast.error(t("acceptFailed"));
     },
   });
 
@@ -318,12 +325,12 @@ function RequestsTab() {
       return result.data;
     },
     onSuccess: () => {
-      toast.success("Friend request rejected");
+      toast.success(t("rejected"));
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
     },
     onError: (err) => {
       captureException(err, { source: "reject_friend_request" });
-      toast.error("Failed to reject request");
+      toast.error(t("rejectFailed"));
     },
   });
 
@@ -350,7 +357,7 @@ function RequestsTab() {
     return (
       <Card>
         <CardContent className="p-8 text-center">
-          <p className="text-negative text-sm">Failed to load requests</p>
+          <p className="text-negative text-sm">{t("loadRequestsFailed")}</p>
         </CardContent>
       </Card>
     );
@@ -368,10 +375,8 @@ function RequestsTab() {
             <Bell className="size-5 text-accent" />
           </div>
           <div>
-            <h2 className="font-display font-bold text-base text-fg mb-1">No pending requests</h2>
-            <p className="text-fg-secondary text-xs">
-              Friend requests you receive or send will appear here.
-            </p>
+            <h2 className="font-display font-bold text-base text-fg mb-1">{t("noRequests")}</h2>
+            <p className="text-fg-secondary text-xs">{t("noRequestsDesc")}</p>
           </div>
         </CardContent>
       </Card>
@@ -383,7 +388,7 @@ function RequestsTab() {
       {/* Received requests */}
       {received.length > 0 && (
         <div>
-          <h2 className="font-display font-bold text-sm text-fg mb-3">Received</h2>
+          <h2 className="font-display font-bold text-sm text-fg mb-3">{t("received")}</h2>
           <Card>
             <div className="divide-y divide-border-subtle">
               {received.map((req) => (
@@ -404,7 +409,7 @@ function RequestsTab() {
                       size="icon-sm"
                       onClick={() => accept.mutate(req.friendshipId)}
                       disabled={accept.isPending || reject.isPending}
-                      title="Accept"
+                      title={t("accept")}
                     >
                       <Check className="size-3.5" />
                     </Button>
@@ -413,7 +418,7 @@ function RequestsTab() {
                       size="icon-sm"
                       onClick={() => reject.mutate(req.friendshipId)}
                       disabled={accept.isPending || reject.isPending}
-                      title="Reject"
+                      title={t("reject")}
                     >
                       <X className="size-3.5" />
                     </Button>
@@ -428,7 +433,7 @@ function RequestsTab() {
       {/* Sent requests */}
       {sent.length > 0 && (
         <div>
-          <h2 className="font-display font-bold text-sm text-fg mb-3">Sent</h2>
+          <h2 className="font-display font-bold text-sm text-fg mb-3">{t("sent")}</h2>
           <Card>
             <div className="divide-y divide-border-subtle">
               {sent.map((req) => (
@@ -443,7 +448,7 @@ function RequestsTab() {
                   </div>
                   <Badge>
                     <Clock className="size-3 mr-1" />
-                    Pending
+                    {t("pending")}
                   </Badge>
                 </div>
               ))}

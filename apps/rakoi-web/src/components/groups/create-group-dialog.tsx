@@ -15,10 +15,12 @@ import {
   Textarea,
 } from "@rakoi/web-ui";
 import { Plus } from "lucide-react";
+import { useTranslations } from "@rakoi/i18n";
 import { useCreateGroup } from "@/hooks/use-groups";
 import { captureException } from "@/lib/analytics";
 
 export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement }) {
+  const t = useTranslations("groups");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -40,7 +42,7 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
         },
         onError: (err) => {
           captureException(err, { source: "create_group_dialog" });
-          toast.error(err.message || "Failed to create group");
+          toast.error(err.message || t("createDialog.failed"));
         },
       },
     );
@@ -59,33 +61,31 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
       ) : (
         <DialogTrigger render={<Button variant="secondary" size="lg" className="flex-1" />}>
           <Plus />
-          Create group
+          {t("createDialog.createTrigger")}
         </DialogTrigger>
       )}
       <DialogContent>
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle>Create Group</DialogTitle>
-            <DialogDescription>
-              Create a new expense group to share costs with friends.
-            </DialogDescription>
+            <DialogTitle>{t("createDialog.title")}</DialogTitle>
+            <DialogDescription>{t("createDialog.description")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="group-name">Name</Label>
+              <Label htmlFor="group-name">{t("createDialog.nameLabel")}</Label>
               <Input
                 id="group-name"
-                placeholder="e.g., Trip to Cusco"
+                placeholder={t("createDialog.namePlaceholder")}
                 value={name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
                 maxLength={100}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="group-desc">Description (optional)</Label>
+              <Label htmlFor="group-desc">{t("createDialog.descLabel")}</Label>
               <Textarea
                 id="group-desc"
-                placeholder="What's this group for?"
+                placeholder={t("createDialog.descPlaceholder")}
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                   setDescription(e.target.value)
@@ -96,7 +96,7 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
           </div>
           <DialogFooter>
             <Button type="submit" disabled={createGroup.isPending || !name.trim()}>
-              {createGroup.isPending ? "Creating..." : "Create"}
+              {createGroup.isPending ? t("createDialog.creating") : t("createDialog.create")}
             </Button>
           </DialogFooter>
         </form>

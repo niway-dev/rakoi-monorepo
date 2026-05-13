@@ -5,7 +5,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     to,
-    search,
+    search: _search,
     ...rest
   }: { children: React.ReactNode; to?: string; search?: unknown } & Record<string, unknown>) => (
     <a href={to} data-to={to} {...(rest as Record<string, string>)}>

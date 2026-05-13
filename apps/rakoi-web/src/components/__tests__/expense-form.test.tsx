@@ -41,8 +41,8 @@ const getCardByHeading = (heading: RegExp) => {
   if (!card) throw new Error(`No card found for heading ${heading}`);
   return card as HTMLElement;
 };
-const getPayerCard = () => getCardByHeading(/who paid\?/i);
-const getSplitCard = () => getCardByHeading(/split between/i);
+const getPayerCard = () => getCardByHeading(/form\.whoPaid|who paid/i);
+const getSplitCard = () => getCardByHeading(/split between|form\.splitBetween/i);
 
 beforeEach(() => {
   toastError.mockClear();
@@ -51,9 +51,13 @@ beforeEach(() => {
 describe("<ExpenseForm />", () => {
   it("renders the three split modes", () => {
     renderForm();
-    expect(screen.getByRole("button", { name: /split evenly/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /by amount/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /shared \+ extras/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /form\.splitEvenly|split evenly/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /form\.byAmount|by amount/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /form\.sharedExtras|shared \+ extras/i }),
+    ).toBeInTheDocument();
   });
 
   it("submits even-split payload when filled and submit clicked", async () => {
@@ -107,7 +111,8 @@ describe("<ExpenseForm /> — submit gating", () => {
   it("shows 'Saving...' and disables the button when isPending is true", () => {
     renderForm({ isPending: true });
 
-    const saving = screen.getByRole("button", { name: /saving\.\.\./i });
+    // mock returns key string "saving" for t("saving") in expenses namespace
+    const saving = screen.getByRole("button", { name: /^saving/i });
     expect(saving).toBeDisabled();
   });
 
@@ -160,14 +165,16 @@ describe("<ExpenseForm /> — split mode switching", () => {
     renderForm();
     const user = userEvent.setup();
 
-    expect(screen.getByText(/everyone pays the same/i)).toBeInTheDocument();
+    expect(screen.getByText(/form\.splitEvenlyDesc|everyone pays the same/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
-    expect(screen.getByText(/you decide how much each person pays/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /shared \+ extras/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
     expect(
-      screen.getByText(/split the base evenly, then add personal extras/i),
+      screen.getByText(/form\.byAmountDesc|you decide how much each person pays/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /form\.sharedExtras|shared \+ extras/i }));
+    expect(
+      screen.getByText(/form\.sharedExtrasDesc|split the base evenly, then add personal extras/i),
     ).toBeInTheDocument();
   });
 
@@ -176,7 +183,7 @@ describe("<ExpenseForm /> — split mode switching", () => {
     const user = userEvent.setup();
 
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
 
     const numberInputs = screen.getAllByRole("spinbutton");
     expect(numberInputs).toHaveLength(2);
@@ -245,7 +252,7 @@ describe("<ExpenseForm /> — by amount mode", () => {
 
     await user.type(getDescriptionInput(), "Cena");
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
 
     // Switching pre-fills 10/10. Override Alice's input to break the total.
     const inputs = screen.getAllByRole("spinbutton");
@@ -256,7 +263,9 @@ describe("<ExpenseForm /> — by amount mode", () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledTimes(1);
-    expect(toastError.mock.calls[0]![0]).toMatch(/must equal expense amount/i);
+    expect(toastError.mock.calls[0]![0]).toMatch(
+      /must equal expense amount|form\.validationSplitTotal/i,
+    );
   });
 
   // NOT SKIPPED: userEvent hangs when moving focus between two @base-ui/react Input[type=number] fields.
@@ -268,7 +277,7 @@ describe("<ExpenseForm /> — by amount mode", () => {
 
     await user.type(getDescriptionInput(), "Cena");
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
 
     const inputs = screen.getAllByRole("spinbutton");
     await user.clear(inputs[0]!);
@@ -298,7 +307,7 @@ describe("<ExpenseForm /> — by amount mode", () => {
 
     await user.type(getDescriptionInput(), "Cena");
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
 
     const inputs = screen.getAllByRole("spinbutton");
     await user.clear(inputs[0]!);
@@ -318,13 +327,13 @@ describe("<ExpenseForm /> — by amount mode", () => {
     const user = userEvent.setup();
 
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
 
     const inputs = screen.getAllByRole("spinbutton");
     await user.clear(inputs[0]!);
     await user.type(inputs[0]!, "3");
 
-    expect(screen.getByText(/off by/i)).toBeInTheDocument();
+    expect(screen.getByText(/form\.offBy|off by/i)).toBeInTheDocument();
   });
 
   it("shows match indicator when amounts equal the total", async () => {
@@ -332,9 +341,9 @@ describe("<ExpenseForm /> — by amount mode", () => {
     const user = userEvent.setup();
 
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /by amount/i }));
+    await user.click(screen.getByRole("button", { name: /form\.byAmount|by amount/i }));
 
-    expect(screen.getByText(/amounts match total/i)).toBeInTheDocument();
+    expect(screen.getByText(/form\.amountsMatch|amounts match total/i)).toBeInTheDocument();
   });
 });
 
@@ -345,7 +354,7 @@ describe("<ExpenseForm /> — shared + extras mode", () => {
 
     await user.type(getDescriptionInput(), "Asado");
     await user.type(getAmountInput(), "20");
-    await user.click(screen.getByRole("button", { name: /shared \+ extras/i }));
+    await user.click(screen.getByRole("button", { name: /form\.sharedExtras|shared \+ extras/i }));
 
     // First spinbutton is Alice's extra, second is Bob's.
     const inputs = screen.getAllByRole("spinbutton");
@@ -371,7 +380,7 @@ describe("<ExpenseForm /> — shared + extras mode", () => {
 
     await user.type(getDescriptionInput(), "Asado");
     await user.type(getAmountInput(), "10");
-    await user.click(screen.getByRole("button", { name: /shared \+ extras/i }));
+    await user.click(screen.getByRole("button", { name: /form\.sharedExtras|shared \+ extras/i }));
 
     const inputs = screen.getAllByRole("spinbutton");
     await user.clear(inputs[0]!);
@@ -380,7 +389,9 @@ describe("<ExpenseForm /> — shared + extras mode", () => {
     await user.click(getSaveButton());
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith("Extras exceed total amount");
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringMatching(/Extras exceed total amount|form\.validationExtrasExceed/i),
+    );
   });
 });
 
@@ -408,7 +419,9 @@ describe("<ExpenseForm /> — multi-payer", () => {
     await user.click(getSaveButton());
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith("Payer amounts must equal the total");
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringMatching(/form\.validationPayerTotal|Payer amounts must equal the total/i),
+    );
   });
 
   // NOOT SKIPPED: same focus-between-spinbuttons hang.
@@ -519,7 +532,9 @@ describe("<ExpenseForm /> — initial values (edit mode)", () => {
     });
 
     // Extras mode renders the explanation card with this copy.
-    expect(screen.getByText(/personal extras are subtracted/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/form\.sharedExtrasExplain|personal extras are subtracted/i),
+    ).toBeInTheDocument();
   });
 
   it("falls back to AMOUNTS detection when legacy splits are uneven and no extras", () => {
@@ -536,7 +551,7 @@ describe("<ExpenseForm /> — initial values (edit mode)", () => {
     });
 
     // Amounts mode shows either "Amounts match total" or "Off by X" indicator
-    expect(screen.getByText(/amounts match total/i)).toBeInTheDocument();
+    expect(screen.getByText(/form\.amountsMatch|amounts match total/i)).toBeInTheDocument();
   });
 });
 
@@ -576,11 +591,11 @@ describe("<ExpenseForm /> — add member affordances", () => {
   it("shows the splitting-alone CTA when there is only one member", () => {
     renderForm({ members: [{ memberId: "m1", displayName: "Alice" }] });
 
-    expect(screen.getByText(/splitting alone\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/form\.splittingAlone|splitting alone/i)).toBeInTheDocument();
   });
 
   it("hides the splitting-alone CTA when there are multiple members", () => {
     renderForm();
-    expect(screen.queryByText(/splitting alone\?/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/form\.splittingAlone|splitting alone/i)).not.toBeInTheDocument();
   });
 });

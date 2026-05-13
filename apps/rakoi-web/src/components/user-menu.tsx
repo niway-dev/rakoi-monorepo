@@ -1,4 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { useLocale, useTranslations, AVAILABLE_LOCALES } from "@rakoi/i18n";
 import { Sun, Moon } from "lucide-react";
 
 import {
@@ -25,9 +26,30 @@ interface UserMenuProps {
   theme: Theme;
 }
 
+function LocaleSwitcher() {
+  const { locale, setLocale } = useLocale();
+  return (
+    <div className="flex gap-1 px-2 py-1.5">
+      {AVAILABLE_LOCALES.map((l) => (
+        <Button
+          key={l}
+          size="sm"
+          variant={locale === l ? "default" : "outline"}
+          onClick={() => setLocale(l)}
+          disabled={locale === l}
+          className="flex-1 text-xs"
+        >
+          {l.toUpperCase()}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export default function UserMenu({ userName, userEmail, isAuthenticated, theme }: UserMenuProps) {
   const signOut = useSignOut();
   const router = useRouter();
+  const t = useTranslations("nav");
 
   const handleToggleTheme = async () => {
     await setTheme({ data: theme === "dark" ? "light" : "dark" });
@@ -38,7 +60,7 @@ export default function UserMenu({ userName, userEmail, isAuthenticated, theme }
     return (
       <Link to="/auth/login">
         <Button variant="outline" size="sm">
-          Sign In
+          {t("signIn")}
         </Button>
       </Link>
     );
@@ -64,14 +86,14 @@ export default function UserMenu({ userName, userEmail, isAuthenticated, theme }
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-[240px]">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("myAccount")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem>{userEmail}</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <Link to="/friends" className="no-underline">
-            <DropdownMenuItem>Friends</DropdownMenuItem>
+            <DropdownMenuItem>{t("friends")}</DropdownMenuItem>
           </Link>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -82,13 +104,15 @@ export default function UserMenu({ userName, userEmail, isAuthenticated, theme }
             ) : (
               <Moon className="size-4 shrink-0" />
             )}
-            {theme === "dark" ? "Light mode" : "Dark mode"}
+            {theme === "dark" ? t("lightMode") : t("darkMode")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <LocaleSwitcher />
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem variant="destructive" onClick={() => signOut.mutate()}>
-            Sign Out
+            {t("signOut")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

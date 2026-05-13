@@ -2,6 +2,188 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
+// Mock @rakoi/i18n so components using useTranslations work without a provider.
+// The key map converts dot-notation i18n keys to readable English so existing
+// regex queries in tests (e.g. /sign in/i, /Open group/i) still match.
+// Values may contain {param} placeholders — the mock substitutes them from the
+// params argument so interpolated strings render correctly in test assertions.
+const I18N_KEY_MAP: Record<string, string> = {
+  // nav
+  wallet: "Wallet",
+  splits: "Splits",
+  myAccount: "My Account",
+  friends: "Friends",
+  lightMode: "Light mode",
+  darkMode: "Dark mode",
+  signOut: "Sign Out",
+  signIn: "Sign In",
+  // auth
+  signUp: "Sign Up",
+  welcomeBack: "Welcome Back",
+  email: "Email",
+  password: "Password",
+  submitting: "Submitting...",
+  needAccount: "Need an account?",
+  signInSuccess: "Sign in successful",
+  createAccount: "Create Account",
+  name: "Name",
+  alreadyHaveAccount: "Already have an account?",
+  signUpSuccess: "Sign up successful",
+  // common
+  confirm: "Confirm",
+  cancel: "Cancel",
+  save: "Save",
+  delete: "Delete",
+  deleting: "Deleting...",
+  saving: "Saving...",
+  edit: "Edit",
+  loadingEllipsis: "Loading…",
+  // groups.createDialog
+  "createDialog.title": "Create Group",
+  "createDialog.description": "Create a new expense group to share costs with friends.",
+  "createDialog.nameLabel": "Name",
+  "createDialog.namePlaceholder": "e.g., Trip to Cusco",
+  "createDialog.descLabel": "Description (optional)",
+  "createDialog.descPlaceholder": "What's this group for?",
+  "createDialog.creating": "Creating...",
+  "createDialog.create": "Create",
+  "createDialog.createTrigger": "Create group",
+  "createDialog.failed": "Failed to create group",
+  // groups.search
+  "search.placeholder": "Search groups...",
+  // groups.sidebarHeader
+  "sidebarHeader.myGroups": "My groups",
+  "sidebarHeader.active": "{count} active",
+  "sidebarHeader.startNew": "Start a new group",
+  "sidebarHeader.startSubtitle": "Split a trip, dinner, or rent",
+  "sidebarHeader.join": "Join",
+  "sidebarHeader.joinTitle": "Join with invite code",
+  // groups.previewHeader
+  "previewHeader.backToGroups": "Back to groups",
+  "previewHeader.pinGroup": "Pin group",
+  "previewHeader.unpinGroup": "Unpin group",
+  "previewHeader.groupSettings": "Group settings",
+  "previewHeader.openGroup": "Open group",
+  "previewHeader.stats": "{members} members · {expenses} expenses · {total} total",
+  // groups.previewEmpty
+  "previewEmpty.title": "Select a group to see balance",
+  "previewEmpty.desc":
+    "Pick any group from the list on the left to preview its balance, members, and recent activity.",
+  // groups.activity
+  "activity.title": "Recent Activity",
+  "activity.noActivity": "No activity yet",
+  "activity.expenseYouAdded": "You added ''{description}''",
+  "activity.expensePaid": "{payer} paid ''{description}''",
+  "activity.expenseMultiple": "Multiple paid ''{description}''",
+  "activity.settlementYouSettled": "You settled with {creditor}",
+  "activity.settlementSettledWithYou": "{debtor} settled with you",
+  "activity.settlementThirdParty": "{debtor} settled with {creditor}",
+  // notifications
+  unreadCount: "{count} unread",
+  noUnread: "No unread notifications",
+  markRead: "Mark as read",
+  seeAll: "See all notifications",
+  // groups
+  groupLabel: "Group",
+  // expenses.matrix
+  "matrix.title": "Expenses",
+  "matrix.noExpenses": "No expenses yet. Add your first one!",
+  "matrix.expensePersonHeader": "Expense ↓ / Person →",
+  "matrix.total": "Total",
+  "matrix.columnSum": "Column sum (= share)",
+  "matrix.paidBy": "paid by",
+  "matrix.splitEven": "even",
+  "matrix.splitByAmount": "by amount",
+  "matrix.splitSharedExtras": "shared + extras",
+  "matrix.viewingHint": "Viewing · click any column to switch",
+  "matrix.viewing": "Viewing",
+  "matrix.yourBreakdown": "Your breakdown",
+  "matrix.memberBreakdown": "{name}'s breakdown",
+  "matrix.paid": "Paid",
+  "matrix.share": "Share",
+  "matrix.net": "Net",
+  "matrix.owes": "Owes",
+  "matrix.yourBalance": "// Your balance — derived from the column",
+  "matrix.memberBalance": "// {name}'s balance — derived from the column",
+  "matrix.shareEquals": "share =",
+  "matrix.netPaid": "net = paid",
+  "matrix.legend": "Legend",
+  "matrix.legendInSplit": "in split, owes nothing",
+  "matrix.legendNotIn": "not in this expense",
+  "matrix.legendPaid": "paid this expense",
+  // settlements
+  whoOwesWho: "Who owes who?",
+  detailedButton: "Detailed ({count})",
+  detailedBreakdown: "Detailed breakdown",
+  pays: "pays",
+  ofAmount: "of {amount}",
+  awaitingConfirmation: "⏳ Awaiting confirmation from {name}",
+  coversDebt: "Covers your debt with:",
+  coversDebts: "Covers your debts with:",
+  consolidationHint:
+    "💡 Instead of paying {creditor} directly, paying {consolidated} settles the same debt — fewer transfers for the group.",
+  consolidationHintMultiple:
+    "💡 Instead of {count} separate payments, paying {name} {amount} covers all of this in one transfer.",
+  "chain.consumedInExpense": "{name} consumed shares in {count} expense",
+  "chain.consumedInExpenses": "{name} consumed shares in {count} expenses",
+  "chain.andPaidForShare": "and paid for {count} share that {creditor} consumed",
+  "chain.andPaidForShares": "and paid for {count} shares that {creditor} consumed",
+  "chain.sum": "Sum",
+  "chain.rowSubtitle": "total {total} · paid by {payer}",
+  "chain.memberShare": "{name}'s share",
+  "chain.memberConsumed": "{name} consumed",
+  // wallet — i18n gap batch D
+  filterIn: "In",
+  filterOut: "Out",
+  prevMonth: "Previous month",
+  nextMonth: "Next month",
+  amountUpdated: "Amount updated for this month",
+  amountUpdateFailed: "Failed to update amount",
+  deleteEntryTitle: "Delete entry?",
+  deleteEntryDesc: "This action can't be undone.",
+  pause: "Pause",
+  activate: "Activate",
+  dueOrdinalEveryMonth: "Due {ordinal} of every month",
+  addIncomeAction: "↘ Income",
+  addExpenseAction: "↗ Expense",
+  // wallet.categories
+  "categories.salary": "Salary",
+  "categories.freelance": "Freelance",
+  "categories.incomeOther": "Other income",
+  "categories.food": "Food",
+  "categories.transport": "Transport",
+  "categories.entertainment": "Entertainment",
+  "categories.health": "Health",
+  "categories.housing": "Housing",
+  "categories.utilities": "Utilities",
+  "categories.services": "Services",
+  "categories.expenseOther": "Other expense",
+  "categories.groupExpense": "Group expense",
+  // groups (sidebar + preview members)
+  noSearchResults: "No groups match your search.",
+  members: "Members",
+  pinFailed: "Failed to pin group",
+  filterAll: "All",
+  filterPinned: "📌 Pinned",
+  filterYouOwe: "You Owe",
+  filterOwedToYou: "Owed to You",
+  // common
+  you: "You",
+};
+
+function interpolate(template: string, params?: Record<string, string>): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, key) => params[key] ?? `{${key}}`);
+}
+
+vi.mock("@rakoi/i18n", () => ({
+  useTranslations: (_ns: string) => (key: string, params?: Record<string, string>) =>
+    interpolate(I18N_KEY_MAP[key] ?? key, params),
+  useLocale: () => ({ locale: "en", setLocale: vi.fn() }),
+  AVAILABLE_LOCALES: ["en", "es"],
+  I18nProvider: ({ children }: { children: unknown }) => children,
+}));
+
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
   return {

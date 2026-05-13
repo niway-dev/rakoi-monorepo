@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useTranslations } from "@rakoi/i18n";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@rakoi/web-ui";
 import { Copy, Check, MessageCircle, RefreshCw, Loader2 } from "lucide-react";
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenChange }: Props) {
+  const t = useTranslations("members");
   const [copied, setCopied] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const queryClient = useQueryClient();
@@ -40,7 +42,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
     },
     onError: (err) => {
       captureException(err, { source: "share_summary_modal_generate" });
-      toast.error("Couldn't generate the link");
+      toast.error(t("shareSummary.generateFailed"));
     },
   });
 
@@ -62,18 +64,18 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      toast.success("Link copied");
+      toast.success(t("shareSummary.linkCopied"));
       track("share_summary_copied");
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       captureException(err, { source: "share_summary_modal_copy" });
-      toast.error("Couldn't copy the link");
+      toast.error(t("shareSummary.copyFailed"));
     }
   };
 
   const whatsappHref = shareUrl
     ? `https://wa.me/?text=${encodeURIComponent(
-        `View expenses for *${groupName}* on Rakoi (no account needed): ${shareUrl}`,
+        t("shareSummary.whatsappText", { groupName, link: shareUrl }),
       )}`
     : "#";
 
@@ -84,17 +86,14 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Share group summary</DialogTitle>
+            <DialogTitle>{t("shareSummary.title")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-sm">
-            <p className="text-xs text-fg-secondary">
-              Anyone with this link can view the group's expenses in read-only mode. No account
-              required.
-            </p>
+            <p className="text-xs text-fg-secondary">{t("shareSummary.desc")}</p>
 
             {linkQuery.isLoading || generateMutation.isPending ? (
               <p className="flex items-center gap-2 text-xs text-fg-muted">
-                <Loader2 className="animate-spin size-3.5" /> Generating link…
+                <Loader2 className="animate-spin size-3.5" /> {t("shareSummary.generating")}
               </p>
             ) : shareUrl ? (
               <div className="overflow-hidden">
@@ -107,7 +106,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={handleCopy} disabled={!shareUrl}>
                 {copied ? <Check className="text-positive" /> : <Copy className="size-3.5" />}
-                Copy link
+                {t("shareSummary.copyLink")}
               </Button>
               <a
                 href={whatsappHref}
@@ -118,7 +117,7 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
               >
                 <Button variant="outline" size="sm" type="button">
                   <MessageCircle className="size-3.5" />
-                  Share on WhatsApp
+                  {t("shareSummary.shareWhatsapp")}
                 </Button>
               </a>
             </div>
@@ -136,9 +135,9 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
                   ) : (
                     <RefreshCw className="size-3.5" />
                   )}
-                  Regenerate link
+                  {t("shareSummary.regenerate")}
                 </Button>
-                <p className="text-[11px] text-fg-muted">This invalidates the previous link.</p>
+                <p className="text-[11px] text-fg-muted">{t("shareSummary.regenerateNote")}</p>
               </div>
             )}
           </div>
@@ -153,9 +152,9 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
           generateMutation.mutate();
         }}
         isLoading={generateMutation.isPending}
-        title="Regenerate link?"
-        description="This will invalidate the previous link. Anyone using the old link will lose access."
-        confirmLabel="Regenerate"
+        title={t("shareSummary.regenerateTitle")}
+        description={t("shareSummary.regenerateDesc")}
+        confirmLabel={t("shareSummary.regenerate")}
         variant="default"
       />
     </>

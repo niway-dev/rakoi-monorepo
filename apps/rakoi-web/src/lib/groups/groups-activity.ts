@@ -1,7 +1,15 @@
+export type ActivityLabel =
+  | { kind: "expense_you_added"; description: string }
+  | { kind: "expense_paid"; payer: string; description: string }
+  | { kind: "expense_multiple"; description: string }
+  | { kind: "settlement_you_settled"; creditor: string }
+  | { kind: "settlement_settled_with_you"; debtor: string }
+  | { kind: "settlement_third_party"; debtor: string; creditor: string };
+
 export type ActivityItem = {
   id: string;
   type: "expense" | "settlement";
-  label: string;
+  label: ActivityLabel;
   amount: number;
   date: Date;
 };
@@ -31,28 +39,32 @@ export function deriveRecentActivity(
   limit = 3,
 ): ActivityItem[] {
   const expenseItems: ActivityItem[] = expenses.map((e) => {
-    let label: string;
+    let label: ActivityLabel;
     if (e.paidBy.length > 1) {
-      label = `Multiple paid '${e.description}'`;
+      label = { kind: "expense_multiple", description: e.description };
     } else {
       const payer = e.paidBy[0];
       if (payer?.memberId === currentMemberId) {
-        label = `You added '${e.description}'`;
+        label = { kind: "expense_you_added", description: e.description };
       } else {
-        label = `${payer?.displayName ?? "Someone"} paid '${e.description}'`;
+        label = {
+          kind: "expense_paid",
+          payer: payer?.displayName ?? "Someone",
+          description: e.description,
+        };
       }
     }
     return { id: e.id, type: "expense", label, amount: e.amount, date: new Date(e.createdAt) };
   });
 
   const settlementItems: ActivityItem[] = settlements.map((s) => {
-    let label: string;
+    let label: ActivityLabel;
     if (s.debtorId === currentMemberId) {
-      label = `You settled with ${s.creditorName}`;
+      label = { kind: "settlement_you_settled", creditor: s.creditorName };
     } else if (s.creditorId === currentMemberId) {
-      label = `${s.debtorName} settled with you`;
+      label = { kind: "settlement_settled_with_you", debtor: s.debtorName };
     } else {
-      label = `${s.debtorName} settled with ${s.creditorName}`;
+      label = { kind: "settlement_third_party", debtor: s.debtorName, creditor: s.creditorName };
     }
     return {
       id: s.id,

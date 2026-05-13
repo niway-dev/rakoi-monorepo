@@ -3,6 +3,10 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroupsSidebarHeader } from "../groups-sidebar-header";
 
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+}));
+
 vi.mock("@/hooks/use-groups", () => ({
   useCreateGroup: () => ({ mutate: vi.fn(), isPending: false }),
   useJoinGroup: () => ({ mutate: vi.fn(), isPending: false }),

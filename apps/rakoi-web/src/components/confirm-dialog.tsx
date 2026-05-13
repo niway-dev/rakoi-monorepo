@@ -1,3 +1,4 @@
+import { useTranslations } from "@rakoi/i18n";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,10 +29,11 @@ export function ConfirmDialog({
   isLoading,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   variant = "destructive",
 }: ConfirmDialogProps) {
+  const t = useTranslations("common");
   return (
     <AlertDialog open={open} onOpenChange={(v) => !v && onClose()}>
       <AlertDialogContent size="sm">
@@ -41,7 +43,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={onClose} disabled={isLoading}>
-            {cancelLabel}
+            {cancelLabel ?? t("cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
@@ -50,7 +52,7 @@ export function ConfirmDialog({
               variant === "destructive" ? "bg-negative hover:bg-negative/90 text-white" : undefined
             }
           >
-            {isLoading ? "Loading…" : confirmLabel}
+            {isLoading ? t("loadingEllipsis") : (confirmLabel ?? t("confirm"))}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

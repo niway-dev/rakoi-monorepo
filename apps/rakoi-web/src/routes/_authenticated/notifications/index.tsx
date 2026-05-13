@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { getNotificationUrl } from "@/lib/format";
 import { api } from "@/lib/api-client";
+import { useTranslations } from "@rakoi/i18n";
 
 const notificationsQueryOptions = () =>
   queryOptions({
@@ -29,7 +30,11 @@ type NotificationItem = {
   createdAt: string;
 };
 
-function formatTimeAgo(dateInput: Date | string): string {
+function formatTimeAgoRaw(dateInput: Date | string): {
+  key: "justNow" | "minutesAgo" | "hoursAgo" | "yesterday" | "daysAgo" | "date";
+  n?: number;
+  date?: string;
+} {
   const now = Date.now();
   const date = new Date(dateInput).getTime();
   const diffMs = now - date;
@@ -38,15 +43,19 @@ function formatTimeAgo(dateInput: Date | string): string {
   const diffHours = Math.floor(diffMinutes / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffSeconds < 60) return "just now";
-  if (diffMinutes < 60) return `${diffMinutes}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays === 1) return "yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return new Date(dateInput).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (diffSeconds < 60) return { key: "justNow" };
+  if (diffMinutes < 60) return { key: "minutesAgo", n: diffMinutes };
+  if (diffHours < 24) return { key: "hoursAgo", n: diffHours };
+  if (diffDays === 1) return { key: "yesterday" };
+  if (diffDays < 7) return { key: "daysAgo", n: diffDays };
+  return {
+    key: "date",
+    date: new Date(dateInput).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+  };
 }
 
-function NotificationsPage() {
+export function NotificationsPage() {
+  const t = useTranslations("notifications");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -65,7 +74,7 @@ function NotificationsPage() {
     },
     onError: (err) => {
       captureException(err, { source: "mark_notification_read" });
-      toast.error("Failed to mark notification as read");
+      toast.error(t("markReadFailed"));
     },
   });
 
@@ -78,11 +87,11 @@ function NotificationsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       queryClient.invalidateQueries({ queryKey: ["unread-count"] });
-      toast.success("All notifications marked as read");
+      toast.success(t("allMarkedRead"));
     },
     onError: (err) => {
       captureException(err, { source: "mark_all_notifications_read" });
-      toast.error("Failed to mark all as read");
+      toast.error(t("markAllFailed"));
     },
   });
 
@@ -94,10 +103,20 @@ function NotificationsPage() {
     if (url) navigate({ to: url as never });
   };
 
+  const formatTimeAgo = (dateInput: Date | string): string => {
+    const raw = formatTimeAgoRaw(dateInput);
+    if (raw.key === "justNow") return t("justNow");
+    if (raw.key === "minutesAgo") return t("minutesAgo", { n: String(raw.n) });
+    if (raw.key === "hoursAgo") return t("hoursAgo", { n: String(raw.n) });
+    if (raw.key === "yesterday") return t("yesterday");
+    if (raw.key === "daysAgo") return t("daysAgo", { n: String(raw.n) });
+    return raw.date ?? "";
+  };
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <div className="flex items-center justify-between mb-8">
-        <h1 className="font-display font-bold text-2xl text-fg tracking-tight">Notifications</h1>
+        <h1 className="font-display font-bold text-2xl text-fg tracking-tight">{t("title")}</h1>
         {unreadCount > 0 && (
           <Button
             variant="outline"
@@ -106,7 +125,7 @@ function NotificationsPage() {
             disabled={markAllRead.isPending}
           >
             <CheckCheck />
-            {markAllRead.isPending ? "Marking..." : "Mark all as read"}
+            {markAllRead.isPending ? t("marking") : t("markAllRead")}
           </Button>
         )}
       </div>
@@ -125,7 +144,7 @@ function NotificationsPage() {
       ) : error ? (
         <Card>
           <CardContent className="p-8 text-center">
-            <p className="text-negative">Failed to load notifications</p>
+            <p className="text-negative">{t("loadFailed")}</p>
           </CardContent>
         </Card>
       ) : notifications.length === 0 ? (
@@ -135,10 +154,8 @@ function NotificationsPage() {
               <Bell className="size-5 text-accent" />
             </div>
             <div>
-              <h2 className="font-display font-bold text-base text-fg mb-1">No notifications</h2>
-              <p className="text-fg-secondary text-xs">
-                You're all caught up. Notifications will appear here when something happens.
-              </p>
+              <h2 className="font-display font-bold text-base text-fg mb-1">{t("empty")}</h2>
+              <p className="text-fg-secondary text-xs">{t("emptyDesc")}</p>
             </div>
           </CardContent>
         </Card>

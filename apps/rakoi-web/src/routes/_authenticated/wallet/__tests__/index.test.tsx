@@ -321,7 +321,8 @@ describe("<WalletPage /> — filter & pagination", () => {
     expect(screen.queryByText("Entry 9")).not.toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /load more/i }));
+    // "loadMore" is the i18n key fallback from the mock
+    await user.click(screen.getByRole("button", { name: /loadMore/i }));
 
     expect(screen.getByText("Entry 8")).toBeInTheDocument();
     expect(screen.getByText("Entry 9")).toBeInTheDocument();
@@ -330,7 +331,8 @@ describe("<WalletPage /> — filter & pagination", () => {
   it("renders an empty state when there are no entries this month", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse({ recentEntries: [] }));
     renderPage();
-    await waitFor(() => expect(screen.getByText(/no entries this month/i)).toBeInTheDocument());
+    // "noEntries" is the i18n key fallback; "noEntriesDesc" also contains "noEntries" so getAllByText
+    await waitFor(() => expect(screen.getAllByText(/noEntries/i).length).toBeGreaterThanOrEqual(1));
   });
 });
 
@@ -338,22 +340,25 @@ describe("<WalletPage /> — add entry flow", () => {
   it("opens the AddEntryDialog when the FAB is clicked", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
     renderPage();
-    await waitFor(() => expect(screen.getByLabelText(/add entry/i)).toBeInTheDocument());
+    // "addEntry" is the i18n key fallback for the FAB aria-label
+    await waitFor(() => expect(screen.getByLabelText(/addEntry/i)).toBeInTheDocument());
 
     const user = userEvent.setup();
-    await user.click(screen.getByLabelText(/add entry/i));
+    await user.click(screen.getByLabelText(/addEntry/i));
 
-    expect(screen.getByRole("button", { name: /add expense/i })).toBeInTheDocument();
+    // wallet.addExpenseAction resolves to "↗ Expense"
+    expect(screen.getByRole("button", { name: /↗ Expense/i })).toBeInTheDocument();
   });
 
   it("calls the createEntry mutation with the submitted payload and shows success toast", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
     createEntryFn.mockResolvedValue({ data: makeEntry({ id: "new" }), error: null });
     renderPage();
-    await waitFor(() => expect(screen.getByLabelText(/add entry/i)).toBeInTheDocument());
+    // "addEntry" is the i18n key fallback for the FAB aria-label
+    await waitFor(() => expect(screen.getByLabelText(/addEntry/i)).toBeInTheDocument());
 
     const user = userEvent.setup();
-    await user.click(screen.getByLabelText(/add entry/i));
+    await user.click(screen.getByLabelText(/addEntry/i));
     await user.type(screen.getByLabelText(/description/i), "Coffee");
     await user.type(screen.getByLabelText(/amount/i), "5");
     // Bypass jsdom's flaky step alignment by dispatching submit directly.
@@ -363,22 +368,22 @@ describe("<WalletPage /> — add entry flow", () => {
     const payload = createEntryFn.mock.calls[0]![0] as { description: string; amount: number };
     expect(payload.description).toBe("Coffee");
     expect(payload.amount).toBe(500);
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Entry added"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("entryAdded"));
   });
 
   it("shows toast.error and captures the exception when createEntry fails", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
     createEntryFn.mockRejectedValue(new Error("network"));
     renderPage();
-    await waitFor(() => expect(screen.getByLabelText(/add entry/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/addEntry/i)).toBeInTheDocument());
 
     const user = userEvent.setup();
-    await user.click(screen.getByLabelText(/add entry/i));
+    await user.click(screen.getByLabelText(/addEntry/i));
     await user.type(screen.getByLabelText(/description/i), "Coffee");
     await user.type(screen.getByLabelText(/amount/i), "5");
     submitForm(document.body);
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to add entry"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("entryAddFailed"));
     expect(captureException).toHaveBeenCalled();
   });
 });
@@ -394,14 +399,14 @@ describe("<WalletPage /> — pending bills", () => {
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
-    // Both the PendingBillRow CTA and the drawer's submit button match — open via the first.
-    const triggers = screen.getAllByRole("button", { name: /mark as paid/i });
+    // "markPaidAction" is the i18n key fallback for the Mark as paid button
+    const triggers = screen.getAllByRole("button", { name: /markPaidAction/i });
     await user.click(triggers[0]!);
 
     // Drawer renders the bill name in its own header.
     expect(screen.getAllByText("Netflix").length).toBeGreaterThanOrEqual(1);
     // The drawer's amount input is the strongest signal it opened.
-    expect(screen.getByLabelText(/confirmed amount/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/confirmedAmount/i)).toBeInTheDocument();
   });
 
   it("calls confirmEntry with the bill entryId when submitting the drawer", async () => {
@@ -415,20 +420,18 @@ describe("<WalletPage /> — pending bills", () => {
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
-    const triggers = screen.getAllByRole("button", { name: /mark as paid/i });
+    const triggers = screen.getAllByRole("button", { name: /markPaidAction/i });
     await user.click(triggers[0]!);
 
     // Submit the drawer's form directly (bypasses jsdom step-alignment quirks).
-    const drawerForm = screen
-      .getByLabelText(/confirmed amount/i)
-      .closest("form") as HTMLFormElement;
+    const drawerForm = screen.getByLabelText(/confirmedAmount/i).closest("form") as HTMLFormElement;
     fireEvent.submit(drawerForm);
 
     await waitFor(() => expect(confirmEntryFn).toHaveBeenCalledTimes(1));
     const payload = confirmEntryFn.mock.calls[0]![0] as { id: string; amount?: number };
     expect(payload.id).toBe("be1");
     expect(payload.amount).toBe(1599);
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Marked as paid"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("markedPaid"));
   });
 
   it("calls skipEntry with the bill entryId and shows a success toast", async () => {
@@ -440,10 +443,11 @@ describe("<WalletPage /> — pending bills", () => {
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /skip month/i }));
+    // "skipMonth" is the i18n key fallback
+    await user.click(screen.getByRole("button", { name: /skipMonth/i }));
 
     await waitFor(() => expect(skipEntryFn).toHaveBeenCalledWith({ id: "be1" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Bill skipped for this month"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("billSkipped"));
     expect(toast.error).not.toHaveBeenCalled();
   });
 
@@ -456,9 +460,9 @@ describe("<WalletPage /> — pending bills", () => {
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /skip month/i }));
+    await user.click(screen.getByRole("button", { name: /skipMonth/i }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to skip bill"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("skipFailed"));
     expect(captureException).toHaveBeenCalled();
   });
 });
@@ -480,7 +484,7 @@ describe("<WalletPage /> — entry sync flow", () => {
     await user.click(screen.getByRole("button", { name: /^sync$/i }));
 
     await waitFor(() => expect(syncEntryFn).toHaveBeenCalledWith({ id: "oos1" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Entry synced"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("entrySynced"));
   });
 
   it("hides the out-of-sync banner locally when Dismiss is clicked (cache update)", async () => {

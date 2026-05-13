@@ -98,7 +98,7 @@ describe("<ShareSummaryModal /> — copy actions", () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(/\/s\/test-slug/)).toBeInTheDocument());
-    getByRole("button", { name: /copy link/i }).click();
+    getByRole("button", { name: /shareSummary\.copyLink|copy link/i }).click();
     await waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
         expect.stringContaining("test-slug"),
@@ -122,7 +122,7 @@ describe("<ShareSummaryModal /> — copy actions", () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(/\/s\/test-slug/)).toBeInTheDocument());
-    getByRole("button", { name: /copy link/i }).click();
+    getByRole("button", { name: /shareSummary\.copyLink|copy link/i }).click();
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
   });
 });

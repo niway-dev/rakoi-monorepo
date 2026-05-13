@@ -8,6 +8,7 @@ import { captureException } from "@/lib/analytics";
 import { WalletTabBar } from "@/components/wallet-tab-bar";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { RecurringBillRow } from "@rakoi/api-contract";
+import { useTranslations } from "@rakoi/i18n";
 import {
   DollarSign,
   Briefcase,
@@ -55,20 +56,29 @@ const CATEGORY_CONFIG: Record<string, { Icon: React.ElementType; bg: string; fg:
   },
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  salary: "Salary",
-  freelance: "Freelance",
-  income_other: "Other income",
-  food: "Food & Dining",
-  transport: "Transport",
-  entertainment: "Entertainment",
-  health: "Health",
-  housing: "Housing",
-  utilities: "Utilities",
-  services: "Services",
-  group_expense: "Group expense",
-  expense_other: "Other expense",
+// Category key → wallet.categories.* subkey mapping
+const CATEGORY_KEY_MAP: Record<string, string> = {
+  salary: "salary",
+  freelance: "freelance",
+  income_other: "incomeOther",
+  food: "food",
+  transport: "transport",
+  entertainment: "entertainment",
+  health: "health",
+  housing: "housing",
+  utilities: "utilities",
+  services: "services",
+  group_expense: "groupExpense",
+  expense_other: "expenseOther",
 };
+
+type WalletTranslateFn = (key: string, params?: Record<string, string>) => string;
+
+function getCategoryLabel(category: string, tWallet: WalletTranslateFn): string {
+  const subKey = CATEGORY_KEY_MAP[category];
+  if (subKey) return tWallet(`categories.${subKey}`);
+  return category.replace(/_/g, " ");
+}
 
 export function CategoryIcon({ category, size = 40 }: { category: string; size?: number }) {
   const config = CATEGORY_CONFIG[category] ?? CATEGORY_CONFIG.expense_other!;
@@ -110,6 +120,9 @@ export function BillCard({
   onDelete: () => void;
   isDeleting?: boolean;
 }) {
+  const t = useTranslations("bills");
+  const tWallet = useTranslations("wallet");
+  const tCommon = useTranslations("common");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const prevIsDeleting = useRef(false);
@@ -146,7 +159,7 @@ export function BillCard({
               </span>
             </div>
             <p className="text-xs text-fg-muted mt-0.5">
-              {CATEGORY_LABELS[bill.category] ?? bill.category.replace(/_/g, " ")}
+              {getCategoryLabel(bill.category, tWallet)}
             </p>
           </div>
         </div>
@@ -154,11 +167,11 @@ export function BillCard({
         <div>
           <p className="font-display text-[22px] font-semibold text-fg tabular-nums leading-none">
             {formatMoney(bill.amount, bill.currency)}
-            <span className="text-xs font-medium text-fg-muted ml-1.5">/ month</span>
+            <span className="text-xs font-medium text-fg-muted ml-1.5">{t("perMonth")}</span>
           </p>
           <p className="text-xs text-fg-secondary mt-1 flex items-center gap-1">
             <Calendar size={11} />
-            Due {ordinal(bill.dueDayOfMonth)} of every month
+            {tWallet("dueOrdinalEveryMonth", { ordinal: ordinal(bill.dueDayOfMonth) })}
           </p>
         </div>
 
@@ -173,10 +186,10 @@ export function BillCard({
             <Trash2 size={13} />
           </Button>
           <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
-            <Pencil size={13} /> Edit
+            <Pencil size={13} /> {tCommon("edit")}
           </Button>
           <Button variant="ghost" size="sm" className="flex-1" onClick={onToggle}>
-            {bill.active ? "Pause" : "Activate"}
+            {bill.active ? tWallet("pause") : tWallet("activate")}
           </Button>
         </div>
       </div>
@@ -209,24 +222,29 @@ export function DeleteBillConfirmModal({
   onConfirm: () => void;
   isDeleting: boolean;
 }) {
+  const t = useTranslations("bills");
+  const tCommon = useTranslations("common");
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <div className="p-5 space-y-4">
-          <p className="font-display text-lg font-bold text-fg">Delete {billName}?</p>
+          <p className="font-display text-lg font-bold text-fg">
+            {t("delete.title", { name: billName })}
+          </p>
           <ul className="space-y-2 text-sm text-fg-secondary">
             <li className="flex items-start gap-2">
               <span className="mt-0.5 text-fg-muted">•</span>
-              Future reminders will stop appearing in your dashboard
+              {t("delete.line1")}
             </li>
             <li className="flex items-start gap-2">
               <span className="mt-0.5 text-fg-muted">•</span>
-              Confirmed payments are preserved in your history
+              {t("delete.line2")}
             </li>
           </ul>
           <div className="flex gap-2">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button
               type="button"
@@ -235,7 +253,7 @@ export function DeleteBillConfirmModal({
               onClick={onConfirm}
               disabled={isDeleting}
             >
-              {isDeleting ? "Deleting…" : "Delete"}
+              {isDeleting ? tCommon("deleting") : tCommon("delete")}
             </Button>
           </div>
         </div>
@@ -246,16 +264,7 @@ export function DeleteBillConfirmModal({
 
 // ── BillDialog ────────────────────────────────────────────────
 
-const EXPENSE_CATEGORIES_BILL = [
-  { value: "food", label: "Food" },
-  { value: "transport", label: "Transport" },
-  { value: "entertainment", label: "Entertainment" },
-  { value: "health", label: "Health" },
-  { value: "housing", label: "Housing" },
-  { value: "utilities", label: "Utilities" },
-  { value: "services", label: "Services" },
-  { value: "expense_other", label: "Other expense" },
-];
+// Expense categories for bills — labels resolved via wallet.categories.* i18n keys inside BillDialog.
 
 export function BillDialog({
   open,
@@ -277,7 +286,21 @@ export function BillDialog({
   }) => void;
   isSubmitting: boolean;
 }) {
+  const t = useTranslations("bills");
+  const tCommon = useTranslations("common");
+  const tWallet = useTranslations("wallet");
   const isEdit = !!bill;
+
+  const expenseCategoriesBill = [
+    { value: "food", label: tWallet("categories.food") },
+    { value: "transport", label: tWallet("categories.transport") },
+    { value: "entertainment", label: tWallet("categories.entertainment") },
+    { value: "health", label: tWallet("categories.health") },
+    { value: "housing", label: tWallet("categories.housing") },
+    { value: "utilities", label: tWallet("categories.utilities") },
+    { value: "services", label: tWallet("categories.services") },
+    { value: "expense_other", label: tWallet("categories.expenseOther") },
+  ];
   const [name, setName] = useState(bill?.name ?? "");
   const [amount, setAmount] = useState(bill ? (bill.amount / 100).toFixed(2) : "");
   const [currency, setCurrency] = useState(bill?.currency ?? "PEN");
@@ -306,7 +329,6 @@ export function BillDialog({
 
   const currencySymbol =
     (CURRENCY_INFO as Record<string, { symbol: string }>)[currency]?.symbol ?? currency;
-  const previewText = `Generates a pending entry on the ${ordinal(day)} of every month. If the day exceeds the month length, the entry falls on the last day of that month.`;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -327,20 +349,20 @@ export function BillDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <p className="font-display text-lg font-bold text-fg">
-            {isEdit ? "Edit bill" : "New recurring bill"}
+            {isEdit ? t("form.editTitle") : t("form.newTitle")}
           </p>
 
           {isEdit && (
             <p className="text-xs text-fg-secondary bg-surface border border-border rounded-md px-3 py-2">
-              Changes apply to future bills only
+              {t("form.futureOnly")}
             </p>
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="bd-name">Name</Label>
+            <Label htmlFor="bd-name">{t("form.name")}</Label>
             <Input
               id="bd-name"
-              placeholder="Netflix, Water, Rent…"
+              placeholder={t("form.namePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -349,7 +371,7 @@ export function BillDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="bd-amount">Amount</Label>
+              <Label htmlFor="bd-amount">{t("form.amount")}</Label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-secondary font-display pointer-events-none">
                   {currencySymbol}
@@ -368,7 +390,7 @@ export function BillDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="bd-currency">Currency</Label>
+              <Label htmlFor="bd-currency">{t("form.currency")}</Label>
               <select
                 id="bd-currency"
                 value={currency}
@@ -388,14 +410,14 @@ export function BillDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="bd-category">Category</Label>
+              <Label htmlFor="bd-category">{t("form.category")}</Label>
               <select
                 id="bd-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
               >
-                {EXPENSE_CATEGORIES_BILL.map((c) => (
+                {expenseCategoriesBill.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>
@@ -403,7 +425,7 @@ export function BillDialog({
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="bd-day">Due day of month</Label>
+              <Label htmlFor="bd-day">{t("form.dueDay")}</Label>
               <select
                 id="bd-day"
                 value={day}
@@ -421,8 +443,8 @@ export function BillDialog({
 
           <div className="flex items-center justify-between px-3 py-2.5 bg-surface-hover border border-border-subtle rounded-lg">
             <div>
-              <p className="text-sm font-semibold text-fg">Active</p>
-              <p className="text-xs text-fg-muted">Generate pending entries each month</p>
+              <p className="text-sm font-semibold text-fg">{t("form.active")}</p>
+              <p className="text-xs text-fg-muted">{t("form.activeDesc")}</p>
             </div>
             <span
               role="switch"
@@ -442,15 +464,19 @@ export function BillDialog({
 
           <div className="flex gap-2 px-3 py-2.5 bg-accent-muted border border-accent-border rounded-lg text-xs text-accent">
             <span className="shrink-0 mt-0.5">📅</span>
-            <span>{previewText}</span>
+            <span>{t("form.scheduleNote", { ordinal: ordinal(day) })}</span>
           </div>
 
           <div className="flex gap-2">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isSubmitting}>
-              {isSubmitting ? "Saving…" : isEdit ? "Save bill" : "Create bill"}
+              {isSubmitting
+                ? tCommon("saving")
+                : isEdit
+                  ? t("form.saveButton")
+                  : t("form.createButton")}
             </Button>
           </div>
         </form>
@@ -462,6 +488,7 @@ export function BillDialog({
 // ── Page ──────────────────────────────────────────────────────
 
 export function BillsPage() {
+  const t = useTranslations("bills");
   const queryClient = useQueryClient();
   const { data: response, isPending } = useQuery(orpc.wallet.listBills.queryOptions({ input: {} }));
   const bills = response?.data ?? [];
@@ -486,11 +513,11 @@ export function BillsPage() {
     ...orpc.wallet.updateBill.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
-      toast.success("Bill updated");
+      toast.success(t("updated"));
     },
     onError: (error) => {
       captureException(error, { source: "wallet:toggleBill" });
-      toast.error("Failed to update bill");
+      toast.error(t("updateFailed"));
     },
   });
 
@@ -498,12 +525,12 @@ export function BillsPage() {
     ...orpc.wallet.createBill.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
-      toast.success("Bill created");
+      toast.success(t("created"));
       setCreating(false);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:createBill" });
-      toast.error("Failed to create bill");
+      toast.error(t("createFailed"));
     },
   });
 
@@ -511,12 +538,12 @@ export function BillsPage() {
     ...orpc.wallet.updateBill.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
-      toast.success("Bill updated");
+      toast.success(t("updated"));
       setEditing(null);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:editBill" });
-      toast.error("Failed to update bill");
+      toast.error(t("updateFailed"));
     },
   });
 
@@ -524,12 +551,12 @@ export function BillsPage() {
     ...orpc.wallet.deleteBill.mutationOptions(),
     onSuccess: () => {
       queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
-      toast.success("Bill deleted");
+      toast.success(t("deleted"));
       setEditing(null);
     },
     onError: (error) => {
       captureException(error, { source: "wallet:deleteBill" });
-      toast.error("Could not delete bill. Please try again.");
+      toast.error(t("deleteFailed"));
     },
   });
 
@@ -548,11 +575,13 @@ export function BillsPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">Recurring</p>
-          <h1 className="font-display text-2xl font-bold text-fg">Bills</h1>
+          <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">
+            {t("recurring")}
+          </p>
+          <h1 className="font-display text-2xl font-bold text-fg">{t("title")}</h1>
         </div>
         <Button onClick={() => setCreating(true)}>
-          <Plus size={16} /> New bill
+          <Plus size={16} /> {t("newBill")}
         </Button>
       </div>
 
@@ -560,7 +589,7 @@ export function BillsPage() {
       <div className="bg-surface border border-border rounded-xl p-5 grid grid-cols-3 gap-4">
         <div>
           <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-widest">
-            Active bills
+            {t("activeBills")}
           </p>
           <p className="font-display text-2xl font-semibold text-fg mt-1">
             {allActiveBills.length}
@@ -568,7 +597,7 @@ export function BillsPage() {
         </div>
         <div>
           <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-widest">
-            Monthly total
+            {t("monthlyTotal")}
           </p>
           <p className="font-display text-2xl font-semibold text-yellow-700 mt-1 tabular-nums">
             {formatMoney(monthlyTotal, "PEN")}
@@ -576,7 +605,7 @@ export function BillsPage() {
         </div>
         <div>
           <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-widest">
-            Yearly
+            {t("yearly")}
           </p>
           <p className="font-display text-2xl font-semibold text-fg-secondary mt-1 tabular-nums">
             {formatMoney(monthlyTotal * 12, "PEN")}
@@ -589,7 +618,7 @@ export function BillsPage() {
         <div className="flex items-center gap-2 px-3 flex-1 min-w-48 h-8 rounded-md border border-border focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/50 transition-colors">
           <Search size={14} className="text-fg-muted shrink-0 pointer-events-none" />
           <Input
-            placeholder="Search bills…"
+            placeholder={t("searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="border-0 focus-visible:ring-0 p-0 h-full rounded-none"
@@ -610,19 +639,17 @@ export function BillsPage() {
               className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${showInactive ? "translate-x-4" : ""}`}
             />
           </span>
-          Show inactive
+          {t("showInactive")}
         </label>
       </div>
 
       {/* Bills grid */}
       {filtered.length === 0 ? (
         <div className="text-center py-12 border border-dashed border-border rounded-xl">
-          <p className="text-sm font-medium text-fg">No bills yet</p>
-          <p className="text-xs text-fg-muted mt-1">
-            Create a recurring bill to auto-generate pending entries each month.
-          </p>
+          <p className="text-sm font-medium text-fg">{t("empty")}</p>
+          <p className="text-xs text-fg-muted mt-1">{t("emptyDesc")}</p>
           <Button className="mt-4" onClick={() => setCreating(true)}>
-            <Plus size={15} /> New bill
+            <Plus size={15} /> {t("newBill")}
           </Button>
         </div>
       ) : (
@@ -644,7 +671,7 @@ export function BillsPage() {
           {inactiveBills.length > 0 && (
             <>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-fg">Inactive</h3>
+                <h3 className="text-sm font-semibold text-fg">{t("inactive")}</h3>
                 <span className="text-xs font-semibold bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full border border-border-subtle">
                   {inactiveBills.length}
                 </span>
