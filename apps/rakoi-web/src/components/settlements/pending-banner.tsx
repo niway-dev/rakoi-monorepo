@@ -68,6 +68,7 @@ function PendingRow({
   currentMemberId: string | undefined;
 }) {
   const t = useTranslations("settlements");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -125,7 +126,8 @@ function PendingRow({
     },
   });
 
-  const submitterName = payment.submittedBy === currentMemberId ? "You" : payment.submitterName;
+  const submitterName =
+    payment.submittedBy === currentMemberId ? tCommon("you") : payment.submitterName;
 
   return (
     <Card className="border-gold-400/30">
@@ -193,7 +195,9 @@ function PendingRow({
                     onClick={() => disputeMutation.mutate()}
                     disabled={disputeMutation.isPending}
                   >
-                    {disputeMutation.isPending ? "..." : t("pendingBanner.disputeButton")}
+                    {disputeMutation.isPending
+                      ? tCommon("loading")
+                      : t("pendingBanner.disputeButton")}
                   </Button>
                 </DialogFooter>
               </DialogContent>

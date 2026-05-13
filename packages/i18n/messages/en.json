@@ -232,7 +232,8 @@
       "submitFailed": "Failed to submit payments",
       "invalidAmount": "Invalid amount",
       "selectMethod": "Select a payment method",
-      "exceedsTotal": "Amount exceeds total"
+      "exceedsTotal": "Amount exceeds total",
+      "whatsappReminder": "Hey {name}, you owe {amount} on Rakoi. Can you pay when you get a chance?"
     },
     "pendingBanner": {
       "saysPaid": "{name} says they paid",

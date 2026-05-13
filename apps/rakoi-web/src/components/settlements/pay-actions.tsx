@@ -40,6 +40,7 @@ export type PayActionsProps = {
 
 export function PayActions(props: PayActionsProps) {
   const t = useTranslations("settlements");
+  const tCommon = useTranslations("common");
   const {
     groupId,
     debtorId,
@@ -147,7 +148,10 @@ export function PayActions(props: PayActionsProps) {
             size="icon-sm"
             title={t("payActions.sendWhatsapp")}
             onClick={() => {
-              const text = `Hey ${debtorName}, you owe ${formatAmount(amount, currencyCode)} on Rakoi. Can you pay when you get a chance?`;
+              const text = t("payActions.whatsappReminder", {
+                name: debtorName,
+                amount: formatAmount(amount, currencyCode),
+              });
               window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
             }}
           >
@@ -238,7 +242,7 @@ export function PayActions(props: PayActionsProps) {
               disabled={payMutation.isPending || !payMethod || !payAmount}
             >
               {payMutation.isPending
-                ? "..."
+                ? tCommon("loading")
                 : isCreditor
                   ? t("payActions.confirmPayment")
                   : t("payActions.submitPayment")}
@@ -262,6 +266,7 @@ export type OptimizedPayActionsProps = {
 
 export function OptimizedPayActions(props: OptimizedPayActionsProps) {
   const t = useTranslations("settlements");
+  const tCommon = useTranslations("common");
   const {
     groupId,
     components,
@@ -458,7 +463,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
               onClick={() => payMutation.mutate()}
               disabled={payMutation.isPending || !method || !payAmount}
             >
-              {payMutation.isPending ? "..." : t("payActions.confirm")}
+              {payMutation.isPending ? tCommon("loading") : t("payActions.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

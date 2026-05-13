@@ -232,7 +232,8 @@
       "submitFailed": "No se pudo enviar los pagos",
       "invalidAmount": "Monto inválido",
       "selectMethod": "Selecciona un método de pago",
-      "exceedsTotal": "El monto supera el total"
+      "exceedsTotal": "El monto supera el total",
+      "whatsappReminder": "Hola {name}, me debes {amount} en Rakoi. ¿Puedes pagar cuando puedas?"
     },
     "pendingBanner": {
       "saysPaid": "{name} dice que pagó",
