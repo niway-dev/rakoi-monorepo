@@ -91,6 +91,35 @@
       "typeToConfirm": "Type {name} to confirm:",
       "deleting": "Deleting…",
       "deleteButton": "Delete group"
+    },
+    "createDialog": {
+      "title": "Create Group",
+      "description": "Create a new expense group to share costs with friends.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g., Trip to Cusco",
+      "descLabel": "Description (optional)",
+      "descPlaceholder": "What's this group for?",
+      "creating": "Creating...",
+      "create": "Create",
+      "createTrigger": "Create group",
+      "failed": "Failed to create group"
+    },
+    "search": {
+      "placeholder": "Search groups..."
+    },
+    "sidebarHeader": {
+      "myGroups": "My groups",
+      "active": "{count} active",
+      "startNew": "Start a new group",
+      "startSubtitle": "Split a trip, dinner, or rent",
+      "join": "Join"
+    },
+    "previewHeader": {
+      "backToGroups": "Back to groups",
+      "pinGroup": "Pin group",
+      "unpinGroup": "Unpin group",
+      "groupSettings": "Group settings",
+      "openGroup": "Open group"
     }
   },
   "expenses": {
@@ -412,7 +441,11 @@
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
     "yesterday": "yesterday",
-    "daysAgo": "{n}d ago"
+    "daysAgo": "{n}d ago",
+    "unreadCount": "{count} unread",
+    "noUnread": "No unread notifications",
+    "markRead": "Mark as read",
+    "seeAll": "See all notifications"
   },
   "join": {
     "invalidLink": "Invalid or expired link",

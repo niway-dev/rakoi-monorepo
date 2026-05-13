@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@rakoi/i18n";
 import { captureException } from "@/lib/analytics";
 import { formatTimeAgo, getNotificationUrl } from "@/lib/format";
 import {
@@ -24,6 +25,7 @@ type NotificationItem = {
 };
 
 export function NotificationBell() {
+  const t = useTranslations("notifications");
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -53,7 +55,7 @@ export function NotificationBell() {
     },
     onError: (err) => {
       captureException(err, { source: "mark_notification_read" });
-      toast.error("Failed to mark notification as read");
+      toast.error(t("markReadFailed"));
     },
   });
 
@@ -84,8 +86,12 @@ export function NotificationBell() {
 
       <DropdownMenuContent align="end" sideOffset={8} className="w-[320px] p-0">
         <div className="px-4 py-3 flex items-center justify-between">
-          <span className="font-display font-bold text-sm text-fg">Notifications</span>
-          {count > 0 && <span className="text-[11px] text-fg-muted">{count} unread</span>}
+          <span className="font-display font-bold text-sm text-fg">{t("title")}</span>
+          {count > 0 && (
+            <span className="text-[11px] text-fg-muted">
+              {t("unreadCount", { count: String(count) })}
+            </span>
+          )}
         </div>
         <DropdownMenuSeparator />
 
@@ -94,7 +100,7 @@ export function NotificationBell() {
             <div className="size-10 rounded-xl bg-accent-muted border border-accent-border flex items-center justify-center mx-auto mb-3">
               <Bell className="size-4 text-accent" />
             </div>
-            <p className="text-xs text-fg-secondary">No unread notifications</p>
+            <p className="text-xs text-fg-secondary">{t("noUnread")}</p>
           </div>
         ) : (
           <div className="max-h-[300px] overflow-y-auto">
@@ -125,7 +131,7 @@ export function NotificationBell() {
                       markAsRead.mutate(notification.id);
                     }}
                     className="shrink-0 mt-0.5 p-1 rounded-md opacity-0 group-hover:opacity-100 hover:bg-surface-hover transition-all cursor-pointer"
-                    title="Mark as read"
+                    title={t("markRead")}
                   >
                     <Eye className="size-3.5 text-fg-muted" />
                   </button>
@@ -141,7 +147,7 @@ export function NotificationBell() {
           onClick={() => setOpen(false)}
           className="block px-4 py-2.5 text-center text-xs font-medium text-accent hover:bg-surface-hover transition-colors no-underline"
         >
-          See all notifications
+          {t("seeAll")}
         </Link>
       </DropdownMenuContent>
     </DropdownMenu>

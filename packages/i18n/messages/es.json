@@ -91,6 +91,35 @@
       "typeToConfirm": "Escribe {name} para confirmar:",
       "deleting": "Eliminando…",
       "deleteButton": "Eliminar grupo"
+    },
+    "createDialog": {
+      "title": "Crear grupo",
+      "description": "Crea un nuevo grupo de gastos para compartir costos con amigos.",
+      "nameLabel": "Nombre",
+      "namePlaceholder": "ej., Viaje a Cusco",
+      "descLabel": "Descripción (opcional)",
+      "descPlaceholder": "¿Para qué es este grupo?",
+      "creating": "Creando...",
+      "create": "Crear",
+      "createTrigger": "Crear grupo",
+      "failed": "No se pudo crear el grupo"
+    },
+    "search": {
+      "placeholder": "Buscar grupos..."
+    },
+    "sidebarHeader": {
+      "myGroups": "Mis grupos",
+      "active": "{count} activos",
+      "startNew": "Iniciar un nuevo grupo",
+      "startSubtitle": "Divide un viaje, cena o alquiler",
+      "join": "Unirse"
+    },
+    "previewHeader": {
+      "backToGroups": "Volver a grupos",
+      "pinGroup": "Fijar grupo",
+      "unpinGroup": "Desfijar grupo",
+      "groupSettings": "Configuración del grupo",
+      "openGroup": "Abrir grupo"
     }
   },
   "expenses": {
@@ -412,7 +441,11 @@
     "minutesAgo": "hace {n}m",
     "hoursAgo": "hace {n}h",
     "yesterday": "ayer",
-    "daysAgo": "hace {n}d"
+    "daysAgo": "hace {n}d",
+    "unreadCount": "{count} no leídas",
+    "noUnread": "Sin notificaciones no leídas",
+    "markRead": "Marcar como leída",
+    "seeAll": "Ver todas las notificaciones"
   },
   "join": {
     "invalidLink": "Enlace inválido o expirado",
