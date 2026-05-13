@@ -22,6 +22,7 @@
     "@rakoi/api-contract": "workspace:*",
     "@rakoi/application": "workspace:*",
     "@rakoi/domain": "workspace:*",
+    "@rakoi/i18n": "workspace:*",
     "@rakoi/infra-auth": "workspace:*",
     "@rakoi/infra-cloudflare": "workspace:*",
     "@rakoi/infra-db": "workspace:*",
