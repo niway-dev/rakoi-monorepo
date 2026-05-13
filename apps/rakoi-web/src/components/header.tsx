@@ -3,6 +3,7 @@ import { useTranslations } from "@rakoi/i18n";
 
 import UserMenu from "./user-menu";
 import { NotificationBell } from "./notification-bell";
+import { LocaleSwitcherCompact } from "./locale-switcher";
 import type { AuthSession } from "@/lib/auth/types";
 import type { Theme } from "@/server-functions/get-theme";
 
@@ -55,6 +56,7 @@ export default function Header({ isAuthenticated, userName, userEmail, theme }: 
             </nav>
           )}
           {isAuthenticated && <NotificationBell />}
+          <LocaleSwitcherCompact />
           <UserMenu
             userName={userName}
             userEmail={userEmail}
