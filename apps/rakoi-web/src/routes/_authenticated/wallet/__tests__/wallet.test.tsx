@@ -88,10 +88,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import {
-  AddEntryDialog,
-  WalletPage,
-} from "../index";
+import { AddEntryDialog, WalletPage } from "../index";
 import { BillCard } from "../bills";
 
 // ── Fixtures ─────────────────────────────────────────────────────

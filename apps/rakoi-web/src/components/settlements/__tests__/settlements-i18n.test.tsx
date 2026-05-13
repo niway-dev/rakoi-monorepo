@@ -28,9 +28,7 @@ function renderWithClient(node: React.ReactNode) {
 
 describe("SettlementsSection — i18n", () => {
   it('renders "Who owes who?" heading via i18n', async () => {
-    renderWithClient(
-      <SettlementsSection groupId="g1" currentMemberId="m1" currencyCode="PEN" />,
-    );
+    renderWithClient(<SettlementsSection groupId="g1" currentMemberId="m1" currencyCode="PEN" />);
     // The i18n mock returns the key for unregistered keys, but "whoOwesWho" is registered in setup.ts
     // so it should render as "Who owes who?"
     expect(screen.getByRole("heading", { name: /who owes who/i })).toBeInTheDocument();

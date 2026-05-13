@@ -19,9 +19,7 @@ export function usePinGroup() {
         return {
           ...old,
           data: old.data.map((g) =>
-            g.id === groupId
-              ? { ...g, pinnedAt: g.pinnedAt ? null : new Date().toISOString() }
-              : g,
+            g.id === groupId ? { ...g, pinnedAt: g.pinnedAt ? null : new Date().toISOString() } : g,
           ),
         };
       });

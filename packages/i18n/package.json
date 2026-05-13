@@ -7,13 +7,22 @@
     "src"
   ],
   "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": "./src/index.ts",
-    "./web": "./src/web.ts",
     "./config": "./src/config.ts",
-    "./messages/en": "./messages/en.json",
-    "./messages/es": "./messages/es.json",
+    "./web": "./src/web.ts",
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./config": "./dist/config.mjs",
+      "./web": "./dist/web.mjs",
+      "./package.json": "./package.json"
+    }
   },
   "scripts": {
     "build": "tsdown",

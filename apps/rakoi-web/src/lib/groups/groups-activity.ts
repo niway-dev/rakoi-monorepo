@@ -47,7 +47,11 @@ export function deriveRecentActivity(
       if (payer?.memberId === currentMemberId) {
         label = { kind: "expense_you_added", description: e.description };
       } else {
-        label = { kind: "expense_paid", payer: payer?.displayName ?? "Someone", description: e.description };
+        label = {
+          kind: "expense_paid",
+          payer: payer?.displayName ?? "Someone",
+          description: e.description,
+        };
       }
     }
     return { id: e.id, type: "expense", label, amount: e.amount, date: new Date(e.createdAt) };

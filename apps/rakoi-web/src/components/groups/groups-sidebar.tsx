@@ -64,9 +64,7 @@ export function GroupsSidebar({
 
       <div className="flex-1 overflow-y-auto py-1.5 pb-4">
         {visible.length === 0 ? (
-          <p className="px-4 py-8 text-center text-xs text-fg-muted">
-            {t("noSearchResults")}
-          </p>
+          <p className="px-4 py-8 text-center text-xs text-fg-muted">{t("noSearchResults")}</p>
         ) : (
           visible.map((g) => (
             <GroupsListRow

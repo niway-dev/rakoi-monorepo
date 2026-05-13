@@ -67,7 +67,8 @@ const I18N_KEY_MAP: Record<string, string> = {
   "previewHeader.stats": "{members} members · {expenses} expenses · {total} total",
   // groups.previewEmpty
   "previewEmpty.title": "Select a group to see balance",
-  "previewEmpty.desc": "Pick any group from the list on the left to preview its balance, members, and recent activity.",
+  "previewEmpty.desc":
+    "Pick any group from the list on the left to preview its balance, members, and recent activity.",
   // groups.activity
   "activity.title": "Recent Activity",
   "activity.noActivity": "No activity yet",
@@ -119,8 +120,10 @@ const I18N_KEY_MAP: Record<string, string> = {
   awaitingConfirmation: "⏳ Awaiting confirmation from {name}",
   coversDebt: "Covers your debt with:",
   coversDebts: "Covers your debts with:",
-  consolidationHint: "💡 Instead of paying {creditor} directly, paying {consolidated} settles the same debt — fewer transfers for the group.",
-  consolidationHintMultiple: "💡 Instead of {count} separate payments, paying {name} {amount} covers all of this in one transfer.",
+  consolidationHint:
+    "💡 Instead of paying {creditor} directly, paying {consolidated} settles the same debt — fewer transfers for the group.",
+  consolidationHintMultiple:
+    "💡 Instead of {count} separate payments, paying {name} {amount} covers all of this in one transfer.",
   "chain.consumedInExpense": "{name} consumed shares in {count} expense",
   "chain.consumedInExpenses": "{name} consumed shares in {count} expenses",
   "chain.andPaidForShare": "and paid for {count} share that {creditor} consumed",
@@ -140,7 +143,7 @@ const I18N_KEY_MAP: Record<string, string> = {
   deleteEntryDesc: "This action can't be undone.",
   pause: "Pause",
   activate: "Activate",
-  "dueOrdinalEveryMonth": "Due {ordinal} of every month",
+  dueOrdinalEveryMonth: "Due {ordinal} of every month",
   addIncomeAction: "↘ Income",
   addExpenseAction: "↗ Expense",
   // wallet.categories

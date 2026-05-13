@@ -30,7 +30,10 @@ export interface ExpensesMatrixDesktopProps {
   matrix: UseExpensesMatrixResult;
 }
 
-function getSplitLabel(splitType: string, t: ReturnType<typeof useTranslations<"expenses">>): string {
+function getSplitLabel(
+  splitType: string,
+  t: ReturnType<typeof useTranslations<"expenses">>,
+): string {
   if (splitType === "even") return t("matrix.splitEven");
   if (splitType === "by_amount") return t("matrix.splitByAmount");
   if (splitType === "shared_extras") return t("matrix.splitSharedExtras");

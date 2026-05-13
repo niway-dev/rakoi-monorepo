@@ -111,8 +111,14 @@ export function ViewingCard({
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
-        <StatBlock label={t("matrix.paid")} value={formatAmount(selectedStats.paid, currencyCode)} />
-        <StatBlock label={t("matrix.owes")} value={formatAmount(selectedStats.share, currencyCode)} />
+        <StatBlock
+          label={t("matrix.paid")}
+          value={formatAmount(selectedStats.paid, currencyCode)}
+        />
+        <StatBlock
+          label={t("matrix.owes")}
+          value={formatAmount(selectedStats.share, currencyCode)}
+        />
         <StatBlock
           label={t("matrix.net")}
           value={formatNet(selectedStats.net, currencyCode)}

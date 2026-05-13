@@ -98,7 +98,11 @@ describe("deriveRecentActivity — expense labels", () => {
       [],
       ME,
     );
-    expect(items[0]?.label).toEqual({ kind: "expense_paid", payer: "Someone", description: "Snacks" });
+    expect(items[0]?.label).toEqual({
+      kind: "expense_paid",
+      payer: "Someone",
+      description: "Snacks",
+    });
   });
 });
 

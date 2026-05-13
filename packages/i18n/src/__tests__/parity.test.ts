@@ -40,9 +40,7 @@ describe("i18n key parity — en.json ↔ es.json", () => {
 
   it("no empty-string values in en.json", () => {
     const empty = [...enKeys].filter((k) => {
-      const val = k
-        .split(".")
-        .reduce((o: unknown, p) => (o as Record<string, unknown>)[p], en);
+      const val = k.split(".").reduce((o: unknown, p) => (o as Record<string, unknown>)[p], en);
       return val === "";
     });
     expect(empty, `Empty values in en.json:\n${empty.join("\n")}`).toHaveLength(0);
@@ -50,9 +48,7 @@ describe("i18n key parity — en.json ↔ es.json", () => {
 
   it("no empty-string values in es.json", () => {
     const empty = [...esKeys].filter((k) => {
-      const val = k
-        .split(".")
-        .reduce((o: unknown, p) => (o as Record<string, unknown>)[p], es);
+      const val = k.split(".").reduce((o: unknown, p) => (o as Record<string, unknown>)[p], es);
       return val === "";
     });
     expect(empty, `Empty values in es.json:\n${empty.join("\n")}`).toHaveLength(0);

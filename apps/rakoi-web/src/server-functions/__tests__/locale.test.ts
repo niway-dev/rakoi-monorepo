@@ -67,9 +67,7 @@ describe("getLocale", () => {
 
   it("falls back to DEFAULT_LOCALE (en) when cookie absent and Accept-Language unsupported", async () => {
     mockGetCookie.mockReturnValue(undefined);
-    mockGetRequestHeaders.mockReturnValue(
-      new Headers({ "accept-language": "fr,de;q=0.9" }),
-    );
+    mockGetRequestHeaders.mockReturnValue(new Headers({ "accept-language": "fr,de;q=0.9" }));
     const result = await getLocale();
     expect(result.locale).toBe("en");
   });

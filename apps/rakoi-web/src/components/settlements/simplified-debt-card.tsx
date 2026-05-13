@@ -35,9 +35,7 @@ export function SimplifiedDebtCard(props: SimplifiedDebtCardProps) {
       ),
     );
 
-  const badge = hasPendingForCurrent
-    ? t("awaitingConfirmation", { name: debt.toName })
-    : undefined;
+  const badge = hasPendingForCurrent ? t("awaitingConfirmation", { name: debt.toName }) : undefined;
 
   return (
     <Card className="overflow-hidden">

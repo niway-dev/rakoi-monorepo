@@ -83,7 +83,7 @@ describe("<ExpensesMatrixDesktop /> — i18n", () => {
     expect(screen.getByText(/no expenses yet/i)).toBeInTheDocument();
   });
 
-  it('renders the split type label via i18n (matrix.splitEven)', () => {
+  it("renders the split type label via i18n (matrix.splitEven)", () => {
     renderDesktop();
     // "even" split type should render as translated label
     expect(screen.getByText(/even/i)).toBeInTheDocument();
