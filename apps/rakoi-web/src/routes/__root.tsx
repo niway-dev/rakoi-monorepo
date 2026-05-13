@@ -22,12 +22,17 @@ import type { AuthSession } from "@/lib/auth/types";
 import { getTheme, type Theme } from "@/server-functions/get-theme";
 import { clientEnv } from "@/env/client";
 import { identify } from "@/lib/analytics";
+import { I18nProvider, type Locale } from "@rakoi/i18n";
+import { getLocale } from "@/server-functions/get-locale";
+import { setLocale as setLocaleFn } from "@/server-functions/set-locale";
 
 export interface RouterAppContext {
   queryClient: QueryClient;
   isAuthenticated: boolean;
   session: AuthSession | null;
   theme: Theme;
+  locale: Locale;
+  messages: Record<string, unknown>;
 }
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
@@ -59,11 +64,13 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootDocument,
   staleTime: 10 * 60 * 1000, // 10 minutes
   beforeLoad: async () => {
-    const [session, theme] = await Promise.all([getAuthSession(), getTheme()]);
+    const [session, theme, i18n] = await Promise.all([getAuthSession(), getTheme(), getLocale()]);
     return {
       session: session ?? null,
       isAuthenticated: !!session,
       theme,
+      locale: i18n.locale,
+      messages: i18n.messages,
     };
   },
 });
@@ -156,7 +163,8 @@ function ErrorFallback({ error }: { error: unknown }) {
 
 function RootDocument() {
   const context = Route.useRouteContext();
-  const { isAuthenticated, session, theme } = context;
+  const router = Route.useRouter();
+  const { isAuthenticated, session, theme, locale, messages } = context;
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -167,35 +175,42 @@ function RootDocument() {
     }
   }, [session?.user?.id]);
 
+  const handleSetLocale = async (next: Locale) => {
+    await setLocaleFn({ data: next });
+    await router.invalidate();
+  };
+
   return (
-    <html lang="en" className={theme} suppressHydrationWarning>
+    <html lang={locale} className={theme} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: criticalStyles }} />
         <HeadContent />
       </head>
       <body suppressHydrationWarning>
-        <PostHogProvider apiKey={clientEnv.VITE_PUBLIC_POSTHOG_KEY} options={posthogOptions}>
-          <PostHogErrorBoundary
-            fallback={ErrorFallback}
-            additionalProperties={{ source: "react_error_boundary" }}
-          >
-            <GlobalPendingIndicator />
-            <div className="min-h-svh">
-              <Header
-                isAuthenticated={isAuthenticated}
-                userName={session?.user?.name ?? ""}
-                userEmail={session?.user?.email ?? ""}
-                theme={theme}
-              />
-              <main className="pt-14">
-                <Outlet />
-              </main>
-            </div>
-            <Toaster richColors />
-            <TanStackRouterDevtools position="bottom-left" />
-            <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
-          </PostHogErrorBoundary>
-        </PostHogProvider>
+        <I18nProvider locale={locale} messages={messages} setLocale={handleSetLocale}>
+          <PostHogProvider apiKey={clientEnv.VITE_PUBLIC_POSTHOG_KEY} options={posthogOptions}>
+            <PostHogErrorBoundary
+              fallback={ErrorFallback}
+              additionalProperties={{ source: "react_error_boundary" }}
+            >
+              <GlobalPendingIndicator />
+              <div className="min-h-svh">
+                <Header
+                  isAuthenticated={isAuthenticated}
+                  userName={session?.user?.name ?? ""}
+                  userEmail={session?.user?.email ?? ""}
+                  theme={theme}
+                />
+                <main className="pt-14">
+                  <Outlet />
+                </main>
+              </div>
+              <Toaster richColors />
+              <TanStackRouterDevtools position="bottom-left" />
+              <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+            </PostHogErrorBoundary>
+          </PostHogProvider>
+        </I18nProvider>
         <Scripts />
       </body>
     </html>

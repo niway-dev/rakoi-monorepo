@@ -1,4 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { useLocale, AVAILABLE_LOCALES } from "@rakoi/i18n";
 import { Sun, Moon } from "lucide-react";
 
 import {
@@ -23,6 +24,26 @@ interface UserMenuProps {
   userEmail: AuthSession["user"]["email"];
   isAuthenticated: boolean;
   theme: Theme;
+}
+
+function LocaleSwitcher() {
+  const { locale, setLocale } = useLocale();
+  return (
+    <div className="flex gap-1 px-2 py-1.5">
+      {AVAILABLE_LOCALES.map((l) => (
+        <Button
+          key={l}
+          size="sm"
+          variant={locale === l ? "default" : "outline"}
+          onClick={() => setLocale(l)}
+          disabled={locale === l}
+          className="flex-1 text-xs"
+        >
+          {l.toUpperCase()}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 export default function UserMenu({ userName, userEmail, isAuthenticated, theme }: UserMenuProps) {
@@ -85,6 +106,8 @@ export default function UserMenu({ userName, userEmail, isAuthenticated, theme }
             {theme === "dark" ? "Light mode" : "Dark mode"}
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <LocaleSwitcher />
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem variant="destructive" onClick={() => signOut.mutate()}>
