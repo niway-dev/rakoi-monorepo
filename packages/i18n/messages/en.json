@@ -192,7 +192,70 @@
     }
   },
   "settlements": {
-    "allSettled": "All settled! 🎉"
+    "allSettled": "All settled! 🎉",
+    "paymentMethods": {
+      "yape": "Yape",
+      "plin": "Plin",
+      "cash": "Cash",
+      "transfer": "Transfer",
+      "other": "Other"
+    },
+    "payActions": {
+      "sendReminder": "Send reminder",
+      "sendWhatsapp": "Send WhatsApp reminder",
+      "markPaid": "Mark Paid",
+      "pay": "Pay",
+      "markAsPaid": "Mark as Paid",
+      "submitPayment": "Submit Payment",
+      "confirmPaidDesc": "Confirm that {name} paid you",
+      "recordPaymentDesc": "Record your payment to {name}",
+      "amount": "Amount",
+      "paymentMethod": "Payment Method",
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "e.g., Sent via Yape at 3pm",
+      "cancel": "Cancel",
+      "confirmPayment": "Confirm Payment",
+      "confirm": "Confirm",
+      "consolidatedTitle": "Confirm consolidated payment",
+      "consolidatedDesc": "You are paying up to {amount} to {creditorName}. This settles {count} real {debts}:",
+      "debt": "debt",
+      "debts": "debts",
+      "redirected": "(redirected)",
+      "partialNote": "Max: {max} · Partial amounts are split across the debts above proportionally.",
+      "reminderSent": "Reminder sent",
+      "reminderFailed": "Failed to send reminder",
+      "markedPaid": "Marked as paid",
+      "paymentSubmitted": "Payment submitted — awaiting confirmation",
+      "paymentsSubmitted": "{ok, plural, one {# payment submitted} other {# payments submitted}} — awaiting confirmation",
+      "paymentsPartial": "{ok} of {total} payments submitted — please review",
+      "payFailed": "Failed to record payment",
+      "submitFailed": "Failed to submit payments",
+      "invalidAmount": "Invalid amount",
+      "selectMethod": "Select a payment method",
+      "exceedsTotal": "Amount exceeds total"
+    },
+    "pendingBanner": {
+      "saysPaid": "{name} says they paid",
+      "via": "via",
+      "confirm": "Confirm",
+      "dispute": "Dispute",
+      "disputeTitle": "Dispute Payment",
+      "disputeDesc": "{name} says they paid {amount}. If you didn't receive this, dispute it.",
+      "reasonLabel": "Reason (optional)",
+      "reasonPlaceholder": "e.g., I didn't receive this transfer",
+      "cancel": "Cancel",
+      "disputeButton": "Dispute Payment",
+      "paymentConfirmed": "Payment confirmed",
+      "confirmFailed": "Failed to confirm payment",
+      "paymentDisputed": "Payment disputed",
+      "disputeFailed": "Failed to dispute payment"
+    },
+    "paymentHistory": {
+      "heading": "Payments",
+      "awaiting": "Awaiting",
+      "confirmed": "Confirmed",
+      "disputed": "Disputed"
+    }
   },
   "bills": {
     "recurring": "Recurring",

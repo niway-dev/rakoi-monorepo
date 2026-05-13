@@ -25,14 +25,7 @@ import { api } from "@/lib/api-client";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  [PAYMENT_METHODS.YAPE]: "Yape",
-  [PAYMENT_METHODS.PLIN]: "Plin",
-  [PAYMENT_METHODS.CASH]: "Cash",
-  [PAYMENT_METHODS.TRANSFER]: "Transfer",
-  [PAYMENT_METHODS.OTHER]: "Other",
-};
+import { useTranslations } from "@rakoi/i18n";
 
 type PendingItem = PaymentRow & { settlement: SettlementRow };
 
@@ -74,9 +67,18 @@ function PendingRow({
   currencyCode: string;
   currentMemberId: string | undefined;
 }) {
+  const t = useTranslations("settlements");
   const queryClient = useQueryClient();
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [reason, setReason] = useState("");
+
+  const paymentMethodLabels: Record<string, string> = {
+    [PAYMENT_METHODS.YAPE]: t("paymentMethods.yape"),
+    [PAYMENT_METHODS.PLIN]: t("paymentMethods.plin"),
+    [PAYMENT_METHODS.CASH]: t("paymentMethods.cash"),
+    [PAYMENT_METHODS.TRANSFER]: t("paymentMethods.transfer"),
+    [PAYMENT_METHODS.OTHER]: t("paymentMethods.other"),
+  };
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ["group-balances"] });
@@ -93,11 +95,11 @@ function PendingRow({
     onSuccess: () => {
       track("payment_confirmed");
       invalidateAll();
-      toast.success("Payment confirmed");
+      toast.success(t("pendingBanner.paymentConfirmed"));
     },
     onError: (err: Error) => {
       captureException(err, { source: "confirm_payment", groupId });
-      toast.error(err.message || "Failed to confirm payment");
+      toast.error(err.message || t("pendingBanner.confirmFailed"));
     },
   });
 
@@ -113,13 +115,13 @@ function PendingRow({
     onSuccess: () => {
       track("payment_disputed");
       invalidateAll();
-      toast.success("Payment disputed");
+      toast.success(t("pendingBanner.paymentDisputed"));
       setDisputeOpen(false);
       setReason("");
     },
     onError: (err: Error) => {
       captureException(err, { source: "dispute_payment", groupId });
-      toast.error(err.message || "Failed to dispute payment");
+      toast.error(err.message || t("pendingBanner.disputeFailed"));
     },
   });
 
@@ -131,17 +133,17 @@ function PendingRow({
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-medium text-fg">
-              {submitterName} says they paid{" "}
+              {t("pendingBanner.saysPaid", { name: submitterName })}{" "}
               <span className="font-display font-bold text-accent">
                 {formatAmount(payment.amount, currencyCode)}
               </span>
             </p>
             <p className="text-xs text-fg-muted">
-              via {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+              {t("pendingBanner.via")} {paymentMethodLabels[payment.method] ?? payment.method}
               {payment.note && ` — "${payment.note}"`}
             </p>
             <p className="text-xs text-fg-muted">
-              {new Date(payment.createdAt).toLocaleDateString("es-PE", {
+              {new Date(payment.createdAt).toLocaleDateString("en-US", {
                 month: "short",
                 day: "numeric",
               })}
@@ -155,39 +157,43 @@ function PendingRow({
               disabled={confirmMutation.isPending}
             >
               <Check className="size-3.5" />
-              Confirm
+              {t("pendingBanner.confirm")}
             </Button>
             <Dialog open={disputeOpen} onOpenChange={setDisputeOpen}>
               <DialogTrigger render={<Button variant="outline" size="sm" />}>
                 <X className="size-3.5" />
-                Dispute
+                {t("pendingBanner.dispute")}
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Dispute Payment</DialogTitle>
+                  <DialogTitle>{t("pendingBanner.disputeTitle")}</DialogTitle>
                   <DialogDescription>
-                    {submitterName} says they paid {formatAmount(payment.amount, currencyCode)}. If
-                    you didn't receive this, dispute it.
+                    {t("pendingBanner.disputeDesc", {
+                      name: submitterName,
+                      amount: formatAmount(payment.amount, currencyCode),
+                    })}
                   </DialogDescription>
                 </DialogHeader>
                 <div>
-                  <Label htmlFor="dispute-reason">Reason (optional)</Label>
+                  <Label htmlFor="dispute-reason">{t("pendingBanner.reasonLabel")}</Label>
                   <Textarea
                     id="dispute-reason"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g., I didn't receive this transfer"
+                    placeholder={t("pendingBanner.reasonPlaceholder")}
                     rows={2}
                   />
                 </div>
                 <DialogFooter>
-                  <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+                  <DialogClose render={<Button variant="outline" />}>
+                    {t("pendingBanner.cancel")}
+                  </DialogClose>
                   <Button
                     variant="destructive"
                     onClick={() => disputeMutation.mutate()}
                     disabled={disputeMutation.isPending}
                   >
-                    {disputeMutation.isPending ? "..." : "Dispute Payment"}
+                    {disputeMutation.isPending ? "..." : t("pendingBanner.disputeButton")}
                   </Button>
                 </DialogFooter>
               </DialogContent>

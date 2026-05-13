@@ -3,29 +3,7 @@ import { Badge } from "@rakoi/web-ui";
 import { PAYMENT_METHODS } from "@rakoi/domain/constants";
 import { formatAmount } from "@/lib/format";
 import type { PaymentRow } from "@rakoi/api-contract";
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  [PAYMENT_METHODS.YAPE]: "Yape",
-  [PAYMENT_METHODS.PLIN]: "Plin",
-  [PAYMENT_METHODS.CASH]: "Cash",
-  [PAYMENT_METHODS.TRANSFER]: "Transfer",
-  [PAYMENT_METHODS.OTHER]: "Other",
-};
-
-const PAYMENT_STATUS_CONFIG: Record<string, { label: string; className: string }> = {
-  payment_submitted: {
-    label: "Awaiting",
-    className: "bg-gold-muted text-gold-400 border-gold-400/20",
-  },
-  confirmed: {
-    label: "Confirmed",
-    className: "bg-positive-muted text-positive border-positive-border",
-  },
-  disputed: {
-    label: "Disputed",
-    className: "bg-negative-muted text-negative border-negative-border",
-  },
-};
+import { useTranslations } from "@rakoi/i18n";
 
 export function PaymentHistory({
   payments,
@@ -34,13 +12,40 @@ export function PaymentHistory({
   payments: PaymentRow[];
   currencyCode: string;
 }) {
+  const t = useTranslations("settlements");
+
   if (payments.length === 0) return null;
+
+  const paymentMethodLabels: Record<string, string> = {
+    [PAYMENT_METHODS.YAPE]: t("paymentMethods.yape"),
+    [PAYMENT_METHODS.PLIN]: t("paymentMethods.plin"),
+    [PAYMENT_METHODS.CASH]: t("paymentMethods.cash"),
+    [PAYMENT_METHODS.TRANSFER]: t("paymentMethods.transfer"),
+    [PAYMENT_METHODS.OTHER]: t("paymentMethods.other"),
+  };
+
+  const paymentStatusConfig: Record<string, { label: string; className: string }> = {
+    payment_submitted: {
+      label: t("paymentHistory.awaiting"),
+      className: "bg-gold-muted text-gold-400 border-gold-400/20",
+    },
+    confirmed: {
+      label: t("paymentHistory.confirmed"),
+      className: "bg-positive-muted text-positive border-positive-border",
+    },
+    disputed: {
+      label: t("paymentHistory.disputed"),
+      className: "bg-negative-muted text-negative border-negative-border",
+    },
+  };
 
   return (
     <div className="px-4 pb-4 space-y-1.5">
-      <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold">Payments</p>
+      <p className="text-[10px] uppercase tracking-widest text-fg-muted font-bold">
+        {t("paymentHistory.heading")}
+      </p>
       {payments.map((p) => {
-        const status = PAYMENT_STATUS_CONFIG[p.status] ?? {
+        const status = paymentStatusConfig[p.status] ?? {
           label: p.status,
           className: "bg-surface text-fg-muted border-border",
         };
@@ -52,10 +57,10 @@ export function PaymentHistory({
             <div className="flex items-center gap-2">
               <Badge className={`text-[10px] ${status.className}`}>{status.label}</Badge>
               <span className="font-medium text-fg">{formatAmount(p.amount, currencyCode)}</span>
-              <span className="text-fg-muted">{PAYMENT_METHOD_LABELS[p.method] ?? p.method}</span>
+              <span className="text-fg-muted">{paymentMethodLabels[p.method] ?? p.method}</span>
             </div>
             <span className="text-fg-muted">
-              {new Date(p.createdAt).toLocaleDateString("es-PE", {
+              {new Date(p.createdAt).toLocaleDateString("en-US", {
                 month: "short",
                 day: "numeric",
               })}

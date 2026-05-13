@@ -192,7 +192,70 @@
     }
   },
   "settlements": {
-    "allSettled": "¡Todo saldado! 🎉"
+    "allSettled": "¡Todo saldado! 🎉",
+    "paymentMethods": {
+      "yape": "Yape",
+      "plin": "Plin",
+      "cash": "Efectivo",
+      "transfer": "Transferencia",
+      "other": "Otro"
+    },
+    "payActions": {
+      "sendReminder": "Enviar recordatorio",
+      "sendWhatsapp": "Enviar recordatorio por WhatsApp",
+      "markPaid": "Marcar pagado",
+      "pay": "Pagar",
+      "markAsPaid": "Marcar como pagado",
+      "submitPayment": "Enviar pago",
+      "confirmPaidDesc": "Confirma que {name} te pagó",
+      "recordPaymentDesc": "Registra tu pago a {name}",
+      "amount": "Monto",
+      "paymentMethod": "Método de pago",
+      "noteLabel": "Nota (opcional)",
+      "notePlaceholder": "ej., Enviado por Yape a las 3pm",
+      "cancel": "Cancelar",
+      "confirmPayment": "Confirmar pago",
+      "confirm": "Confirmar",
+      "consolidatedTitle": "Confirmar pago consolidado",
+      "consolidatedDesc": "Estás pagando hasta {amount} a {creditorName}. Esto salda {count} {debts} reales:",
+      "debt": "deuda",
+      "debts": "deudas",
+      "redirected": "(redirigido)",
+      "partialNote": "Máximo: {max} · Los montos parciales se dividen proporcionalmente entre las deudas anteriores.",
+      "reminderSent": "Recordatorio enviado",
+      "reminderFailed": "No se pudo enviar el recordatorio",
+      "markedPaid": "Marcado como pagado",
+      "paymentSubmitted": "Pago enviado — esperando confirmación",
+      "paymentsSubmitted": "{ok, plural, one {# pago enviado} other {# pagos enviados}} — esperando confirmación",
+      "paymentsPartial": "{ok} de {total} pagos enviados — por favor revisa",
+      "payFailed": "No se pudo registrar el pago",
+      "submitFailed": "No se pudo enviar los pagos",
+      "invalidAmount": "Monto inválido",
+      "selectMethod": "Selecciona un método de pago",
+      "exceedsTotal": "El monto supera el total"
+    },
+    "pendingBanner": {
+      "saysPaid": "{name} dice que pagó",
+      "via": "vía",
+      "confirm": "Confirmar",
+      "dispute": "Disputar",
+      "disputeTitle": "Disputar pago",
+      "disputeDesc": "{name} dice que pagó {amount}. Si no lo recibiste, dispútalo.",
+      "reasonLabel": "Motivo (opcional)",
+      "reasonPlaceholder": "ej., No recibí esta transferencia",
+      "cancel": "Cancelar",
+      "disputeButton": "Disputar pago",
+      "paymentConfirmed": "Pago confirmado",
+      "confirmFailed": "No se pudo confirmar el pago",
+      "paymentDisputed": "Pago disputado",
+      "disputeFailed": "No se pudo disputar el pago"
+    },
+    "paymentHistory": {
+      "heading": "Pagos",
+      "awaiting": "En espera",
+      "confirmed": "Confirmado",
+      "disputed": "Disputado"
+    }
   },
   "bills": {
     "recurring": "Recurrente",

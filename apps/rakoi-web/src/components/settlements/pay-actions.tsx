@@ -24,14 +24,7 @@ import { api } from "@/lib/api-client";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { track, captureException } from "@/lib/analytics";
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  [PAYMENT_METHODS.YAPE]: "Yape",
-  [PAYMENT_METHODS.PLIN]: "Plin",
-  [PAYMENT_METHODS.CASH]: "Cash",
-  [PAYMENT_METHODS.TRANSFER]: "Transfer",
-  [PAYMENT_METHODS.OTHER]: "Other",
-};
+import { useTranslations } from "@rakoi/i18n";
 
 export type PayActionsProps = {
   groupId: string;
@@ -46,6 +39,7 @@ export type PayActionsProps = {
 };
 
 export function PayActions(props: PayActionsProps) {
+  const t = useTranslations("settlements");
   const {
     groupId,
     debtorId,
@@ -68,6 +62,14 @@ export function PayActions(props: PayActionsProps) {
   const isDebtor = currentMemberId === debtorId;
   if (isSettled || (!isCreditor && !isDebtor)) return null;
 
+  const paymentMethodLabels: Record<string, string> = {
+    [PAYMENT_METHODS.YAPE]: t("paymentMethods.yape"),
+    [PAYMENT_METHODS.PLIN]: t("paymentMethods.plin"),
+    [PAYMENT_METHODS.CASH]: t("paymentMethods.cash"),
+    [PAYMENT_METHODS.TRANSFER]: t("paymentMethods.transfer"),
+    [PAYMENT_METHODS.OTHER]: t("paymentMethods.other"),
+  };
+
   const defaultAmount = (amount / 100).toFixed(2);
 
   const invalidateAll = () => {
@@ -82,18 +84,19 @@ export function PayActions(props: PayActionsProps) {
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: () => toast.success("Reminder sent"),
+    onSuccess: () => toast.success(t("payActions.reminderSent")),
     onError: (err: Error) => {
       captureException(err, { source: "send_reminder", groupId });
-      toast.error(err.message || "Failed to send reminder");
+      toast.error(err.message || t("payActions.reminderFailed"));
     },
   });
 
   const payMutation = useMutation({
     mutationFn: async () => {
       const amountCentimos = Math.round(parseFloat(payAmount) * 100);
-      if (Number.isNaN(amountCentimos) || amountCentimos <= 0) throw new Error("Invalid amount");
-      if (!payMethod) throw new Error("Select a payment method");
+      if (Number.isNaN(amountCentimos) || amountCentimos <= 0)
+        throw new Error(t("payActions.invalidAmount"));
+      if (!payMethod) throw new Error(t("payActions.selectMethod"));
       const settlement = await api.groups.createSettlement({
         groupId,
         debtorId,
@@ -114,7 +117,7 @@ export function PayActions(props: PayActionsProps) {
     onSuccess: () => {
       track(isCreditor ? "creditor_marked_paid" : "payment_submitted");
       invalidateAll();
-      toast.success(isCreditor ? "Marked as paid" : "Payment submitted — awaiting confirmation");
+      toast.success(isCreditor ? t("payActions.markedPaid") : t("payActions.paymentSubmitted"));
       setPaymentOpen(false);
       setPayAmount("");
       setPayMethod("");
@@ -122,7 +125,7 @@ export function PayActions(props: PayActionsProps) {
     },
     onError: (err: Error) => {
       captureException(err, { source: "create_payment", groupId });
-      toast.error(err.message || "Failed to record payment");
+      toast.error(err.message || t("payActions.payFailed"));
     },
   });
 
@@ -135,14 +138,14 @@ export function PayActions(props: PayActionsProps) {
             size="icon-sm"
             onClick={() => remindMutation.mutate()}
             disabled={remindMutation.isPending}
-            title="Send reminder"
+            title={t("payActions.sendReminder")}
           >
             <Bell className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="outline"
             size="icon-sm"
-            title="Send WhatsApp reminder"
+            title={t("payActions.sendWhatsapp")}
             onClick={() => {
               const text = `Hey ${debtorName}, you owe ${formatAmount(amount, currencyCode)} on Rakoi. Can you pay when you get a chance?`;
               window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
@@ -167,22 +170,24 @@ export function PayActions(props: PayActionsProps) {
         <DialogTrigger
           render={
             <Button variant="positive" size="sm">
-              {isCreditor ? "Mark Paid" : "Pay"}
+              {isCreditor ? t("payActions.markPaid") : t("payActions.pay")}
             </Button>
           }
         />
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{isCreditor ? "Mark as Paid" : "Submit Payment"}</DialogTitle>
+            <DialogTitle>
+              {isCreditor ? t("payActions.markAsPaid") : t("payActions.submitPayment")}
+            </DialogTitle>
             <DialogDescription>
               {isCreditor
-                ? `Confirm that ${debtorName} paid you`
-                : `Record your payment to ${creditorName}`}
+                ? t("payActions.confirmPaidDesc", { name: debtorName })
+                : t("payActions.recordPaymentDesc", { name: creditorName })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="pay-amount">Amount</Label>
+              <Label htmlFor="pay-amount">{t("payActions.amount")}</Label>
               <Input
                 id="pay-amount"
                 type="number"
@@ -198,9 +203,9 @@ export function PayActions(props: PayActionsProps) {
               </p>
             </div>
             <div>
-              <Label>Payment Method</Label>
+              <Label>{t("payActions.paymentMethod")}</Label>
               <div className="flex flex-wrap gap-2 mt-1.5">
-                {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                {Object.entries(paymentMethodLabels).map(([value, label]) => (
                   <Button
                     key={value}
                     variant={payMethod === value ? "default" : "outline"}
@@ -213,24 +218,30 @@ export function PayActions(props: PayActionsProps) {
               </div>
             </div>
             <div>
-              <Label htmlFor="pay-note">Note (optional)</Label>
+              <Label htmlFor="pay-note">{t("payActions.noteLabel")}</Label>
               <Textarea
                 id="pay-note"
                 value={payNote}
                 onChange={(e) => setPayNote(e.target.value)}
-                placeholder="e.g., Sent via Yape at 3pm"
+                placeholder={t("payActions.notePlaceholder")}
                 rows={2}
               />
             </div>
           </div>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>
+              {t("payActions.cancel")}
+            </DialogClose>
             <Button
               variant="positive"
               onClick={() => payMutation.mutate()}
               disabled={payMutation.isPending || !payMethod || !payAmount}
             >
-              {payMutation.isPending ? "..." : isCreditor ? "Confirm Payment" : "Submit Payment"}
+              {payMutation.isPending
+                ? "..."
+                : isCreditor
+                  ? t("payActions.confirmPayment")
+                  : t("payActions.submitPayment")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -250,6 +261,7 @@ export type OptimizedPayActionsProps = {
 };
 
 export function OptimizedPayActions(props: OptimizedPayActionsProps) {
+  const t = useTranslations("settlements");
   const {
     groupId,
     components,
@@ -265,6 +277,14 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
   const [note, setNote] = useState("");
   const defaultTotalAmount = (totalAmount / 100).toFixed(2);
   const [payAmount, setPayAmount] = useState(defaultTotalAmount);
+
+  const paymentMethodLabels: Record<string, string> = {
+    [PAYMENT_METHODS.YAPE]: t("paymentMethods.yape"),
+    [PAYMENT_METHODS.PLIN]: t("paymentMethods.plin"),
+    [PAYMENT_METHODS.CASH]: t("paymentMethods.cash"),
+    [PAYMENT_METHODS.TRANSFER]: t("paymentMethods.transfer"),
+    [PAYMENT_METHODS.OTHER]: t("paymentMethods.other"),
+  };
 
   if (!isCurrentUserDebtor && !components.some((c) => c.pairDebt.creditorId === currentMemberId)) {
     return null;
@@ -292,10 +312,11 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
 
   const payMutation = useMutation({
     mutationFn: async () => {
-      if (!method) throw new Error("Select a payment method");
+      if (!method) throw new Error(t("payActions.selectMethod"));
       const totalCentimos = Math.round(parseFloat(payAmount) * 100);
-      if (Number.isNaN(totalCentimos) || totalCentimos <= 0) throw new Error("Invalid amount");
-      if (totalCentimos > totalAmount) throw new Error("Amount exceeds total");
+      if (Number.isNaN(totalCentimos) || totalCentimos <= 0)
+        throw new Error(t("payActions.invalidAmount"));
+      if (totalCentimos > totalAmount) throw new Error(t("payActions.exceedsTotal"));
       const allocations = distributeProportional(totalCentimos);
       const results = await Promise.allSettled(
         components.map(async (c, idx) => {
@@ -327,9 +348,9 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
       track("settlements_pay_optimized");
       invalidateAll();
       if (failed === 0) {
-        toast.success(`${ok} payment${ok !== 1 ? "s" : ""} submitted — awaiting confirmation`);
+        toast.success(t("payActions.paymentsSubmitted", { ok: String(ok) }));
       } else {
-        toast.info(`${ok} of ${ok + failed} payments submitted — please review`);
+        toast.info(t("payActions.paymentsPartial", { ok: String(ok), total: String(ok + failed) }));
       }
       setOpen(false);
       setMethod("");
@@ -338,7 +359,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
     },
     onError: (err: Error) => {
       captureException(err, { source: "pay_optimized", groupId });
-      toast.error(err.message || "Failed to submit payments");
+      toast.error(err.message || t("payActions.submitFailed"));
     },
   });
 
@@ -354,16 +375,22 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
         <DialogTrigger
           render={
             <Button variant="positive" size="sm">
-              {isCurrentUserDebtor ? `Pay ${formatAmount(totalAmount, currencyCode)}` : "Mark Paid"}
+              {isCurrentUserDebtor
+                ? `Pay ${formatAmount(totalAmount, currencyCode)}`
+                : t("payActions.markPaid")}
             </Button>
           }
         />
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm consolidated payment</DialogTitle>
+            <DialogTitle>{t("payActions.consolidatedTitle")}</DialogTitle>
             <DialogDescription>
-              You are paying up to {formatAmount(totalAmount, currencyCode)} to {creditorName}. This
-              settles {components.length} real debt{components.length !== 1 ? "s" : ""}:
+              {t("payActions.consolidatedDesc", {
+                amount: formatAmount(totalAmount, currencyCode),
+                creditorName,
+                count: String(components.length),
+                debts: components.length !== 1 ? t("payActions.debts") : t("payActions.debt"),
+              })}
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-1 text-xs text-fg-secondary">
@@ -371,7 +398,9 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
               <li key={c.pairDebt.id} className="flex justify-between">
                 <span>
                   {c.pairDebt.debtorName} → {c.pairDebt.creditorName}
-                  {!c.isDirect && <span className="text-gold-400 ml-1">(redirected)</span>}
+                  {!c.isDirect && (
+                    <span className="text-gold-400 ml-1">{t("payActions.redirected")}</span>
+                  )}
                 </span>
                 <span className="font-mono tabular-nums">
                   {formatAmount(c.amountAbsorbed, currencyCode)}
@@ -380,7 +409,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
             ))}
           </ul>
           <div>
-            <Label htmlFor="opt-amount">Amount</Label>
+            <Label htmlFor="opt-amount">{t("payActions.amount")}</Label>
             <Input
               id="opt-amount"
               type="number"
@@ -392,14 +421,13 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
               placeholder={defaultTotalAmount}
             />
             <p className="text-xs text-fg-muted mt-1">
-              Max: {formatAmount(totalAmount, currencyCode)} · Partial amounts are split across the
-              debts above proportionally.
+              {t("payActions.partialNote", { max: formatAmount(totalAmount, currencyCode) })}
             </p>
           </div>
           <div>
-            <Label>Payment Method</Label>
+            <Label>{t("payActions.paymentMethod")}</Label>
             <div className="flex flex-wrap gap-2 mt-1.5">
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+              {Object.entries(paymentMethodLabels).map(([value, label]) => (
                 <Button
                   key={value}
                   variant={method === value ? "default" : "outline"}
@@ -412,23 +440,25 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
             </div>
           </div>
           <div>
-            <Label htmlFor="opt-note">Note (optional)</Label>
+            <Label htmlFor="opt-note">{t("payActions.noteLabel")}</Label>
             <Textarea
               id="opt-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g., Sent via Yape at 3pm"
+              placeholder={t("payActions.notePlaceholder")}
               rows={2}
             />
           </div>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>
+              {t("payActions.cancel")}
+            </DialogClose>
             <Button
               variant="positive"
               onClick={() => payMutation.mutate()}
               disabled={payMutation.isPending || !method || !payAmount}
             >
-              {payMutation.isPending ? "..." : "Confirm"}
+              {payMutation.isPending ? "..." : t("payActions.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
