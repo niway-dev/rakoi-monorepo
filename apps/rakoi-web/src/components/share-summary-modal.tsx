@@ -5,6 +5,7 @@ import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@rakoi
 import { Copy, Check, MessageCircle, RefreshCw, Loader2 } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 type Props = {
   groupId: string;
@@ -16,6 +17,7 @@ type Props = {
 
 export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenChange }: Props) {
   const [copied, setCopied] = useState(false);
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const queryClient = useQueryClient();
 
   const linkQuery = useQuery({
@@ -75,78 +77,87 @@ export function ShareSummaryModal({ groupId, groupName, isAdmin, open, onOpenCha
       )}`
     : "#";
 
-  const handleRegenerate = () => {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm("This will invalidate the previous link. Continue?")
-    )
-      return;
-    generateMutation.mutate();
-  };
+  const handleRegenerate = () => setConfirmRegenerate(true);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Share group summary</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <p className="text-xs text-fg-secondary">
-            Anyone with this link can view the group's expenses in read-only mode. No account
-            required.
-          </p>
-
-          {linkQuery.isLoading || generateMutation.isPending ? (
-            <p className="flex items-center gap-2 text-xs text-fg-muted">
-              <Loader2 className="animate-spin size-3.5" /> Generating link…
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Share group summary</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-xs text-fg-secondary">
+              Anyone with this link can view the group's expenses in read-only mode. No account
+              required.
             </p>
-          ) : shareUrl ? (
-            <div className="overflow-hidden">
-              <code className="block text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
-                {shareUrl}
-              </code>
-            </div>
-          ) : null}
 
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleCopy} disabled={!shareUrl}>
-              {copied ? <Check className="text-positive" /> : <Copy className="size-3.5" />}
-              Copy link
-            </Button>
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="WhatsApp"
-              className={shareUrl ? "" : "pointer-events-none opacity-50"}
-            >
-              <Button variant="outline" size="sm" type="button">
-                <MessageCircle className="size-3.5" />
-                Share on WhatsApp
+            {linkQuery.isLoading || generateMutation.isPending ? (
+              <p className="flex items-center gap-2 text-xs text-fg-muted">
+                <Loader2 className="animate-spin size-3.5" /> Generating link…
+              </p>
+            ) : shareUrl ? (
+              <div className="overflow-hidden">
+                <code className="block text-xs bg-surface-raised border border-border px-3 py-2 rounded-lg truncate text-fg-secondary font-mono">
+                  {shareUrl}
+                </code>
+              </div>
+            ) : null}
+
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={handleCopy} disabled={!shareUrl}>
+                {copied ? <Check className="text-positive" /> : <Copy className="size-3.5" />}
+                Copy link
               </Button>
-            </a>
-          </div>
-
-          {isAdmin && shareUrl && (
-            <div className="border-t border-border pt-3 space-y-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleRegenerate}
-                disabled={generateMutation.isPending}
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                className={shareUrl ? "" : "pointer-events-none opacity-50"}
               >
-                {generateMutation.isPending ? (
-                  <Loader2 className="animate-spin size-3.5" />
-                ) : (
-                  <RefreshCw className="size-3.5" />
-                )}
-                Regenerate link
-              </Button>
-              <p className="text-[11px] text-fg-muted">This invalidates the previous link.</p>
+                <Button variant="outline" size="sm" type="button">
+                  <MessageCircle className="size-3.5" />
+                  Share on WhatsApp
+                </Button>
+              </a>
             </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+
+            {isAdmin && shareUrl && (
+              <div className="border-t border-border pt-3 space-y-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleRegenerate}
+                  disabled={generateMutation.isPending}
+                >
+                  {generateMutation.isPending ? (
+                    <Loader2 className="animate-spin size-3.5" />
+                  ) : (
+                    <RefreshCw className="size-3.5" />
+                  )}
+                  Regenerate link
+                </Button>
+                <p className="text-[11px] text-fg-muted">This invalidates the previous link.</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmRegenerate}
+        onClose={() => setConfirmRegenerate(false)}
+        onConfirm={() => {
+          setConfirmRegenerate(false);
+          generateMutation.mutate();
+        }}
+        isLoading={generateMutation.isPending}
+        title="Regenerate link?"
+        description="This will invalidate the previous link. Anyone using the old link will lose access."
+        confirmLabel="Regenerate"
+        variant="default"
+      />
+    </>
   );
 }
