@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import z from "zod";
+import { useTranslations } from "@rakoi/i18n";
 
 import { authClient } from "@/lib/auth/auth-client";
 import { track, identify, captureException } from "@/lib/analytics";
@@ -9,6 +10,7 @@ import { track, identify, captureException } from "@/lib/analytics";
 import { Button, Input, Label } from "@rakoi/web-ui";
 
 export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
+  const t = useTranslations("auth");
   const navigate = useNavigate();
   const router = useRouter();
 
@@ -34,7 +36,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             await router.invalidate();
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             navigate({ to: (redirectTo ?? "/groups") as any });
-            toast.success("Sign up successful");
+            toast.success(t("signUpSuccess"));
           },
           onError: (error) => {
             track("sign_up_failed", { error: error.error.message || error.error.statusText });
@@ -59,7 +61,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
   return (
     <>
       <h1 className="mb-6 text-center font-display font-bold text-2xl text-fg tracking-tight">
-        Create Account
+        {t("createAccount")}
       </h1>
 
       <form
@@ -76,7 +78,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
           <form.Field name="name">
             {(field) => (
               <div className="space-y-2">
-                <Label htmlFor={field.name}>Name</Label>
+                <Label htmlFor={field.name}>{t("name")}</Label>
                 <Input
                   id={field.name}
                   name={field.name}
@@ -98,7 +100,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
           <form.Field name="email">
             {(field) => (
               <div className="space-y-2">
-                <Label htmlFor={field.name}>Email</Label>
+                <Label htmlFor={field.name}>{t("email")}</Label>
                 <Input
                   id={field.name}
                   name={field.name}
@@ -121,7 +123,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
           <form.Field name="password">
             {(field) => (
               <div className="space-y-2">
-                <Label htmlFor={field.name}>Password</Label>
+                <Label htmlFor={field.name}>{t("password")}</Label>
                 <Input
                   id={field.name}
                   name={field.name}
@@ -147,16 +149,16 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
               className="w-full"
               disabled={!state.canSubmit || state.isSubmitting}
             >
-              {state.isSubmitting ? "Submitting..." : "Sign Up"}
+              {state.isSubmitting ? t("submitting") : t("signUp")}
             </Button>
           )}
         </form.Subscribe>
       </form>
 
       <div className="mt-4 text-center text-xs text-fg-secondary">
-        Already have an account?{" "}
+        {t("alreadyHaveAccount")}{" "}
         <Link to="/auth/login" className="text-accent hover:underline">
-          Sign In
+          {t("signIn")}
         </Link>
       </div>
     </>
