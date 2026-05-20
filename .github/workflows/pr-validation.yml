@@ -119,11 +119,11 @@ jobs:
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
 
       # The Playwright config boots `wrangler dev` (rakoi-api) and `vite dev`
-      # (rakoi-web). Both read their env from on-disk files, so we materialise
-      # them here pointing at the shared test branch.
-      - name: Write rakoi-api env (.dev.vars + .env)
+      # (rakoi-web). Both read their env from `.env`, so we materialise it here
+      # pointing at the shared test branch.
+      - name: Write rakoi-api env (.env)
         run: |
-          cat > apps/rakoi-api/.dev.vars <<EOF
+          cat > apps/rakoi-api/.env <<EOF
           DATABASE_URL=${{ secrets.TEST_DATABASE_URL }}
           BETTER_AUTH_SECRET=test-secret-key-32-chars-minimum!
           BETTER_AUTH_URL=http://localhost:3101
@@ -132,7 +132,6 @@ jobs:
           RESEND_FROM_EMAIL=test@rakoi.test
           APP_URL=http://localhost:3100
           EOF
-          cp apps/rakoi-api/.dev.vars apps/rakoi-api/.env
 
       - name: Write rakoi-web env (.env)
         run: |

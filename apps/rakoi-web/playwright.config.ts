@@ -33,7 +33,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `bun run --cwd ../rakoi-api dev --port ${API_PORT}`,
+      command: `bun run --cwd ../rakoi-api dev:test --port ${API_PORT}`,
       url: `http://localhost:${API_PORT}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
