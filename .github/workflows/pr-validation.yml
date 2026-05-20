@@ -13,6 +13,7 @@ jobs:
   validate:
     name: Validate PR
     runs-on: ubuntu-latest
+    environment: testing
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -88,6 +89,7 @@ jobs:
   e2e:
     name: Playwright E2E
     runs-on: ubuntu-latest
+    environment: testing
     steps:
       - name: Checkout code
         uses: actions/checkout@v5

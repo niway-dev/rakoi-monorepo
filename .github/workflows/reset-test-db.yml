@@ -9,6 +9,7 @@ jobs:
   reset:
     name: Truncate & re-sync test DB
     runs-on: ubuntu-latest
+    environment: testing
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
