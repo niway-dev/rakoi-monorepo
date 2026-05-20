@@ -107,6 +107,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Install Wrangler
+        run: bun add -g wrangler
+
       - name: Build packages
         run: bun run build --filter='@rakoi/*'
 
