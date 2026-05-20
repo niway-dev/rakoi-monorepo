@@ -17,17 +17,20 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
-    storageState: "./e2e/.auth/user.json",
   },
   projects: [
     {
       name: "auth-setup",
       testMatch: /auth\.setup\.ts/,
-      use: { ...devices["Desktop Chrome"], storageState: undefined },
+      use: { ...devices["Desktop Chrome"] },
     },
     {
+      // Authenticated project — loads the session written by auth-setup.
+      // storageState lives here (not in global `use`) so the setup project
+      // starts from a clean context instead of trying to read a file that
+      // does not exist yet on a fresh checkout.
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...devices["Desktop Chrome"], storageState: "./e2e/.auth/user.json" },
       dependencies: ["auth-setup"],
     },
   ],

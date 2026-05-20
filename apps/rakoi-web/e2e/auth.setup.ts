@@ -7,7 +7,7 @@ setup("authenticate", async ({ page }) => {
   const email = uniqueEmail("playwright");
   const password = "Password-123!";
 
-  await page.goto("/auth/sign-up");
+  await page.goto("/auth/signup");
   await page.getByLabel(/name/i).fill("Playwright User");
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);

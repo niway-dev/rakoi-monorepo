@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { uniqueEmail } from "./fixtures/unique";
 
-// These flows authenticate from scratch, so opt out of the shared storage state.
-test.use({ storageState: undefined });
+// These flows authenticate from scratch, so start from an empty (signed-out)
+// storage state rather than the shared authenticated session.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 test("sign-up lands on the groups page", async ({ page }) => {
   const email = uniqueEmail("signup-flow");
