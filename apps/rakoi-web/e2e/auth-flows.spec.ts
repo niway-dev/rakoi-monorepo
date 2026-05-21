@@ -36,7 +36,10 @@ test("sign-in with valid credentials lands on the groups page", async ({ page })
   await gotoHydrated(page, "/auth/login");
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
-  await page.getByRole("main").getByRole("button", { name: /sign in/i }).click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /sign in/i })
+    .click();
 
   await expect(page).toHaveURL(/\/groups/);
 });
@@ -57,7 +60,10 @@ test("sign-in with a wrong password keeps the user on the login page", async ({ 
   await gotoHydrated(page, "/auth/login");
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
-  await page.getByRole("main").getByRole("button", { name: /sign in/i }).click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /sign in/i })
+    .click();
 
   await expect(page).toHaveURL(/\/auth\/login/);
 });
