@@ -49,7 +49,15 @@ export const listGroups = (
 
     const memberships = yield* Effect.tryPromise({
       try: () => memberRepo.getGroupIdsForUser(userId),
-      catch: () => new InternalError({ operation: "listGroups.getGroupIdsForUser" }),
+      catch: (e) => {
+        // TEMP diagnostic: surface the real DB error behind the InternalError.
+        // eslint-disable-next-line no-console
+        console.error(
+          "[listGroups.getGroupIdsForUser] cause:",
+          e instanceof Error ? `${e.message}\n${e.stack}` : String(e),
+        );
+        return new InternalError({ operation: "listGroups.getGroupIdsForUser" });
+      },
     });
 
     if (memberships.length === 0) {
