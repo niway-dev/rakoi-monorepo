@@ -50,11 +50,21 @@ export const listGroups = (
     const memberships = yield* Effect.tryPromise({
       try: () => memberRepo.getGroupIdsForUser(userId),
       catch: (e) => {
-        // TEMP diagnostic: surface the real DB error behind the InternalError.
+        // TEMP diagnostic: surface the real neon error behind drizzle's wrapper.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const anyE = e as any;
         // eslint-disable-next-line no-console
         console.error(
-          "[listGroups.getGroupIdsForUser] cause:",
-          e instanceof Error ? `${e.message}\n${e.stack}` : String(e),
+          "[listGroups.getGroupIdsForUser] cause chain:",
+          JSON.stringify({
+            msg: anyE?.message ?? String(e),
+            name: anyE?.name,
+            causeMsg: anyE?.cause?.message,
+            causeName: anyE?.cause?.name,
+            causeCode: anyE?.cause?.code,
+            causeCauseMsg: anyE?.cause?.cause?.message,
+            sourceError: anyE?.sourceError?.message,
+          }),
         );
         return new InternalError({ operation: "listGroups.getGroupIdsForUser" });
       },
