@@ -136,6 +136,7 @@ export function BillCard({
   return (
     <>
       <div
+        data-testid="bill-card"
         className={`bg-surface border border-border rounded-xl p-4 flex flex-col gap-3 ${!bill.active ? "opacity-60" : ""}`}
       >
         <div className="flex items-start gap-3">
@@ -145,6 +146,7 @@ export function BillCard({
               <p className="text-[15px] font-semibold text-fg truncate">{bill.name}</p>
               <span
                 role="switch"
+                data-testid="bill-toggle"
                 aria-checked={bill.active}
                 tabIndex={0}
                 onClick={onToggle}
@@ -181,11 +183,18 @@ export function BillCard({
             size="sm"
             className="text-negative hover:bg-negative-muted px-2.5"
             aria-label={`Delete ${bill.name}`}
+            data-testid="bill-delete"
             onClick={() => setShowDeleteConfirm(true)}
           >
             <Trash2 size={13} />
           </Button>
-          <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            data-testid="bill-edit"
+            onClick={onEdit}
+          >
             <Pencil size={13} /> {tCommon("edit")}
           </Button>
           <Button variant="ghost" size="sm" className="flex-1" onClick={onToggle}>
@@ -250,6 +259,7 @@ export function DeleteBillConfirmModal({
               type="button"
               variant="default"
               className="flex-1 bg-negative hover:bg-negative/90 text-white"
+              data-testid="bill-delete-confirm"
               onClick={onConfirm}
               disabled={isDeleting}
             >
@@ -362,6 +372,7 @@ export function BillDialog({
             <Label htmlFor="bd-name">{t("form.name")}</Label>
             <Input
               id="bd-name"
+              data-testid="bill-name"
               placeholder={t("form.namePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -378,6 +389,7 @@ export function BillDialog({
                 </span>
                 <Input
                   id="bd-amount"
+                  data-testid="bill-amount"
                   type="number"
                   step="0.01"
                   min="0.01"
@@ -471,7 +483,12 @@ export function BillDialog({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" className="flex-1" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              className="flex-1"
+              data-testid="bill-submit"
+              disabled={isSubmitting}
+            >
               {isSubmitting
                 ? tCommon("saving")
                 : isEdit
@@ -580,7 +597,7 @@ export function BillsPage() {
           </p>
           <h1 className="font-display text-2xl font-bold text-fg">{t("title")}</h1>
         </div>
-        <Button onClick={() => setCreating(true)}>
+        <Button onClick={() => setCreating(true)} data-testid="new-bill-button">
           <Plus size={16} /> {t("newBill")}
         </Button>
       </div>
@@ -627,6 +644,7 @@ export function BillsPage() {
         <label className="flex items-center gap-2.5 px-3 bg-surface border border-border rounded-lg h-10 text-sm text-fg-secondary cursor-pointer select-none">
           <span
             role="switch"
+            data-testid="show-inactive-toggle"
             aria-checked={showInactive}
             tabIndex={0}
             onClick={() => setShowInactive((v) => !v)}

@@ -1,0 +1,85 @@
+import { test, expect } from "@playwright/test";
+import { uniqueName } from "./fixtures/unique";
+import { gotoHydrated } from "./fixtures/hydrate";
+
+// Runs as the shared authenticated user — bills accumulate, so assert on
+// unique bill names. Currency/category/due-day use form defaults.
+
+async function createBill(page: import("@playwright/test").Page, name: string, amount: string) {
+  await page.getByTestId("new-bill-button").click();
+  await page.getByTestId("bill-name").fill(name);
+  await page.getByTestId("bill-amount").fill(amount);
+  await page.getByTestId("bill-submit").click();
+}
+
+test("create a recurring bill — it appears as a card", async ({ page }) => {
+  const name = uniqueName("Netflix");
+  await gotoHydrated(page, "/wallet/bills");
+  await createBill(page, name, "25");
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+test("pause and reactivate a bill", async ({ page }) => {
+  const name = uniqueName("ToggleBill");
+  await gotoHydrated(page, "/wallet/bills");
+  // Keep inactive bills visible so a paused card doesn't drop out of view.
+  await page.getByTestId("show-inactive-toggle").click();
+  await createBill(page, name, "10");
+
+  const card = page.getByTestId("bill-card").filter({ hasText: name });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  const toggle = card.getByTestId("bill-toggle");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+
+  await toggle.click();
+  await expect(card.getByTestId("bill-toggle")).toHaveAttribute("aria-checked", "false");
+
+  await card.getByTestId("bill-toggle").click();
+  await expect(
+    page.getByTestId("bill-card").filter({ hasText: name }).getByTestId("bill-toggle"),
+  ).toHaveAttribute("aria-checked", "true");
+});
+
+test("delete a bill", async ({ page }) => {
+  const name = uniqueName("DeleteBill");
+  await gotoHydrated(page, "/wallet/bills");
+  await createBill(page, name, "10");
+
+  const card = page.getByTestId("bill-card").filter({ hasText: name });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await card.getByTestId("bill-delete").click();
+  await page.getByTestId("bill-delete-confirm").click();
+
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toHaveCount(0, {
+    timeout: 10_000,
+  });
+});
+
+test("mark a pending bill as paid creates a ledger entry", async ({ page }) => {
+  const name = uniqueName("PaidBill");
+
+  // Create an active bill...
+  await gotoHydrated(page, "/wallet/bills");
+  await createBill(page, name, "12");
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
+    timeout: 10_000,
+  });
+
+  // ...then open the dashboard, which generates this month's pending entry.
+  await gotoHydrated(page, "/wallet");
+  const pending = page.getByTestId("pending-bill-row").filter({ hasText: name });
+  await expect(pending).toBeVisible({ timeout: 10_000 });
+
+  await pending.getByTestId("pending-mark-paid").click();
+  await page.getByTestId("mark-paid-confirm").click();
+
+  // The pending row clears and a paid ledger entry for the bill shows up.
+  await expect(page.getByTestId("pending-bill-row").filter({ hasText: name })).toHaveCount(0, {
+    timeout: 10_000,
+  });
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toBeVisible({
+    timeout: 10_000,
+  });
+});

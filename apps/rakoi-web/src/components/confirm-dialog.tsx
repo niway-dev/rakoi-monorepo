@@ -47,6 +47,7 @@ export function ConfirmDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
+            data-testid="confirm-dialog-confirm"
             disabled={isLoading}
             className={
               variant === "destructive" ? "bg-negative hover:bg-negative/90 text-white" : undefined
