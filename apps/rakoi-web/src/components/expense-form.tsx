@@ -364,6 +364,7 @@ export function ExpenseForm({
               <span className="text-2xl text-fg-secondary font-display">{currencySymbol}</span>
               <Input
                 id="amount"
+                data-testid="expense-amount"
                 type="text"
                 inputMode="decimal"
                 placeholder="0"
@@ -382,6 +383,7 @@ export function ExpenseForm({
             </Label>
             <Textarea
               id="description"
+              data-testid="expense-description"
               placeholder={t("form.descriptionPlaceholder")}
               value={description}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
@@ -487,6 +489,7 @@ export function ExpenseForm({
                 type="button"
                 variant={splitMode === mode.key ? "default" : "outline"}
                 size="sm"
+                data-testid={`split-mode-${mode.key}`}
                 onClick={() => handleModeChange(mode.key)}
                 className="text-xs"
               >
@@ -598,6 +601,7 @@ export function ExpenseForm({
                       step="0.01"
                       min="0"
                       placeholder="0.00"
+                      data-testid="split-amount"
                       value={customAmounts[member.memberId] ?? ""}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                         setCustomAmounts((prev) => ({ ...prev, [member.memberId]: e.target.value }))
@@ -820,6 +824,7 @@ export function ExpenseForm({
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border px-4 pt-3 pb-4 md:static md:bg-transparent md:border-0 md:px-0 md:pt-0 md:pb-0">
         <Button
           type="submit"
+          data-testid="expense-submit"
           className="w-full"
           size="lg"
           disabled={isPending || !description.trim() || amountCentimos <= 0}

@@ -13,6 +13,7 @@ jobs:
   validate:
     name: Validate PR
     runs-on: ubuntu-latest
+    environment: testing
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -45,6 +46,28 @@ jobs:
       - name: Unit + component tests
         run: bun run test
 
+      # ── Integration tests against the shared Neon test branch ──────────────
+      # One permanent branch is reused across PRs. We push the PR's schema
+      # first (so any migration in the PR is applied), then run the suite.
+      # Tests isolate themselves via unique emails — no cleanup between runs.
+      # A weekly job (reset-test-db.yml) truncates accumulated data.
+
+      - name: Push schema to test branch
+        run: bun run db:push:ci
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+
+      - name: API integration tests
+        run: bun run test:integration:ci
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          BETTER_AUTH_SECRET: test-secret-key-32-chars-minimum!
+          BETTER_AUTH_URL: http://localhost
+          CORS_ORIGIN: http://localhost
+          RESEND_API_KEY: test-resend-key
+          RESEND_FROM_EMAIL: test@rakoi.test
+          APP_URL: http://localhost
+
       - name: Build rakoi-api
         working-directory: apps/rakoi-api
         run: bun run build
@@ -52,7 +75,7 @@ jobs:
       - name: Build rakoi-web
         working-directory: apps/rakoi-web
         env:
-          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           BETTER_AUTH_SECRET: placeholder-secret-for-build-validation
           BETTER_AUTH_URL: http://localhost:3000
           VITE_PUBLIC_POSTHOG_KEY: placeholder
@@ -62,3 +85,82 @@ jobs:
       - name: Build documentation
         working-directory: apps/documentation
         run: bun run build
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    environment: testing
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Wrangler
+        run: bun add -g wrangler
+
+      - name: Build packages
+        run: bun run build --filter='@rakoi/*'
+
+      - name: Push schema to test branch
+        run: bun run db:push:ci
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+
+      # The Playwright config boots `wrangler dev` (rakoi-api) and `vite dev`
+      # (rakoi-web). Both read their env from `.env`, so we materialise it here
+      # pointing at the shared test branch.
+      - name: Write rakoi-api env (.env)
+        run: |
+          cat > apps/rakoi-api/.env <<EOF
+          DATABASE_URL=${{ secrets.TEST_DATABASE_URL }}
+          BETTER_AUTH_SECRET=test-secret-key-32-chars-minimum!
+          BETTER_AUTH_URL=http://localhost:3101
+          CORS_ORIGIN=http://localhost:3100
+          RESEND_API_KEY=test-resend-key
+          RESEND_FROM_EMAIL=test@rakoi.test
+          APP_URL=http://localhost:3100
+          EOF
+
+      - name: Write rakoi-web env (.env)
+        run: |
+          cat > apps/rakoi-web/.env <<EOF
+          DATABASE_URL=${{ secrets.TEST_DATABASE_URL }}
+          TEST_DATABASE_URL=${{ secrets.TEST_DATABASE_URL }}
+          BETTER_AUTH_SECRET=test-secret-key-32-chars-minimum!
+          BETTER_AUTH_URL=http://localhost:3101
+          VITE_SERVER_URL=http://localhost:3101
+          VITE_PUBLIC_APP_URL=http://localhost:3100
+          VITE_PUBLIC_POSTHOG_KEY=placeholder
+          VITE_PUBLIC_POSTHOG_HOST=http://localhost
+          EOF
+
+      - name: Install Playwright browsers
+        working-directory: apps/rakoi-web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E
+        working-directory: apps/rakoi-web
+        env:
+          NODE_ENV: test
+          CI: "true"
+        run: bun run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/rakoi-web/playwright-report/
+          retention-days: 7

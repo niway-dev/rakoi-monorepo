@@ -1,14 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { uniqueName } from "./fixtures/unique";
+import { gotoHydrated } from "./fixtures/hydrate";
 
-test("create group appears in list", async ({ page }) => {
+test("create group navigates to the new group", async ({ page }) => {
   const name = uniqueName("Trip");
 
-  await page.goto("/groups");
-  await page.getByRole("button", { name: /create group|new group/i }).click();
+  await gotoHydrated(page, "/groups");
+  await page.getByTestId("create-group-trigger").click();
+  await page.getByTestId("group-name-input").fill(name);
+  await page.getByTestId("create-group-submit").click();
 
-  await page.getByLabel(/group name|name/i).fill(name);
-  await page.getByRole("button", { name: /create|save/i }).click();
-
-  await expect(page.getByText(name)).toBeVisible({ timeout: 10_000 });
+  // Creating a group navigates straight to its detail page.
+  await page.waitForURL(/\/groups\/[^/]+$/);
+  await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
 });

@@ -131,7 +131,7 @@ function GroupDetailPage() {
       {/* Primary CTA */}
       <div className="mb-4">
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
-          <Button variant="secondary" className="w-full">
+          <Button variant="secondary" className="w-full" data-testid="add-expense">
             <Plus />
             {t("addExpense")}
           </Button>
@@ -289,7 +289,7 @@ function GroupLoadError({ code }: { code: string | undefined }) {
           };
 
   return (
-    <div className="container mx-auto px-4 py-16 max-w-md">
+    <div className="container mx-auto px-4 py-16 max-w-md" data-testid="group-load-error">
       <Card>
         <CardContent className="p-8 flex flex-col items-center text-center gap-3">
           <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">

@@ -3,34 +3,60 @@ title: End-to-End Tests
 slug: testing/e2e
 ---
 
-Playwright drives full-stack tests against a dedicated Neon branch. Connection and test secrets live in `apps/rakoi-web/.env.test` (gitignored). Scripts set `NODE_ENV=test`, which triggers Bun's native `.env.test` auto-loading — no dotenv wrapper is used.
+Playwright drives full-stack tests in a real browser against a dedicated Neon branch. The Playwright config boots both apps as web servers: `rakoi-api` via `wrangler dev` (port 3101) and `rakoi-web` via `vite dev` (port 3100). They read env from `apps/rakoi-api/.env` and `apps/rakoi-web/.env`.
 
 ## Running
 
 ```bash
-bun run test:e2e                         # headless
-bun run --cwd apps/rakoi-web test:e2e:ui # interactive UI mode
+bun run test:e2e                          # headless
+bun run --cwd apps/rakoi-web test:e2e:ui  # interactive UI mode
 ```
 
 ## DB strategy
 
-- One Neon branch, dedicated to tests.
-- Not wiped between tests. Each test generates unique data via `uniqueEmail()` / `uniqueName()` (`apps/rakoi-web/e2e/fixtures/unique.ts`).
-- `bun run test:clean` truncates the branch — call it manually if the branch grows noisy.
+- One Neon branch, shared with the integration suite.
+- Not wiped between tests. Each test creates uniquely-named data via `uniqueEmail()` / `uniqueName()` (`apps/rakoi-web/e2e/fixtures/unique.ts`) and asserts only on that data — never on counts or totals, which accumulate.
+- `bun run test:clean` truncates the branch if it gets noisy.
 
 ## Auth reuse
 
-A setup project (`auth.setup.ts`) signs up a fresh user once, stores the session in `e2e/.auth/user.json`, and every other spec reuses it via `storageState`. Tests that validate signup itself opt out of storage state.
+`auth.setup.ts` signs up one fresh user, stores the session in `e2e/.auth/user.json`, and the authenticated `chromium` project reuses it via `storageState`. `storageState` is set on the `chromium` project, **not** in the global `use` — otherwise the setup project tries to read the file before it exists (fails on a clean checkout). Specs that must be signed out (`auth-flows.spec.ts`) opt out with `test.use({ storageState: { cookies: [], origins: [] } })`.
+
+## Wait for hydration before interacting
+
+The web app server-renders, then React hydrates and attaches form handlers. If a test fills and submits during that gap, the browser does a **native** form submit instead of calling the API, so nothing happens. Always navigate with the helper:
+
+```ts
+import { gotoHydrated } from "./fixtures/hydrate";
+await gotoHydrated(page, "/groups");
+```
+
+`gotoHydrated` waits for `body[data-hydrated]`, a flag the root layout sets in a `useEffect` after mount. Use it for every full navigation. This is the single most important reliability rule for these specs — without it they pass locally (warm) and fail in CI (cold).
+
+## Selectors: testid-first for forms
+
+Form and action elements use `data-testid` hooks (e.g. `create-group-trigger`, `group-name-input`, `add-expense`, `entry-amount`, `bill-submit`, `settle-confirm`). This keeps specs independent of i18n copy — labels render in the user's locale, testids do not. For static text created in-test (a group or bill name), assert with `getByText(uniqueName)`.
+
+When a list has many rows, scope by the unique text then act on the testid inside:
+
+```ts
+const row = page.getByTestId("entry-row").filter({ hasText: desc });
+await row.getByTestId("entry-edit").click();
+```
 
 ## Writing new specs
 
 - Place under `apps/rakoi-web/e2e/<flow>.spec.ts`.
-- Prefer role + accessible name selectors.
+- `gotoHydrated` for navigation; testids for interaction; `getByText(uniqueName)` for assertions.
 - Data-assertions only — no pixel snapshots.
-- Assume a fresh empty state is **not** guaranteed; assert on data you created in-test.
+- Don't assume an empty state; assert on data you created in-test.
 
-## Known config pins
+## How the browser reaches the API
 
-- Web E2E port: `E2E_WEB_PORT` (default 3100)
-- API E2E port: `E2E_API_PORT` (default 3101)
-- `BETTER_AUTH_URL` in `.env.test` must match the web E2E port so Better Auth cookies are scoped correctly.
+The browser talks only to `rakoi-web` (3100). `/api/*` is proxied to `rakoi-api`. In production this uses a Cloudflare Service Binding; locally/CI there is no binding, so the proxy falls back to plain HTTP at `VITE_SERVER_URL` (3101). That env var must be set for the web server, or the proxy targets the binding placeholder and every API call fails.
+
+## Config pins
+
+- Web port: `E2E_WEB_PORT` (default 3100); API port: `E2E_API_PORT` (default 3101).
+- The rakoi-api `dev:test` script (`wrangler dev`, no hardcoded port) is what Playwright runs, so the `--port` it appends is the only one — the normal `dev` script hardcodes 3000 and would clash.
+- `BETTER_AUTH_URL` must match the API port so Better Auth cookies are scoped correctly.

@@ -55,6 +55,7 @@ export function ActionsTiles({ groupId, onShareSummary, onMembers }: Props) {
       <button
         type="button"
         onClick={onMembers}
+        data-testid="open-members"
         className="block h-full"
         aria-label={t("actionsTiles.members")}
       >

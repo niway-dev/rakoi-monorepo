@@ -1,0 +1,97 @@
+import { test, expect } from "@playwright/test";
+import { uniqueName } from "./fixtures/unique";
+import { gotoHydrated } from "./fixtures/hydrate";
+
+// Wallet runs as the shared authenticated user, so entries accumulate across
+// tests. Always assert on unique descriptions (not counts/totals) to stay
+// deterministic. Currency/category/date use form defaults.
+
+async function addEntry(
+  page: import("@playwright/test").Page,
+  opts: { type: "income" | "expense"; description: string; amount: string },
+) {
+  await page.getByTestId("add-entry-fab").click();
+  await page.getByTestId(`entry-type-${opts.type}`).click();
+  await page.getByTestId("entry-description").fill(opts.description);
+  await page.getByTestId("entry-amount").fill(opts.amount);
+  await page.getByTestId("entry-submit").click();
+}
+
+test("add an income entry — it shows in the list", async ({ page }) => {
+  const desc = uniqueName("Salary");
+  await gotoHydrated(page, "/wallet");
+  await addEntry(page, { type: "income", description: desc, amount: "1500" });
+  await expect(page.getByText(desc)).toBeVisible({ timeout: 10_000 });
+});
+
+test("add an expense entry — it shows in the list", async ({ page }) => {
+  const desc = uniqueName("Lunch");
+  await gotoHydrated(page, "/wallet");
+  await addEntry(page, { type: "expense", description: desc, amount: "30" });
+  await expect(page.getByText(desc)).toBeVisible({ timeout: 10_000 });
+});
+
+test("edit a manual entry's amount", async ({ page }) => {
+  const desc = uniqueName("EditMe");
+  await gotoHydrated(page, "/wallet");
+  await addEntry(page, { type: "expense", description: desc, amount: "10" });
+
+  const row = page.getByTestId("entry-row").filter({ hasText: desc });
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.getByTestId("entry-edit").click();
+
+  await page.getByTestId("edit-entry-amount").fill("37.77");
+  await page.getByTestId("edit-entry-submit").click();
+
+  // The row now reflects the new amount.
+  await expect(page.getByTestId("entry-row").filter({ hasText: desc })).toContainText("37.77", {
+    timeout: 10_000,
+  });
+});
+
+test("delete a manual entry", async ({ page }) => {
+  const desc = uniqueName("DeleteMe");
+  await gotoHydrated(page, "/wallet");
+  await addEntry(page, { type: "expense", description: desc, amount: "15" });
+
+  const row = page.getByTestId("entry-row").filter({ hasText: desc });
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.getByTestId("entry-delete").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
+
+  await expect(page.getByTestId("entry-row").filter({ hasText: desc })).toHaveCount(0, {
+    timeout: 10_000,
+  });
+});
+
+test("month navigation changes the visible month", async ({ page }) => {
+  await gotoHydrated(page, "/wallet");
+  const label = page.getByTestId("month-label");
+  const current = await label.textContent();
+
+  await page.getByTestId("month-prev").click();
+  await expect(label).not.toHaveText(current ?? "");
+
+  await page.getByTestId("month-next").click();
+  await expect(label).toHaveText(current ?? "");
+});
+
+test("filters show only income or only expense entries", async ({ page }) => {
+  const income = uniqueName("FilterIn");
+  const expense = uniqueName("FilterOut");
+  await gotoHydrated(page, "/wallet");
+  await addEntry(page, { type: "income", description: income, amount: "200" });
+  await addEntry(page, { type: "expense", description: expense, amount: "50" });
+
+  await page.getByTestId("filter-income").click();
+  await expect(page.getByText(income)).toBeVisible();
+  await expect(page.getByText(expense)).toHaveCount(0);
+
+  await page.getByTestId("filter-expense").click();
+  await expect(page.getByText(expense)).toBeVisible();
+  await expect(page.getByText(income)).toHaveCount(0);
+
+  await page.getByTestId("filter-all").click();
+  await expect(page.getByText(income)).toBeVisible();
+  await expect(page.getByText(expense)).toBeVisible();
+});

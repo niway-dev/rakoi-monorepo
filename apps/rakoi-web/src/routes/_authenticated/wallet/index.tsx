@@ -201,7 +201,10 @@ export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
           <p className="text-[11px] text-fg-muted uppercase tracking-widest font-semibold mb-1">
             {t("in")}
           </p>
-          <p className="font-display text-xl font-semibold text-positive tabular-nums">
+          <p
+            data-testid="summary-total-in"
+            className="font-display text-xl font-semibold text-positive tabular-nums"
+          >
             +{formatMoney(dashboard.totalIn, currency)}
           </p>
         </div>
@@ -209,7 +212,10 @@ export function SummaryCard({ dashboard }: { dashboard: WalletDashboardRow }) {
           <p className="text-[11px] text-fg-muted uppercase tracking-widest font-semibold mb-1">
             {t("out")}
           </p>
-          <p className="font-display text-xl font-semibold text-negative tabular-nums">
+          <p
+            data-testid="summary-total-out"
+            className="font-display text-xl font-semibold text-negative tabular-nums"
+          >
             −{formatMoney(dashboard.totalOut, currency)}
           </p>
         </div>
@@ -253,6 +259,7 @@ export function PendingBillRow({
 
   return (
     <div
+      data-testid="pending-bill-row"
       className={`border rounded-xl p-4 space-y-3 ${
         isSkipped
           ? "border-border bg-surface-hover opacity-70"
@@ -301,13 +308,13 @@ export function PendingBillRow({
           </Button>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={onSkip}>
+            <Button variant="ghost" size="sm" data-testid="pending-skip" onClick={onSkip}>
               {t("skipMonth")}
             </Button>
             <Button variant="outline" size="sm" onClick={onEditAmount}>
               {t("editAmountAction")}
             </Button>
-            <Button size="sm" onClick={onMarkPaid}>
+            <Button size="sm" onClick={onMarkPaid} data-testid="pending-mark-paid">
               <Check size={14} /> {t("markPaidAction")}
             </Button>
           </>
@@ -339,7 +346,10 @@ export function EntryRow({
   const isOOS = entry.syncStatus === "out_of_sync";
   return (
     <>
-      <div className="flex items-center gap-3 py-3 px-1 border-b border-border-subtle last:border-0">
+      <div
+        data-testid="entry-row"
+        className="flex items-center gap-3 py-3 px-1 border-b border-border-subtle last:border-0"
+      >
         <CategoryIcon category={entry.category} size={36} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -365,6 +375,7 @@ export function EntryRow({
             {entry.source === "manual" && onEdit && (
               <button
                 onClick={onEdit}
+                data-testid="entry-edit"
                 className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-surface-hover text-fg-secondary border border-border-subtle cursor-pointer"
               >
                 <Pencil size={9} /> {tCommon("edit")}
@@ -373,6 +384,7 @@ export function EntryRow({
             {entry.source === "manual" && onDelete && (
               <button
                 onClick={onDelete}
+                data-testid="entry-delete"
                 className="hidden sm:inline-flex items-center gap-1 h-5 px-2 rounded-sm text-[11px] font-semibold bg-negative-muted text-negative border border-negative-border cursor-pointer"
               >
                 <Trash2 size={9} /> {tCommon("delete")}
@@ -548,6 +560,7 @@ export function AddEntryDialog({
               <button
                 key={entryType}
                 type="button"
+                data-testid={`entry-type-${entryType}`}
                 onClick={() => handleTypeChange(entryType)}
                 className={`h-9 rounded-md text-sm font-semibold transition-colors ${
                   type === entryType
@@ -566,6 +579,7 @@ export function AddEntryDialog({
             <Label htmlFor="ae-desc">{t("form.description")}</Label>
             <Input
               id="ae-desc"
+              data-testid="entry-description"
               placeholder={
                 type === LEDGER_ENTRY_TYPE.INCOME
                   ? t("form.salaryPlaceholder")
@@ -586,6 +600,7 @@ export function AddEntryDialog({
                 </span>
                 <Input
                   id="ae-amount"
+                  data-testid="entry-amount"
                   type="number"
                   step="0.01"
                   min="0.01"
@@ -658,7 +673,12 @@ export function AddEntryDialog({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" className="flex-1" disabled={isPending}>
+            <Button
+              type="submit"
+              data-testid="entry-submit"
+              className="flex-1"
+              disabled={isPending}
+            >
               {isPending
                 ? tCommon("loadingEllipsis")
                 : type === LEDGER_ENTRY_TYPE.INCOME
@@ -766,6 +786,7 @@ export function EditEntryDialog({
             <Label htmlFor="ee-desc">{t("form.description")}</Label>
             <Input
               id="ee-desc"
+              data-testid="edit-entry-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               required
@@ -781,6 +802,7 @@ export function EditEntryDialog({
                 </span>
                 <Input
                   id="ee-amount"
+                  data-testid="edit-entry-amount"
                   type="number"
                   step="0.01"
                   min="0.01"
@@ -847,7 +869,12 @@ export function EditEntryDialog({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" className="flex-1" disabled={isPending}>
+            <Button
+              type="submit"
+              data-testid="edit-entry-submit"
+              className="flex-1"
+              disabled={isPending}
+            >
               {isPending ? tCommon("saving") : tCommon("save")}
             </Button>
           </div>
@@ -1069,7 +1096,12 @@ export function MarkAsPaidDrawer({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" className="flex-1" disabled={isPending}>
+            <Button
+              type="submit"
+              data-testid="mark-paid-confirm"
+              className="flex-1"
+              disabled={isPending}
+            >
               <Check size={15} /> {isPending ? tCommon("saving") : t("markPaidSheet.button")}
             </Button>
           </div>
@@ -1254,16 +1286,21 @@ export function WalletPage() {
         <div className="flex items-center gap-1 bg-surface border border-border rounded-lg p-1">
           <button
             onClick={() => shiftMonth(-1)}
+            data-testid="month-prev"
             className="w-7 h-7 flex items-center justify-center rounded-md text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
             aria-label={t("prevMonth")}
           >
             <ChevronLeft size={16} />
           </button>
-          <span className="px-3 text-sm font-semibold text-fg min-w-28 text-center">
+          <span
+            data-testid="month-label"
+            className="px-3 text-sm font-semibold text-fg min-w-28 text-center"
+          >
             {monthLabel}
           </span>
           <button
             onClick={() => shiftMonth(1)}
+            data-testid="month-next"
             className="w-7 h-7 flex items-center justify-center rounded-md text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
             aria-label={t("nextMonth")}
           >
@@ -1313,6 +1350,7 @@ export function WalletPage() {
             {(["all", LEDGER_ENTRY_TYPE.INCOME, LEDGER_ENTRY_TYPE.EXPENSE] as const).map((f) => (
               <button
                 key={f}
+                data-testid={`filter-${f}`}
                 aria-selected={filter === f}
                 onClick={() => {
                   setFilter(f);
@@ -1402,6 +1440,7 @@ export function WalletPage() {
       {/* FAB */}
       <button
         onClick={() => setAddOpen(true)}
+        data-testid="add-entry-fab"
         aria-label={t("addEntry")}
         className="fixed right-5 bottom-20 w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-hover transition-colors z-20"
       >

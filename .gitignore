@@ -15,10 +15,12 @@ build
 .env*.local
 .env.keys
 !.env.example
+!.env.test.example
 !.env.x
 
 # Local test env
 apps/rakoi-web/.env.test
+apps/rakoi-api/.env.test
 
 # IDEs and editors
 .vscode/*

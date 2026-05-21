@@ -191,6 +191,7 @@ export function MembersDrawer({
         <div className="flex items-center gap-2">
           <input
             type="text"
+            data-testid="add-member-name"
             placeholder={t("namePlaceholder")}
             value={offlineName}
             maxLength={80}
@@ -201,6 +202,7 @@ export function MembersDrawer({
           <Button
             variant="outline"
             size="sm"
+            data-testid="add-member-submit"
             onClick={handleAddOffline}
             disabled={!offlineName.trim() || isAdding}
           >

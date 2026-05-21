@@ -75,6 +75,7 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
               <Label htmlFor="group-name">{t("createDialog.nameLabel")}</Label>
               <Input
                 id="group-name"
+                data-testid="group-name-input"
                 placeholder={t("createDialog.namePlaceholder")}
                 value={name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
@@ -95,7 +96,11 @@ export function CreateGroupDialog({ trigger }: { trigger?: React.ReactElement })
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={createGroup.isPending || !name.trim()}>
+            <Button
+              type="submit"
+              data-testid="create-group-submit"
+              disabled={createGroup.isPending || !name.trim()}
+            >
               {createGroup.isPending ? t("createDialog.creating") : t("createDialog.create")}
             </Button>
           </DialogFooter>

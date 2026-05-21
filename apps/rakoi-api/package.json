@@ -7,6 +7,7 @@
     "build": "tsdown",
     "check-types": "tsc -b",
     "dev": "wrangler dev --port 3000 --inspector-port 9229",
+    "dev:test": "wrangler dev",
     "deploy": "wrangler deploy",
     "wrangler:types": "wrangler types"
   },

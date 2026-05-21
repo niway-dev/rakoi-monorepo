@@ -143,7 +143,10 @@ function ErrorFallback({ error }: { error: unknown }) {
       </header>
 
       {/* Error content */}
-      <div className="flex min-h-svh items-center justify-center p-8 pt-14">
+      <div
+        className="flex min-h-svh items-center justify-center p-8 pt-14"
+        data-testid="error-fallback"
+      >
         <div className="text-center max-w-md">
           <div className="text-5xl mb-4" aria-hidden="true">
             !!
@@ -175,6 +178,13 @@ function RootDocument() {
       });
     }
   }, [session?.user?.id]);
+
+  // Marks the document as hydrated so E2E tests can wait for React to be
+  // interactive before submitting forms (avoids a native submit during the
+  // hydration gap). No effect on production behavior.
+  useEffect(() => {
+    document.body.dataset.hydrated = "true";
+  }, []);
 
   const handleSetLocale = async (next: Locale) => {
     await setLocaleFn({ data: next });
