@@ -131,7 +131,7 @@ function GroupDetailPage() {
       {/* Primary CTA */}
       <div className="mb-4">
         <Link to="/groups/$groupId/expenses/new" params={{ groupId }} className="no-underline">
-          <Button variant="secondary" className="w-full">
+          <Button variant="secondary" className="w-full" data-testid="add-expense">
             <Plus />
             {t("addExpense")}
           </Button>

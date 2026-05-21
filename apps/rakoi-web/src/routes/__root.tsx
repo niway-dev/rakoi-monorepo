@@ -176,6 +176,13 @@ function RootDocument() {
     }
   }, [session?.user?.id]);
 
+  // Marks the document as hydrated so E2E tests can wait for React to be
+  // interactive before submitting forms (avoids a native submit during the
+  // hydration gap). No effect on production behavior.
+  useEffect(() => {
+    document.body.dataset.hydrated = "true";
+  }, []);
+
   const handleSetLocale = async (next: Locale) => {
     await setLocaleFn({ data: next });
     await router.invalidate();

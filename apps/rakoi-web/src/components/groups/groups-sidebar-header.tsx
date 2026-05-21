@@ -23,6 +23,7 @@ export function GroupsSidebarHeader({ totalGroups }: GroupsSidebarHeaderProps) {
           trigger={
             <button
               type="button"
+              data-testid="create-group-trigger"
               className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-accent/40 bg-gradient-to-br from-accent/15 to-accent/5 text-left cursor-pointer text-fg w-full"
             >
               <span className="size-7 rounded-md bg-accent text-fg-inverse flex items-center justify-center shrink-0">

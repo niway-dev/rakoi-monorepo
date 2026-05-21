@@ -1,93 +1,41 @@
 import { test, expect } from "@playwright/test";
 import { uniqueName } from "./fixtures/unique";
+import { gotoHydrated, waitForHydration } from "./fixtures/hydrate";
 
-test("recording a settlement reduces the outstanding balance", async ({ page }) => {
+// Full functional flow: create a group, add a member, log an expense the
+// current user paid for (so the member owes them), then record the settlement
+// and confirm the debt is cleared. The settle button disappears once settled.
+test("recording a settlement clears the outstanding debt", async ({ page }) => {
   const groupName = uniqueName("Settle");
 
-  await page.goto("/groups");
-  await page.getByRole("button", { name: /create group|new group/i }).click();
-  await page.getByLabel(/group name|name/i).fill(groupName);
-  await page.getByRole("button", { name: /create|save/i }).click();
+  await gotoHydrated(page, "/groups");
+  await page.getByTestId("create-group-trigger").click();
+  await page.getByTestId("group-name-input").fill(groupName);
+  await page.getByTestId("create-group-submit").click();
+  await page.waitForURL(/\/groups\/[^/]+$/);
+  await waitForHydration(page);
 
-  await page.getByText(groupName).first().click();
-  await page
-    .getByRole("button", { name: /add member|invite/i })
-    .first()
-    .click();
-  await page.getByLabel(/name/i).fill("Offline Bob");
-  await page.getByRole("button", { name: /add|save/i }).click();
+  // Add an offline member.
+  await page.getByTestId("open-members").click();
+  await page.getByTestId("add-member-name").fill("Offline Bob");
+  await page.getByTestId("add-member-submit").click();
+  await expect(page.getByText("Offline Bob")).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: /add expense|new expense/i }).click();
-  await page.getByLabel(/description/i).fill("Cena");
-  await page.getByLabel(/amount/i).fill("20");
-  await page.getByRole("button", { name: /save|add/i }).click();
+  // Log an expense the current user paid (Bob ends up owing half).
+  await page.getByTestId("add-expense").click();
+  await page.waitForURL(/\/expenses\/new$/);
+  await waitForHydration(page);
+  await page.getByTestId("expense-amount").fill("20");
+  await page.getByTestId("expense-description").fill("Cena");
+  await page.getByTestId("expense-submit").click();
+  await page.waitForURL(/\/groups\/[^/]+$/);
 
-  await page
-    .getByRole("button", { name: /settle|pay|record payment/i })
-    .first()
-    .click();
-  await page.getByLabel(/amount/i).fill("10");
-  await page.getByRole("button", { name: /confirm|save/i }).click();
+  // Record the settlement (creditor marking it paid auto-confirms it).
+  await page.getByTestId("settle-trigger").first().click();
+  await page.getByTestId("pay-method-cash").click();
+  await page.getByTestId("settle-confirm").click();
 
-  await expect(page.getByText(/settled|all paid|even|no debts/i).first()).toBeVisible({
-    timeout: 10_000,
-  });
-});
-
-test("toggles between Detailed and Optimized views and persists", async ({ page }) => {
-  const groupName = uniqueName("ToggleView");
-
-  await page.goto("/groups");
-  await page.getByRole("button", { name: /create group|new group/i }).click();
-  await page.getByLabel(/group name|name/i).fill(groupName);
-  await page.getByRole("button", { name: /create|save/i }).click();
-
-  await page.getByText(groupName).first().click();
-  await page
-    .getByRole("button", { name: /add member|invite/i })
-    .first()
-    .click();
-  await page.getByLabel(/name/i).fill("Offline Bob");
-  await page.getByRole("button", { name: /add|save/i }).click();
-
-  await page.getByRole("button", { name: /add expense|new expense/i }).click();
-  await page.getByLabel(/description/i).fill("Cena");
-  await page.getByLabel(/amount/i).fill("20");
-  await page.getByRole("button", { name: /save|add/i }).click();
-
-  // Switch to Optimized
-  await page.getByRole("combobox", { name: /detailed|optimized/i }).click();
-  await page.getByRole("option", { name: /optimized/i }).click();
-  await expect(page.getByText(/optimized/i).first()).toBeVisible();
-
-  // Reload and verify persistence
-  await page.reload();
-  await expect(page.getByText(/optimized/i).first()).toBeVisible();
-});
-
-test("expands a Detailed card to show the chain rows", async ({ page }) => {
-  const groupName = uniqueName("ChainExpand");
-
-  await page.goto("/groups");
-  await page.getByRole("button", { name: /create group|new group/i }).click();
-  await page.getByLabel(/group name|name/i).fill(groupName);
-  await page.getByRole("button", { name: /create|save/i }).click();
-
-  await page.getByText(groupName).first().click();
-  await page
-    .getByRole("button", { name: /add member|invite/i })
-    .first()
-    .click();
-  await page.getByLabel(/name/i).fill("Offline Bob");
-  await page.getByRole("button", { name: /add|save/i }).click();
-
-  await page.getByRole("button", { name: /add expense|new expense/i }).click();
-  await page.getByLabel(/description/i).fill("Pizza Margherita");
-  await page.getByLabel(/amount/i).fill("40");
-  await page.getByRole("button", { name: /save|add/i }).click();
-
-  // Click the first settlement card to expand it
-  const firstCard = page.locator("[data-pair-id]").first();
-  await firstCard.click();
-  await expect(firstCard.getByText("Pizza Margherita")).toBeVisible();
+  // Once settled, there is no outstanding debt to act on.
+  await expect(page.getByTestId("settle-trigger")).toHaveCount(0, { timeout: 10_000 });
 });

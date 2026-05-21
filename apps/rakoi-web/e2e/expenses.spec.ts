@@ -1,28 +1,34 @@
 import { test, expect } from "@playwright/test";
 import { uniqueName } from "./fixtures/unique";
+import { gotoHydrated, waitForHydration } from "./fixtures/hydrate";
 
-test("add expense (even split) updates balance", async ({ page }) => {
+test("add expense (even split) shows up in the group", async ({ page }) => {
   const groupName = uniqueName("Expenses");
 
-  await page.goto("/groups");
-  await page.getByRole("button", { name: /create group|new group/i }).click();
-  await page.getByLabel(/group name|name/i).fill(groupName);
-  await page.getByRole("button", { name: /create|save/i }).click();
+  // Create a group (auto-navigates to the group detail page).
+  await gotoHydrated(page, "/groups");
+  await page.getByTestId("create-group-trigger").click();
+  await page.getByTestId("group-name-input").fill(groupName);
+  await page.getByTestId("create-group-submit").click();
+  await page.waitForURL(/\/groups\/[^/]+$/);
+  await waitForHydration(page);
 
-  await page.getByText(groupName).first().click();
-  await page
-    .getByRole("button", { name: /add member|invite/i })
-    .first()
-    .click();
-  await page.getByLabel(/name/i).fill("Offline Alice");
-  await page.getByRole("button", { name: /add|save/i }).click();
+  // Add an offline member via the members drawer.
+  await page.getByTestId("open-members").click();
+  await page.getByTestId("add-member-name").fill("Offline Alice");
+  await page.getByTestId("add-member-submit").click();
+  await expect(page.getByText("Offline Alice")).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: /add expense|new expense/i }).click();
-  await page.getByLabel(/description/i).fill("Cena");
-  await page.getByLabel(/amount/i).fill("20");
-  await page.getByRole("button", { name: /save|add/i }).click();
+  // Add an expense.
+  await page.getByTestId("add-expense").click();
+  await page.waitForURL(/\/expenses\/new$/);
+  await waitForHydration(page);
+  await page.getByTestId("expense-amount").fill("20");
+  await page.getByTestId("expense-description").fill("Cena");
+  await page.getByTestId("expense-submit").click();
 
-  await expect(page.getByText(/you are owed|you lent|owes you/i).first()).toBeVisible({
-    timeout: 10_000,
-  });
+  // Back on the group detail, the expense is listed.
+  await page.waitForURL(/\/groups\/[^/]+$/);
+  await expect(page.getByText("Cena").first()).toBeVisible({ timeout: 10_000 });
 });

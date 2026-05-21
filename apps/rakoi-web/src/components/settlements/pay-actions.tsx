@@ -173,7 +173,7 @@ export function PayActions(props: PayActionsProps) {
       >
         <DialogTrigger
           render={
-            <Button variant="positive" size="sm">
+            <Button variant="positive" size="sm" data-testid="settle-trigger">
               {isCreditor ? t("payActions.markPaid") : t("payActions.pay")}
             </Button>
           }
@@ -194,6 +194,7 @@ export function PayActions(props: PayActionsProps) {
               <Label htmlFor="pay-amount">{t("payActions.amount")}</Label>
               <Input
                 id="pay-amount"
+                data-testid="settle-amount"
                 type="number"
                 step="0.01"
                 min="0.01"
@@ -214,6 +215,7 @@ export function PayActions(props: PayActionsProps) {
                     key={value}
                     variant={payMethod === value ? "default" : "outline"}
                     size="sm"
+                    data-testid={`pay-method-${value}`}
                     onClick={() => setPayMethod(value)}
                   >
                     {label}
@@ -238,6 +240,7 @@ export function PayActions(props: PayActionsProps) {
             </DialogClose>
             <Button
               variant="positive"
+              data-testid="settle-confirm"
               onClick={() => payMutation.mutate()}
               disabled={payMutation.isPending || !payMethod || !payAmount}
             >
@@ -379,7 +382,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
       >
         <DialogTrigger
           render={
-            <Button variant="positive" size="sm">
+            <Button variant="positive" size="sm" data-testid="settle-trigger">
               {isCurrentUserDebtor
                 ? t("payActions.payWithAmount", { amount: formatAmount(totalAmount, currencyCode) })
                 : t("payActions.markPaid")}
@@ -417,6 +420,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
             <Label htmlFor="opt-amount">{t("payActions.amount")}</Label>
             <Input
               id="opt-amount"
+              data-testid="settle-amount"
               type="number"
               step="0.01"
               min="0.01"
@@ -437,6 +441,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
                   key={value}
                   variant={method === value ? "default" : "outline"}
                   size="sm"
+                  data-testid={`pay-method-${value}`}
                   onClick={() => setMethod(value)}
                 >
                   {label}
@@ -460,6 +465,7 @@ export function OptimizedPayActions(props: OptimizedPayActionsProps) {
             </DialogClose>
             <Button
               variant="positive"
+              data-testid="settle-confirm"
               onClick={() => payMutation.mutate()}
               disabled={payMutation.isPending || !method || !payAmount}
             >
