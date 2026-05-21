@@ -83,3 +83,39 @@ test("mark a pending bill as paid creates a ledger entry", async ({ page }) => {
     timeout: 10_000,
   });
 });
+
+test("edit a bill updates its amount", async ({ page }) => {
+  const name = uniqueName("EditBill");
+  await gotoHydrated(page, "/wallet/bills");
+  await createBill(page, name, "25");
+
+  const card = page.getByTestId("bill-card").filter({ hasText: name });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await card.getByTestId("bill-edit").click();
+  await page.getByTestId("bill-amount").fill("40");
+  await page.getByTestId("bill-submit").click();
+
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toContainText("40", {
+    timeout: 10_000,
+  });
+});
+
+test("skipping a pending bill does not create a ledger entry", async ({ page }) => {
+  const name = uniqueName("SkipBill");
+  await gotoHydrated(page, "/wallet/bills");
+  await createBill(page, name, "18");
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
+    timeout: 10_000,
+  });
+
+  // The dashboard generates this month's pending entry; skip it.
+  await gotoHydrated(page, "/wallet");
+  const pending = page.getByTestId("pending-bill-row").filter({ hasText: name });
+  await expect(pending).toBeVisible({ timeout: 10_000 });
+  await pending.getByTestId("pending-skip").click();
+
+  // Skipped bills are not charged — no ledger entry for it.
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toHaveCount(0, {
+    timeout: 10_000,
+  });
+});

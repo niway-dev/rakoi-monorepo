@@ -143,7 +143,10 @@ function ErrorFallback({ error }: { error: unknown }) {
       </header>
 
       {/* Error content */}
-      <div className="flex min-h-svh items-center justify-center p-8 pt-14">
+      <div
+        className="flex min-h-svh items-center justify-center p-8 pt-14"
+        data-testid="error-fallback"
+      >
         <div className="text-center max-w-md">
           <div className="text-5xl mb-4" aria-hidden="true">
             !!

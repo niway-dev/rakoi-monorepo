@@ -181,7 +181,12 @@ function EditExpensePage() {
         <Dialog>
           <DialogTrigger
             render={
-              <Button variant="destructive" size="sm" disabled={deleteExpenseMutation.isPending}>
+              <Button
+                variant="destructive"
+                size="sm"
+                data-testid="expense-delete-trigger"
+                disabled={deleteExpenseMutation.isPending}
+              >
                 <Trash2 />
                 {deleteExpenseMutation.isPending ? t("deleting") : t("deleteTitle")}
               </Button>
@@ -198,6 +203,7 @@ function EditExpensePage() {
               <DialogClose render={<Button variant="outline" />}>{tCommon("cancel")}</DialogClose>
               <Button
                 variant="destructive"
+                data-testid="expense-delete-confirm"
                 onClick={() => deleteExpenseMutation.mutate()}
                 disabled={deleteExpenseMutation.isPending}
               >

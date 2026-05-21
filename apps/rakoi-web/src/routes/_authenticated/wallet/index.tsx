@@ -308,7 +308,7 @@ export function PendingBillRow({
           </Button>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={onSkip}>
+            <Button variant="ghost" size="sm" data-testid="pending-skip" onClick={onSkip}>
               {t("skipMonth")}
             </Button>
             <Button variant="outline" size="sm" onClick={onEditAmount}>

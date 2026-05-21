@@ -227,6 +227,7 @@ function ExpenseGridRow({
           to="/groups/$groupId/expenses/$expenseId/edit"
           params={{ groupId, expenseId: expense.id }}
           aria-label={`Edit ${expense.description}`}
+          data-testid="expense-edit-link"
           className="rounded-md p-1 text-fg-muted group-hover/row:text-accent hover:bg-surface-hover transition-colors inline-flex items-center justify-center"
         >
           <Pencil className="h-3.5 w-3.5" aria-hidden />

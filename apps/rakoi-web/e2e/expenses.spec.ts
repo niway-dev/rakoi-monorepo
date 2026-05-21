@@ -1,34 +1,87 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { uniqueName } from "./fixtures/unique";
 import { gotoHydrated, waitForHydration } from "./fixtures/hydrate";
 
-test("add expense (even split) shows up in the group", async ({ page }) => {
-  const groupName = uniqueName("Expenses");
-
-  // Create a group (auto-navigates to the group detail page).
+// Create a group (auto-navigates to its detail) and add one offline member.
+async function setupGroupWithMember(page: Page, label = "Expenses") {
   await gotoHydrated(page, "/groups");
   await page.getByTestId("create-group-trigger").click();
-  await page.getByTestId("group-name-input").fill(groupName);
+  await page.getByTestId("group-name-input").fill(uniqueName(label));
   await page.getByTestId("create-group-submit").click();
   await page.waitForURL(/\/groups\/[^/]+$/);
   await waitForHydration(page);
 
-  // Add an offline member via the members drawer.
   await page.getByTestId("open-members").click();
   await page.getByTestId("add-member-name").fill("Offline Alice");
   await page.getByTestId("add-member-submit").click();
   await expect(page.getByText("Offline Alice")).toBeVisible();
   await page.keyboard.press("Escape");
+}
 
-  // Add an expense.
+async function addExpense(page: Page, description: string, amount: string) {
+  await page.getByTestId("add-expense").click();
+  await page.waitForURL(/\/expenses\/new$/);
+  await waitForHydration(page);
+  await page.getByTestId("expense-amount").fill(amount);
+  await page.getByTestId("expense-description").fill(description);
+  await page.getByTestId("expense-submit").click();
+  await page.waitForURL(/\/groups\/[^/]+$/);
+}
+
+test("add expense (even split) shows up in the group", async ({ page }) => {
+  await setupGroupWithMember(page);
+  await addExpense(page, "Cena", "20");
+  await expect(page.getByText("Cena").first()).toBeVisible({ timeout: 10_000 });
+});
+
+test("edit an expense updates its amount", async ({ page }) => {
+  await setupGroupWithMember(page, "EditExpense");
+  await addExpense(page, "EditMe", "20");
+  await expect(page.getByText("EditMe").first()).toBeVisible({ timeout: 10_000 });
+
+  // Open the expense's edit page from the matrix.
+  await page.getByTestId("expense-edit-link").first().click();
+  await page.waitForURL(/\/expenses\/[^/]+\/edit$/);
+  await waitForHydration(page);
+  await page.getByTestId("expense-amount").fill("30");
+  await page.getByTestId("expense-submit").click();
+
+  await page.waitForURL(/\/groups\/[^/]+$/);
+  await expect(page.getByText(/30[.,]00/).first()).toBeVisible({ timeout: 10_000 });
+});
+
+test("delete an expense removes it from the group", async ({ page }) => {
+  await setupGroupWithMember(page, "DeleteExpense");
+  await addExpense(page, "DeleteMe", "25");
+  await expect(page.getByText("DeleteMe").first()).toBeVisible({ timeout: 10_000 });
+
+  await page.getByTestId("expense-edit-link").first().click();
+  await page.waitForURL(/\/expenses\/[^/]+\/edit$/);
+  await waitForHydration(page);
+  await page.getByTestId("expense-delete-trigger").click();
+  await page.getByTestId("expense-delete-confirm").click();
+
+  await page.waitForURL(/\/groups\/[^/]+$/);
+  await expect(page.getByText("DeleteMe")).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("by-amount split applies custom shares", async ({ page }) => {
+  await setupGroupWithMember(page, "SplitExpense");
+
   await page.getByTestId("add-expense").click();
   await page.waitForURL(/\/expenses\/new$/);
   await waitForHydration(page);
   await page.getByTestId("expense-amount").fill("20");
-  await page.getByTestId("expense-description").fill("Cena");
-  await page.getByTestId("expense-submit").click();
+  await page.getByTestId("expense-description").fill("Mixed");
 
-  // Back on the group detail, the expense is listed.
+  // Switch to "by amount" and give an uneven 5 / 15 split.
+  await page.getByTestId("split-mode-amounts").click();
+  await page.getByTestId("split-amount").nth(0).fill("5");
+  await page.getByTestId("split-amount").nth(1).fill("15");
+  await page.getByTestId("expense-submit").click();
   await page.waitForURL(/\/groups\/[^/]+$/);
-  await expect(page.getByText("Cena").first()).toBeVisible({ timeout: 10_000 });
+
+  // A 5/15 split (not the even 10/10) means a member balance of 15.00 exists.
+  await page.getByTestId("open-members").click();
+  await expect(page.getByText(/15[.,]00/).first()).toBeVisible({ timeout: 10_000 });
 });

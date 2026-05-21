@@ -489,6 +489,7 @@ export function ExpenseForm({
                 type="button"
                 variant={splitMode === mode.key ? "default" : "outline"}
                 size="sm"
+                data-testid={`split-mode-${mode.key}`}
                 onClick={() => handleModeChange(mode.key)}
                 className="text-xs"
               >
@@ -600,6 +601,7 @@ export function ExpenseForm({
                       step="0.01"
                       min="0"
                       placeholder="0.00"
+                      data-testid="split-amount"
                       value={customAmounts[member.memberId] ?? ""}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                         setCustomAmounts((prev) => ({ ...prev, [member.memberId]: e.target.value }))
