@@ -3,34 +3,48 @@ title: Testing Overview
 slug: testing/overview
 ---
 
-Rakoi uses a layered testing strategy:
+Rakoi uses a layered testing strategy. Each layer catches a different class of bug; together they cover pure logic, real backend behavior, and full-stack user flows.
 
-| Layer             | Runner               | Scope                                         |
-| ----------------- | -------------------- | --------------------------------------------- |
-| Domain unit       | Vitest (node)        | Schemas, constants, pure helpers              |
-| Application unit  | Vitest (node)        | Use cases with mocked repositories            |
-| Component / route | Vitest + jsdom + RTL | rakoi-web components and route components     |
-| E2E               | Playwright           | Full-stack golden paths against a Neon branch |
+| Layer             | Runner               | DB        | Scope                                                  |
+| ----------------- | -------------------- | --------- | ------------------------------------------------------ |
+| Domain unit       | Vitest (node)        | none      | Schemas, constants, pure helpers                       |
+| Application unit  | Vitest (node)        | mocked    | Use cases with mocked repositories                     |
+| Component / route | Vitest + jsdom + RTL | mocked    | rakoi-web components and route components              |
+| API integration   | Vitest (node)        | real Neon | rakoi-api Hono routes in-process against a real branch |
+| E2E               | Playwright           | real Neon | Full-stack golden paths in a real browser              |
 
-Integration tests for `@rakoi/infra-db` are intentionally out of scope. We rely on Neon + Drizzle.
+Integration tests for `@rakoi/infra-db` are intentionally out of scope. We rely on Neon + Drizzle, and exercise the DB through the API integration layer instead.
+
+## What each layer is for
+
+- **Unit / component** — fast, no I/O. Run on every change. Prove logic and rendering in isolation.
+- **API integration** — call the real Hono app against a real Neon branch (no mocks). Prove the API contract, auth, and DB queries actually work end to end. See [API Integration Tests](/testing/integration).
+- **E2E** — drive a real browser through the proxy, API, and DB. Prove a user can complete a flow and catch wiring/hydration bugs the lower layers can't. See [End-to-End Tests](/testing/e2e).
+
+There is intentional overlap (e.g. "create a group" exists at both the API and E2E level) — each layer fails for different reasons, so the overlap is coverage, not waste.
 
 ## Common commands
 
 ```bash
-bun run test           # all unit + component, parallel
-bun run test:unit      # domain + application only
-bun run test:web       # rakoi-web component/route tests
-bun run test:e2e       # playwright E2E
-bun run test:seed      # seed Neon test branch
-bun run test:clean     # truncate Neon test branch
+bun run test              # all unit + component (no DB), parallel
+bun run test:unit         # domain + application only
+bun run test:web          # rakoi-web component/route tests
+bun run test:integration  # rakoi-api API integration (real Neon branch)
+bun run test:e2e          # Playwright E2E (boots rakoi-api + rakoi-web)
+bun run test:clean        # truncate the Neon test branch
 ```
 
-## Env
+`bun run test` does **not** touch the database. The integration and E2E suites do — they need a Neon test branch configured (below).
 
-- `apps/rakoi-web/.env.test` — local copy of `.env.test.example`; gitignored. Defines `DATABASE_URL` pointing at the Neon test branch plus test-only secrets.
-- Test scripts run with `NODE_ENV=test`; Bun auto-loads `.env` + `.env.test` (later wins). No dotenv wrapper needed.
+## Environment
 
-## Related
+- **Local integration tests**: `apps/rakoi-api/.env.test` (copy from `.env.test.example`, gitignored). The `test:integration` script loads it via dotenvx; `DATABASE_URL` defaults to `${TEST_DATABASE_URL}` so it reuses the test branch URL already in `apps/rakoi-web/.env`.
+- **Local E2E**: the Playwright config boots `rakoi-api` (`wrangler dev`) and `rakoi-web` (`vite dev`), which read `apps/rakoi-api/.env` and `apps/rakoi-web/.env`.
+- **CI**: a single shared Neon test branch, injected from the `TEST_DATABASE_URL` GitHub secret. See [Continuous Integration](/testing/ci).
 
-- [Testing Foundation Design](/plans/testing-foundation-design) — spec
-- [Testing Foundation Plan](/plans/testing-foundation-plan) — implementation plan
+## Layer details
+
+- [Unit and Component Tests](/testing/unit-and-component)
+- [API Integration Tests](/testing/integration)
+- [End-to-End Tests](/testing/e2e)
+- [Continuous Integration](/testing/ci)
