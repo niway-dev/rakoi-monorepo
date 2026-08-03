@@ -46,6 +46,37 @@ export async function removeGroupMember(groupId: string, memberId: string): Prom
   );
 }
 
+export async function createSettlement(input: {
+  groupId: string;
+  debtorId: string;
+  creditorId: string;
+  amount: number;
+}): Promise<{ id: string }> {
+  const { groupId, ...body } = input;
+  return unwrap(
+    await apiFetch<ApiEnvelope<{ id: string }>>(`/api/v1/groups/${groupId}/settlements`, {
+      method: "POST",
+      body,
+    }),
+  );
+}
+
+export async function createPayment(input: {
+  groupId: string;
+  settlementId: string;
+  amount: number;
+  method: string;
+  note?: string;
+}): Promise<{ id: string }> {
+  const { groupId, settlementId, ...body } = input;
+  return unwrap(
+    await apiFetch<ApiEnvelope<{ id: string }>>(
+      `/api/v1/groups/${groupId}/settlements/${settlementId}/payments`,
+      { method: "POST", body },
+    ),
+  );
+}
+
 export async function getGroupDetail(groupId: string): Promise<GroupDetailResult> {
   return unwrap(await apiFetch<ApiEnvelope<GroupDetailResult>>(`/api/v1/groups/${groupId}`));
 }

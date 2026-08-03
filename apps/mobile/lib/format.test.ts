@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToInput, formatAmount, parseAmountToCents } from "./format";
+import { centsToInput, formatAmount, formatNet, parseAmountToCents } from "./format";
 
 describe("formatAmount", () => {
   it("formats céntimos with symbol and thousands separators", () => {
@@ -29,5 +29,16 @@ describe("parseAmountToCents", () => {
 
   it("round-trips with centsToInput", () => {
     expect(parseAmountToCents(centsToInput(1250))).toBe(1250);
+  });
+});
+
+describe("formatNet", () => {
+  it("prefixes sign for non-zero amounts", () => {
+    expect(formatNet(1250, "PEN")).toBe("+S/12.50");
+    expect(formatNet(-1250, "PEN")).toBe("−S/12.50");
+  });
+
+  it("shows zero without a sign", () => {
+    expect(formatNet(0, "PEN")).toBe("S/0.00");
   });
 });

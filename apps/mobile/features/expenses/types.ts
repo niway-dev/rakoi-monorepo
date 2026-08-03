@@ -49,11 +49,43 @@ export interface ExpenseRow {
   splits: { memberId: string; displayName: string; amount: number; extraAmount: number }[];
 }
 
+export interface MemberBreakdown {
+  memberId: string;
+  displayName: string;
+  isOffline: boolean;
+  totalPaid: number;
+  totalOwed: number;
+  balance: number;
+}
+
+export interface SimplifiedDebt {
+  fromMemberId: string;
+  fromName: string;
+  toMemberId: string;
+  toName: string;
+  amount: number;
+}
+
 export interface BalancesData {
   currentMemberId: string;
   currencyCode: string;
   totalExpenses: number;
   expenses: ExpenseRow[];
+  memberBreakdown: MemberBreakdown[];
+  simplifiedDebts: SimplifiedDebt[];
+}
+
+/** Record a payment against a debt: creates the settlement, then the payment. */
+export interface SettleDebtInput {
+  groupId: string;
+  debtorId: string;
+  creditorId: string;
+  /** Full debt amount (used to open the settlement), in céntimos. */
+  debtAmount: number;
+  /** Amount actually paid now (≤ debtAmount, partial allowed), in céntimos. */
+  payAmount: number;
+  method: string;
+  note?: string;
 }
 
 export type SplitType = "even" | "amounts" | "extras";

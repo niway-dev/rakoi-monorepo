@@ -3,6 +3,8 @@ import {
   addOfflineMember,
   createExpense,
   createGroup,
+  createPayment,
+  createSettlement,
   deleteExpense,
   getGroupDetail,
   getGroupExpenses,
@@ -10,7 +12,12 @@ import {
   removeGroupMember,
   updateExpense,
 } from "./api";
-import type { CreateExpenseInput, CreateGroupInput, UpdateExpenseInput } from "./types";
+import type {
+  CreateExpenseInput,
+  CreateGroupInput,
+  SettleDebtInput,
+  UpdateExpenseInput,
+} from "./types";
 
 export const groupKeys = {
   all: ["groups"] as const,
@@ -99,6 +106,36 @@ export function useDeleteExpense(groupId: string) {
   const invalidate = useInvalidateGroup(groupId);
   return useMutation({
     mutationFn: (expenseId: string) => deleteExpense(groupId, expenseId),
+    onSuccess: invalidate,
+  });
+}
+
+/** Balances (member breakdown + simplified debts) come from the same endpoint
+ * as the expense list; this alias reads clearer at the call site. */
+export const useGroupBalances = useGroupExpenses;
+
+/**
+ * Settle a debt = open a settlement for the full debt, then record the payment
+ * (partial allowed) — mirroring the web's two-step flow.
+ */
+export function useSettleDebt(groupId: string) {
+  const invalidate = useInvalidateGroup(groupId);
+  return useMutation({
+    mutationFn: async (input: SettleDebtInput) => {
+      const settlement = await createSettlement({
+        groupId,
+        debtorId: input.debtorId,
+        creditorId: input.creditorId,
+        amount: input.debtAmount,
+      });
+      return createPayment({
+        groupId,
+        settlementId: settlement.id,
+        amount: input.payAmount,
+        method: input.method,
+        note: input.note,
+      });
+    },
     onSuccess: invalidate,
   });
 }

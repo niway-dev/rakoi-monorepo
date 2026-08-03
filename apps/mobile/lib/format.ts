@@ -33,6 +33,17 @@ export function centsToInput(amount: number, decimalPlaces = 2): string {
   return (amount / 10 ** decimalPlaces).toFixed(decimalPlaces);
 }
 
+/**
+ * Format a net balance with a sign prefix (mirrors the web). Zero has no sign;
+ * positive gets '+'; negative uses the unicode minus '−' (U+2212).
+ * e.g. formatNet(1250, "PEN") → "+S/12.50", formatNet(-1250, "PEN") → "−S/12.50".
+ */
+export function formatNet(amount: number, currencyCode: string): string {
+  if (amount === 0) return formatAmount(0, currencyCode);
+  if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
+  return `−${formatAmount(Math.abs(amount), currencyCode)}`;
+}
+
 /** Short date for expense rows, in es-PE (e.g. "abr 8"). */
 export function formatDate(date: Date | string): string {
   return new Date(date).toLocaleDateString("es-PE", { month: "short", day: "numeric" });
