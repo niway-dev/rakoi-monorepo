@@ -1,0 +1,71 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createExpense,
+  deleteExpense,
+  getGroupDetail,
+  getGroupExpenses,
+  listGroups,
+  updateExpense,
+} from "./api";
+import type { CreateExpenseInput, UpdateExpenseInput } from "./types";
+
+export const groupKeys = {
+  all: ["groups"] as const,
+  detail: (groupId: string) => ["groups", groupId, "detail"] as const,
+  expenses: (groupId: string) => ["groups", groupId, "expenses"] as const,
+};
+
+export function useGroups() {
+  return useQuery({ queryKey: groupKeys.all, queryFn: listGroups });
+}
+
+export function useGroupDetail(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.detail(groupId),
+    queryFn: () => getGroupDetail(groupId),
+    enabled: !!groupId,
+  });
+}
+
+export function useGroupExpenses(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.expenses(groupId),
+    queryFn: () => getGroupExpenses(groupId),
+    enabled: !!groupId,
+  });
+}
+
+/** Invalidate everything a new/edited/deleted expense affects: the list, the
+ * balances, and the group summaries (totals/expenseCount). */
+function useInvalidateGroup(groupId: string) {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: groupKeys.expenses(groupId) });
+    qc.invalidateQueries({ queryKey: groupKeys.detail(groupId) });
+    qc.invalidateQueries({ queryKey: groupKeys.all });
+  };
+}
+
+export function useCreateExpense(groupId: string) {
+  const invalidate = useInvalidateGroup(groupId);
+  return useMutation({
+    mutationFn: (input: CreateExpenseInput) => createExpense(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateExpense(groupId: string) {
+  const invalidate = useInvalidateGroup(groupId);
+  return useMutation({
+    mutationFn: (input: UpdateExpenseInput) => updateExpense(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteExpense(groupId: string) {
+  const invalidate = useInvalidateGroup(groupId);
+  return useMutation({
+    mutationFn: (expenseId: string) => deleteExpense(groupId, expenseId),
+    onSuccess: invalidate,
+  });
+}
