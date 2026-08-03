@@ -11,11 +11,15 @@ import { formatAmount } from "@/lib/format";
 export default function GroupsScreen() {
   const { data: groups, isPending, isError, error, refetch, isRefetching } = useGroups();
   const icon = useThemeColor({}, "icon");
+  const tint = useThemeColor({}, "tint");
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ThemedView style={styles.header}>
         <ThemedText type="title">Grupos</ThemedText>
+        <Pressable onPress={() => router.push("/group/new")} hitSlop={12}>
+          <ThemedText style={[styles.add, { color: tint }]}>＋</ThemedText>
+        </Pressable>
       </ThemedView>
 
       {isPending ? (
@@ -60,7 +64,14 @@ export default function GroupsScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingVertical: 12 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  add: { fontSize: 28, fontWeight: "600" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
   error: { color: "#d93025" },
   row: {

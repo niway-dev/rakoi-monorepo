@@ -50,6 +50,14 @@ export default function GroupExpensesScreen() {
               <ThemedText type="title">
                 {formatAmount(data.totalExpenses, data.currencyCode)}
               </ThemedText>
+              <Pressable
+                onPress={() => router.push(`/group/${groupId}/members`)}
+                style={styles.membersLink}
+              >
+                <ThemedText style={{ color: tint }}>
+                  Miembros{detail.data ? ` (${detail.data.members.length})` : ""} ›
+                </ThemedText>
+              </Pressable>
             </ThemedView>
           }
           ListEmptyComponent={
@@ -76,6 +84,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { alignItems: "center", justifyContent: "center", padding: 32 },
   summary: { paddingHorizontal: 16, paddingVertical: 16, gap: 2 },
+  membersLink: { marginTop: 8 },
   add: { fontSize: 28, fontWeight: "600", paddingHorizontal: 4 },
   error: { color: "#d93025" },
 });

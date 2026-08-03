@@ -71,6 +71,21 @@ export interface UpdateExpenseInput extends CreateExpenseInput {
   expenseId: string;
 }
 
+export interface CreateGroupInput {
+  name: string;
+  description?: string;
+  currencyCode?: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  description: string | null;
+  currencyCode: string;
+  createdById: string;
+  type: string;
+}
+
 /** The `{ data, error }` envelope every rakoi API route returns. */
 export interface ApiEnvelope<T> {
   data: T | null;

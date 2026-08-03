@@ -3,7 +3,9 @@ import type {
   ApiEnvelope,
   BalancesData,
   CreateExpenseInput,
+  CreateGroupInput,
   ExpenseRow,
+  Group,
   GroupDetailResult,
   GroupSummary,
   UpdateExpenseInput,
@@ -19,6 +21,29 @@ function unwrap<T>(res: ApiEnvelope<T>): T {
 
 export async function listGroups(): Promise<GroupSummary[]> {
   return unwrap(await apiFetch<ApiEnvelope<GroupSummary[]>>("/api/v1/groups"));
+}
+
+export async function createGroup(input: CreateGroupInput): Promise<Group> {
+  return unwrap(
+    await apiFetch<ApiEnvelope<Group>>("/api/v1/groups", { method: "POST", body: input }),
+  );
+}
+
+export async function addOfflineMember(groupId: string, displayName: string): Promise<string> {
+  const res = unwrap(
+    await apiFetch<ApiEnvelope<{ memberId: string }>>(`/api/v1/groups/${groupId}/members/offline`, {
+      method: "POST",
+      body: { displayName },
+    }),
+  );
+  return res.memberId;
+}
+
+export async function removeGroupMember(groupId: string, memberId: string): Promise<void> {
+  await apiFetch<ApiEnvelope<{ removed: boolean }>>(
+    `/api/v1/groups/${groupId}/members/${memberId}`,
+    { method: "DELETE" },
+  );
 }
 
 export async function getGroupDetail(groupId: string): Promise<GroupDetailResult> {

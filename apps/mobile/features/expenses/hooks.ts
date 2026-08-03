@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  addOfflineMember,
   createExpense,
+  createGroup,
   deleteExpense,
   getGroupDetail,
   getGroupExpenses,
   listGroups,
+  removeGroupMember,
   updateExpense,
 } from "./api";
-import type { CreateExpenseInput, UpdateExpenseInput } from "./types";
+import type { CreateExpenseInput, CreateGroupInput, UpdateExpenseInput } from "./types";
 
 export const groupKeys = {
   all: ["groups"] as const,
@@ -17,6 +20,36 @@ export const groupKeys = {
 
 export function useGroups() {
   return useQuery({ queryKey: groupKeys.all, queryFn: listGroups });
+}
+
+export function useCreateGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateGroupInput) => createGroup(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: groupKeys.all }),
+  });
+}
+
+export function useAddOfflineMember(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (displayName: string) => addOfflineMember(groupId, displayName),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.detail(groupId) });
+      qc.invalidateQueries({ queryKey: groupKeys.all });
+    },
+  });
+}
+
+export function useRemoveMember(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (memberId: string) => removeGroupMember(groupId, memberId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.detail(groupId) });
+      qc.invalidateQueries({ queryKey: groupKeys.all });
+    },
+  });
 }
 
 export function useGroupDetail(groupId: string) {
