@@ -21,6 +21,7 @@
     "./money": "./src/money/index.ts",
     "./repositories": "./src/repositories/index.ts",
     "./schemas": "./src/schemas/index.ts",
+    "./settlement": "./src/settlement/index.ts",
     "./testing": "./src/testing/index.ts",
     "./types": "./src/types/index.ts",
     "./package.json": "./package.json"
@@ -32,6 +33,7 @@
       "./money": "./dist/money.mjs",
       "./repositories": "./dist/repositories.mjs",
       "./schemas": "./dist/schemas.mjs",
+      "./settlement": "./dist/settlement.mjs",
       "./testing": "./dist/testing.mjs",
       "./types": "./dist/types.mjs",
       "./package.json": "./package.json"

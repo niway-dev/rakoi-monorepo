@@ -152,6 +152,16 @@ const createSettlementInputSchema = z.object({
   debtorId: z.string().min(1),
   creditorId: z.string().min(1),
   amount: z.number().int().positive(),
+  // Multi-currency (doc 05, additive/optional). Same-currency: omit all →
+  // implicit rate 1, existing flow unchanged. Cross-currency: send the three +
+  // amountToMinor (server validates amountTo ≈ convert(amount, rate) ±1).
+  fromCurrency: z.string().optional(),
+  toCurrency: z.string().optional(),
+  rate: z
+    .string()
+    .regex(/^\d+(\.\d{1,8})?$/)
+    .optional(),
+  amountToMinor: z.number().int().positive().optional(),
 });
 
 // --- Expense schemas ---
