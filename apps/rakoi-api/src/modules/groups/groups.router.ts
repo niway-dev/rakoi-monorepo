@@ -24,6 +24,7 @@ import {
   PaymentRepository,
 } from "@rakoi/infra-db/repositories";
 import { generateInviteCode } from "@rakoi/domain/constants";
+import { computeCurrencyBalances, simplifyByCurrency } from "@rakoi/domain/balances";
 import { NOTIFICATION_TYPES, PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
@@ -226,6 +227,30 @@ export const groupsRouter = impl.router({
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
 
+    // Multi-currency (doc 04): per-(member,currency) ledger + debts simplified
+    // per currency. Additive — legacy fields above stay identical for
+    // mono-currency groups; consumers migrate to these when ready.
+    const balancesByCurrency = computeCurrencyBalances(
+      expenses.map((e) => ({
+        currencyCode: e.currencyCode,
+        paidBy: e.paidBy,
+        splits: e.splits,
+      })),
+      // Settlements are mono-currency (group currency) until Fase 3 wires
+      // from/to currency; use the group currency for sent/received.
+      settlementRows.map((s) => ({
+        debtorId: s.debtorId,
+        creditorId: s.creditorId,
+        currency: group.currencyCode,
+        payments: s.payments,
+      })),
+    );
+    const simplifiedDebtsByCurrency = simplifyByCurrency(balancesByCurrency).map((d) => ({
+      ...d,
+      fromName: memberNameMap[d.fromMemberId] ?? "Unknown",
+      toName: memberNameMap[d.toMemberId] ?? "Unknown",
+    }));
+
     return {
       data: {
         currentMemberId: membership.id,
@@ -235,6 +260,8 @@ export const groupsRouter = impl.router({
         memberBreakdown,
         simplifiedDebts,
         settlements: settlementRows,
+        balancesByCurrency,
+        simplifiedDebtsByCurrency,
       },
       error: null,
     };

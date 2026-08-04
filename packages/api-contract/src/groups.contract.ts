@@ -83,6 +83,29 @@ const balancesDataSchema = z.object({
   memberBreakdown: z.array(memberBreakdownSchema),
   simplifiedDebts: z.array(simplifiedDebtSchema),
   settlements: z.array(settlementRowSchema),
+  // Multi-currency (doc 04). Additive: legacy fields above stay for
+  // backward-compat; these expose the per-currency ledger.
+  balancesByCurrency: z
+    .array(
+      z.object({
+        memberId: z.string(),
+        currency: z.string(),
+        amountMinor: z.number(),
+      }),
+    )
+    .optional(),
+  simplifiedDebtsByCurrency: z
+    .array(
+      z.object({
+        fromMemberId: z.string(),
+        fromName: z.string(),
+        toMemberId: z.string(),
+        toName: z.string(),
+        currency: z.string(),
+        amountMinor: z.number(),
+      }),
+    )
+    .optional(),
 });
 
 // --- Payment schemas ---
