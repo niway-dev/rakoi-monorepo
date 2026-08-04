@@ -80,3 +80,18 @@ Los planes de ejecución detallados viven como hermanos de este índice:
 - Pantallas core con moneda (sobre PRs #66–69)
 - Cache local de rates + badge de antigüedad
 - Settle-up cross offline-safe
+
+### Fase 6 — Wallet/Recurring profundo (solapable con 4–5) → 03 · 08
+
+- `RecurringBill.currencyCode` end-to-end: config → periodos → pending cards → dashboard agrupado
+
+## Dependencias entre fases
+
+```text
+Fase 0 ──► Fase 1 ──► Fase 3 ──► Fase 4 ──► Fase 5
+             │  ▲
+             └► Fase 2 ─┘        Fase 6 (paralela a 4-5)
+```
+
+- Fase 2 solo bloquea la parte "≈"/prefill de Fase 3-4; el ledger por moneda (Fase 1) es útil solo.
+- **Entregable mínimo con valor:** Fase 0+1 ya permite registrar gastos en JPY en un grupo PEN con balances separados correctos. Rates y cross-settlement pueden llegar después.
