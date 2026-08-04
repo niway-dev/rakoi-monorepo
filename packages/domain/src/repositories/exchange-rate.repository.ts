@@ -8,6 +8,8 @@ import type { ExchangeRate } from "../types/entities";
 export interface IExchangeRateRepository {
   /** Latest rate for a quote currency against the pivot base (default 'USD'). */
   getLatest(quoteCurrency: string, baseCurrency?: string): Promise<ExchangeRate | null>;
+  /** Latest rate for every quote currency (for `rates.latest` + KV cache). */
+  getLatestAll(baseCurrency?: string): Promise<ExchangeRate[]>;
   /** Rate on/before `rateDate` (YYYY-MM-DD) for a quote currency. */
   getForDate(
     quoteCurrency: string,

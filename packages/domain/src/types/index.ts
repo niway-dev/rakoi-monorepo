@@ -30,6 +30,7 @@ export type {
   RecurringBill,
   RecurringBillEntry,
   PendingBillCard,
+  ExchangeRate,
 } from "./entities";
 
 // Re-export schema-derived types for convenience

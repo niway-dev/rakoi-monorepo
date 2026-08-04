@@ -7,8 +7,10 @@ import { friendsContract } from "./friends.contract";
 import { sharingContract } from "./sharing.contract";
 import { recurringContract } from "./recurring.contract";
 import { walletContract } from "./wallet.contract";
+import { ratesContract } from "./rates.contract";
 
 export { groupsContract };
+export { ratesContract };
 export { paymentsContract };
 export { notificationsContract };
 export { friendsContract };
@@ -50,6 +52,7 @@ export const contract = oc.router({
   sharing: sharingContract,
   recurring: recurringContract,
   wallet: walletContract,
+  rates: ratesContract,
 });
 
 export type Contract = typeof contract;
