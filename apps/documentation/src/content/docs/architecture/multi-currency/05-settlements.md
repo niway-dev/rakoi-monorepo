@@ -22,25 +22,31 @@ Escenario: Cristian debe **¥10,000** a Majo y quiere pagarle en soles.
 3. **Edición:** el usuario puede editar el rate **o** el monto final en PEN (su banco/Wise cobra distinto al mercado). Si edita ambos montos, el rate efectivo se recalcula y es el que se guarda.
 4. **Parcial (D8):** el usuario elige cuánto de la deuda JPY salda; el monto PEN se deriva del rate vigente en el form.
 5. **Confirmación:** el settlement congela `fromCurrency='JPY'`, `toCurrency='PEN'`, `rate="0.02465000"`, `rateSource='exchangerate_host' | 'manual'` (manual si tocó el prefill).
-6. **Ledger — dos entries:**
+6. **Balance — una sola reducción, en la moneda de la deuda:**
 
 ```
-LedgerEntry A: Cristian→Majo, JPY, −10000   // cancela la deuda en yenes
-LedgerEntry B: Cristian→Majo, PEN, +24650   // registra el pago real en soles
+El pago reduce SOLO la deuda en yenes:
+  debtor  += 10000  (JPY)   // su deuda ¥ baja hacia 0
+  creditor -= 10000  (JPY)
+El monto en PEN (S/246.50) NO crea balance en PEN. Vive como
+metadata del settlement (fromCurrency, toCurrency, rate, ambos montos).
 ```
 
-7. Resultado: balance JPY entre ambos = 0 (o reducido si parcial). El ledger PEN refleja el movimiento de plata real como una transferencia.
+7. Resultado: balance JPY entre ambos = 0 (o reducido si parcial). **En PEN nadie queda debiendo** — un settlement resuelve deuda, no genera deuda nueva.
+
+> **Corrección al modelo original (decisión 2026-08-04).** La versión previa de este doc proponía _dos_ entries (una en JPY, otra en PEN). Es contablemente incorrecto: una entry `+24650 PEN` sobre un ledger PEN sin deuda previa crea una **deuda fantasma inversa** (el acreedor aparecería debiéndole al deudor en soles). Una entry compensatoria que netee a 0 no aportaría nada a balances — su único valor sería auditoría, que ya vive en el registro congelado del settlement. Modelo adoptado (igual que Splitwise): **el pago cross reduce la deuda solo en su moneda; el monto en la otra moneda es metadata auditable, nunca un movimiento de balance.**
 
 ### Invariantes
 
 - **El rate congelado es inmutable.** Rates futuros del cron jamás tocan settlements pasados. Auditable para siempre.
-- Ambas entries se crean **atómicamente** (misma transacción). Nunca puede existir A sin B.
-- Confirm/dispute del payment: sin cambios de fondo — dispute revierte **ambas** entries.
+- **Una sola reducción de balance, en `fromCurrency`.** El pago jamás toca el balance de `toCurrency`.
+- **Parcial (regla anti-redondeo):** la deuda `fromCurrency` se reduce **exactamente** por el `amountFromMinor` que el usuario confirmó (entero, en su moneda). **Jamás** se deriva la reducción en JPY invirtiendo la conversión desde el monto en PEN. `deuda restante = original − Σ(amountFromMinor confirmados)`. Aritmética exacta, cero ida-vuelta tocando balances; el rate efectivo guardado puede tener redondeo, los montos no (son input directo).
+- Confirm/dispute del payment: dispute revierte la reducción en `fromCurrency`.
 - `rate > 0` (Zod `positive()`); imposible rate 0 o negativo por construcción.
 
 ### Payment
 
-El `Payment` registra el monto en `toCurrency` (lo que realmente se transfirió: S/ 246.50). La deuda saldada en `fromCurrency` se lee del settlement.
+El `Payment` registra el monto realmente transferido (`toCurrency`: S/246.50) **y** el `amountFromMinor` que salda de la deuda (`fromCurrency`: ¥10,000). El balance solo consume `amountFromMinor`; el monto `toCurrency` + rate son metadata para el recibo/auditoría.
 
 ## Aritmética de conversión (sin floats persistidos)
 
@@ -84,11 +90,11 @@ convert(150 PEN → JPY, rate 40.5680)    = 61      // S/1.50 → ¥61 (60.85 �
 
 ## Use-cases (Fase 3)
 
-| Use-case            | Cambio                                                                         |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `create-settlement` | Acepta from/to/rate; valida par soportado; genera doble entry atómico; parcial |
-| `create-payment`    | Monto en toCurrency                                                            |
-| `confirm-payment`   | Sin cambios de fondo                                                           |
-| `dispute-payment`   | Revierte ambas entries                                                         |
+| Use-case            | Cambio                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `create-settlement` | Acepta from/to/rate; valida par y coherencia cross (±1 minor); reduce deuda solo en `fromCurrency`; parcial por `amountFromMinor` |
+| `create-payment`    | Monto real en `toCurrency` + `amountFromMinor` que salda (fromCurrency)                                                           |
+| `confirm-payment`   | Aplica la reducción de `amountFromMinor` a la deuda `fromCurrency`                                                                |
+| `dispute-payment`   | Revierte la reducción en `fromCurrency`                                                                                           |
 
 Nuevo helper de dominio (solo aquí): `convertForSettlement(money, to, rate)` — vive en el contexto settlement para que nadie convierta por accidente fuera de él (doc 02 §regla de oro).

@@ -36,18 +36,18 @@ title: "Multi-moneda — 10 — Testing"
 
 ## Fase 3 — Settlements cross
 
-| Test                        | Casos                                                                                                    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Regresión same-currency** | Suite actual completa con rate NULL — cero cambios de comportamiento                                     |
-| Conversión (golden)         | 10000 JPY→PEN @0.02465 = 24650 · 150 PEN→JPY @40.568 = 61 · 1 JPY→PEN = 2 (half-even) · exponentes 0↔2↔3 |
-| Banker's rounding           | Bordes .5 exactos → par más cercano; sin sesgo acumulativo en lote                                       |
-| BigInt path                 | Sin floats en resultado persistido; isSafeInteger validado                                               |
-| Cross-rate pivote           | PEN→JPY derivado de USD→JPY / USD→PEN; rate efectivo del par guardado                                    |
-| Doble entry                 | Atomicidad (A y B o nada); dispute revierte ambas; balance JPY→0 y ledger PEN refleja pago               |
-| Parcial                     | Salda 4000 de 10000 JPY; monto PEN derivado; deuda restante correcta                                     |
-| Rate manual                 | Usuario edita rate → rateSource='manual'; edita ambos montos → rate efectivo recalculado y guardado      |
-| Congelamiento               | Rates nuevos del cron no alteran settlements pasados (assert sobre fixture con fechas)                   |
-| Coherencia API              | amountTo vs convert(amountFrom, rate) ± 1 minor unit → 422 fuera de tolerancia                           |
+| Test                             | Casos                                                                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Regresión same-currency**      | Suite actual completa con rate NULL — cero cambios de comportamiento                                                                                                                  |
+| Conversión (golden)              | 10000 JPY→PEN @0.02465 = 24650 · 150 PEN→JPY @40.568 = 61 · 1 JPY→PEN = 2 (half-even) · exponentes 0↔2↔3                                                                              |
+| Banker's rounding                | Bordes .5 exactos → par más cercano; sin sesgo acumulativo en lote                                                                                                                    |
+| BigInt path                      | Sin floats en resultado persistido; isSafeInteger validado                                                                                                                            |
+| Cross-rate pivote                | PEN→JPY derivado de USD→JPY / USD→PEN; rate efectivo del par guardado                                                                                                                 |
+| Single-entry (modelo 2026-08-04) | El pago cross reduce SOLO la deuda `fromCurrency`; balance `toCurrency` intacto (sin deuda fantasma); parcial reduce por `amountFromMinor` confirmado; dispute revierte esa reducción |
+| Parcial                          | Salda 4000 de 10000 JPY; monto PEN derivado; deuda restante correcta                                                                                                                  |
+| Rate manual                      | Usuario edita rate → rateSource='manual'; edita ambos montos → rate efectivo recalculado y guardado                                                                                   |
+| Congelamiento                    | Rates nuevos del cron no alteran settlements pasados (assert sobre fixture con fechas)                                                                                                |
+| Coherencia API                   | amountTo vs convert(amountFrom, rate) ± 1 minor unit → 422 fuera de tolerancia                                                                                                        |
 
 ## Fase 4 — Web
 
@@ -76,7 +76,7 @@ Grupo PEN → gasto S/90 entre 3 → gasto ¥3,000 entre 3
 → balances: cada deudor debe S/30 y ¥1,000 (menos el payer)
 → settle same-currency S/30 → balance PEN parcialmente saldado
 → settle cross: saldar ¥1,000 pagando en PEN con rate editado
-→ balances JPY = 0 para ese par; ledger PEN refleja el pago
+→ balances JPY = 0 para ese par; balance PEN intacto (el pago no crea deuda en PEN)
 → share-page muestra lo restante por moneda
 ```
 
