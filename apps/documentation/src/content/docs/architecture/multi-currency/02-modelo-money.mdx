@@ -1,0 +1,124 @@
+---
+title: Multi-moneda — 02 · Modelo Money (Fase 0)
+description: Fundación Money — representación en minor units enteras, exponente por divisa, formatting/parsing y la auditoría para eliminar todo 100 hardcodeado.
+---
+
+> Fundación de todo. Sin features visibles: cuando esta fase termina, la app se ve igual pero ya no hay ningún `100` hardcodeado.
+
+## Representación
+
+- Todo monto es `amountMinor: number` — **entero** en minor units (céntimos). Jamás floats, jamás decimales en dominio ni DB.
+- El **exponente es propiedad de la divisa**, no una constante global:
+
+| Divisa                                  | Exponent | `1200` significa |
+| --------------------------------------- | -------- | ---------------- |
+| PEN, USD, EUR, MXN, COP, BRL, ARS, GBP  | 2        | 12.00            |
+| **JPY, CLP** (y KRW, VND si se agregan) | **0**    | **1,200**        |
+| KWD, BHD, TND (si se agregan)           | 3        | 1.200            |
+
+> ⚠️ CLP es exponent 0 según ISO 4217 (trampa común). Verificar cada moneda nueva contra la tabla ISO.
+
+## Regla de oro
+
+El motor opera en `amountMinor` crudo. El exponente **solo** aparece en 3 lugares:
+
+1. **Formatting** (mostrar al usuario).
+2. **Parsing** (input del usuario → minor units).
+3. **Conversión** (normalizar a unidades mayores antes de aplicar un rate — ver doc 05 §aritmética).
+
+Cualquier otro uso del exponente es un smell.
+
+## Código — package `domain`
+
+```ts
+// domain/src/money/currency.ts
+export const SUPPORTED_CURRENCIES = [
+  "PEN", "USD", "EUR", "JPY",
+  "MXN", "COP", "CLP", "BRL", "ARS", "GBP",
+] as const;
+
+export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number];
+
+export const CURRENCY_EXPONENT: Record<CurrencyCode, 0 | 2 | 3> = {
+  PEN: 2, USD: 2, EUR: 2, JPY: 0,
+  MXN: 2, COP: 2, CLP: 0, BRL: 2, ARS: 2, GBP: 2,
+};
+```
+
+```ts
+// domain/src/money/money.ts
+export interface Money {
+  readonly amountMinor: number; // int; negativo permitido en contexto ledger
+  readonly currency: CurrencyCode;
+}
+
+// Operaciones (Effect):
+// add(a, b) → falla con CurrencyMismatchError si a.currency !== b.currency
+// sub(a, b) → ídem
+// negate(a), isZero(a), compare(a, b) (misma moneda)
+// NO existe multiplyByRate en domain general — solo en el contexto
+// settlement (doc 05), para que nadie "convierta por accidente".
+```
+
+```ts
+// domain/src/money/errors.ts
+export class CurrencyMismatchError extends Data.TaggedError("CurrencyMismatchError")<{
+  left: CurrencyCode;
+  right: CurrencyCode;
+}> {}
+```
+
+## Código — package `i18n`
+
+```ts
+// Un solo helper de formatting en toda la app (web + mobile)
+export function formatMoney(
+  amountMinor: number,
+  currency: CurrencyCode,
+  locale: string, // 'es-PE' | 'en-US' | ...
+): string {
+  // Intl conoce el exponente correcto por divisa — no reimplementar
+  const exp = CURRENCY_EXPONENT[currency];
+  return new Intl.NumberFormat(locale, { style: "currency", currency })
+    .format(amountMinor / 10 ** exp);
+  // Nota: la división aquí es SOLO para display, el float resultante
+  // nunca se persiste ni entra al dominio.
+}
+```
+
+```ts
+export function parseMoneyInput(raw: string, currency: CurrencyCode): number {
+  // "12.50"  + PEN → 1250
+  // "1200"   + JPY → 1200
+  // "12.5"   + JPY → ValidationError (JPY no admite decimales)
+  // "12.505" + PEN → ValidationError (más decimales que el exponente)
+  // Implementar con string parsing (split en '.'), NO con parseFloat,
+  // para rechazar precisión inválida y evitar float en el camino.
+}
+```
+
+Aceptar `,` como separador decimal según locale (es-PE usa `.` para decimales pero cubrir input con `,` normalizándolo).
+
+## Auditoría obligatoria (checklist Fase 0)
+
+Grep en `web-ui`, `rakoi-web`, `mobile`, `i18n`:
+
+```bash
+rg '/\s*100\b' --type ts
+rg '\*\s*100\b' --type ts
+rg '\.toFixed\(2\)' --type ts
+rg 'toLocaleString' --type ts   # revisar caso por caso
+```
+
+- [ ] Todo display pasa por `formatMoney`
+- [ ] Todo input pasa por `parseMoneyInput`
+- [ ] Ningún `100` de dinero hardcodeado sobrevive (los de porcentajes/otros usos se documentan con comentario)
+
+## Higiene numérica
+
+- Validar `Number.isSafeInteger(amountMinor)` en parsing y en bordes de API. `number` es seguro hasta 2^53; irreal alcanzarlo con montos de gastos, pero el check es gratis.
+- Montos negativos: prohibidos en `Expense` (como hoy); permitidos en `LedgerEntry`.
+
+## Agregar una moneda nueva (checklist para el README del package)
+
+> ⚠️ El envío del plan se cortó acá — completar este checklist con la versión definitiva.
