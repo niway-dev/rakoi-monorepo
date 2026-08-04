@@ -51,6 +51,14 @@ export type Settlement = {
   overpaymentAmount: number;
   status: string;
   billingPeriodId: string | null;
+  // Multi-currency (doc 05). All amounts (original/remaining + payment.amount)
+  // stay denominated in `fromCurrency` — the debt's currency. `toCurrency`/`rate`
+  // are audit metadata for what was actually transferred; NULL rate = same
+  // currency (implicit 1). The balance engine only ever reads `fromCurrency`.
+  fromCurrency: string | null;
+  toCurrency: string | null;
+  rate: string | null;
+  rateSource: string | null;
   createdAt: Date;
   updatedAt: Date;
   resolvedAt: Date | null;

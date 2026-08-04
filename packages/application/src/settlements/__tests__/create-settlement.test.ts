@@ -3,7 +3,13 @@ import { Effect, Layer } from "effect";
 import { createSettlement } from "../create-settlement";
 import { MemberRepo, SettlementRepo } from "../../services";
 import { mockMemberRepo, mockSettlementRepo } from "../../__tests__/mocks/repos";
-import { SelfSettlement, NotMember, NotParty, InternalError } from "../../errors";
+import {
+  SelfSettlement,
+  NotMember,
+  NotParty,
+  InternalError,
+  InvalidCrossSettlement,
+} from "../../errors";
 import { makeSettlement } from "@rakoi/domain/testing";
 
 const BASE_INPUT = { groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 2500 };
@@ -103,6 +109,118 @@ describe("createSettlement", () => {
     expect(result).toBe(existing);
     expect(settlement.findOpenByPair).toHaveBeenCalledWith("g1", "m1", "m2");
     expect(settlement.create).not.toHaveBeenCalled();
+  });
+
+  it("persists cross-currency fields when settling a ¥ debt paid in S/", async () => {
+    const { layer, member, settlement } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+    vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+    // Debt: ¥10,000 (fromCurrency). Paid: S/246.50 (toCurrency) @ 0.02465 — coherent.
+    await run(
+      createSettlement(
+        {
+          groupId: "g1",
+          debtorId: "m1",
+          creditorId: "m2",
+          amount: 10000,
+          fromCurrency: "JPY",
+          toCurrency: "PEN",
+          rate: "0.02465000",
+          amountToMinor: 24650,
+        },
+        "u1",
+      ),
+      layer,
+    );
+
+    expect(settlement.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        originalAmount: 10000, // debt stays in fromCurrency
+        remainingAmount: 10000,
+        fromCurrency: "JPY",
+        toCurrency: "PEN",
+        rate: "0.02465000",
+        rateSource: "manual",
+      }),
+    );
+  });
+
+  it("rejects an incoherent cross-currency amount (amountTo off by more than ±1)", async () => {
+    const { layer, member } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+
+    await expect(
+      run(
+        createSettlement(
+          {
+            groupId: "g1",
+            debtorId: "m1",
+            creditorId: "m2",
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+            rate: "0.02465000",
+            amountToMinor: 30000, // should be ~24650
+          },
+          "u1",
+        ),
+        layer,
+      ),
+    ).rejects.toBeInstanceOf(InvalidCrossSettlement);
+  });
+
+  it("rejects a cross-currency settlement missing the rate", async () => {
+    const { layer, member } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+
+    await expect(
+      run(
+        createSettlement(
+          {
+            groupId: "g1",
+            debtorId: "m1",
+            creditorId: "m2",
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+          },
+          "u1",
+        ),
+        layer,
+      ),
+    ).rejects.toBeInstanceOf(InvalidCrossSettlement);
+  });
+
+  it("keeps same-currency settlements with NULL cross fields (legacy path)", async () => {
+    const { layer, member, settlement } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+    vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+    await run(createSettlement(BASE_INPUT, "u1"), layer);
+
+    expect(settlement.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromCurrency: null,
+        toCurrency: null,
+        rate: null,
+        rateSource: null,
+      }),
+    );
   });
 
   it("fails with InternalError when repo throws", async () => {

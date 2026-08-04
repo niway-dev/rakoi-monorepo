@@ -71,6 +71,9 @@ const settlementRowSchema = z.object({
   originalAmount: z.number(),
   remainingAmount: z.number(),
   status: z.string(),
+  // Multi-currency (doc 05): the debt's currency. NULL/absent = group currency
+  // (legacy same-currency). Amounts above are always in this currency.
+  fromCurrency: z.string().nullable().optional(),
   createdAt: z.coerce.date(),
   payments: z.array(paymentRowSchema),
 });

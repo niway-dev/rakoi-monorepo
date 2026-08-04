@@ -99,6 +99,44 @@ describe("computeCurrencyBalances", () => {
     expect(out).toContainEqual({ memberId: "b", currency: "PEN", amountMinor: -600 });
   });
 
+  it("cross-currency settlement (single-entry): clears only the fromCurrency debt", () => {
+    // b owes a ¥10,000. b pays it in soles, but the settlement's currency is the
+    // DEBT currency (JPY) and payment.amount is the JPY amount cleared
+    // (amountFromMinor). The soles transferred are audit metadata — they must NOT
+    // create any PEN balance (no phantom debt). Doc 05, decision 2026-08-04.
+    const expenses = [expense("JPY", [["a", 10000]], [["b", 10000]])];
+    const out = computeCurrencyBalances(expenses, [
+      {
+        debtorId: "b",
+        creditorId: "a",
+        currency: "JPY", // fromCurrency, not the PEN that was handed over
+        payments: [{ amount: 10000, status: "confirmed" }],
+      },
+    ]);
+    // JPY debt fully cleared → no residual balances at all, and zero PEN entries.
+    expect(out).toEqual([]);
+    expect(out.filter((b) => b.currency === "PEN")).toEqual([]);
+  });
+
+  it("partial cross settlement reduces the fromCurrency debt by the confirmed amount only", () => {
+    // b owes a ¥10,000; confirms paying ¥4,000-worth. Remaining ¥ debt = 6,000.
+    // The reduction is the confirmed fromCurrency amount — never derived from S/.
+    const expenses = [expense("JPY", [["a", 10000]], [["b", 10000]])];
+    const out = computeCurrencyBalances(expenses, [
+      {
+        debtorId: "b",
+        creditorId: "a",
+        currency: "JPY",
+        payments: [{ amount: 4000, status: "confirmed" }],
+      },
+    ]);
+    expect(out).toContainEqual({ memberId: "a", currency: "JPY", amountMinor: 6000 });
+    expect(out).toContainEqual({ memberId: "b", currency: "JPY", amountMinor: -6000 });
+    expect(out.filter((b) => b.currency === "PEN")).toEqual([]);
+    // per-currency invariant holds
+    expect(out.reduce((s, b) => s + b.amountMinor, 0)).toBe(0);
+  });
+
   it("empty ledger → no balances", () => {
     expect(computeCurrencyBalances([], [])).toEqual([]);
   });

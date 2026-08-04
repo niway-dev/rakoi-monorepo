@@ -8,6 +8,12 @@ export interface ISettlementRepository {
     originalAmount: number;
     remainingAmount: number;
     status?: string;
+    // Cross-currency (doc 05). Omitted → same-currency (rate NULL). Amounts above
+    // are always in `fromCurrency`.
+    fromCurrency?: string | null;
+    toCurrency?: string | null;
+    rate?: string | null;
+    rateSource?: string | null;
   }): Promise<Settlement>;
   findById(settlementId: string): Promise<Settlement | null>;
   findByGroupId(groupId: string): Promise<Settlement[]>;

@@ -52,6 +52,7 @@ import {
   MemberNotFound,
   SelfSettlement,
   NotParty,
+  InvalidCrossSettlement,
   ExpenseNotFound,
   NotExpenseOwner,
   InvalidPayers,
@@ -207,6 +208,7 @@ export const groupsRouter = impl.router({
           originalAmount: s.originalAmount,
           remainingAmount: s.remainingAmount,
           status: s.status,
+          fromCurrency: s.fromCurrency,
           createdAt: s.createdAt,
           payments: payments.map((p) => ({
             id: p.id,
@@ -236,12 +238,14 @@ export const groupsRouter = impl.router({
         paidBy: e.paidBy,
         splits: e.splits,
       })),
-      // Settlements are mono-currency (group currency) until Fase 3 wires
-      // from/to currency; use the group currency for sent/received.
+      // Single-entry model (doc 05, decision 2026-08-04): a settlement reduces
+      // the debt only in its `fromCurrency`. payment.amount is already the
+      // fromCurrency amount (amountFromMinor); toCurrency/rate are audit-only.
+      // Legacy same-currency settlements have fromCurrency NULL → group currency.
       settlementRows.map((s) => ({
         debtorId: s.debtorId,
         creditorId: s.creditorId,
-        currency: group.currencyCode,
+        currency: s.fromCurrency ?? group.currencyCode,
         payments: s.payments,
       })),
     );
@@ -270,18 +274,42 @@ export const groupsRouter = impl.router({
   createSettlement: impl.createSettlement
     .use(authMiddleware)
     .handler(async ({ input, context }) => {
-      const { groupId, debtorId, creditorId, amount } = input;
+      const {
+        groupId,
+        debtorId,
+        creditorId,
+        amount,
+        fromCurrency,
+        toCurrency,
+        rate,
+        amountToMinor,
+      } = input;
       const userId = context.user.id;
       let settlement;
       try {
         settlement = await run(
-          createSettlementUseCase({ groupId, debtorId, creditorId, amount }, userId).pipe(
-            Effect.provide(appLayer),
-          ),
+          createSettlementUseCase(
+            {
+              groupId,
+              debtorId,
+              creditorId,
+              amount,
+              fromCurrency,
+              toCurrency,
+              rate,
+              amountToMinor,
+            },
+            userId,
+          ).pipe(Effect.provide(appLayer)),
         );
       } catch (e) {
         if (e instanceof SelfSettlement) {
           throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
+        }
+        if (e instanceof InvalidCrossSettlement) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Invalid cross-currency settlement: ${e.reason}`,
+          });
         }
         if (e instanceof NotMember || e instanceof NotParty) {
           throw new ORPCError("FORBIDDEN", { message: "Not authorized" });

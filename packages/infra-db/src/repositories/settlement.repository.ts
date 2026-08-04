@@ -13,6 +13,10 @@ export class SettlementRepository implements ISettlementRepository {
     originalAmount: number;
     remainingAmount: number;
     status?: string;
+    fromCurrency?: string | null;
+    toCurrency?: string | null;
+    rate?: string | null;
+    rateSource?: string | null;
   }) {
     const [settlement] = await this.db
       .insert(settlementTable)
@@ -23,6 +27,10 @@ export class SettlementRepository implements ISettlementRepository {
         originalAmount: data.originalAmount,
         remainingAmount: data.remainingAmount,
         status: data.status ?? "pending",
+        fromCurrency: data.fromCurrency ?? null,
+        toCurrency: data.toCurrency ?? null,
+        rate: data.rate ?? null,
+        rateSource: data.rateSource ?? null,
       })
       .returning();
     if (!settlement) throw new Error("Failed to create settlement");
