@@ -1,10 +1,4 @@
-import {
-  SPLIT_TYPES,
-  splitEvenly,
-  splitWithExtras,
-  validateExtras,
-  validateSplitAmounts,
-} from "@rakoi/domain/constants";
+import { SPLIT_TYPES } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -12,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native
 import { ThemedText } from "@/components/themed-text";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { centsToInput, parseAmountToCents } from "@/lib/format";
+import { buildSplits, resolveSplitMode, validateSplit } from "./build-expense-input";
 import type { CreateExpenseInput, ExpenseRow, GroupMember } from "./types";
 
 interface ExpenseFormProps {
@@ -31,12 +26,6 @@ const SPLIT_LABELS: Record<SplitType, string> = {
   [SPLIT_TYPES.EXTRAS]: "Extras",
 };
 const SPLIT_MODES: SplitType[] = [SPLIT_TYPES.EVEN, SPLIT_TYPES.AMOUNTS, SPLIT_TYPES.EXTRAS];
-
-function initialSplitMode(initial?: ExpenseRow): SplitType {
-  const t = initial?.splitType;
-  if (t === SPLIT_TYPES.AMOUNTS || t === SPLIT_TYPES.EXTRAS) return t;
-  return SPLIT_TYPES.EVEN;
-}
 
 /**
  * Create/edit an expense with the three split models the API/domain support:
@@ -59,19 +48,21 @@ export function ExpenseForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : "");
   const [payerId, setPayerId] = useState(initial?.paidBy[0]?.memberId ?? currentMemberId);
-  const [splitMode, setSplitMode] = useState<SplitType>(() => initialSplitMode(initial));
+  const [splitMode, setSplitMode] = useState<SplitType>(() => resolveSplitMode(initial?.splitType));
   const [selected, setSelected] = useState<Set<string>>(() =>
-    initial && initialSplitMode(initial) === SPLIT_TYPES.EVEN && initial.splits.length > 0
+    initial &&
+    resolveSplitMode(initial?.splitType) === SPLIT_TYPES.EVEN &&
+    initial.splits.length > 0
       ? new Set(initial.splits.map((s) => s.memberId))
       : new Set(memberIds),
   );
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
-    initial && initialSplitMode(initial) === SPLIT_TYPES.AMOUNTS
+    initial && resolveSplitMode(initial?.splitType) === SPLIT_TYPES.AMOUNTS
       ? Object.fromEntries(initial.splits.map((s) => [s.memberId, centsToInput(s.amount)]))
       : {},
   );
   const [extras, setExtras] = useState<Record<string, string>>(() =>
-    initial && initialSplitMode(initial) === SPLIT_TYPES.EXTRAS
+    initial && resolveSplitMode(initial?.splitType) === SPLIT_TYPES.EXTRAS
       ? Object.fromEntries(
           initial.splits
             .filter((s) => (s.extraAmount ?? 0) > 0)
@@ -104,42 +95,14 @@ export function ExpenseForm({
   }, [members, extras]);
   const totalExtras = Array.from(extrasMap.values()).reduce((a, b) => a + b, 0);
 
-  function buildSplits(): CreateExpenseInput["splits"] {
-    if (splitMode === SPLIT_TYPES.AMOUNTS) {
-      return members
-        .filter((m) => amountsCents[m.id]! > 0)
-        .map((m) => ({ memberId: m.id, amount: amountsCents[m.id]! }));
-    }
-    if (splitMode === SPLIT_TYPES.EXTRAS) {
-      return splitWithExtras(cents, memberIds, extrasMap);
-    }
-    return splitEvenly(
-      cents,
-      memberIds.filter((id) => selected.has(id)),
-    );
-  }
+  const selectedIds = memberIds.filter((id) => selected.has(id));
+  const splitInputs = { splitMode, cents, memberIds, selectedIds, amountsCents, extrasMap };
 
   function handleSubmit() {
     const trimmed = description.trim();
     if (!trimmed) return setError("Ponle una descripción al gasto.");
-    if (cents <= 0) return setError("Ingresa un monto válido mayor a 0.");
-
-    if (splitMode === SPLIT_TYPES.EVEN && selected.size === 0) {
-      return setError("Selecciona al menos un miembro para dividir.");
-    }
-    if (splitMode === SPLIT_TYPES.AMOUNTS) {
-      const check = validateSplitAmounts(cents, Object.values(amountsCents));
-      if (!check.valid) {
-        return setError(
-          check.difference > 0
-            ? `Los montos suman ${(check.difference / 100).toFixed(2)} de más.`
-            : `Faltan ${(-check.difference / 100).toFixed(2)} por asignar.`,
-        );
-      }
-    }
-    if (splitMode === SPLIT_TYPES.EXTRAS && !validateExtras(cents, totalExtras).valid) {
-      return setError("Los extras no pueden igualar o superar el total.");
-    }
+    const check = validateSplit(splitInputs);
+    if (!check.valid) return setError(check.message ?? "Revisa la división.");
 
     setError(null);
     onSubmit({
@@ -148,7 +111,7 @@ export function ExpenseForm({
       amount: cents,
       splitType: splitMode,
       payers: [{ memberId: payerId, amount: cents }],
-      splits: buildSplits(),
+      splits: buildSplits(splitInputs),
     });
   }
 

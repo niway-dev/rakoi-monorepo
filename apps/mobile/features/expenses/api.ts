@@ -11,13 +11,7 @@ import type {
   UpdateExpenseInput,
 } from "./types";
 
-/** Unwrap the `{ data, error }` envelope, throwing the API message on failure. */
-function unwrap<T>(res: ApiEnvelope<T>): T {
-  if (res.error || res.data === null) {
-    throw new Error(res.error?.message ?? "Request failed");
-  }
-  return res.data;
-}
+import { unwrap } from "./envelope";
 
 export async function listGroups(): Promise<GroupSummary[]> {
   return unwrap(await apiFetch<ApiEnvelope<GroupSummary[]>>("/api/v1/groups"));
