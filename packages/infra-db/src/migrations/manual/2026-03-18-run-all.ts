@@ -22,6 +22,10 @@ import {
   migrateGroupRecurringFields,
   verifyGroupRecurringMigration,
 } from "./2026-03-18-002-group-recurring-config-migration";
+import {
+  migrateMultiCurrencyBackfill,
+  verifyMultiCurrencyBackfill,
+} from "./2026-08-04-003-multi-currency-backfill";
 
 async function main() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -61,8 +65,21 @@ async function main() {
   }
   console.log();
 
+  // Migration 003: Multi-currency backfill
+  console.log("--- 003: Multi-currency Backfill ---");
+  const currencyResults = await migrateMultiCurrencyBackfill(db);
+  console.log("  Groups backfilled:", currencyResults.groupsBackfilled);
+  console.log("  Settlements backfilled:", currencyResults.settlementsBackfilled);
+
+  const currencyVerify = await verifyMultiCurrencyBackfill(db);
+  console.log("  Verification:", currencyVerify.allClear ? "PASS" : "FAIL");
+  if (!currencyVerify.allClear) {
+    console.log("  Details:", currencyVerify);
+  }
+  console.log();
+
   // Summary
-  const allPassed = settlementVerify.allClear && groupVerify.allClear;
+  const allPassed = settlementVerify.allClear && groupVerify.allClear && currencyVerify.allClear;
   console.log("=== Summary ===");
   console.log("All migrations:", allPassed ? "PASSED" : "FAILED");
 

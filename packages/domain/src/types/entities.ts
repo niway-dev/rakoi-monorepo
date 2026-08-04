@@ -202,6 +202,21 @@ export type RecurringBillEntry = {
   createdAt: Date;
 };
 
+/**
+ * A stored exchange rate (doc 03/06). `rate` is a decimal STRING (never float);
+ * the conversion arithmetic (doc 05) scales it to integers. USD-pivot: only
+ * `USD → X` pairs are persisted; cross-rates are derived.
+ */
+export type ExchangeRate = {
+  id: string;
+  baseCurrency: string; // 'USD' pivot for now
+  quoteCurrency: string;
+  rate: string; // decimal as string, e.g. "3.75420000"
+  rateDate: string; // YYYY-MM-DD
+  fetchedAt: Date;
+  source: string; // 'exchangerate_host' | 'frankfurter' | 'manual'
+};
+
 export type PendingBillCard = {
   entryId: string | null; // ledger_entry.id — null if no ledger entry yet (LEFT JOIN safety)
   billEntryId: string; // recurring_bill_entry.id — used for override mutation

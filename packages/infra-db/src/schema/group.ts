@@ -14,6 +14,9 @@ export const groupTable = createTable(
     name: text("name").notNull(),
     description: text("description"),
     currencyCode: text("currency_code").notNull().default("PEN"),
+    // Multi-currency (doc 03): display default for the picker + consolidated view
+    // (D7, editable). Backfilled from currencyCode for existing groups.
+    baseCurrency: text("base_currency").notNull().default("PEN"),
     createdById: text("created_by_id")
       .notNull()
       .references(() => userTable.id, { onDelete: "cascade" }),
