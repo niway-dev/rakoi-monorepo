@@ -121,4 +121,13 @@ rg 'toLocaleString' --type ts   # revisar caso por caso
 
 ## Agregar una moneda nueva (checklist para el README del package)
 
-> ⚠️ El envío del plan se cortó acá — completar este checklist con la versión definitiva.
+1. Agregar código a `SUPPORTED_CURRENCIES`.
+2. Agregar exponente a `CURRENCY_EXPONENT` **verificado contra ISO 4217**.
+3. Verificar cobertura del proveedor de rates (doc 06) y agregarla al set del cron.
+4. Test de formatting/parsing para la moneda en ambos locales.
+
+## Tests (Fase 0)
+
+- Money ops: add/sub misma moneda ✓; cross → `CurrencyMismatchError`.
+- Formatting matrix: `{PEN, JPY, CLP}` × `{es-PE, en-US}` — verificar símbolo, separadores y decimales.
+- Parsing: casos válidos e inválidos por exponente; separador `,`; `Number.isSafeInteger`.
