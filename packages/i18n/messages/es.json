@@ -274,6 +274,8 @@
   "settlements": {
     "allSettled": "¡Todo saldado! 🎉",
     "whoOwesWho": "¿Quién le debe a quién?",
+    "byCurrencyTitle": "Balances por moneda",
+    "byCurrencyHint": "Cada moneda se salda por separado — nunca se mezclan.",
     "detailedButton": "Detallado ({count})",
     "detailedBreakdown": "Desglose detallado",
     "debt": "deuda",

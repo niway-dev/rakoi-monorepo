@@ -274,6 +274,8 @@
   "settlements": {
     "allSettled": "All settled! 🎉",
     "whoOwesWho": "Who owes who?",
+    "byCurrencyTitle": "Balances by currency",
+    "byCurrencyHint": "Each currency settles on its own — they never mix.",
     "detailedButton": "Detailed ({count})",
     "detailedBreakdown": "Detailed breakdown",
     "debt": "debt",
