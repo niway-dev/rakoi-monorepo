@@ -13,6 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
+    "./money": "./src/money.ts",
     "./web": "./src/web.ts",
     "./package.json": "./package.json"
   },
@@ -20,6 +21,7 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./config": "./dist/config.mjs",
+      "./money": "./dist/money.mjs",
       "./web": "./dist/web.mjs",
       "./package.json": "./package.json"
     }
@@ -33,6 +35,7 @@
     "generate:types:watch": "bun --watch scripts/generate-types.ts"
   },
   "dependencies": {
+    "@rakoi/domain": "workspace:*",
     "use-intl": "^4.0.0"
   },
   "devDependencies": {
