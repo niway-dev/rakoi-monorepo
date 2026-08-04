@@ -16,6 +16,7 @@
   ],
   "type": "module",
   "exports": {
+    "./balances": "./src/balances/index.ts",
     "./constants": "./src/constants/index.ts",
     "./money": "./src/money/index.ts",
     "./repositories": "./src/repositories/index.ts",
@@ -26,6 +27,7 @@
   },
   "publishConfig": {
     "exports": {
+      "./balances": "./dist/balances.mjs",
       "./constants": "./dist/constants.mjs",
       "./money": "./dist/money.mjs",
       "./repositories": "./dist/repositories.mjs",

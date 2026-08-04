@@ -216,6 +216,7 @@
       "name": "@rakoi/i18n",
       "version": "0.1.0",
       "dependencies": {
+        "@rakoi/domain": "workspace:*",
         "use-intl": "^4.0.0",
       },
       "devDependencies": {

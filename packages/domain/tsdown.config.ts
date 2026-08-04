@@ -3,6 +3,7 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
   // Entry points for each domain layer
   entry: {
+    balances: "src/balances/index.ts",
     constants: "src/constants/index.ts",
     money: "src/money/index.ts",
     types: "src/types/index.ts",
