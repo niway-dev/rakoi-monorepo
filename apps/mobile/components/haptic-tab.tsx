@@ -1,8 +1,12 @@
-import { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
 import { PlatformPressable } from "@react-navigation/elements";
 import * as Haptics from "expo-haptics";
+import type { ComponentProps } from "react";
 
-export function HapticTab(props: BottomTabBarButtonProps) {
+// Typed against PlatformPressable (what it renders) rather than
+// @react-navigation's BottomTabBarButtonProps: expo-router 57 vendors its own
+// bottom-tabs types, so the standalone package's type no longer matches the
+// `tabBarButton` slot. PlatformPressable's props are the common denominator.
+export function HapticTab(props: ComponentProps<typeof PlatformPressable>) {
   return (
     <PlatformPressable
       {...props}
