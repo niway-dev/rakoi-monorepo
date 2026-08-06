@@ -1,15 +1,15 @@
 ---
-title: "Multi-moneda — 07 — API Contract (Fases 1–3)"
+title: "Multi-currency — 07 — API Contract (Phases 1–3)"
 ---
 
-> Breaking changes en `/api/v1` sin versionado nuevo: mobile aún no consume balances en producción → **romper ahora es gratis, después no.**
+> Breaking changes in `/api/v1` without a new version: mobile does not consume balances in production yet → **breaking now is free, breaking later is not.**
 
-## Schemas Zod compartidos (`api-contract`)
+## Shared Zod schemas (`api-contract`)
 
 ```ts
 import { SUPPORTED_CURRENCIES } from '@rakoi/domain';
 
-export const currencyCodeSchema = z.enum(SUPPORTED_CURRENCIES);   // D13: enum cerrado
+export const currencyCodeSchema = z.enum(SUPPORTED_CURRENCIES);   // D13: closed enum
 
 export const moneySchema = z.object({
   amountMinor: z.number().int().safe(),   // .safe() → isSafeInteger
@@ -20,71 +20,71 @@ export const rateStringSchema = z.string().regex(/^\d+\.\d{1,8}$/)
   .refine(s => parseFloat(s) > 0, 'rate must be positive');
 ```
 
-## Cambios por contrato
+## Changes by contract
 
 ### `groups` (19 endpoints)
 
-| Endpoint                       | Cambio                                                                                                              |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `getBalances`                  | **Shape nuevo** (doc 04): array por moneda + `?consolidate=XXX` opcional → bloque `consolidated` con `asOfRateDate` |
-| `create`                       | + `baseCurrency` (default `'PEN'`)                                                                                  |
-| `update`                       | + `baseCurrency` editable (D7)                                                                                      |
-| resto (invites, pin, members…) | Sin cambios                                                                                                         |
+| Endpoint                      | Change                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `getBalances`                 | **New shape** (doc 04): array per currency + optional `?consolidate=XXX` → `consolidated` block with `asOfRateDate` |
+| `create`                      | + `baseCurrency` (default `'PEN'`)                                                                                  |
+| `update`                      | + `baseCurrency` editable (D7)                                                                                      |
+| rest (invites, pin, members…) | Unchanged                                                                                                           |
 
-### `expenses` (dentro de groups, 3 use-cases)
+### `expenses` (within groups, 3 use-cases)
 
-| Endpoint | Cambio                                                                                                                              |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `create` | `currencyCode` **obligatorio**, validado contra enum. Splits en minor units de esa moneda                                           |
-| `update` | Ídem + regla **D14**: cambiar moneda → 409 con código `CURRENCY_LOCKED_BY_SETTLEMENTS` si hay settlements posteriores en esa moneda |
-| `delete` | Response incluye `warning?: 'SETTLEMENTS_AFTER_EXPENSE'` cuando aplica (doc 09)                                                     |
+| Endpoint | Change                                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `create` | `currencyCode` **required**, validated against the enum. Splits in minor units of that currency                                         |
+| `update` | Same + rule **D14**: changing currency → 409 with code `CURRENCY_LOCKED_BY_SETTLEMENTS` if there are later settlements in that currency |
+| `delete` | Response includes `warning?: 'SETTLEMENTS_AFTER_EXPENSE'` when applicable (doc 09)                                                      |
 
 ### `payments` / settlements (3+4)
 
-| Endpoint                   | Cambio                                                                                                                                                                                                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `settlements.create`       | + `fromCurrency`, `toCurrency`, `rate?` (rateString), `amountFromMinor`, `amountToMinor`. Same-currency: `rate` omitido, `amountFrom == amountTo`. Cross: los tres presentes; server valida coherencia `amountTo ≈ convert(amountFrom, rate)` con tolerancia de redondeo ±1 minor unit del exponente destino |
-| `payments.create`          | Monto + `currency` explícita (= `toCurrency` del settlement)                                                                                                                                                                                                                                                 |
-| `payments.confirm/dispute` | Sin cambios de shape; dispute revierte doble entry (server-side)                                                                                                                                                                                                                                             |
+| Endpoint                   | Change                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settlements.create`       | + `fromCurrency`, `toCurrency`, `rate?` (rateString), `amountFromMinor`, `amountToMinor`. Same-currency: `rate` omitted, `amountFrom == amountTo`. Cross: all three present; server validates coherence `amountTo ≈ convert(amountFrom, rate)` with rounding tolerance ±1 minor unit of the destination exponent |
+| `payments.create`          | Amount + explicit `currency` (= settlement's `toCurrency`)                                                                                                                                                                                                                                                       |
+| `payments.confirm/dispute` | No shape changes; dispute reverses the double entry (server-side)                                                                                                                                                                                                                                                |
 
 ### `wallet` (14 endpoints)
 
-- `bills.*`: + `currencyCode` en create/update/response.
-- `dashboard`: totales **agrupados por moneda** (array, no escalar).
-- `ledger entries` / `billing periods` / `pending cards`: `currencyCode` en responses (heredado del bill).
+- `bills.*`: + `currencyCode` in create/update/response.
+- `dashboard`: totals **grouped by currency** (array, not scalar).
+- `ledger entries` / `billing periods` / `pending cards`: `currencyCode` in responses (inherited from the bill).
 
 ### `recurring` (5)
 
 - `config.create/update`: + `currencyCode`.
-- Generación de periodos: hereda; sin cambio de contrato adicional.
+- Period generation: inherits; no additional contract change.
 
 ### `friends` (6) / `notifications` (5)
 
-- Sin cambios de shape estructurales. Notifications: los montos en payloads de notificación pasan a `{ amountMinor, currency }` — el texto se formatea client-side con `formatMoney` (i18n correcta por locale del receptor).
+- No structural shape changes. Notifications: amounts in notification payloads become `{ amountMinor, currency }` — the text is formatted client-side with `formatMoney` (correct i18n per recipient's locale).
 
 ### `sharing` (3)
 
-- `ShareSummary` por moneda (D12): `debts: Array<{ from, to, amountMinor, currency }>`. Sin consolidado en la página pública.
+- `ShareSummary` per currency (D12): `debts: Array<{ from, to, amountMinor, currency }>`. No consolidated view on the public page.
 
-### Nuevo contrato: `rates` (1)
+### New contract: `rates` (1)
 
 ```
 GET rates.latest → { base: 'USD', rates: [{ quote, rate, rateDate, source }], fetchedAt }
 ```
 
-## Errores nuevos (catálogo)
+## New errors (catalog)
 
-| Código                                | Cuándo                                                                             |
-| ------------------------------------- | ---------------------------------------------------------------------------------- |
-| `CURRENCY_NOT_SUPPORTED`              | currency fuera del enum (422)                                                      |
-| `CURRENCY_MISMATCH`                   | operación entre monedas distintas donde no aplica (422)                            |
-| `CURRENCY_LOCKED_BY_SETTLEMENTS`      | D14 en expense.update (409)                                                        |
-| `RATE_NOT_FOUND`                      | prefill sin cobertura del par (404 en rates; en settlement → permitir rate manual) |
-| `SETTLEMENT_AMOUNT_RATE_INCONSISTENT` | amountTo no cuadra con amountFrom×rate ± tolerancia (422)                          |
+| Code                                  | When                                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| `CURRENCY_NOT_SUPPORTED`              | currency outside the enum (422)                                                         |
+| `CURRENCY_MISMATCH`                   | operation between different currencies where it does not apply (422)                    |
+| `CURRENCY_LOCKED_BY_SETTLEMENTS`      | D14 in expense.update (409)                                                             |
+| `RATE_NOT_FOUND`                      | prefill without coverage for the pair (404 in rates; in settlement → allow manual rate) |
+| `SETTLEMENT_AMOUNT_RATE_INCONSISTENT` | amountTo does not match amountFrom×rate ± tolerance (422)                               |
 
-## Orden de despliegue
+## Deployment order
 
-1. **Fase 1:** `groups.getBalances` nuevo + expenses con moneda → deploy API + web juntos (misma release del monorepo; la SPA consume el shape nuevo de inmediato).
-2. **Fase 2:** `rates.latest` (aditivo, no rompe nada).
-3. **Fase 3:** settlements cross (aditivo sobre el contrato: campos nuevos opcionales para same-currency).
-4. Mobile adopta el contrato en Fase 5 (ya estará estable).
+1. **Phase 1:** new `groups.getBalances` + expenses with currency → deploy API + web together (same monorepo release; the SPA consumes the new shape immediately).
+2. **Phase 2:** `rates.latest` (additive, breaks nothing).
+3. **Phase 3:** cross settlements (additive over the contract: new optional fields for same-currency).
+4. Mobile adopts the contract in Phase 5 (it will already be stable).

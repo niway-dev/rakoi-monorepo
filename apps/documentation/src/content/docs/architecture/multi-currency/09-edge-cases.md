@@ -1,61 +1,61 @@
 ---
-title: "Multi-moneda — 09 — Edge cases y reglas de negocio"
+title: "Multi-currency — 09 — Edge cases and business rules"
 ---
 
-## Reglas
+## Rules
 
-### R1 — Editar moneda de un gasto (D14)
+### R1 — Editing the currency of an expense (D14)
 
-- **Bloqueado** si existen settlements en esa moneda del grupo con fecha posterior al gasto (el balance ya fue "consumido" por pagos).
-- Si no hay: permitido, con recálculo de splits en la moneda nueva (los montos numéricos NO se convierten — el usuario reingresa o confirma el monto, porque `1200` PEN ≠ `1200` JPY en valor).
-- Error UI: _"Ya hay pagos registrados en JPY; crea un gasto nuevo o elimina primero los pagos."_ (código `CURRENCY_LOCKED_BY_SETTLEMENTS`, doc 07).
+- **Blocked** if there are settlements in that group currency with a date later than the expense (the balance has already been "consumed" by payments).
+- If there are none: allowed, with a recomputation of splits in the new currency (the numeric amounts are NOT converted — the user re-enters or confirms the amount, because `1200` PEN ≠ `1200` JPY in value).
+- UI error: _"There are already payments recorded in JPY; create a new expense or delete the payments first."_ (code `CURRENCY_LOCKED_BY_SETTLEMENTS`, doc 07).
 
-### R2 — Borrar gasto con settlements posteriores en su moneda
+### R2 — Deleting an expense with later settlements in its currency
 
-- **Permitido con warning** (`SETTLEMENTS_AFTER_EXPENSE`): el balance de esa moneda puede invertirse (deudor pasa a acreedor). El ledger lo absorbe de forma consistente; solo se avisa porque el resultado puede sorprender.
+- **Allowed with a warning** (`SETTLEMENTS_AFTER_EXPENSE`): the balance of that currency may flip (a debtor becomes a creditor). The ledger absorbs it consistently; it is only flagged because the result may be surprising.
 
-### R3 — Salida de miembro
+### R3 — Member leaving
 
-- Requiere balance 0 **en todas las monedas** (doc 04). Mensaje enumera las pendientes.
+- Requires a 0 balance **in all currencies** (doc 04). The message enumerates the pending ones.
 
-### R4 — Borrar grupo
+### R4 — Deleting a group
 
-- Sin cambios (cascade actual cubre las columnas nuevas).
+- No changes (the current cascade covers the new columns).
 
-### R5 — Cambiar baseCurrency del grupo (D7)
+### R5 — Changing the group's baseCurrency (D7)
 
-- Siempre permitido. Solo afecta: default del picker + moneda del consolidado. Cero efecto en datos históricos. Copy en UI lo aclara.
+- Always allowed. It only affects: the picker's default + the consolidated view's currency. Zero effect on historical data. UI copy clarifies this.
 
-### R6 — Moneda nueva en el enum
+### R6 — New currency in the enum
 
-- PR con checklist (doc 02): código + exponente verificado ISO 4217 + cobertura del proveedor + tests de formatting.
+- PR with a checklist (doc 02): code + exponent verified ISO 4217 + provider coverage + formatting tests.
 
-### R7 — Rate inválido
+### R7 — Invalid rate
 
-- `positive()` en Zod (settlement) y al ingest del cron. Saltos >50% día a día en el fetch → descartar fila + log (protección contra respuestas corruptas).
+- `positive()` in Zod (settlement) and at cron ingest. >50% day-over-day jumps in the fetch → discard the row + log (protection against corrupt responses).
 
-### R8 — Montos
+### R8 — Amounts
 
-- Negativos prohibidos en `Expense` (reembolso = settlement o gasto invertido, como hoy). Permitidos en `LedgerEntry`.
-- `Number.isSafeInteger` en parsing y bordes de API. Overflow real requeriría ~9×10^15 minor units: irreal, pero el check es gratis.
+- Negatives forbidden in `Expense` (a refund = a settlement or an inverted expense, as today). Allowed in `LedgerEntry`.
+- `Number.isSafeInteger` in parsing and at API boundaries. A real overflow would require ~9×10^15 minor units: unrealistic, but the check is free.
 
-## Casos borde de comportamiento
+## Behavioral edge cases
 
-| Caso                                                   | Comportamiento                                                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Grupo mono-moneda (todos los existentes)               | Idéntico a hoy: 1 sub-ledger, UI sin badges extra si solo hay 1 moneda activa (opcional: ocultar badge cuando `distinct(currencies) == 1`)  |
-| Gasto en moneda X, luego todos los gastos X se borran  | Sub-ledger X desaparece de balances (filas 0 se omiten)                                                                                     |
-| Consolidado sin rate para alguna moneda                | Esa moneda se omite del "≈" con nota; nunca falla el request                                                                                |
-| Settlement cross con rate manual absurdo (typo: 100x)  | Se permite (el usuario firma), pero UI muestra el monto derivado prominente antes de confirmar — la confirmación explícita es la protección |
-| Dos clientes offline crean settle sobre la misma deuda | Igual que hoy en mono-moneda: ambos entran al ledger, el balance puede quedar sobrepagado → visible como deuda invertida; sin lógica nueva  |
-| Ida y vuelta de conversión (JPY→PEN→JPY)               | No es identidad por redondeo; esperado y documentado (doc 05). Cada conversión es transacción independiente firmada                         |
-| Miembro offline (sin cuenta) en deuda cross            | Sin diferencia: el settlement lo registra quien administra, mismo flujo                                                                     |
-| Finde/feriado sin rate del día                         | `forDate` con fallback al más reciente anterior; `rateDate` real visible (doc 06)                                                           |
+| Case                                                     | Behavior                                                                                                                                       |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Single-currency group (all existing ones)                | Identical to today: 1 sub-ledger, UI without extra badges if only 1 currency is active (optional: hide badge when `distinct(currencies) == 1`) |
+| Expense in currency X, then all X expenses are deleted   | Sub-ledger X disappears from balances (0 rows are omitted)                                                                                     |
+| Consolidated view without a rate for some currency       | That currency is omitted from the "≈" with a note; the request never fails                                                                     |
+| Cross settlement with an absurd manual rate (typo: 100x) | Allowed (the user signs off), but the UI shows the derived amount prominently before confirming — the explicit confirmation is the protection  |
+| Two offline clients create a settle over the same debt   | Same as today in single-currency: both enter the ledger, the balance may end up overpaid → visible as an inverted debt; no new logic           |
+| Round-trip conversion (JPY→PEN→JPY)                      | Not an identity due to rounding; expected and documented (doc 05). Each conversion is an independent signed transaction                        |
+| Offline member (no account) in a cross debt              | No difference: the settlement is recorded by whoever administers, same flow                                                                    |
+| Weekend/holiday without a rate for the day               | `forDate` with fallback to the most recent prior one; real `rateDate` visible (doc 06)                                                         |
 
-## Fuera de alcance (explícito, doc 01)
+## Out of scope (explicit, doc 01)
 
-- `Expense.pinnedRate` (rate congelado por gasto) — reservado, sin implementación.
-- Neteo automático cross-currency — nunca.
-- Rates intradía / arbitraje multi-fuente — overkill.
-- Cripto — no.
-- Multi-moneda dentro de un gasto — no (D2): son dos gastos.
+- `Expense.pinnedRate` (rate frozen per expense) — reserved, not implemented.
+- Automatic cross-currency netting — never.
+- Intraday rates / multi-source arbitrage — overkill.
+- Crypto — no.
+- Multi-currency within a single expense — no (D2): those are two expenses.

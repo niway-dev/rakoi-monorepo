@@ -1,15 +1,15 @@
 ---
-title: "Multi-moneda — 06 — Rates: infraestructura (Fase 2)"
+title: "Multi-currency — 06 — Rates: infrastructure (Phase 2)"
 ---
 
-> Los rates son un servicio de conveniencia. Si se caen, la app sigue funcionando: el ledger exacto no los necesita (D1).
+> Rates are a convenience service. If they go down, the app keeps working: the exact ledger doesn't need them (D1).
 
-## Arquitectura
+## Architecture
 
 ```
-[Cron Worker diario] → fetch provider → upsert Neon (exchange_rates) → escribir KV (rates:latest)
-[Lecturas calientes]  → KV hit → respuesta
-                      → KV miss → Neon → repoblar KV
+[Daily Cron Worker] → fetch provider → upsert Neon (exchange_rates) → write KV (rates:latest)
+[Hot reads]         → KV hit → response
+                    → KV miss → Neon → repopulate KV
 ```
 
 ## Port (package `domain`)
@@ -24,37 +24,37 @@ interface ExchangeRateProvider {
 
 interface ExchangeRateRepo {
   latestFor(quote: CurrencyCode): Effect<ExchangeRate, RateNotFoundError>;
-  latestAll(): Effect<ExchangeRate[], RateNotFoundError>;   // para rates.latest y KV
+  latestAll(): Effect<ExchangeRate[], RateNotFoundError>;   // for rates.latest and KV
   forDate(quote: CurrencyCode, date: string): Effect<ExchangeRate, RateNotFoundError>;
-  // forDate con FALLBACK: si no hay rate exacto ese día (finde/feriado),
-  // devuelve el más reciente ANTERIOR a esa fecha. El rateDate real viaja
-  // en la respuesta para que la UI lo muestre.
+  // forDate with FALLBACK: if there is no exact rate that day (weekend/holiday),
+  // return the most recent one PRIOR to that date. The real rateDate travels
+  // in the response so the UI can display it.
 }
 ```
 
 ## Adapter (package `infra-cloudflare`)
 
-### Proveedores
+### Providers
 
-| Prioridad | Proveedor             | Nota                                                                                                                                          |
-| --------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primario  | **exchangerate.host** | Cubre PEN y todas las LATAM del enum. Verificar términos/API key vigentes                                                                     |
-| Fallback  | **Frankfurter** (ECB) | ⚠️ ECB no publica PEN → Frankfurter probablemente solo sirve para majors (USD/EUR/JPY/GBP). **Verificar cobertura en Fase 2** antes de asumir |
-| Manual    | seed/fix puntual      | `source='manual'`, para emergencias o backfill                                                                                                |
+| Priority | Provider              | Note                                                                                                                                    |
+| -------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary  | **exchangerate.host** | Covers PEN and all the LATAM currencies in the enum. Verify current terms/API key                                                       |
+| Fallback | **Frankfurter** (ECB) | ⚠️ ECB does not publish PEN → Frankfurter probably only serves majors (USD/EUR/JPY/GBP). **Verify coverage in Phase 2** before assuming |
+| Manual   | one-off seed/fix      | `source='manual'`, for emergencies or backfill                                                                                          |
 
-Estrategia: intentar primario; si falla o faltan pares, completar con fallback los pares que cubra; loggear los pares sin cobertura.
+Strategy: try primary; if it fails or pairs are missing, complete with the fallback whatever pairs it covers; log the pairs without coverage.
 
 ### Cron (Scheduled Worker)
 
-- Diario, ej. **06:00 UTC** (post-cierre de mercados relevantes).
-- Fetch `USD → [todo el enum]` → upsert en `exchange_rates` (unique por par+fecha) → escribir set completo en KV.
-- **KV:** key `rates:latest`, valor = JSON del set, TTL 26h (margen sobre el ciclo diario).
-- Retry con backoff dentro de la ejecución; si falla todo, alerta (log level error) y el sistema queda en modo "rates viejos".
+- Daily, e.g. **06:00 UTC** (after the relevant markets close).
+- Fetch `USD → [entire enum]` → upsert into `exchange_rates` (unique per pair+date) → write the full set to KV.
+- **KV:** key `rates:latest`, value = JSON of the set, TTL 26h (margin over the daily cycle).
+- Retry with backoff within the execution; if everything fails, alert (log level error) and the system stays in "stale rates" mode.
 
-### Degradación
+### Degradation
 
-- **Fetch falla N días:** consolidado y prefill usan el último rate disponible mostrando `rateDate` ("rate del 01/08"). Nada se bloquea.
-- **Par sin cobertura:** consolidado omite esa moneda con warning en payload; settlement cross para ese par pide rate manual.
+- **Fetch fails for N days:** the consolidated view and prefill use the last available rate, showing `rateDate` ("rate from 08/01"). Nothing is blocked.
+- **Pair without coverage:** the consolidated view omits that currency with a warning in the payload; a cross settlement for that pair requires a manual rate.
 
 ## Endpoint `rates.latest`
 
@@ -63,16 +63,16 @@ GET /api/v1/rates/latest
 → { base: 'USD', rates: [{ quote, rate, rateDate, source }], fetchedAt }
 ```
 
-- Público para clientes autenticados; sirve el prefill de settlements y el consolidado del lado cliente si aplica.
-- Cacheable agresivamente (los rates cambian 1×/día).
+- Public for authenticated clients; serves the settlements prefill and the client-side consolidated view if applicable.
+- Aggressively cacheable (rates change 1×/day).
 
-## Offline (mobile, Fase 5)
+## Offline (mobile, Phase 5)
 
-- **Ledger por moneda: 100% funcional sin red** — no necesita rates. (Razón núcleo del diseño D1.)
-- **Consolidado "≈":** usa la tabla local `cached_rates` (SQLite), refrescada cuando hay red vía `rates.latest`. Badge de antigüedad obligatorio: "≈ S/128 · rate del 01/08".
-- **Settlement cross offline:** permitido con rate cacheado o manual. El rate viaja **congelado dentro del settlement** al sincronizar → cero conflictos de sync (el server no recalcula nada).
+- **Per-currency ledger: 100% functional with no network** — it doesn't need rates. (Core reason for the D1 design.)
+- **Consolidated "≈":** uses the local `cached_rates` table (SQLite), refreshed when there is network via `rates.latest`. Staleness badge mandatory: "≈ S/128 · rate from 08/01".
+- **Cross settlement offline:** allowed with a cached or manual rate. The rate travels **frozen inside the settlement** when syncing → zero sync conflicts (the server recomputes nothing).
 
-## Seguridad / límites
+## Security / limits
 
-- El enum cerrado (D13) limita el fetch a ~10 pares → una llamada diaria, costo cero.
-- Rate `positive()` validado al ingest; filas anómalas (rate 0, salto >50% día a día) se loggean y se descartan del upsert (protección contra respuestas corruptas del proveedor).
+- The closed enum (D13) limits the fetch to ~10 pairs → one daily call, zero cost.
+- Rate `positive()` validated at ingest; anomalous rows (rate 0, >50% day-over-day jump) are logged and discarded from the upsert (protection against corrupt provider responses).

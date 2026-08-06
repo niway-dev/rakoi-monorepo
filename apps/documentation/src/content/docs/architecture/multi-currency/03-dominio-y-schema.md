@@ -1,45 +1,45 @@
 ---
-title: "Multi-moneda — 03 — Dominio y Schema (Fases 1–2)"
+title: "Multi-currency — 03 — Domain and Schema (Phases 1–2)"
 ---
 
-## Entidades: 16 → 17
+## Entities: 16 → 17
 
-### Nueva: `ExchangeRate`
+### New: `ExchangeRate`
 
 ```ts
 interface ExchangeRate {
   id: string;
-  baseCurrency: CurrencyCode;   // siempre 'USD' por ahora (pivote)
-  quoteCurrency: CurrencyCode;  // ej. PEN
-  rate: string;                 // decimal como STRING, ej. "3.75420000" — NO float
-  rateDate: string;             // YYYY-MM-DD — fecha del rate, no del fetch
+  baseCurrency: CurrencyCode;   // always 'USD' for now (pivot)
+  quoteCurrency: CurrencyCode;  // e.g. PEN
+  rate: string;                 // decimal as a STRING, e.g. "3.75420000" — NOT float
+  rateDate: string;             // YYYY-MM-DD — the rate's date, not the fetch's
   fetchedAt: Date;
   source: 'exchangerate_host' | 'frankfurter' | 'manual';
 }
 ```
 
-**Por qué pivote USD:** se guardan solo pares `USD → X`. Cualquier cross-rate se deriva:
-`PEN→JPY = (USD→JPY) / (USD→PEN)`. Menos filas, cobertura completa con N monedas en vez de N².
+**Why a USD pivot:** only `USD → X` pairs are stored. Any cross-rate is derived:
+`PEN→JPY = (USD→JPY) / (USD→PEN)`. Fewer rows, full coverage with N currencies instead of N².
 
-**Por qué `rate` como string:** el rate es dato, no cálculo. La aritmética de conversión (doc 05) lo escala a entero; `parseFloat` jamás toca el camino del dinero persistido.
+**Why `rate` as a string:** the rate is data, not a computation. The conversion arithmetic (doc 05) scales it to an integer; `parseFloat` never touches the path of persisted money.
 
-### Modificadas
+### Modified
 
-| Entidad                                                    | Cambio                                                                | Nota                                                                                                            |
-| ---------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `Group`                                                    | `baseCurrency: CurrencyCode` formalizado                              | Editable (D7). Solo afecta defaults del picker y moneda del consolidado                                         |
-| `Expense`                                                  | `currencyCode` ya existe → el motor **deja de ignorarlo**             | Validado contra enum (D13). Edición de moneda: regla D14 (doc 09)                                               |
-| `MemberBalance`                                            | Escalar → compuesto: clave lógica `(groupId, memberId, currencyCode)` | Es proyección del ledger, no tabla nueva necesariamente (ver doc 04)                                            |
-| `Settlement`                                               | + `fromCurrency`, `toCurrency`, `rate?: string`, `rateSource?`        | `rate NULL` = same-currency (implícito 1)                                                                       |
-| `Payment`                                                  | Monto en `toCurrency` (la moneda en que se paga)                      | Hereda monedas del settlement                                                                                   |
-| `LedgerEntry`                                              | + `currencyCode` obligatorio                                          | Settlement cross genera **dos** entries (doc 05)                                                                |
-| `RecurringBill`                                            | + `currencyCode`                                                      | Netflix en USD, alquiler en PEN                                                                                 |
-| `RecurringBillEntry` / `BillingPeriod` / `PendingBillCard` | Heredan `currencyCode` del bill padre                                 | Sin campo propio si la relación lo resuelve; evaluar denormalizar en `BillingPeriod` para queries del dashboard |
-| `ShareSummary`                                             | Estructura por moneda                                                 | D12: share-page separada                                                                                        |
+| Entity                                                     | Change                                                              | Note                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `Group`                                                    | `baseCurrency: CurrencyCode` formalized                             | Editable (D7). Only affects picker defaults and the consolidated currency                                     |
+| `Expense`                                                  | `currencyCode` already exists → the engine **stops ignoring it**    | Validated against the enum (D13). Currency editing: rule D14 (doc 09)                                         |
+| `MemberBalance`                                            | Scalar → composite: logical key `(groupId, memberId, currencyCode)` | It's a projection of the ledger, not necessarily a new table (see doc 04)                                     |
+| `Settlement`                                               | + `fromCurrency`, `toCurrency`, `rate?: string`, `rateSource?`      | `rate NULL` = same-currency (implicit 1)                                                                      |
+| `Payment`                                                  | Amount in `toCurrency` (the currency it's paid in)                  | Inherits currencies from the settlement                                                                       |
+| `LedgerEntry`                                              | + `currencyCode` mandatory                                          | A cross settlement generates **two** entries (doc 05)                                                         |
+| `RecurringBill`                                            | + `currencyCode`                                                    | Netflix in USD, rent in PEN                                                                                   |
+| `RecurringBillEntry` / `BillingPeriod` / `PendingBillCard` | Inherit `currencyCode` from the parent bill                         | No own field if the relationship resolves it; consider denormalizing in `BillingPeriod` for dashboard queries |
+| `ShareSummary`                                             | Structured per currency                                             | D12: separated share-page                                                                                     |
 
-## Schema Drizzle (`infra-db`)
+## Drizzle schema (`infra-db`)
 
-### Tabla nueva
+### New table
 
 ```ts
 export const exchangeRates = pgTable('exchange_rates', {
@@ -56,45 +56,45 @@ export const exchangeRates = pgTable('exchange_rates', {
 ]);
 ```
 
-### Migraciones sobre tablas existentes
+### Migrations on existing tables
 
 ```sql
 -- groups
 ALTER TABLE groups ADD COLUMN base_currency text NOT NULL DEFAULT 'PEN';
--- backfill: base_currency = la moneda actual de facto del grupo
+-- backfill: base_currency = the group's de facto current currency
 
 -- settlements
 ALTER TABLE settlements
-  ADD COLUMN from_currency text,       -- backfill = moneda del grupo, luego NOT NULL
-  ADD COLUMN to_currency text,         -- backfill = moneda del grupo, luego NOT NULL
+  ADD COLUMN from_currency text,       -- backfill = group currency, then NOT NULL
+  ADD COLUMN to_currency text,         -- backfill = group currency, then NOT NULL
   ADD COLUMN rate numeric(18,8),       -- NULL = same-currency
   ADD COLUMN rate_source text;
 
 -- ledger_entries
 ALTER TABLE ledger_entries ADD COLUMN currency_code text;
--- backfill = moneda del grupo, luego NOT NULL
+-- backfill = group currency, then NOT NULL
 
 -- recurring_bills
 ALTER TABLE recurring_bills ADD COLUMN currency_code text;
--- backfill = moneda del grupo, luego NOT NULL
+-- backfill = group currency, then NOT NULL
 
--- expenses.currency_code ya existe → solo NOT NULL + backfill de NULLs si hay
+-- expenses.currency_code already exists → only NOT NULL + backfill NULLs if any
 ```
 
-**Patrón de migración segura (Neon):** add nullable → backfill → set NOT NULL, en migraciones separadas si el deploy es rolling.
+**Safe migration pattern (Neon):** add nullable → backfill → set NOT NULL, in separate migrations if the deploy is rolling.
 
 ### Backfill
 
-Grupos existentes son mono-moneda de facto → cada tabla se backfillea con la moneda del grupo. Resultado post-migración:
+Existing groups are mono-currency de facto → each table is backfilled with the group's currency. Post-migration result:
 
-- Todo grupo viejo tiene un ledger de exactamente 1 moneda.
-- `get-group-balances` devuelve un array de 1 elemento por miembro → **balances idénticos a pre-migración** (test de regresión obligatorio, doc 10).
-- Cero cambios visibles hasta que alguien registra un gasto en otra divisa.
+- Every old group has a ledger of exactly 1 currency.
+- `get-group-balances` returns an array of 1 element per member → **balances identical to pre-migration** (mandatory regression test, doc 10).
+- Zero visible changes until someone records an expense in another currency.
 
-## Mobile (SQLite local, Fase 5)
+## Mobile (local SQLite, Phase 5)
 
-Replicar las mismas columnas en el schema Drizzle local:
+Replicate the same columns in the local Drizzle schema:
 
 - `expenses.currency_code`, `ledger_entries.currency_code`, `settlements.{from,to,rate,rate_source}`, `groups.base_currency`, `recurring_bills.currency_code`.
-- Tabla local `cached_rates` (mismo shape que `exchange_rates`) para el consolidado offline (doc 06 §offline).
-- El sync no necesita lógica nueva: `currencyCode` viaja como cualquier campo.
+- Local `cached_rates` table (same shape as `exchange_rates`) for the offline consolidated view (doc 06 §offline).
+- Sync needs no new logic: `currencyCode` travels like any other field.

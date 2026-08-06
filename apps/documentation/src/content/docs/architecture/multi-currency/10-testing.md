@@ -1,85 +1,85 @@
 ---
-title: "Multi-moneda — 10 — Testing"
+title: "Multi-currency — 10 — Testing"
 ---
 
-> Suite actual: application 33 · web 59 · api 10 · domain 5 · i18n 3 · infra-email 3. Este doc lista lo nuevo + regresiones por fase.
+> Current suite: application 33 · web 59 · api 10 · domain 5 · i18n 3 · infra-email 3. This doc lists what is new + regressions per phase.
 
-## Fase 0 — Money (domain + i18n)
+## Phase 0 — Money (domain + i18n)
 
-| Test              | Casos                                                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Money ops         | add/sub misma moneda ✓; cross → `CurrencyMismatchError`; negate/isZero/compare                                         |
-| Formatting matrix | {PEN, JPY, CLP} × {es-PE, en-US}: símbolo, separadores, decimales correctos (JPY/CLP sin decimales)                    |
-| Parsing           | "12.50"+PEN→1250 · "1200"+JPY→1200 · "12.5"+JPY→error · "12.505"+PEN→error · separador "," normalizado · isSafeInteger |
+| Test              | Cases                                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Money ops         | add/sub same currency ✓; cross → `CurrencyMismatchError`; negate/isZero/compare                                       |
+| Formatting matrix | {PEN, JPY, CLP} × {es-PE, en-US}: symbol, separators, correct decimals (JPY/CLP without decimals)                     |
+| Parsing           | "12.50"+PEN→1250 · "1200"+JPY→1200 · "12.5"+JPY→error · "12.505"+PEN→error · "," separator normalized · isSafeInteger |
 
-## Fase 1 — Motor
+## Phase 1 — Engine
 
-| Test                     | Casos                                                                                               |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| **Regresión migración**  | Backfill mono-moneda: balances idénticos pre/post migración (golden sobre fixture de grupo real)    |
-| Splits largest-remainder | even × {2,3,7 personas} × {PEN, JPY}; by-amounts con validación Σ; extras + even del resto          |
-| Splits (property tests)  | ∀(total,n): Σ partes == total; max−min ≤ 1; determinismo (mismo input+orden → mismo output)         |
-| Balances multi           | Grupo con 2 y 3 monedas; miembro a 0 en una y deudor en otra; invariante Σ balances == 0 por moneda |
-| Greedy                   | Aislamiento por moneda (jamás sugiere cross); output etiquetado                                     |
-| Salida de miembro        | Bloqueada con deuda en cualquier moneda; mensaje enumera monedas                                    |
-| D14                      | expense.update de moneda: bloqueado con settlements posteriores (409), permitido sin ellos          |
-| API shape                | getBalances nuevo; ?consolidate omitido → sin bloque consolidated                                   |
+| Test                     | Cases                                                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| **Migration regression** | Single-currency backfill: identical balances pre/post migration (golden over a real group fixture)              |
+| Splits largest-remainder | even × {2,3,7 people} × {PEN, JPY}; by-amounts with Σ validation; extras + even on the remainder                |
+| Splits (property tests)  | ∀(total,n): Σ parts == total; max−min ≤ 1; determinism (same input+order → same output)                         |
+| Multi balances           | Group with 2 and 3 currencies; member at 0 in one and debtor in another; invariant Σ balances == 0 per currency |
+| Greedy                   | Per-currency isolation (never suggests cross); labeled output                                                   |
+| Member leaving           | Blocked with a debt in any currency; message enumerates currencies                                              |
+| D14                      | expense.update of currency: blocked with later settlements (409), allowed without them                          |
+| API shape                | new getBalances; ?consolidate omitted → no consolidated block                                                   |
 
-## Fase 2 — Rates
+## Phase 2 — Rates
 
-| Test           | Casos                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Repo forDate   | Fecha exacta ✓; finde → fallback al anterior con rateDate real; sin datos → RateNotFoundError                        |
-| Provider parse | Respuesta feliz; pares faltantes → completar con fallback; respuesta corrupta (rate 0, salto >50%) → descartar + log |
-| Cron           | Upsert idempotente (unique par+fecha); KV escrito con set completo                                                   |
-| Staleness      | latestFor devuelve rateDate visible; degradación N días sin fetch                                                    |
+| Test           | Cases                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| Repo forDate   | Exact date ✓; weekend → fallback to the prior one with real rateDate; no data → RateNotFoundError            |
+| Provider parse | Happy response; missing pairs → complete with fallback; corrupt response (rate 0, >50% jump) → discard + log |
+| Cron           | Idempotent upsert (unique pair+date); KV written with the full set                                           |
+| Staleness      | latestFor returns visible rateDate; degradation over N days without fetch                                    |
 
-## Fase 3 — Settlements cross
+## Phase 3 — Cross settlements
 
-| Test                             | Casos                                                                                                                                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Regresión same-currency**      | Suite actual completa con rate NULL — cero cambios de comportamiento                                                                                                                  |
-| Conversión (golden)              | 10000 JPY→PEN @0.02465 = 24650 · 150 PEN→JPY @40.568 = 61 · 1 JPY→PEN = 2 (half-even) · exponentes 0↔2↔3                                                                              |
-| Banker's rounding                | Bordes .5 exactos → par más cercano; sin sesgo acumulativo en lote                                                                                                                    |
-| BigInt path                      | Sin floats en resultado persistido; isSafeInteger validado                                                                                                                            |
-| Cross-rate pivote                | PEN→JPY derivado de USD→JPY / USD→PEN; rate efectivo del par guardado                                                                                                                 |
-| Single-entry (modelo 2026-08-04) | El pago cross reduce SOLO la deuda `fromCurrency`; balance `toCurrency` intacto (sin deuda fantasma); parcial reduce por `amountFromMinor` confirmado; dispute revierte esa reducción |
-| Parcial                          | Salda 4000 de 10000 JPY; monto PEN derivado; deuda restante correcta                                                                                                                  |
-| Rate manual                      | Usuario edita rate → rateSource='manual'; edita ambos montos → rate efectivo recalculado y guardado                                                                                   |
-| Congelamiento                    | Rates nuevos del cron no alteran settlements pasados (assert sobre fixture con fechas)                                                                                                |
-| Coherencia API                   | amountTo vs convert(amountFrom, rate) ± 1 minor unit → 422 fuera de tolerancia                                                                                                        |
+| Test                            | Cases                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Same-currency regression**    | Full current suite with NULL rate — zero behavior changes                                                                                                                                  |
+| Conversion (golden)             | 10000 JPY→PEN @0.02465 = 24650 · 150 PEN→JPY @40.568 = 61 · 1 JPY→PEN = 2 (half-even) · exponents 0↔2↔3                                                                                    |
+| Banker's rounding               | Exact .5 boundaries → nearest even; no cumulative bias in a batch                                                                                                                          |
+| BigInt path                     | No floats in the persisted result; isSafeInteger validated                                                                                                                                 |
+| Cross-rate pivot                | PEN→JPY derived from USD→JPY / USD→PEN; effective rate of the pair stored                                                                                                                  |
+| Single-entry (2026-08-04 model) | The cross payment reduces ONLY the `fromCurrency` debt; the `toCurrency` balance intact (no phantom debt); partial reduces by confirmed `amountFromMinor`; dispute reverses that reduction |
+| Partial                         | Settles 4000 of 10000 JPY; derived PEN amount; correct remaining debt                                                                                                                      |
+| Manual rate                     | User edits rate → rateSource='manual'; edits both amounts → effective rate recomputed and stored                                                                                           |
+| Freezing                        | New rates from the cron do not alter past settlements (assert over a fixture with dates)                                                                                                   |
+| API coherence                   | amountTo vs convert(amountFrom, rate) ± 1 minor unit → 422 outside tolerance                                                                                                               |
 
-## Fase 4 — Web
+## Phase 4 — Web
 
-| Test         | Casos                                                                               |
-| ------------ | ----------------------------------------------------------------------------------- |
-| Fixtures     | Actualizar los 59 archivos al shape nuevo de balances                               |
-| Form         | Picker default = baseCurrency; JPY rechaza decimales en vivo; error D14 renderizado |
-| Balances     | Filas por moneda; toggle "≈" con rateDate; moneda sin rate omitida con nota         |
-| Settle cross | Flujo completo con prefill, edición de rate, resumen de confirmación, parcial       |
-| Share-page   | Por moneda, sin rates                                                               |
-| i18n         | MoneyText en es/en, JPY sin decimales                                               |
+| Test         | Cases                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| Fixtures     | Update the 59 files to the new balances shape                                            |
+| Form         | Picker default = baseCurrency; JPY rejects decimals live; D14 error rendered             |
+| Balances     | Rows per currency; "≈" toggle with rateDate; currency without a rate omitted with a note |
+| Cross settle | Full flow with prefill, rate editing, confirmation summary, partial                      |
+| Share-page   | Per currency, no rates                                                                   |
+| i18n         | MoneyText in es/en, JPY without decimals                                                 |
 
-## Fase 5 — Mobile
+## Phase 5 — Mobile
 
-| Test             | Casos                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| Migración SQLite | Columnas nuevas; datos existentes intactos                                                  |
-| Splits offline   | Mismo resultado que server (determinismo cross-plataforma — golden compartido entre suites) |
-| Cache rates      | Refresh con red; badge de antigüedad offline; settle cross con rate manual sin cache        |
-| Sync             | currencyCode viaja; settlement cross sincroniza con rate congelado sin recálculo server     |
+| Test             | Cases                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| SQLite migration | New columns; existing data intact                                                            |
+| Offline splits   | Same result as the server (cross-platform determinism — shared golden across suites)         |
+| Rate cache       | Refresh with network; staleness badge offline; cross settle with a manual rate without cache |
+| Sync             | currencyCode travels; cross settlement syncs with a frozen rate without server recomputation |
 
-## E2E (smoke crítico)
+## E2E (critical smoke)
 
 ```
-Grupo PEN → gasto S/90 entre 3 → gasto ¥3,000 entre 3
-→ balances: cada deudor debe S/30 y ¥1,000 (menos el payer)
-→ settle same-currency S/30 → balance PEN parcialmente saldado
-→ settle cross: saldar ¥1,000 pagando en PEN con rate editado
-→ balances JPY = 0 para ese par; balance PEN intacto (el pago no crea deuda en PEN)
-→ share-page muestra lo restante por moneda
+PEN group → S/90 expense among 3 → ¥3,000 expense among 3
+→ balances: each debtor owes S/30 and ¥1,000 (except the payer)
+→ same-currency settle S/30 → PEN balance partially settled
+→ cross settle: settle ¥1,000 paying in PEN with an edited rate
+→ balances JPY = 0 for that pair; PEN balance intact (the payment creates no debt in PEN)
+→ share-page shows the remainder per currency
 ```
 
-## Golden compartido web/mobile/api
+## Shared golden web/mobile/api
 
-Un archivo de fixtures JSON versionado (en `api-contract` o package propio) con casos de splits y conversiones + resultados esperados → las tres superficies lo consumen. Garantiza determinismo cross-plataforma (crítico para offline sync).
+A versioned JSON fixtures file (in `api-contract` or its own package) with splits and conversions cases + expected results → the three surfaces consume it. Guarantees cross-platform determinism (critical for offline sync).

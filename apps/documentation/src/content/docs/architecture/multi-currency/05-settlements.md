@@ -1,54 +1,54 @@
 ---
-title: "Multi-moneda — 05 — Settlements (Fase 3)"
+title: "Multi-currency — 05 — Settlements (Phase 3)"
 ---
 
-> Único lugar donde la conversión toca el ledger — y solo con la firma del usuario (D5, D9).
+> The only place where conversion touches the ledger — and only with the user's signature (D5, D9).
 
-## Same-currency (caso mayoritario)
+## Same-currency (the majority case)
 
-- `fromCurrency == toCurrency`, `rate = NULL` (implícito 1).
-- Flujo actual **intacto**: create-settlement → create-payment → confirm/dispute.
-- Parciales: ya soportados, sin cambios.
-- La suite de tests existente corre como regresión con rate NULL (doc 10).
+- `fromCurrency == toCurrency`, `rate = NULL` (implicit 1).
+- Current flow **intact**: create-settlement → create-payment → confirm/dispute.
+- Partials: already supported, no changes.
+- The existing test suite runs as regression with rate NULL (doc 10).
 
 ## Cross-currency (D5, D8, D9)
 
-### Flujo
+### Flow
 
-Escenario: Cristian debe **¥10,000** a Majo y quiere pagarle en soles.
+Scenario: Cristian owes **¥10,000** to Majo and wants to pay her in soles.
 
-1. **UI:** "Saldar deuda de ¥10,000 → pagar en PEN". (El selector de moneda de pago aparece solo si difiere de la moneda de la deuda.)
-2. **Prefill:** backend trae el rate más reciente JPY→PEN (derivado del pivote USD, doc 06) y muestra su `rateDate`. Monto PEN sugerido = conversión (ver §aritmética).
-3. **Edición:** el usuario puede editar el rate **o** el monto final en PEN (su banco/Wise cobra distinto al mercado). Si edita ambos montos, el rate efectivo se recalcula y es el que se guarda.
-4. **Parcial (D8):** el usuario elige cuánto de la deuda JPY salda; el monto PEN se deriva del rate vigente en el form.
-5. **Confirmación:** el settlement congela `fromCurrency='JPY'`, `toCurrency='PEN'`, `rate="0.02465000"`, `rateSource='exchangerate_host' | 'manual'` (manual si tocó el prefill).
-6. **Balance — una sola reducción, en la moneda de la deuda:**
+1. **UI:** "Settle a debt of ¥10,000 → pay in PEN". (The payment-currency selector only appears if it differs from the debt's currency.)
+2. **Prefill:** the backend fetches the most recent JPY→PEN rate (derived from the USD pivot, doc 06) and shows its `rateDate`. Suggested PEN amount = the conversion (see §arithmetic).
+3. **Editing:** the user can edit the rate **or** the final PEN amount (their bank/Wise charges differently from the market). If they edit both amounts, the effective rate is recomputed and that is what gets stored.
+4. **Partial (D8):** the user chooses how much of the JPY debt to settle; the PEN amount is derived from the rate in effect in the form.
+5. **Confirmation:** the settlement freezes `fromCurrency='JPY'`, `toCurrency='PEN'`, `rate="0.02465000"`, `rateSource='exchangerate_host' | 'manual'` (manual if the prefill was edited).
+6. **Balance — a single reduction, in the debt's currency:**
 
 ```
-El pago reduce SOLO la deuda en yenes:
-  debtor  += 10000  (JPY)   // su deuda ¥ baja hacia 0
+The payment reduces ONLY the yen debt:
+  debtor  += 10000  (JPY)   // the ¥ debt drops toward 0
   creditor -= 10000  (JPY)
-El monto en PEN (S/246.50) NO crea balance en PEN. Vive como
-metadata del settlement (fromCurrency, toCurrency, rate, ambos montos).
+The PEN amount (S/246.50) does NOT create a PEN balance. It lives as
+settlement metadata (fromCurrency, toCurrency, rate, both amounts).
 ```
 
-7. Resultado: balance JPY entre ambos = 0 (o reducido si parcial). **En PEN nadie queda debiendo** — un settlement resuelve deuda, no genera deuda nueva.
+7. Result: the JPY balance between the two = 0 (or reduced if partial). **Nobody ends up owing in PEN** — a settlement resolves a debt, it doesn't create a new one.
 
-> **Corrección al modelo original (decisión 2026-08-04).** La versión previa de este doc proponía _dos_ entries (una en JPY, otra en PEN). Es contablemente incorrecto: una entry `+24650 PEN` sobre un ledger PEN sin deuda previa crea una **deuda fantasma inversa** (el acreedor aparecería debiéndole al deudor en soles). Una entry compensatoria que netee a 0 no aportaría nada a balances — su único valor sería auditoría, que ya vive en el registro congelado del settlement. Modelo adoptado (igual que Splitwise): **el pago cross reduce la deuda solo en su moneda; el monto en la otra moneda es metadata auditable, nunca un movimiento de balance.**
+> **Correction to the original model (decision 2026-08-04).** The previous version of this doc proposed _two_ entries (one in JPY, another in PEN). That is accounting-wise incorrect: a `+24650 PEN` entry on a PEN ledger with no prior debt creates an **inverse phantom debt** (the creditor would appear to owe the debtor in soles). A compensating entry that nets to 0 would add nothing to balances — its only value would be audit, which already lives in the settlement's frozen record. Adopted model (same as Splitwise): **a cross payment reduces the debt only in its own currency; the amount in the other currency is auditable metadata, never a balance movement.**
 
-### Invariantes
+### Invariants
 
-- **El rate congelado es inmutable.** Rates futuros del cron jamás tocan settlements pasados. Auditable para siempre.
-- **Una sola reducción de balance, en `fromCurrency`.** El pago jamás toca el balance de `toCurrency`.
-- **Parcial (regla anti-redondeo):** la deuda `fromCurrency` se reduce **exactamente** por el `amountFromMinor` que el usuario confirmó (entero, en su moneda). **Jamás** se deriva la reducción en JPY invirtiendo la conversión desde el monto en PEN. `deuda restante = original − Σ(amountFromMinor confirmados)`. Aritmética exacta, cero ida-vuelta tocando balances; el rate efectivo guardado puede tener redondeo, los montos no (son input directo).
-- Confirm/dispute del payment: dispute revierte la reducción en `fromCurrency`.
-- `rate > 0` (Zod `positive()`); imposible rate 0 o negativo por construcción.
+- **The frozen rate is immutable.** Future cron rates never touch past settlements. Auditable forever.
+- **A single balance reduction, in `fromCurrency`.** The payment never touches the `toCurrency` balance.
+- **Partial (anti-rounding rule):** the `fromCurrency` debt is reduced **exactly** by the `amountFromMinor` the user confirmed (an integer, in their currency). The JPY reduction is **never** derived by inverting the conversion from the PEN amount. `remaining debt = original − Σ(confirmed amountFromMinor)`. Exact arithmetic, zero round-trip touching balances; the stored effective rate may carry rounding, the amounts do not (they are direct input).
+- Confirm/dispute of the payment: dispute reverses the reduction in `fromCurrency`.
+- `rate > 0` (Zod `positive()`); a rate of 0 or negative is impossible by construction.
 
 ### Payment
 
-El `Payment` registra el monto realmente transferido (`toCurrency`: S/246.50) **y** el `amountFromMinor` que salda de la deuda (`fromCurrency`: ¥10,000). El balance solo consume `amountFromMinor`; el monto `toCurrency` + rate son metadata para el recibo/auditoría.
+The `Payment` records the amount actually transferred (`toCurrency`: S/246.50) **and** the `amountFromMinor` that settles the debt (`fromCurrency`: ¥10,000). The balance only consumes `amountFromMinor`; the `toCurrency` amount + rate are metadata for the receipt/audit.
 
-## Aritmética de conversión (sin floats persistidos)
+## Conversion arithmetic (no persisted floats)
 
 ```
 convert(amountMinorFrom, from, to, rateString):
@@ -57,44 +57,44 @@ convert(amountMinorFrom, from, to, rateString):
   #   majorTo   = majorFrom × rate
   #   result    = round_half_even(majorTo × 10^exp(to))
   #
-  # Implementación con enteros escalados (scale 8 del rate):
+  # Implementation with scaled integers (rate scale 8):
   rateScaled = parseDecimalString(rateString, scale=8)   // "0.02465000" → 2465000n (BigInt)
   numerator  = BigInt(amountMinorFrom) * rateScaled * 10n^exp(to)
   denominator= 10n^(8 + exp(from))
   result     = divideRoundHalfEven(numerator, denominator)  // banker's rounding
-  → Number(result)  // validar isSafeInteger
+  → Number(result)  // validate isSafeInteger
 ```
 
-- **BigInt en el cálculo intermedio** → cero pérdida de precisión, cero floats.
-- **Banker's rounding (half-even):** estándar financiero, evita sesgo acumulativo en .5.
-- El resultado es **sugerencia**: el usuario confirma el monto final, así que el redondeo último es suyo (D9). Para el consolidado "≈" (display-only) la misma función sirve y la precisión no es crítica.
+- **BigInt in the intermediate computation** → zero precision loss, zero floats.
+- **Banker's rounding (half-even):** the financial standard, avoids cumulative bias at .5.
+- The result is a **suggestion**: the user confirms the final amount, so the last rounding is theirs (D9). For the "≈" consolidated view (display-only) the same function serves and precision is not critical.
 
-### Cross-rate desde pivote USD
+### Cross-rate from the USD pivot
 
 ```
 rate(from → to) = rate(USD → to) / rate(USD → from)
 ```
 
-Calculado también en escalado entero; guardar el rate **efectivo del par** (ya derivado) en el settlement, no los dos rates USD — lo que el usuario vio y firmó es el par directo.
+Also computed in scaled integers; store the **effective pair rate** (already derived) in the settlement, not the two USD rates — what the user saw and signed is the direct pair.
 
-### Ejemplos (golden tests)
+### Examples (golden tests)
 
 ```
 convert(10000 JPY → PEN, rate 0.02465)  = 24650   // exp 0 → 2: ¥10,000 → S/246.50
-convert(24650 PEN → JPY, rate 40.5680)  ≈ 10000   // exp 2 → 0 (ida y vuelta ≈, no exacto — documentar)
-convert(1 JPY → PEN, rate 0.02465)      = 2       // ¥1 → S/0.02 (half-even sobre 2.465)
+convert(24650 PEN → JPY, rate 40.5680)  ≈ 10000   // exp 2 → 0 (round-trip ≈, not exact — document it)
+convert(1 JPY → PEN, rate 0.02465)      = 2       // ¥1 → S/0.02 (half-even over 2.465)
 convert(150 PEN → JPY, rate 40.5680)    = 61      // S/1.50 → ¥61 (60.85 → 61)
 ```
 
-> Nota: ida-y-vuelta no es identidad (redondeo). Es esperado y aceptable: cada conversión es una transacción independiente firmada.
+> Note: a round-trip is not an identity (rounding). This is expected and acceptable: each conversion is an independent, signed transaction.
 
-## Use-cases (Fase 3)
+## Use-cases (Phase 3)
 
-| Use-case            | Cambio                                                                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `create-settlement` | Acepta from/to/rate; valida par y coherencia cross (±1 minor); reduce deuda solo en `fromCurrency`; parcial por `amountFromMinor` |
-| `create-payment`    | Monto real en `toCurrency` + `amountFromMinor` que salda (fromCurrency)                                                           |
-| `confirm-payment`   | Aplica la reducción de `amountFromMinor` a la deuda `fromCurrency`                                                                |
-| `dispute-payment`   | Revierte la reducción en `fromCurrency`                                                                                           |
+| Use-case            | Change                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create-settlement` | Accepts from/to/rate; validates the pair and cross coherence (±1 minor); reduces the debt only in `fromCurrency`; partial by `amountFromMinor` |
+| `create-payment`    | Actual amount in `toCurrency` + `amountFromMinor` that settles (fromCurrency)                                                                  |
+| `confirm-payment`   | Applies the `amountFromMinor` reduction to the `fromCurrency` debt                                                                             |
+| `dispute-payment`   | Reverses the reduction in `fromCurrency`                                                                                                       |
 
-Nuevo helper de dominio (solo aquí): `convertForSettlement(money, to, rate)` — vive en el contexto settlement para que nadie convierta por accidente fuera de él (doc 02 §regla de oro).
+New domain helper (only here): `convertForSettlement(money, to, rate)` — it lives in the settlement context so nobody converts by accident outside it (doc 02 §golden rule).

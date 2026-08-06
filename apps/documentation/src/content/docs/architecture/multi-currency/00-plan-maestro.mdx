@@ -1,97 +1,97 @@
 ---
-title: Rakoi Multi-moneda — Plan maestro
-description: Gastos en cualquier divisa por grupo — ledger exacto por moneda como fuente de verdad, conversión solo como display y en settlements cross-currency firmados por el usuario.
+title: Rakoi Multi-currency — Master Plan
+description: Expenses in any currency per group — an exact per-currency ledger as the source of truth; conversion only as display and in user-signed cross-currency settlements.
 ---
 
-> Fecha: 2026-08-04 · Owner: Cristian · Estado: decisiones core cerradas, listo para Fase 0
-> Ubicación en repo: `apps/documentation/src/content/docs/architecture/multi-currency/`
-> (Nota: `/docs/` está en `.gitignore` de rakoi; la doc versionada vive en la app `documentation`.)
+> Date: 2026-08-04 · Owner: Cristian · Status: core decisions closed, ready for Phase 0
+> Repo location: `apps/documentation/src/content/docs/architecture/multi-currency/`
+> (Note: `/docs/` is in rakoi's `.gitignore`; the versioned documentation lives in the `documentation` app.)
 
-## Resumen en una línea
+## One-line summary
 
-Gastos en cualquier divisa dentro del mismo grupo: **ledger exacto por moneda como fuente de verdad**, conversión solo como display ("≈") y en settlements cross-currency explícitos con rate confirmado por el usuario.
+Expenses in any currency within the same group: **an exact per-currency ledger as the source of truth**, with conversion used only as display ("≈") and in explicit cross-currency settlements whose rate is confirmed by the user.
 
-## Principios de diseño
+## Design principles
 
-1. **El motor nunca convierte.** Cada moneda es un sub-ledger aislado y exacto.
-2. **Enteros siempre** (minor units), exponente variable por divisa (PEN=2, JPY=0).
-3. **La conversión es del usuario.** El rate solo se materializa cuando alguien lo firma en un settlement, y queda congelado ahí para siempre.
-4. **Offline-first intacto.** El ledger exacto no necesita rates → mobile funciona 100% sin red.
-5. **Backward compatible.** Grupos existentes = ledger de 1 moneda, cero cambios visibles.
+1. **The engine never converts.** Each currency is an isolated, exact sub-ledger.
+2. **Always integers** (minor units), with a per-currency variable exponent (PEN=2, JPY=0).
+3. **Conversion belongs to the user.** The rate only materializes when someone signs it in a settlement, and it stays frozen there forever.
+4. **Offline-first intact.** The exact ledger needs no rates → mobile works 100% without a network.
+5. **Backward compatible.** Existing groups = a single-currency ledger, zero visible changes.
 
-## Documentos
+## Documents
 
-Los planes de ejecución detallados viven como hermanos de este índice:
+The detailed execution plans live as siblings of this index:
 
-| Doc                   | Contenido                                                          | Fase(s)    |
-| --------------------- | ------------------------------------------------------------------ | ---------- |
-| `01-decisiones`       | Las 14 decisiones cerradas (D1–D14) con racional                   | Referencia |
-| `02-modelo-money`     | Money, CurrencyCode, exponentes, formatting, parsing               | Fase 0     |
-| `03-dominio-y-schema` | Cambios en 9 entidades + ExchangeRate + migraciones Drizzle        | Fase 1–2   |
-| `04-motor-balances`   | Query por moneda, splits largest-remainder, greedy aislado         | Fase 1     |
-| `05-settlements`      | Same-currency, cross-currency, parciales, aritmética de conversión | Fase 3     |
-| `06-rates-infra`      | Port/adapter, cron Workers, KV, proveedores, offline               | Fase 2     |
-| `07-api-contract`     | Breaking changes por contrato, schemas Zod                         | Fase 1–3   |
-| `08-ui`               | Web (Fase 4) y mobile (Fase 5), pantalla por pantalla              | Fase 4–5   |
-| `09-edge-cases`       | Reglas de negocio, casos borde, fuera de alcance                   | Referencia |
-| `10-testing`          | Matriz de tests completa por área                                  | Todas      |
+| Doc                   | Contents                                                       | Phase(s)  |
+| --------------------- | -------------------------------------------------------------- | --------- |
+| `01-decisiones`       | The 14 closed decisions (D1–D14) with rationale                | Reference |
+| `02-modelo-money`     | Money, CurrencyCode, exponents, formatting, parsing            | Phase 0   |
+| `03-dominio-y-schema` | Changes to 9 entities + ExchangeRate + Drizzle migrations      | Phase 1–2 |
+| `04-motor-balances`   | Per-currency query, largest-remainder splits, isolated greedy  | Phase 1   |
+| `05-settlements`      | Same-currency, cross-currency, partials, conversion arithmetic | Phase 3   |
+| `06-rates-infra`      | Port/adapter, Workers cron, KV, providers, offline             | Phase 2   |
+| `07-api-contract`     | Breaking changes per contract, Zod schemas                     | Phase 1–3 |
+| `08-ui`               | Web (Phase 4) and mobile (Phase 5), screen by screen           | Phase 4–5 |
+| `09-edge-cases`       | Business rules, edge cases, out of scope                       | Reference |
+| `10-testing`          | Complete test matrix by area                                   | All       |
 
-## Fases de implementación
+## Implementation phases
 
-### Fase 0 — Fundaciones Money (sin features visibles) → 02
+### Phase 0 — Money foundations (no visible features) → 02
 
-- Módulo `Money` en `domain` con exponentes y `CurrencyMismatchError`
-- `formatMoney` / `parseMoneyInput` en `i18n` sobre `Intl`
-- **Auditoría:** eliminar todo `/100`, `*100`, `.toFixed(2)` hardcodeado en web/mobile/web-ui
-- Tests de Money, formatting y parsing
+- `Money` module in `domain` with exponents and `CurrencyMismatchError`
+- `formatMoney` / `parseMoneyInput` in `i18n` on top of `Intl`
+- **Audit:** remove every hardcoded `/100`, `*100`, `.toFixed(2)` in web/mobile/web-ui
+- Tests for Money, formatting and parsing
 
-### Fase 1 — Motor por moneda (backend, invisible para grupos mono) → 03 · 04 · 07
+### Phase 1 — Per-currency engine (backend, invisible for mono-currency groups) → 03 · 04 · 07
 
-- Migraciones con backfill (grupos existentes → 1 moneda)
-- `get-group-balances` con `GROUP BY currency_code` + shape nuevo (breaking, momento ideal: mobile aún no lo consume en prod)
-- Splits largest-remainder determinístico
-- Greedy por moneda aislado
-- Check de salida de miembro en todas las monedas
-- Contract: `groups`, `expenses` con moneda obligatoria
+- Migrations with backfill (existing groups → 1 currency)
+- `get-group-balances` with `GROUP BY currency_code` + new shape (breaking; ideal timing: mobile doesn't consume it in prod yet)
+- Deterministic largest-remainder splits
+- Isolated per-currency greedy
+- Member-departure check across all currencies
+- Contract: `groups`, `expenses` with mandatory currency
 
-### Fase 2 — Rates → 03 · 06
+### Phase 2 — Rates → 03 · 06
 
-- Tabla `exchange_rates` + repo Effect (latest + forDate con fallback finde/feriado)
-- Adapter exchangerate.host (primario) + Frankfurter (fallback majors) — **verificar cobertura PEN**
-- Cron worker diario + cache KV + endpoint `rates.latest`
+- `exchange_rates` table + Effect repo (latest + forDate with weekend/holiday fallback)
+- exchangerate.host adapter (primary) + Frankfurter (fallback for majors) — **verify PEN coverage**
+- Daily cron worker + KV cache + `rates.latest` endpoint
 
-### Fase 3 — Settlement cross-currency → 05 · 07
+### Phase 3 — Cross-currency settlement → 05 · 07
 
-- Settlement con `from/to/rate`, doble `LedgerEntry`, parciales
-- Aritmética de conversión entera + banker's rounding
-- Rate prellenado, editable, congelado al confirmar
+- Settlement with `from/to/rate`, double `LedgerEntry`, partials
+- Integer conversion arithmetic + banker's rounding
+- Rate prefilled, editable, frozen on confirmation
 
-### Fase 4 — Web UI → 08
+### Phase 4 — Web UI → 08
 
-- Picker de moneda (default = baseCurrency, lista plana)
-- Balances por moneda + toggle consolidado "≈"
-- Flujo settle-up cross con rate editable
-- Wallet/recurring con moneda por bill · settings de baseCurrency · share-page por moneda
-- Actualizar fixtures de los 59 archivos de test web
+- Currency picker (default = baseCurrency, flat list)
+- Per-currency balances + consolidated "≈" toggle
+- Cross settle-up flow with editable rate
+- Wallet/recurring with per-bill currency · baseCurrency settings · per-currency share-page
+- Update fixtures for the 59 web test files
 
-### Fase 5 — Mobile → 08
+### Phase 5 — Mobile → 08
 
-- Schema SQLite local + migración
-- Pantallas core con moneda (sobre PRs #66–69)
-- Cache local de rates + badge de antigüedad
-- Settle-up cross offline-safe
+- Local SQLite schema + migration
+- Core screens with currency (on top of PRs #66–69)
+- Local rate cache + staleness badge
+- Offline-safe cross settle-up
 
-### Fase 6 — Wallet/Recurring profundo (solapable con 4–5) → 03 · 08
+### Phase 6 — Deep wallet/recurring (can overlap with 4–5) → 03 · 08
 
-- `RecurringBill.currencyCode` end-to-end: config → periodos → pending cards → dashboard agrupado
+- `RecurringBill.currencyCode` end-to-end: config → periods → pending cards → grouped dashboard
 
-## Dependencias entre fases
+## Dependencies between phases
 
 ```text
-Fase 0 ──► Fase 1 ──► Fase 3 ──► Fase 4 ──► Fase 5
-             │  ▲
-             └► Fase 2 ─┘        Fase 6 (paralela a 4-5)
+Phase 0 ──► Phase 1 ──► Phase 3 ──► Phase 4 ──► Phase 5
+              │  ▲
+              └► Phase 2 ─┘        Phase 6 (parallel to 4-5)
 ```
 
-- Fase 2 solo bloquea la parte "≈"/prefill de Fase 3-4; el ledger por moneda (Fase 1) es útil solo.
-- **Entregable mínimo con valor:** Fase 0+1 ya permite registrar gastos en JPY en un grupo PEN con balances separados correctos. Rates y cross-settlement pueden llegar después.
+- Phase 2 only blocks the "≈"/prefill part of Phase 3-4; the per-currency ledger (Phase 1) is useful on its own.
+- **Minimum deliverable with value:** Phase 0+1 already lets you record JPY expenses in a PEN group with correct separate balances. Rates and cross-settlement can come later.
