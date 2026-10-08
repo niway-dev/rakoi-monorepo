@@ -17,9 +17,14 @@ export default function GroupsScreen() {
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ThemedView style={styles.header}>
         <ThemedText type="title">Grupos</ThemedText>
-        <Pressable onPress={() => router.push("/group/new")} hitSlop={12}>
-          <ThemedText style={[styles.add, { color: tint }]}>＋</ThemedText>
-        </Pressable>
+        <ThemedView style={styles.actions}>
+          <Pressable onPress={() => router.push("/join")} hitSlop={12}>
+            <ThemedText style={{ color: tint }}>Unirse</ThemedText>
+          </Pressable>
+          <Pressable onPress={() => router.push("/group/new")} hitSlop={12}>
+            <ThemedText style={[styles.add, { color: tint }]}>＋</ThemedText>
+          </Pressable>
+        </ThemedView>
       </ThemedView>
 
       {isPending ? (
@@ -71,6 +76,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
+  actions: { flexDirection: "row", alignItems: "center", gap: 16 },
   add: { fontSize: 28, fontWeight: "600" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
   error: { color: "#d93025" },

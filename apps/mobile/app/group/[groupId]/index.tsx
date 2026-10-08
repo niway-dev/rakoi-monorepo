@@ -59,6 +59,9 @@ export default function GroupExpensesScreen() {
                     Miembros{detail.data ? ` (${detail.data.members.length})` : ""} ›
                   </ThemedText>
                 </Pressable>
+                <Pressable onPress={() => router.push(`/group/${groupId}/invite`)}>
+                  <ThemedText style={{ color: tint }}>Invitar ›</ThemedText>
+                </Pressable>
               </View>
             </ThemedView>
           }

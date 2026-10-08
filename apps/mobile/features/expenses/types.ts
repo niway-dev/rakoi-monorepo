@@ -31,6 +31,10 @@ export interface GroupDetail {
   id: string;
   name: string;
   currencyCode: string;
+  inviteCode: string | null;
+  inviteMaxUses: number | null;
+  inviteUseCount: number;
+  inviteExpiresAt: string | null;
 }
 
 export interface GroupDetailResult {
