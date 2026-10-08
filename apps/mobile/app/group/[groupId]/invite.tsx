@@ -41,21 +41,17 @@ export default function GroupInviteScreen() {
   }
 
   function confirmRegenerate() {
-    Alert.alert(
-      "Generar código nuevo",
-      "El código actual dejará de funcionar. ¿Continuar?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Generar",
-          style: "destructive",
-          onPress: () =>
-            regenerate.mutate(undefined, {
-              onError: (e) => Alert.alert("Error", (e as Error).message),
-            }),
-        },
-      ],
-    );
+    Alert.alert("Generar código nuevo", "El código actual dejará de funcionar. ¿Continuar?", [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Generar",
+        style: "destructive",
+        onPress: () =>
+          regenerate.mutate(undefined, {
+            onError: (e) => Alert.alert("Error", (e as Error).message),
+          }),
+      },
+    ]);
   }
 
   return (
@@ -83,7 +79,11 @@ export default function GroupInviteScreen() {
       >
         <ThemedText style={styles.primaryText}>Compartir invitación</ThemedText>
       </Pressable>
-      <Pressable onPress={confirmRegenerate} disabled={regenerate.isPending} style={styles.secondary}>
+      <Pressable
+        onPress={confirmRegenerate}
+        disabled={regenerate.isPending}
+        style={styles.secondary}
+      >
         <ThemedText style={{ color: tint }}>
           {regenerate.isPending ? "Generando…" : "Generar código nuevo"}
         </ThemedText>
