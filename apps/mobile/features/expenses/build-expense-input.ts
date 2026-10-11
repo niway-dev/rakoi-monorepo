@@ -1,0 +1,85 @@
+import {
+  SPLIT_TYPES,
+  splitEvenly,
+  splitWithExtras,
+  validateExtras,
+  validateSplitAmounts,
+} from "@rakoi/domain/constants";
+import type { SplitType } from "@rakoi/domain/constants";
+import type { CreateExpenseInput } from "./types";
+
+/**
+ * The pure core of the expense form, extracted so the tricky split-assembly and
+ * validation can be unit-tested without rendering React Native. The form is a
+ * thin shell around these functions.
+ */
+
+/** Which split mode to open the form in, given a stored (or missing) splitType. */
+export function resolveSplitMode(splitType?: string | null): SplitType {
+  if (splitType === SPLIT_TYPES.AMOUNTS || splitType === SPLIT_TYPES.EXTRAS) return splitType;
+  return SPLIT_TYPES.EVEN;
+}
+
+export interface SplitInputs {
+  splitMode: SplitType;
+  /** Expense total in céntimos. */
+  cents: number;
+  /** All member ids in the group. */
+  memberIds: string[];
+  /** Members included in an EVEN split. */
+  selectedIds: string[];
+  /** Per-member exact amount (AMOUNTS mode), in céntimos. */
+  amountsCents: Record<string, number>;
+  /** Per-member extra (EXTRAS mode), in céntimos. */
+  extrasMap: Map<string, number>;
+}
+
+/** Build the `splits` payload for the chosen mode using the shared domain engine. */
+export function buildSplits(i: SplitInputs): NonNullable<CreateExpenseInput["splits"]> {
+  if (i.splitMode === SPLIT_TYPES.AMOUNTS) {
+    return i.memberIds
+      .filter((id) => (i.amountsCents[id] ?? 0) > 0)
+      .map((id) => ({ memberId: id, amount: i.amountsCents[id]! }));
+  }
+  if (i.splitMode === SPLIT_TYPES.EXTRAS) {
+    return splitWithExtras(i.cents, i.memberIds, i.extrasMap);
+  }
+  return splitEvenly(
+    i.cents,
+    i.memberIds.filter((id) => i.selectedIds.includes(id)),
+  );
+}
+
+export interface SplitValidation {
+  valid: boolean;
+  message?: string;
+}
+
+/** Validate the split for the chosen mode, returning a user-facing message. */
+export function validateSplit(i: SplitInputs): SplitValidation {
+  if (i.cents <= 0) return { valid: false, message: "Ingresa un monto válido mayor a 0." };
+
+  if (i.splitMode === SPLIT_TYPES.EVEN) {
+    if (i.selectedIds.length === 0) {
+      return { valid: false, message: "Selecciona al menos un miembro para dividir." };
+    }
+    return { valid: true };
+  }
+
+  if (i.splitMode === SPLIT_TYPES.AMOUNTS) {
+    const check = validateSplitAmounts(i.cents, Object.values(i.amountsCents));
+    if (check.valid) return { valid: true };
+    return {
+      valid: false,
+      message:
+        check.difference > 0
+          ? `Los montos suman ${(check.difference / 100).toFixed(2)} de más.`
+          : `Faltan ${(-check.difference / 100).toFixed(2)} por asignar.`,
+    };
+  }
+
+  // EXTRAS
+  const totalExtras = Array.from(i.extrasMap.values()).reduce((a, b) => a + b, 0);
+  if (validateExtras(i.cents, totalExtras).valid) return { valid: true };
+  return { valid: false, message: "Los extras no pueden igualar o superar el total." };
+}
