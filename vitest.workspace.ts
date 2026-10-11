@@ -8,4 +8,5 @@ export default defineWorkspace([
   "packages/infra-email",
   "apps/rakoi-web",
   "apps/rakoi-api",
+  "apps/mobile",
 ]);
