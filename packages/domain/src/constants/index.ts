@@ -6,7 +6,7 @@ export {
   type Currency,
 } from "./currency";
 export { GROUP_ROLES, GROUP_ROLE_VALUES, isValidGroupRole, type GroupRole } from "./group-role";
-export { generateInviteCode } from "./invite-code";
+export { INVITE_CODE_CHARS, INVITE_CODE_LENGTH, generateInviteCode } from "./invite-code";
 export {
   SETTLEMENT_STATUSES,
   SETTLEMENT_STATUS_VALUES,
