@@ -17,7 +17,18 @@ export interface ISettlementRepository {
   }): Promise<Settlement>;
   findById(settlementId: string): Promise<Settlement | null>;
   findByGroupId(groupId: string): Promise<Settlement[]>;
-  findOpenByPair(groupId: string, debtorId: string, creditorId: string): Promise<Settlement | null>;
+  /**
+   * Most recent open settlement for the pair **in the given debt currency**
+   * (doc 05: a settlement only ever reduces its `fromCurrency` debt). `null`
+   * means the group currency; rows with `fromCurrency` NULL (legacy) count as
+   * the group currency, so `null` and the group's code match the same rows.
+   */
+  findOpenByPair(
+    groupId: string,
+    debtorId: string,
+    creditorId: string,
+    fromCurrency: string | null,
+  ): Promise<Settlement | null>;
   updateStatus(settlementId: string, status: string): Promise<void>;
   updateRemainingAmount(
     settlementId: string,
