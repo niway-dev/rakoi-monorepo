@@ -25,17 +25,17 @@ interface ExchangeRate {
 
 ### Modified
 
-| Entity                                                     | Change                                                              | Note                                                                                                          |
-| ---------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `Group`                                                    | `baseCurrency: CurrencyCode` formalized                             | Editable (D7). Only affects picker defaults and the consolidated currency                                     |
-| `Expense`                                                  | `currencyCode` already exists → the engine **stops ignoring it**    | Validated against the enum (D13). Currency editing: rule D14 (doc 09)                                         |
-| `MemberBalance`                                            | Scalar → composite: logical key `(groupId, memberId, currencyCode)` | It's a projection of the ledger, not necessarily a new table (see doc 04)                                     |
-| `Settlement`                                               | + `fromCurrency`, `toCurrency`, `rate?: string`, `rateSource?`      | `rate NULL` = same-currency (implicit 1)                                                                      |
-| `Payment`                                                  | Amount in `toCurrency` (the currency it's paid in)                  | Inherits currencies from the settlement                                                                       |
-| `LedgerEntry`                                              | + `currencyCode` mandatory                                          | A cross settlement generates **two** entries (doc 05)                                                         |
-| `RecurringBill`                                            | + `currencyCode`                                                    | Netflix in USD, rent in PEN                                                                                   |
-| `RecurringBillEntry` / `BillingPeriod` / `PendingBillCard` | Inherit `currencyCode` from the parent bill                         | No own field if the relationship resolves it; consider denormalizing in `BillingPeriod` for dashboard queries |
-| `ShareSummary`                                             | Structured per currency                                             | D12: separated share-page                                                                                     |
+| Entity                                                     | Change                                                              | Note                                                                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Group`                                                    | `baseCurrency: CurrencyCode` formalized                             | Editable (D7). Only affects picker defaults and the consolidated currency                                                  |
+| `Expense`                                                  | `currencyCode` already exists → the engine **stops ignoring it**    | Validated against the enum (D13). Currency editing: rule D14 (doc 09)                                                      |
+| `MemberBalance`                                            | Scalar → composite: logical key `(groupId, memberId, currencyCode)` | It's a projection of the ledger, not necessarily a new table (see doc 04)                                                  |
+| `Settlement`                                               | + `fromCurrency`, `toCurrency`, `rate?: string`, `rateSource?`      | `rate NULL` = same-currency (implicit 1)                                                                                   |
+| `Payment`                                                  | Amount in `toCurrency` (the currency it's paid in)                  | Inherits currencies from the settlement                                                                                    |
+| `LedgerEntry`                                              | + `currencyCode` mandatory                                          | A cross settlement reduces the debt only in `fromCurrency` (one entry); `toCurrency` amount and rate are metadata (doc 05) |
+| `RecurringBill`                                            | + `currencyCode`                                                    | Netflix in USD, rent in PEN                                                                                                |
+| `RecurringBillEntry` / `BillingPeriod` / `PendingBillCard` | Inherit `currencyCode` from the parent bill                         | No own field if the relationship resolves it; consider denormalizing in `BillingPeriod` for dashboard queries              |
+| `ShareSummary`                                             | Structured per currency                                             | D12: separated share-page                                                                                                  |
 
 ## Drizzle schema (`infra-db`)
 
@@ -65,8 +65,8 @@ ALTER TABLE groups ADD COLUMN base_currency text NOT NULL DEFAULT 'PEN';
 
 -- settlements
 ALTER TABLE settlements
-  ADD COLUMN from_currency text,       -- backfill = group currency, then NOT NULL
-  ADD COLUMN to_currency text,         -- backfill = group currency, then NOT NULL
+  ADD COLUMN from_currency text,       -- NULL = group currency (Phase 1–2 rule, doc 05); backfill, then NOT NULL
+  ADD COLUMN to_currency text,         -- NULL = group currency; backfill, then NOT NULL
   ADD COLUMN rate numeric(18,8),       -- NULL = same-currency
   ADD COLUMN rate_source text;
 

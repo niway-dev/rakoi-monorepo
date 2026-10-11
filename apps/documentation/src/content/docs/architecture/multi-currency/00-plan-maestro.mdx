@@ -62,7 +62,7 @@ The detailed execution plans live as siblings of this index:
 
 ### Phase 3 — Cross-currency settlement → 05 · 07
 
-- Settlement with `from/to/rate`, double `LedgerEntry`, partials
+- Settlement with `from/to/rate`: a single reduction in `fromCurrency`; the `toCurrency` amount and rate are metadata (doc 05). Partials
 - Integer conversion arithmetic + banker's rounding
 - Rate prefilled, editable, frozen on confirmation
 
@@ -95,3 +95,4 @@ Phase 0 ──► Phase 1 ──► Phase 3 ──► Phase 4 ──► Phase 5
 
 - Phase 2 only blocks the "≈"/prefill part of Phase 3-4; the per-currency ledger (Phase 1) is useful on its own.
 - **Minimum deliverable with value:** Phase 0+1 already lets you record JPY expenses in a PEN group with correct separate balances. Rates and cross-settlement can come later.
+- **Settling in Phase 1–2:** settlements carry no currency in the contract yet, so every settlement is in the **group currency** (doc 05 §Phase 1–2). Debts in other currencies show up in the per-currency balances but can only be settled from Phase 3 on.

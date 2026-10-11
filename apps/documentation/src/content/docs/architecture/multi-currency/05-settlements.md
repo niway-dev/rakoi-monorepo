@@ -6,7 +6,14 @@ title: "Multi-currency — 05 — Settlements (Phase 3)"
 
 ## Same-currency (the majority case)
 
-- `fromCurrency == toCurrency`, `rate = NULL` (implicit 1).
+### Phase 1–2: the group currency only
+
+Until Phase 3 the settlement contract has no currency (doc 07). The rule the code implements: a settlement without `fromCurrency` has `from_currency = NULL`, which means the **group currency**; its payments reduce the group-currency balance (`fromCurrency ?? group currency`). Consequence: from Phase 1 users can record JPY expenses in a PEN group and see the JPY debt, but it can only be settled from Phase 3, where `fromCurrency` names the debt's currency. A same-currency settlement always carries the currency of the debt it settles; nothing is ever guessed or converted.
+
+### Phase 3 on
+
+- `fromCurrency == toCurrency`, `rate = NULL` (implicit 1). Sending only `fromCurrency` means the same; omitting both = group currency.
+- `fromCurrency` must be a currency the pair owes in, and the amount is bounded by the open balance in it. An open settlement for the pair is reused only if it is in the same `fromCurrency`.
 - Current flow **intact**: create-settlement → create-payment → confirm/dispute.
 - Partials: already supported, no changes.
 - The existing test suite runs as regression with rate NULL (doc 10).

@@ -45,7 +45,7 @@ export const rateStringSchema = z.string().regex(/^\d+\.\d{1,8}$/)
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `settlements.create`       | + `fromCurrency`, `toCurrency`, `rate?` (rateString), `amountFromMinor`, `amountToMinor`. Same-currency: `rate` omitted, `amountFrom == amountTo`. Cross: all three present; server validates coherence `amountTo ≈ convert(amountFrom, rate)` with rounding tolerance ±1 minor unit of the destination exponent |
 | `payments.create`          | Amount + explicit `currency` (= settlement's `toCurrency`)                                                                                                                                                                                                                                                       |
-| `payments.confirm/dispute` | No shape changes; dispute reverses the double entry (server-side)                                                                                                                                                                                                                                                |
+| `payments.confirm/dispute` | No shape changes; dispute reverses the `fromCurrency` reduction (server-side). A cross settlement reduces the debt only in `fromCurrency`; the `toCurrency` amount and rate are metadata                                                                                                                         |
 
 ### `wallet` (14 endpoints)
 
@@ -82,9 +82,17 @@ GET rates.latest → { base: 'USD', rates: [{ quote, rate, rateDate, source }], 
 | `RATE_NOT_FOUND`                      | prefill without coverage for the pair (404 in rates; in settlement → allow manual rate) |
 | `SETTLEMENT_AMOUNT_RATE_INCONSISTENT` | amountTo does not match amountFrom×rate ± tolerance (422)                               |
 
+### Settlement currency before Phase 3 (Phases 1–2)
+
+`settlements.create` has no currency fields until Phase 3. The rule the code implements:
+
+- A settlement created without `fromCurrency` is stored with `from_currency = NULL`, which **means the group currency** (`groups.currency_code`). The balance engine books its payments as `fromCurrency ?? group currency`.
+- So in Phases 1–2 only debts in the group currency can be settled. Debts in other currencies appear in the per-currency balances but stay open until Phase 3; the UI must not offer to settle them before then.
+- From Phase 3 the fields are additive and optional: omit them all for the legacy path (group currency); send `fromCurrency` alone (or with `toCurrency == fromCurrency`) to settle a debt in that currency; send `toCurrency` ≠ `fromCurrency` plus `rate` for a cross settlement. `toCurrency` without `fromCurrency` is rejected. The server checks that `fromCurrency` is a currency the pair owes in and that the amount does not exceed the open balance in it, and reuses an open settlement only when it is in the same `fromCurrency`.
+
 ## Deployment order
 
 1. **Phase 1:** new `groups.getBalances` + expenses with currency → deploy API + web together (same monorepo release; the SPA consumes the new shape immediately).
 2. **Phase 2:** `rates.latest` (additive, breaks nothing).
-3. **Phase 3:** cross settlements (additive over the contract: new optional fields for same-currency).
+3. **Phase 3:** settlements in any currency + cross settlements (additive over the contract: new optional fields; omitted = group currency, see above).
 4. Mobile adopts the contract in Phase 5 (it will already be stable).
