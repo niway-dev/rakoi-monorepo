@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSplits,
+  resolveSplitMode,
+  validateSplit,
+  type SplitInputs,
+} from "./build-expense-input";
+
+const IDS = ["a", "b", "c"];
+
+function inputs(over: Partial<SplitInputs>): SplitInputs {
+  return {
+    splitMode: "even",
+    cents: 900,
+    memberIds: IDS,
+    selectedIds: IDS,
+    amountsCents: {},
+    extrasMap: new Map(),
+    ...over,
+  };
+}
+
+describe("resolveSplitMode", () => {
+  it("keeps amounts/extras and defaults everything else to even", () => {
+    expect(resolveSplitMode("amounts")).toBe("amounts");
+    expect(resolveSplitMode("extras")).toBe("extras");
+    expect(resolveSplitMode("even")).toBe("even");
+    expect(resolveSplitMode(undefined)).toBe("even");
+    expect(resolveSplitMode(null)).toBe("even");
+    expect(resolveSplitMode("garbage")).toBe("even");
+  });
+});
+
+describe("buildSplits", () => {
+  it("even: divides among the selected members only", () => {
+    const splits = buildSplits(inputs({ splitMode: "even", cents: 900, selectedIds: ["a", "b"] }));
+    expect(splits).toEqual([
+      { memberId: "a", amount: 450 },
+      { memberId: "b", amount: 450 },
+    ]);
+  });
+
+  it("amounts: keeps only members with a positive amount", () => {
+    const splits = buildSplits(
+      inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 600, b: 400, c: 0 } }),
+    );
+    expect(splits).toEqual([
+      { memberId: "a", amount: 600 },
+      { memberId: "b", amount: 400 },
+    ]);
+  });
+
+  it("extras: shared pool split evenly + each member's extra, summing to total", () => {
+    const splits = buildSplits(
+      inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 100]]) }),
+    );
+    expect(splits.reduce((s, x) => s + x.amount, 0)).toBe(1000);
+    const a = splits.find((s) => s.memberId === "a")!;
+    expect(a.extraAmount).toBe(100);
+  });
+});
+
+describe("validateSplit", () => {
+  it("rejects a non-positive total", () => {
+    expect(validateSplit(inputs({ cents: 0 })).valid).toBe(false);
+  });
+
+  it("even: needs at least one selected member", () => {
+    expect(validateSplit(inputs({ splitMode: "even", selectedIds: [] })).valid).toBe(false);
+    expect(validateSplit(inputs({ splitMode: "even", selectedIds: ["a"] })).valid).toBe(true);
+  });
+
+  it("amounts: must sum to the total (±1), with a helpful message otherwise", () => {
+    expect(
+      validateSplit(inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1000 } })).valid,
+    ).toBe(true);
+
+    const short = validateSplit(
+      inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 600 } }),
+    );
+    expect(short.valid).toBe(false);
+    expect(short.message).toContain("Faltan");
+
+    const over = validateSplit(
+      inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1200 } }),
+    );
+    expect(over.valid).toBe(false);
+    expect(over.message).toContain("de más");
+  });
+
+  it("extras: total extras cannot equal or exceed the total", () => {
+    expect(
+      validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 1000]]) }))
+        .valid,
+    ).toBe(false);
+    expect(
+      validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }))
+        .valid,
+    ).toBe(true);
+  });
+});
