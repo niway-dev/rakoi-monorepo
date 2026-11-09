@@ -1,12 +1,65 @@
 import { describe, it, expect, vi } from "vitest";
 import { Effect, Layer } from "effect";
 import { createSettlement } from "../create-settlement";
-import { MemberRepo, SettlementRepo } from "../../services";
-import { mockMemberRepo, mockSettlementRepo } from "../../__tests__/mocks/repos";
-import { SelfSettlement, NotMember, NotParty, InternalError } from "../../errors";
-import { makeSettlement } from "@rakoi/domain/testing";
+import { MemberRepo, SettlementRepo, GroupRepo, ExpenseRepo, PaymentRepo } from "../../services";
+import {
+  mockMemberRepo,
+  mockSettlementRepo,
+  mockGroupRepo,
+  mockExpenseRepo,
+  mockPaymentRepo,
+} from "../../__tests__/mocks/repos";
+import {
+  SelfSettlement,
+  NotMember,
+  NotParty,
+  InternalError,
+  InvalidCrossSettlement,
+} from "../../errors";
+import { makeGroup, makeSettlement } from "@rakoi/domain/testing";
 
 const BASE_INPUT = { groupId: "g1", debtorId: "m1", creditorId: "m2", amount: 2500 };
+
+type Repos = MemberRepo | SettlementRepo | GroupRepo | ExpenseRepo | PaymentRepo;
+
+/**
+ * Ledger fixture for a PEN group: m1 owes m2 ¥10,000 (one JPY expense paid by
+ * m2, split m1/m2) and S/50.00 (one PEN expense). No settlements yet.
+ */
+function seedDebts(
+  group: ReturnType<typeof mockGroupRepo>,
+  expense: ReturnType<typeof mockExpenseRepo>,
+) {
+  vi.mocked(group.findById).mockResolvedValue(makeGroup({ id: "g1", currencyCode: "PEN" }));
+  vi.mocked(expense.findByGroupId).mockResolvedValue([
+    {
+      id: "e-jpy",
+      description: "sushi",
+      amount: 20000,
+      currencyCode: "JPY",
+      splitType: "even",
+      createdAt: new Date(),
+    },
+    {
+      id: "e-pen",
+      description: "taxi",
+      amount: 10000,
+      currencyCode: "PEN",
+      splitType: "even",
+      createdAt: new Date(),
+    },
+  ]);
+  vi.mocked(expense.getPayersForExpenses).mockResolvedValue([
+    { expenseId: "e-jpy", memberId: "m2", displayName: "B", amount: 20000 },
+    { expenseId: "e-pen", memberId: "m2", displayName: "B", amount: 10000 },
+  ]);
+  vi.mocked(expense.getSplitsForExpenses).mockResolvedValue([
+    { expenseId: "e-jpy", memberId: "m1", displayName: "A", amount: 10000, extraAmount: 0 },
+    { expenseId: "e-jpy", memberId: "m2", displayName: "B", amount: 10000, extraAmount: 0 },
+    { expenseId: "e-pen", memberId: "m1", displayName: "A", amount: 5000, extraAmount: 0 },
+    { expenseId: "e-pen", memberId: "m2", displayName: "B", amount: 5000, extraAmount: 0 },
+  ]);
+}
 
 function makeLayer(
   overrides: {
@@ -16,21 +69,42 @@ function makeLayer(
 ) {
   const member = overrides.member ?? mockMemberRepo();
   const settlement = overrides.settlement ?? mockSettlementRepo();
+  const group = mockGroupRepo();
+  const expense = mockExpenseRepo();
+  const payment = mockPaymentRepo();
+  seedDebts(group, expense);
+  vi.mocked(settlement.findByGroupId).mockResolvedValue([]);
+  vi.mocked(payment.findBySettlementId).mockResolvedValue([]);
   return {
     layer: Layer.mergeAll(
       Layer.succeed(MemberRepo, member),
       Layer.succeed(SettlementRepo, settlement),
+      Layer.succeed(GroupRepo, group),
+      Layer.succeed(ExpenseRepo, expense),
+      Layer.succeed(PaymentRepo, payment),
     ),
     member,
     settlement,
+    group,
+    expense,
+    payment,
   };
 }
 
-function run<A, E>(
-  effect: Effect.Effect<A, E, MemberRepo | SettlementRepo>,
-  layer: Layer.Layer<MemberRepo | SettlementRepo>,
-) {
+function run<A, E>(effect: Effect.Effect<A, E, Repos>, layer: Layer.Layer<Repos>) {
   return Effect.runPromise(effect.pipe(Effect.provide(layer)));
+}
+
+const asDebtor = (member: ReturnType<typeof mockMemberRepo>) =>
+  vi.mocked(member.verifyActiveMembership).mockResolvedValue({ id: "m1", role: "member" } as never);
+
+async function expectReason(promise: Promise<unknown>, reason: string) {
+  const err = await promise.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(err).toBeInstanceOf(InvalidCrossSettlement);
+  expect((err as InvalidCrossSettlement).reason).toBe(reason);
 }
 
 describe("createSettlement", () => {
@@ -101,8 +175,379 @@ describe("createSettlement", () => {
     const result = await run(createSettlement(BASE_INPUT, "u1"), layer);
 
     expect(result).toBe(existing);
-    expect(settlement.findOpenByPair).toHaveBeenCalledWith("g1", "m1", "m2");
+    expect(settlement.findOpenByPair).toHaveBeenCalledWith("g1", "m1", "m2", null);
     expect(settlement.create).not.toHaveBeenCalled();
+  });
+
+  it("persists cross-currency fields when settling a ¥ debt paid in S/", async () => {
+    const { layer, member, settlement } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+    vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+    // Debt: ¥10,000 (fromCurrency). Paid: S/246.50 (toCurrency) @ 0.02465 — coherent.
+    await run(
+      createSettlement(
+        {
+          groupId: "g1",
+          debtorId: "m1",
+          creditorId: "m2",
+          amount: 10000,
+          fromCurrency: "JPY",
+          toCurrency: "PEN",
+          rate: "0.02465000",
+          amountToMinor: 24650,
+        },
+        "u1",
+      ),
+      layer,
+    );
+
+    expect(settlement.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        originalAmount: 10000, // debt stays in fromCurrency
+        remainingAmount: 10000,
+        fromCurrency: "JPY",
+        toCurrency: "PEN",
+        rate: "0.02465000",
+        rateSource: "manual",
+      }),
+    );
+  });
+
+  it("rejects an incoherent cross-currency amount (amountTo off by more than ±1)", async () => {
+    const { layer, member } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+
+    await expect(
+      run(
+        createSettlement(
+          {
+            groupId: "g1",
+            debtorId: "m1",
+            creditorId: "m2",
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+            rate: "0.02465000",
+            amountToMinor: 30000, // should be ~24650
+          },
+          "u1",
+        ),
+        layer,
+      ),
+    ).rejects.toBeInstanceOf(InvalidCrossSettlement);
+  });
+
+  it("rejects a cross-currency settlement missing the rate", async () => {
+    const { layer, member } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+
+    await expect(
+      run(
+        createSettlement(
+          {
+            groupId: "g1",
+            debtorId: "m1",
+            creditorId: "m2",
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+          },
+          "u1",
+        ),
+        layer,
+      ),
+    ).rejects.toBeInstanceOf(InvalidCrossSettlement);
+  });
+
+  it("keeps same-currency settlements with NULL cross fields (legacy path)", async () => {
+    const { layer, member, settlement } = makeLayer();
+    vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+      id: "m1",
+      role: "member",
+    } as never);
+    vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+    vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+    await run(createSettlement(BASE_INPUT, "u1"), layer);
+
+    expect(settlement.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromCurrency: null,
+        toCurrency: null,
+        rate: null,
+        rateSource: null,
+      }),
+    );
+  });
+
+  describe("currency-aware reuse of open settlements (review #78 blocking 1)", () => {
+    it("looks up open settlements by the debt's currency", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await run(
+        createSettlement(
+          {
+            ...BASE_INPUT,
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+            rate: "0.02465000",
+          },
+          "u1",
+        ),
+        layer,
+      );
+
+      expect(settlement.findOpenByPair).toHaveBeenCalledWith("g1", "m1", "m2", "JPY");
+    });
+
+    it("does not reuse an open settlement in another currency for a new ¥ cross settlement", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      // A currency-blind repo would hand back the open legacy (PEN) settlement.
+      const openPen = makeSettlement({
+        id: "s-pen",
+        groupId: "g1",
+        debtorId: "m1",
+        creditorId: "m2",
+        fromCurrency: null,
+        status: "pending",
+      });
+      vi.mocked(settlement.findOpenByPair).mockImplementation(async (_g, _d, _c, currency) =>
+        currency === null ? openPen : null,
+      );
+      const created = makeSettlement({ id: "s-jpy", debtorId: "m1", fromCurrency: "JPY" });
+      vi.mocked(settlement.create).mockResolvedValue(created);
+
+      const result = await run(
+        createSettlement(
+          {
+            ...BASE_INPUT,
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+            rate: "0.02465000",
+            amountToMinor: 24650,
+          },
+          "u1",
+        ),
+        layer,
+      );
+
+      expect(result).toBe(created);
+      expect(settlement.create).toHaveBeenCalledWith(
+        expect.objectContaining({ fromCurrency: "JPY" }),
+      );
+    });
+
+    it("never returns a repo row whose currency differs from the requested one", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      // Defence in depth: even if an adapter ignores the currency argument.
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(
+        makeSettlement({
+          id: "s-pen",
+          groupId: "g1",
+          debtorId: "m1",
+          creditorId: "m2",
+          fromCurrency: "PEN",
+          status: "pending",
+        }),
+      );
+      const created = makeSettlement({ id: "s-jpy", debtorId: "m1", fromCurrency: "JPY" });
+      vi.mocked(settlement.create).mockResolvedValue(created);
+
+      const result = await run(
+        createSettlement({ ...BASE_INPUT, amount: 10000, fromCurrency: "JPY" }, "u1"),
+        layer,
+      );
+
+      expect(result).toBe(created);
+    });
+  });
+
+  describe("explicit fromCurrency is never dropped (review #78 blocking 2)", () => {
+    it("persists fromCurrency when toCurrency is omitted (same-currency in the debt's currency)", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await run(
+        createSettlement({ ...BASE_INPUT, amount: 10000, fromCurrency: "JPY" }, "u1"),
+        layer,
+      );
+
+      expect(settlement.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromCurrency: "JPY",
+          toCurrency: "JPY",
+          rate: null,
+          rateSource: null,
+        }),
+      );
+    });
+
+    it("persists fromCurrency when fromCurrency === toCurrency", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await run(
+        createSettlement(
+          { ...BASE_INPUT, amount: 10000, fromCurrency: "JPY", toCurrency: "JPY" },
+          "u1",
+        ),
+        layer,
+      );
+
+      expect(settlement.create).toHaveBeenCalledWith(
+        expect.objectContaining({ fromCurrency: "JPY", toCurrency: "JPY", rate: null }),
+      );
+    });
+
+    it("rejects toCurrency without fromCurrency", async () => {
+      const { layer, member } = makeLayer();
+      asDebtor(member);
+      await expectReason(
+        run(createSettlement({ ...BASE_INPUT, toCurrency: "PEN" }, "u1"), layer),
+        "to_currency_without_from_currency",
+      );
+    });
+
+    it("rejects an unsupported fromCurrency on the same-currency path", async () => {
+      const { layer, member } = makeLayer();
+      asDebtor(member);
+      await expectReason(
+        run(createSettlement({ ...BASE_INPUT, fromCurrency: "XYZ" }, "u1"), layer),
+        "unsupported_currency",
+      );
+    });
+
+    it("rejects a same-currency amountToMinor that differs from amount (amountFrom == amountTo)", async () => {
+      const { layer, member } = makeLayer();
+      asDebtor(member);
+      await expectReason(
+        run(
+          createSettlement(
+            { ...BASE_INPUT, amount: 5000, fromCurrency: "JPY", amountToMinor: 4000 },
+            "u1",
+          ),
+          layer,
+        ),
+        "amount_rate_mismatch",
+      );
+    });
+  });
+
+  describe("fromCurrency must be an owed currency, amount bounded by the open balance (review #78 blocking 3)", () => {
+    it("rejects a currency the group has no debts in", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      await expectReason(
+        run(
+          createSettlement(
+            {
+              ...BASE_INPUT,
+              amount: 100,
+              fromCurrency: "USD",
+              toCurrency: "PEN",
+              rate: "3.70000000",
+            },
+            "u1",
+          ),
+          layer,
+        ),
+        "currency_not_owed",
+      );
+      expect(settlement.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects an amount larger than the pair's open balance in fromCurrency", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      await expectReason(
+        run(createSettlement({ ...BASE_INPUT, amount: 10001, fromCurrency: "JPY" }, "u1"), layer),
+        "amount_exceeds_open_balance",
+      );
+      expect(settlement.create).not.toHaveBeenCalled();
+    });
+
+    it("accounts for confirmed payments when bounding the amount", async () => {
+      const { layer, member, settlement, payment } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.findByGroupId).mockResolvedValue([
+        makeSettlement({
+          id: "s-old",
+          groupId: "g1",
+          debtorId: "m1",
+          creditorId: "m2",
+          fromCurrency: "JPY",
+          status: "settled",
+        }),
+      ]);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([
+        { amount: 6000, status: "confirmed" } as never,
+      ]);
+      // ¥10,000 owed − ¥6,000 paid = ¥4,000 open.
+      await expectReason(
+        run(createSettlement({ ...BASE_INPUT, amount: 4001, fromCurrency: "JPY" }, "u1"), layer),
+        "amount_exceeds_open_balance",
+      );
+    });
+
+    it("rejects when the debtor does not owe in that currency (direction matters)", async () => {
+      const { layer, member, settlement } = makeLayer();
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m2",
+        role: "member",
+      } as never);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      await expectReason(
+        run(
+          createSettlement(
+            { groupId: "g1", debtorId: "m2", creditorId: "m1", amount: 100, fromCurrency: "JPY" },
+            "u1",
+          ),
+          layer,
+        ),
+        "amount_exceeds_open_balance",
+      );
+    });
+
+    it("accepts a settlement within the open balance, including the group currency", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await run(
+        createSettlement({ ...BASE_INPUT, amount: 5000, fromCurrency: "PEN" }, "u1"),
+        layer,
+      );
+
+      expect(settlement.create).toHaveBeenCalledWith(
+        expect.objectContaining({ fromCurrency: "PEN", originalAmount: 5000 }),
+      );
+    });
   });
 
   it("fails with InternalError when repo throws", async () => {

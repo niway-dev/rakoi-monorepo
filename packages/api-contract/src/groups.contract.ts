@@ -71,6 +71,9 @@ const settlementRowSchema = z.object({
   originalAmount: z.number(),
   remainingAmount: z.number(),
   status: z.string(),
+  // Multi-currency (doc 05): the debt's currency. NULL/absent = group currency
+  // (legacy same-currency). Amounts above are always in this currency.
+  fromCurrency: z.string().nullable().optional(),
   createdAt: z.coerce.date(),
   payments: z.array(paymentRowSchema),
 });
@@ -83,6 +86,29 @@ const balancesDataSchema = z.object({
   memberBreakdown: z.array(memberBreakdownSchema),
   simplifiedDebts: z.array(simplifiedDebtSchema),
   settlements: z.array(settlementRowSchema),
+  // Multi-currency (doc 04). Additive: legacy fields above stay for
+  // backward-compat; these expose the per-currency ledger.
+  balancesByCurrency: z
+    .array(
+      z.object({
+        memberId: z.string(),
+        currency: z.string(),
+        amountMinor: z.number(),
+      }),
+    )
+    .optional(),
+  simplifiedDebtsByCurrency: z
+    .array(
+      z.object({
+        fromMemberId: z.string(),
+        fromName: z.string(),
+        toMemberId: z.string(),
+        toName: z.string(),
+        currency: z.string(),
+        amountMinor: z.number(),
+      }),
+    )
+    .optional(),
 });
 
 // --- Payment schemas ---
@@ -129,6 +155,16 @@ const createSettlementInputSchema = z.object({
   debtorId: z.string().min(1),
   creditorId: z.string().min(1),
   amount: z.number().int().positive(),
+  // Multi-currency (doc 05, additive/optional). Same-currency: omit all →
+  // implicit rate 1, existing flow unchanged. Cross-currency: send the three +
+  // amountToMinor (server validates amountTo ≈ convert(amount, rate) ±1).
+  fromCurrency: z.string().optional(),
+  toCurrency: z.string().optional(),
+  rate: z
+    .string()
+    .regex(/^\d+(\.\d{1,8})?$/)
+    .optional(),
+  amountToMinor: z.number().int().positive().optional(),
 });
 
 // --- Expense schemas ---

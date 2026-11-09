@@ -51,6 +51,14 @@ export type Settlement = {
   overpaymentAmount: number;
   status: string;
   billingPeriodId: string | null;
+  // Multi-currency (doc 05). All amounts (original/remaining + payment.amount)
+  // stay denominated in `fromCurrency` — the debt's currency. `toCurrency`/`rate`
+  // are audit metadata for what was actually transferred; NULL rate = same
+  // currency (implicit 1). The balance engine only ever reads `fromCurrency`.
+  fromCurrency: string | null;
+  toCurrency: string | null;
+  rate: string | null;
+  rateSource: string | null;
   createdAt: Date;
   updatedAt: Date;
   resolvedAt: Date | null;
@@ -200,6 +208,21 @@ export type RecurringBillEntry = {
   amountOverride: number | null;
   note: string | null;
   createdAt: Date;
+};
+
+/**
+ * A stored exchange rate (doc 03/06). `rate` is a decimal STRING (never float);
+ * the conversion arithmetic (doc 05) scales it to integers. USD-pivot: only
+ * `USD → X` pairs are persisted; cross-rates are derived.
+ */
+export type ExchangeRate = {
+  id: string;
+  baseCurrency: string; // 'USD' pivot for now
+  quoteCurrency: string;
+  rate: string; // decimal as string, e.g. "3.75420000"
+  rateDate: string; // YYYY-MM-DD
+  fetchedAt: Date;
+  source: string; // 'exchangerate_host' | 'frankfurter' | 'manual'
 };
 
 export type PendingBillCard = {

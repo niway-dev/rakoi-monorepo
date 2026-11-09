@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     web: "src/web.ts",
     config: "src/config.ts",
+    money: "src/money.ts",
   },
   exports: { devExports: true },
   format: ["esm"],

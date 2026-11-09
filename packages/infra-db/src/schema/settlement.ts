@@ -1,4 +1,4 @@
-import { text, timestamp, integer, index } from "drizzle-orm/pg-core";
+import { text, timestamp, integer, numeric, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createTable } from "../utils/table-creator";
 import { groupTable, groupMemberTable } from "./group";
@@ -22,6 +22,12 @@ export const settlementTable = createTable(
     remainingAmount: integer("remaining_amount").notNull(),
     overpaymentAmount: integer("overpayment_amount").notNull().default(0),
     status: text("status").notNull().default("pending"),
+    // Multi-currency (doc 03/05). Nullable now → backfill = group currency, then
+    // NOT NULL in a later migration. `rate` NULL = same-currency (implicit 1).
+    fromCurrency: text("from_currency"),
+    toCurrency: text("to_currency"),
+    rate: numeric("rate", { precision: 18, scale: 8 }),
+    rateSource: text("rate_source"),
     // Phase 2 forward-compat
     billingPeriodId: text("billing_period_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),

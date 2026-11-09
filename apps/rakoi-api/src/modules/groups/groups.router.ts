@@ -24,6 +24,7 @@ import {
   PaymentRepository,
 } from "@rakoi/infra-db/repositories";
 import { generateInviteCode } from "@rakoi/domain/constants";
+import { computeCurrencyBalances, simplifyByCurrency } from "@rakoi/domain/balances";
 import { NOTIFICATION_TYPES, PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
@@ -51,6 +52,7 @@ import {
   MemberNotFound,
   SelfSettlement,
   NotParty,
+  InvalidCrossSettlement,
   ExpenseNotFound,
   NotExpenseOwner,
   InvalidPayers,
@@ -206,6 +208,7 @@ export const groupsRouter = impl.router({
           originalAmount: s.originalAmount,
           remainingAmount: s.remainingAmount,
           status: s.status,
+          fromCurrency: s.fromCurrency,
           createdAt: s.createdAt,
           payments: payments.map((p) => ({
             id: p.id,
@@ -226,6 +229,32 @@ export const groupsRouter = impl.router({
 
     const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
 
+    // Multi-currency (doc 04): per-(member,currency) ledger + debts simplified
+    // per currency. Additive — legacy fields above stay identical for
+    // mono-currency groups; consumers migrate to these when ready.
+    const balancesByCurrency = computeCurrencyBalances(
+      expenses.map((e) => ({
+        currencyCode: e.currencyCode,
+        paidBy: e.paidBy,
+        splits: e.splits,
+      })),
+      // Single-entry model (doc 05, decision 2026-08-04): a settlement reduces
+      // the debt only in its `fromCurrency`. payment.amount is already the
+      // fromCurrency amount (amountFromMinor); toCurrency/rate are audit-only.
+      // Legacy same-currency settlements have fromCurrency NULL → group currency.
+      settlementRows.map((s) => ({
+        debtorId: s.debtorId,
+        creditorId: s.creditorId,
+        currency: s.fromCurrency ?? group.currencyCode,
+        payments: s.payments,
+      })),
+    );
+    const simplifiedDebtsByCurrency = simplifyByCurrency(balancesByCurrency).map((d) => ({
+      ...d,
+      fromName: memberNameMap[d.fromMemberId] ?? "Unknown",
+      toName: memberNameMap[d.toMemberId] ?? "Unknown",
+    }));
+
     return {
       data: {
         currentMemberId: membership.id,
@@ -235,6 +264,8 @@ export const groupsRouter = impl.router({
         memberBreakdown,
         simplifiedDebts,
         settlements: settlementRows,
+        balancesByCurrency,
+        simplifiedDebtsByCurrency,
       },
       error: null,
     };
@@ -243,18 +274,42 @@ export const groupsRouter = impl.router({
   createSettlement: impl.createSettlement
     .use(authMiddleware)
     .handler(async ({ input, context }) => {
-      const { groupId, debtorId, creditorId, amount } = input;
+      const {
+        groupId,
+        debtorId,
+        creditorId,
+        amount,
+        fromCurrency,
+        toCurrency,
+        rate,
+        amountToMinor,
+      } = input;
       const userId = context.user.id;
       let settlement;
       try {
         settlement = await run(
-          createSettlementUseCase({ groupId, debtorId, creditorId, amount }, userId).pipe(
-            Effect.provide(appLayer),
-          ),
+          createSettlementUseCase(
+            {
+              groupId,
+              debtorId,
+              creditorId,
+              amount,
+              fromCurrency,
+              toCurrency,
+              rate,
+              amountToMinor,
+            },
+            userId,
+          ).pipe(Effect.provide(appLayer)),
         );
       } catch (e) {
         if (e instanceof SelfSettlement) {
           throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
+        }
+        if (e instanceof InvalidCrossSettlement) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Invalid cross-currency settlement: ${e.reason}`,
+          });
         }
         if (e instanceof NotMember || e instanceof NotParty) {
           throw new ORPCError("FORBIDDEN", { message: "Not authorized" });

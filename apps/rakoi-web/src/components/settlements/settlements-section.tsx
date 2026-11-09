@@ -7,6 +7,7 @@ import { api } from "@/lib/api-client";
 import { useBalancesDerived } from "./use-balances-derived";
 import { PairDebtCard } from "./pair-debt-card";
 import { SimplifiedDebtCard } from "./simplified-debt-card";
+import { CurrencyBalancesPanel } from "./currency-balances-panel";
 import { EmptyState } from "./empty-state";
 import { PendingBanner } from "./pending-banner";
 import { buildChain, simplifiedDebtId } from "@/lib/balances";
@@ -40,6 +41,7 @@ export function SettlementsSection({
   const expenses = data?.expenses ?? [];
   const memberBreakdown = data?.memberBreakdown ?? [];
   const simplifiedDebts = data?.simplifiedDebts ?? [];
+  const simplifiedDebtsByCurrency = data?.simplifiedDebtsByCurrency;
   const settlements = data?.settlements ?? [];
 
   const { pairDebts, consolidationMap } = useBalancesDerived({
@@ -100,6 +102,7 @@ export function SettlementsSection({
       <section>
         <h2 className="font-display font-bold text-base text-fg mb-3">{t("whoOwesWho")}</h2>
         <EmptyState />
+        <CurrencyBalancesPanel simplifiedDebtsByCurrency={simplifiedDebtsByCurrency} />
       </section>
     );
   }
@@ -190,6 +193,8 @@ export function SettlementsSection({
           {detailedList}
         </DrawerContent>
       </Drawer>
+
+      <CurrencyBalancesPanel simplifiedDebtsByCurrency={simplifiedDebtsByCurrency} />
     </section>
   );
 }
