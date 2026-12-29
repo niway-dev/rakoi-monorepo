@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signUpAndGetCookie, uniqueEmail } from "./helpers";
+import { signUpAndGetCookie, uniqueEmail, uniqueName } from "./helpers";
 import { api } from "./support";
 
 type FriendUser = { userId: string; name: string | null; email: string | null };
@@ -36,6 +36,44 @@ describe("GET /api/v1/users/search (searchUsers)", () => {
     expect(status).toBe(200);
     const emails = body.data?.map((u) => u.email) ?? [];
     expect(emails).toContain(aliceEmail);
+  });
+
+  it("returns nothing for a partial email or a name", async () => {
+    const name = uniqueName("Hidden");
+    const email = uniqueEmail("hidden");
+    await signUpAndGetCookie(email, "password123", name);
+    const cookie = await signUpAndGetCookie(uniqueEmail("searcher"));
+
+    // Both are well-formed addresses that are only a substring of the real one.
+    for (const partial of [email.slice(2), email.slice(0, -2)]) {
+      const { status, body } = await api<FriendUser[]>(
+        cookie,
+        `/users/search?query=${encodeURIComponent(partial)}`,
+      );
+      expect(status).toBe(200);
+      expect(body.data).toEqual([]);
+    }
+
+    const byName = await api<FriendUser[]>(
+      cookie,
+      `/users/search?query=${encodeURIComponent(name)}`,
+    );
+    expect(byName.status).toBe(400);
+    expect(JSON.stringify(byName.body)).not.toContain(email);
+  });
+
+  it("finds a user by the full email in another case", async () => {
+    const email = uniqueEmail("any-case");
+    await signUpAndGetCookie(email, "password123", "Any Case");
+    const cookie = await signUpAndGetCookie(uniqueEmail("searcher"));
+
+    const { status, body } = await api<FriendUser[]>(
+      cookie,
+      `/users/search?query=${encodeURIComponent(email.toUpperCase())}`,
+    );
+
+    expect(status).toBe(200);
+    expect(body.data?.map((u) => u.email)).toEqual([email]);
   });
 
   it("rejects empty query", async () => {
