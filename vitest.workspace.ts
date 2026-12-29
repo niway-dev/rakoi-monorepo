@@ -5,6 +5,7 @@ export default defineWorkspace([
   "packages/i18n",
   "packages/application",
   "packages/api-contract",
+  "packages/infra-db",
   "packages/infra-email",
   "apps/rakoi-web",
   "apps/rakoi-api",

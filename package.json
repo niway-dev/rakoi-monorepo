@@ -51,6 +51,7 @@
     "test:e2e": "bun run --cwd apps/rakoi-web test:e2e",
     "test:seed": "bun run --cwd apps/rakoi-web test:seed",
     "test:clean": "bun run --cwd apps/rakoi-web test:clean",
+    "db:check": "bun run --cwd packages/infra-db db:check",
     "db:push:ci": "turbo run db:push -F @rakoi/infra-db",
     "dev:native": "turbo run dev -F native",
     "dev:web": "turbo run dev -F rakoi-web",

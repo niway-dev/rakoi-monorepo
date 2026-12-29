@@ -1,0 +1,38 @@
+name: Schema Push Reminder
+
+# No branch filter: schema changes often arrive in stacked PRs, whose base is
+# another feature branch.
+on:
+  pull_request:
+    paths:
+      - "packages/infra-db/src/schema/**"
+      - "!packages/infra-db/src/schema/**/__tests__/**"
+
+permissions:
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  remind:
+    name: Remind to push schema
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          cat > comment.md <<'EOF'
+          ## ⚠️ This PR changes the database schema
+
+          Merging does not update production. The deploy stops if a table or column is missing.
+
+          - **Adds tables or columns:** push them to production **before** merging to `main`:
+            `DATABASE_URL="<production url>" bun run db:push:ci`
+          - **Removes or renames columns:** do not push before merging, the live code still reads them. Follow the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx).
+          - **Has a backfill** in `packages/infra-db/src/migrations/manual/`: run it after the push.
+          EOF
+          gh pr comment "$PR_URL" --edit-last --create-if-none --body-file comment.md

@@ -139,6 +139,15 @@ packages/infra-db/src/migrations/
     2026-04-10-run-all.ts                 (future)
 ```
 
+## Production Guard
+
+The deploy never changes the database, so `db:push` on production is a manual step. Two checks catch a forgotten one:
+
+- **On the pull request** — `schema-push-reminder.yml` comments on any PR that touches `packages/infra-db/src/schema/`.
+- **On the deploy** — `bun run db:check` runs before anything ships. It compares the Drizzle schema with production (read-only) and fails the deploy if a table or column is missing. The old version stays live. Push the schema, then re-run the workflow.
+
+`db:check` looks at table and column names only. It does not detect a changed type, constraint or index, or a backfill that was not run.
+
 ## Gotchas
 
 - **NOT NULL columns on populated tables** — db:push rejects adding NOT NULL columns without defaults to tables with existing rows. Add as nullable first, migrate data, then flip to NOT NULL in a second push.

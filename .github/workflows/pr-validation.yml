@@ -88,7 +88,8 @@ jobs:
 
   e2e:
     name: Playwright E2E
-    runs-on: ubuntu-latest
+    # ubuntu-latest is now 26.04, which this Playwright version does not support.
+    runs-on: ubuntu-24.04
     environment: testing
     steps:
       - name: Checkout code
