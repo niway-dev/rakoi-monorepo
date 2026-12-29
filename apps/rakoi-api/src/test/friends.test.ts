@@ -45,8 +45,8 @@ describe("GET /api/v1/users/search (searchUsers)", () => {
     const cookie = await signUpAndGetCookie(uniqueEmail("searcher"));
 
     // Well-formed addresses that must not match: two substrings of the real one
-    // and one that would match it if `%` were treated as a wildcard.
-    const wildcard = `%@${email.split("@")[1]}`;
+    // and one that would match it if `_` were treated as a wildcard.
+    const wildcard = `_${email.slice(1)}`;
     for (const partial of [email.slice(2), email.slice(0, -2), wildcard]) {
       const { status, body } = await api<FriendUser[]>(
         cookie,
