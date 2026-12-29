@@ -14,11 +14,6 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme === "dark" ? "dark" : "light"].tint,
         headerShown: false,
-        // expo-router 57 vendors its own bottom-tabs whose `pressColor` is typed
-        // `ColorValue`, while @react-navigation/elements' PlatformPressable types
-        // it as `string`. The values are runtime-compatible; this is purely an
-        // upstream type-version skew. Remove when the two align.
-        // @ts-expect-error -- upstream pressColor type mismatch (ColorValue vs string)
         tabBarButton: HapticTab,
       }}
     >
