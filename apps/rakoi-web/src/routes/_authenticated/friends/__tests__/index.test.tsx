@@ -29,6 +29,20 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
+function openSearchTab() {
+  const searchTabBtn = screen
+    .getAllByRole("button")
+    .find((b) => /search/i.test(b.textContent ?? ""));
+  fireEvent.click(searchTabBtn!);
+}
+
+function submitSearch(value: string) {
+  openSearchTab();
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value } });
+  fireEvent.submit(input.closest("form")!);
+}
+
 describe("FriendsPage", () => {
   it("renders the title via i18n key (title → 'Friends' in key map)", async () => {
     vi.mocked(api.friends.listFriends).mockResolvedValue({ data: [], error: null });
@@ -94,7 +108,7 @@ describe("FriendsPage", () => {
     });
   });
 
-  it("shows minChars toast key when search query is too short", async () => {
+  it("does not search for a name and shows the invalidEmail toast", async () => {
     vi.mocked(api.friends.listFriends).mockResolvedValue({ data: [], error: null });
     vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
       data: { received: [], sent: [] },
@@ -102,19 +116,35 @@ describe("FriendsPage", () => {
     });
 
     renderWithQuery(<FriendsPage />);
+    submitSearch("Bob");
 
-    // Switch to search tab
-    const allButtons = screen.getAllByRole("button");
-    const searchTabBtn = allButtons.find((b) => /search/i.test(b.textContent ?? ""));
-    fireEvent.click(searchTabBtn!);
+    // "invalidEmail" → raw key "invalidEmail"
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("invalidEmail");
+    expect(vi.mocked(api.friends.searchUsers)).not.toHaveBeenCalled();
+  });
 
-    // Submit form with short query
+  it("searches for a trimmed email from the search button", async () => {
+    vi.mocked(api.friends.listFriends).mockResolvedValue({ data: [], error: null });
+    vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
+      data: { received: [], sent: [] },
+      error: null,
+    });
+    vi.mocked(api.friends.searchUsers).mockResolvedValue({ data: [], error: null });
+
+    renderWithQuery(<FriendsPage />);
+    openSearchTab();
+
     const input = screen.getByRole("textbox");
-    fireEvent.change(input, { target: { value: "a" } });
-    fireEvent.submit(input.closest("form")!);
+    fireEvent.change(input, { target: { value: "  bob@example.com  " } });
+    // Click the button itself: submitting the form directly would skip its disabled state.
+    fireEvent.click(input.closest("form")!.querySelector('button[type="submit"]')!);
 
-    // "minChars" → raw key "minChars"
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("minChars");
+    await waitFor(() =>
+      expect(vi.mocked(api.friends.searchUsers)).toHaveBeenCalledWith({
+        query: "bob@example.com",
+      }),
+    );
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
   });
 
   it("shows requestSent key as toast on successful friend request", async () => {
@@ -130,15 +160,7 @@ describe("FriendsPage", () => {
     vi.mocked(api.friends.sendFriendRequest).mockResolvedValue({ data: { id: "f1" }, error: null });
 
     renderWithQuery(<FriendsPage />);
-
-    // Switch to search tab
-    const allButtons = screen.getAllByRole("button");
-    const searchTabBtn = allButtons.find((b) => /search/i.test(b.textContent ?? ""));
-    fireEvent.click(searchTabBtn!);
-
-    const input = screen.getByRole("textbox");
-    fireEvent.change(input, { target: { value: "Bob" } });
-    fireEvent.submit(input.closest("form")!);
+    submitSearch("bob@example.com");
 
     await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
 

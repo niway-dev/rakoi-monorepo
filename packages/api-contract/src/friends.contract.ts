@@ -27,6 +27,9 @@ const pendingSentSchema = z.object({
   createdAt: z.coerce.date(),
 });
 
+// A full address only: any partial match would let an account list other users.
+export const searchUsersInputSchema = z.object({ query: z.string().trim().pipe(z.email()) });
+
 export const friendsContract = {
   listFriends: oc
     .route({ method: "GET", path: "/friends" })
@@ -35,7 +38,7 @@ export const friendsContract = {
 
   searchUsers: oc
     .route({ method: "GET", path: "/users/search" })
-    .input(z.object({ query: z.string().min(1) }))
+    .input(searchUsersInputSchema)
     .output(apiResponseSchema(z.array(friendUserSchema))),
 
   sendFriendRequest: oc

@@ -14,6 +14,7 @@ import {
 } from "@rakoi/web-ui";
 import { Users, Search, Bell, UserPlus, Check, X, Clock, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
+import { searchUsersInputSchema } from "@rakoi/api-contract";
 import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
 import { useTranslations } from "@rakoi/i18n";
@@ -170,13 +171,15 @@ function SearchTab() {
 
   const {
     data: searchResult,
-    isPending: isSearching,
+    isPending,
     error: searchError,
   } = useQuery({
     queryKey: ["search-users", searchTerm],
     queryFn: () => api.friends.searchUsers({ query: searchTerm }),
-    enabled: searchTerm.length >= 2,
+    enabled: searchTerm !== "",
   });
+  // A disabled query also reports `isPending`, which would lock the button before any search.
+  const isSearching = searchTerm !== "" && isPending;
 
   const sendRequest = useMutation({
     mutationFn: async (addresseeId: string) => {
@@ -197,12 +200,12 @@ function SearchTab() {
 
   const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      toast.error(t("minChars"));
+    const input = searchUsersInputSchema.safeParse({ query });
+    if (!input.success) {
+      toast.error(t("invalidEmail"));
       return;
     }
-    setSearchTerm(trimmed);
+    setSearchTerm(input.data.query);
   };
 
   const users = searchResult?.data ?? [];
