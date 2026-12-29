@@ -68,7 +68,7 @@ export const baseConfig: BetterAuthOptions = {
   },
   advanced: {
     defaultCookieAttributes: {
-      sameSite: "none",
+      sameSite: "lax",
       secure: true,
       httpOnly: true,
     },

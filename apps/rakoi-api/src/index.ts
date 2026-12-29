@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { auth } from "./lib/auth";
+import { env } from "./env";
+import { csrfProtection } from "./middleware/csrf";
 import { appRouter } from "./router";
 import { logError } from "./utils/log";
 import { handleScheduled } from "./cron/billing-cron";
@@ -38,6 +40,9 @@ app.notFound((c) => {
 
 // Better Auth handler
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+
+// Origin check. /api/auth/* is not covered: Better Auth checks origins itself.
+app.use("/api/v1/*", csrfProtection(env.CORS_ORIGIN));
 
 // Health endpoint
 app.get("/api/v1/health", (c) =>
