@@ -1,20 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, getRequestUrl } from "@tanstack/react-start/server";
 import { apiFetch } from "@/lib/api-fetch";
+import { sessionLookupHeaders } from "./session-headers";
 import type { AuthSession } from "./types";
 
 export const getAuthSession = createServerFn({ method: "GET" }).handler(
   async (): Promise<AuthSession | null> => {
-    const headers = getRequestHeaders();
-    const cookie = headers.get("cookie") ?? "";
+    const headers = sessionLookupHeaders(getRequestHeaders());
 
-    if (!cookie) return null;
+    if (!headers) return null;
 
     try {
       const { origin } = getRequestUrl();
-      const response = await apiFetch(`${origin}/api/auth/get-session`, {
-        headers: { cookie },
-      });
+      const response = await apiFetch(`${origin}/api/auth/get-session`, { headers });
 
       if (!response.ok) return null;
 
