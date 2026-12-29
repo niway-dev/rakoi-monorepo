@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import SignInForm from "@/components/sign-in-form";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
 
 type AuthSearchParams = {
   redirect?: string;
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/auth/login")({
     const { isAuthenticated } = ctx.context;
     if (isAuthenticated) {
       const redirectTo = (ctx.search as AuthSearchParams).redirect;
-      throw redirect({ to: redirectTo ?? "/groups" });
+      throw redirect({ href: safeRedirect(redirectTo) });
     }
   },
 });

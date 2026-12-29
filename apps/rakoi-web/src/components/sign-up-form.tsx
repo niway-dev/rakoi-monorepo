@@ -6,6 +6,7 @@ import { useTranslations } from "@rakoi/i18n";
 
 import { authClient } from "@/lib/auth/auth-client";
 import { track, identify, captureException } from "@/lib/analytics";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
 
 import { Button, Input, Label } from "@rakoi/web-ui";
 
@@ -34,8 +35,7 @@ export default function SignUpForm({ redirectTo }: { redirectTo?: string }) {
               identify(ctx.data.user.id, { email: ctx.data.user.email, name: ctx.data.user.name });
             }
             await router.invalidate();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            navigate({ to: (redirectTo ?? "/groups") as any });
+            navigate({ href: safeRedirect(redirectTo) });
             toast.success(t("signUpSuccess"));
           },
           onError: (error) => {

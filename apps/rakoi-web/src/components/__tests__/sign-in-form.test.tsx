@@ -3,8 +3,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
   Link: ({
     children,
@@ -200,5 +201,33 @@ describe("<SignInForm /> — pending and links", () => {
         "a[href*='sign-up'], a[href*='signup'], a[data-to*='sign-up'], a[data-to*='signup']",
       );
     expect(link).not.toBeNull();
+  });
+});
+
+describe("<SignInForm /> — redirect after success", () => {
+  beforeEach(() => {
+    navigate.mockReset();
+    signInEmail.mockReset();
+    signInEmail.mockImplementation(
+      async (_payload: unknown, callbacks: { onSuccess: (ctx: unknown) => Promise<void> }) => {
+        await callbacks.onSuccess({ data: null });
+      },
+    );
+  });
+
+  it.each([
+    ["/groups/1?tab=a#b", "/groups/1?tab=a#b"],
+    ["https://evil.example", "/groups"],
+    ["//evil.example", "/groups"],
+    [undefined, "/groups"],
+  ])("sends the redirect param %j to %j", async (redirectTo, expected) => {
+    render(<SignInForm redirectTo={redirectTo} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email/i), "a@b.com");
+    await user.type(screen.getByLabelText(/password/i), "secret123");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(navigate).toHaveBeenCalledWith({ href: expected });
   });
 });
