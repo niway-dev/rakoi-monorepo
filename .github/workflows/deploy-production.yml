@@ -70,6 +70,13 @@ jobs:
       - name: Build packages only
         run: bun run build --filter='@rakoi/*'
 
+      # The deploy does not migrate the database. Stop here, before anything
+      # ships, if production lacks a table or column this code needs.
+      - name: Check production schema
+        run: bun run db:check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
       - name: Deploy rakoi-api to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3.14.1
         with:
