@@ -14,9 +14,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # RelayRunner picks the runner: the relay bills no minutes, and the runner order
+  # in its dashboard decides who takes the job (the Mac mini first). One relay
+  # routes one job.
+  relay:
+    uses: relayrunner/actions/.github/workflows/relay.yml@v1
+    with:
+      os: linux
+
   deploy-production:
+    needs: relay
     name: Deploy to production
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.relay.outputs.runner }}
     environment: production
 
     steps:
