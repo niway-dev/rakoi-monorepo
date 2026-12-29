@@ -15,6 +15,7 @@ import {
   NotParty,
   InternalError,
   InvalidCrossSettlement,
+  MemberNotFound,
 } from "../../errors";
 import { makeGroup, makeSettlement } from "@rakoi/domain/testing";
 
@@ -61,6 +62,21 @@ function seedDebts(
   ]);
 }
 
+type StoredMember = { groupId: string; leftAt: Date | null };
+
+/** Group members by id, as `findById` returns them. `m1` and `m2` are in `g1`. */
+function seedMembers(
+  member: ReturnType<typeof mockMemberRepo>,
+  rows: Record<string, StoredMember> = {
+    m1: { groupId: "g1", leftAt: null },
+    m2: { groupId: "g1", leftAt: null },
+  },
+) {
+  vi.mocked(member.findById).mockImplementation(async (id) =>
+    rows[id] ? ({ id, ...rows[id] } as never) : null,
+  );
+}
+
 function makeLayer(
   overrides: {
     member?: ReturnType<typeof mockMemberRepo>;
@@ -73,6 +89,7 @@ function makeLayer(
   const expense = mockExpenseRepo();
   const payment = mockPaymentRepo();
   seedDebts(group, expense);
+  seedMembers(member);
   vi.mocked(settlement.findByGroupId).mockResolvedValue([]);
   vi.mocked(payment.findBySettlementId).mockResolvedValue([]);
   return {
@@ -546,6 +563,64 @@ describe("createSettlement", () => {
 
       expect(settlement.create).toHaveBeenCalledWith(
         expect.objectContaining({ fromCurrency: "PEN", originalAmount: 5000 }),
+      );
+    });
+  });
+
+  describe("debtor and creditor belong to the group", () => {
+    it("fails with MemberNotFound when the debtor is in another group", async () => {
+      const { layer, member, settlement } = makeLayer();
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m2",
+        role: "member",
+      } as never);
+      seedMembers(member, {
+        m1: { groupId: "g99", leftAt: null },
+        m2: { groupId: "g1", leftAt: null },
+      });
+
+      // Without the check, the settlement would be created.
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await expect(run(createSettlement(BASE_INPUT, "u1"), layer)).rejects.toBeInstanceOf(
+        MemberNotFound,
+      );
+      expect(settlement.create).not.toHaveBeenCalled();
+    });
+
+    it("fails with MemberNotFound when the creditor does not exist", async () => {
+      const { layer, member, settlement } = makeLayer();
+      asDebtor(member);
+      seedMembers(member, { m1: { groupId: "g1", leftAt: null } });
+
+      // Without the check, the settlement would be created.
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await expect(run(createSettlement(BASE_INPUT, "u1"), layer)).rejects.toBeInstanceOf(
+        MemberNotFound,
+      );
+      expect(settlement.create).not.toHaveBeenCalled();
+    });
+
+    it("accepts a debtor who left the group, since they can still owe", async () => {
+      const { layer, member, settlement } = makeLayer();
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m2",
+        role: "member",
+      } as never);
+      seedMembers(member, {
+        m1: { groupId: "g1", leftAt: new Date("2026-01-01") },
+        m2: { groupId: "g1", leftAt: null },
+      });
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      await run(createSettlement(BASE_INPUT, "u1"), layer);
+
+      expect(settlement.create).toHaveBeenCalledWith(
+        expect.objectContaining({ debtorId: "m1", creditorId: "m2" }),
       );
     });
   });

@@ -25,7 +25,7 @@ import {
 } from "@rakoi/infra-db/repositories";
 import { generateInviteCode } from "@rakoi/domain/constants";
 import { computeCurrencyBalances, simplifyByCurrency } from "@rakoi/domain/balances";
-import { NOTIFICATION_TYPES, PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
 import {
@@ -305,6 +305,9 @@ export const groupsRouter = impl.router({
       } catch (e) {
         if (e instanceof SelfSettlement) {
           throw new ORPCError("BAD_REQUEST", { message: "Cannot settle with yourself" });
+        }
+        if (e instanceof MemberNotFound) {
+          throw new ORPCError("BAD_REQUEST", { message: "Debtor or creditor not in this group" });
         }
         if (e instanceof InvalidCrossSettlement) {
           throw new ORPCError("BAD_REQUEST", {
@@ -667,54 +670,6 @@ export const groupsRouter = impl.router({
       await inviteRepo.updateSettings(invite.id, { maxUses: input.maxUses, expiresAt });
       return { data: { success: true }, error: null };
     }),
-
-  markAsPaid: impl.markAsPaid.use(authMiddleware).handler(async ({ input, context }) => {
-    const userId = context.user.id;
-    const { groupId, debtorId, creditorId, amount, method } = input;
-    const membership = await memberRepo.verifyActiveMembership(groupId, userId);
-    if (!membership) throw new ORPCError("FORBIDDEN", { message: "Not a member" });
-    if (membership.id !== creditorId) {
-      throw new ORPCError("FORBIDDEN", { message: "Only creditor can mark as paid" });
-    }
-
-    const settlement = await settlementRepo.create({
-      groupId,
-      debtorId,
-      creditorId,
-      originalAmount: amount,
-      remainingAmount: 0,
-      status: SETTLEMENT_STATUSES.SETTLED,
-    });
-    await paymentRepo.create({
-      settlementId: settlement.id,
-      amount,
-      method,
-      status: PAYMENT_STATUSES.CONFIRMED,
-      submittedBy: creditorId,
-      confirmedAt: new Date(),
-    });
-    await settlementRepo.updateRemainingAmount(
-      settlement.id,
-      0,
-      SETTLEMENT_STATUSES.SETTLED,
-      new Date(),
-    );
-
-    const activeMembers = await memberRepo.getActiveMembers(groupId);
-    const debtor = activeMembers.find((m) => m.memberId === debtorId);
-    if (debtor?.userId && !debtor.isOffline) {
-      const group = await groupRepo.findById(groupId);
-      const displayAmount = (amount / 100).toFixed(2);
-      await notificationRepo.create({
-        userId: debtor.userId,
-        type: NOTIFICATION_TYPES.CREDITOR_MARKED_PAID,
-        title: `${context.user.name} marked S/${displayAmount} as paid`,
-        body: `Payment marked in ${group?.name ?? "a group"}`,
-        data: JSON.stringify({ group_id: groupId, settlement_id: settlement.id }),
-      });
-    }
-    return { data: { settlementId: settlement.id }, error: null };
-  }),
 });
 
 type MemberBreakdown = {

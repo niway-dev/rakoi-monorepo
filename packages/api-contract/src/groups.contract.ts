@@ -298,14 +298,6 @@ const updateInviteSettingsInputSchema = z.object({
   expiresInDays: z.number().int().min(1).nullable(),
 });
 
-const markAsPaidInputSchema = z.object({
-  groupId: z.string().min(1),
-  debtorId: z.string().min(1),
-  creditorId: z.string().min(1),
-  amount: z.number().int().positive(),
-  method: z.string().min(1),
-});
-
 // --- Contract ---
 
 export const groupsContract = {
@@ -420,11 +412,6 @@ export const groupsContract = {
     .route({ method: "PATCH", path: "/groups/{groupId}/invite/settings" })
     .input(updateInviteSettingsInputSchema)
     .output(apiResponseSchema(z.object({ success: z.boolean() }))),
-
-  markAsPaid: oc
-    .route({ method: "POST", path: "/groups/{groupId}/mark-as-paid", successStatus: 201 })
-    .input(markAsPaidInputSchema)
-    .output(apiResponseSchema(z.object({ settlementId: z.string() }))),
 };
 
 // --- Inferred types (canonical for API consumers — Jsonified to match the wire: Date → string) ---
