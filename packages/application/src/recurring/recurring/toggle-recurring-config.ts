@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { MemberRepo, RecurringConfigRepo } from "../../services";
 import { NotMember, InternalError } from "../../errors/payment.errors";
 import { NotAdmin } from "../../errors/groups.errors";
+import { ConfigNotFound } from "../../errors/recurring.errors";
 
 export type ToggleRecurringConfigInput = {
   configId: string;
@@ -14,7 +15,7 @@ export const toggleRecurringConfig = (
   actorId: string,
 ): Effect.Effect<
   { active: boolean },
-  NotMember | NotAdmin | InternalError,
+  NotMember | NotAdmin | ConfigNotFound | InternalError,
   MemberRepo | RecurringConfigRepo
 > =>
   Effect.gen(function* () {
@@ -32,6 +33,15 @@ export const toggleRecurringConfig = (
 
     if (membership.role !== "admin") {
       return yield* Effect.fail(new NotAdmin());
+    }
+
+    const config = yield* Effect.tryPromise({
+      try: () => configRepo.findById(data.configId),
+      catch: () => new InternalError({ operation: "toggleRecurringConfig:findById" }),
+    });
+
+    if (!config || config.groupId !== data.groupId) {
+      return yield* Effect.fail(new ConfigNotFound({ configId: data.configId }));
     }
 
     yield* Effect.tryPromise({
