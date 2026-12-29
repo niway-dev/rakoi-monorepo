@@ -58,7 +58,7 @@ describe("the router, following the login redirect", () => {
     });
     const group = createRoute({ getParentRoute: () => root, path: "/groups/$groupId" });
     const router = createRouter({
-      routeTree: root.addChildren([login, group]),
+      routeTree: root.addChildren([login as never, group as never]),
       history: createMemoryHistory({
         initialEntries: [`/auth/login?redirect=${encodeURIComponent("/groups/1?tab=a#b")}`],
       }),
