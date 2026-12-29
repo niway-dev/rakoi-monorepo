@@ -1,7 +1,21 @@
-import { describe, it, expect } from "vitest";
-import { generateInviteCode } from "../invite-code";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { generateInviteCode, INVITE_CODE_CHARS } from "../invite-code";
 
 describe("generateInviteCode", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("does not depend on Math.random", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+
+    expect(generateInviteCode()).not.toBe(generateInviteCode());
+  });
+
+  it("has an alphabet length that divides 256, so a random byte maps without bias", () => {
+    expect(256 % INVITE_CODE_CHARS.length).toBe(0);
+  });
+
   it("returns a string of length 8", () => {
     const code = generateInviteCode();
     expect(code).toHaveLength(8);

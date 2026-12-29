@@ -9,8 +9,9 @@ vi.mock("@/lib/analytics", () => ({
   identify: vi.fn(),
   captureException: vi.fn(),
 }));
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
   Link: ({
     children,
@@ -250,5 +251,34 @@ describe("<SignUpForm /> — pending and links", () => {
         "a[href*='sign-in'], a[href*='signin'], a[href*='login'], a[data-to*='sign-in'], a[data-to*='signin'], a[data-to*='login']",
       );
     expect(link).not.toBeNull();
+  });
+});
+
+describe("<SignUpForm /> — redirect after success", () => {
+  beforeEach(() => {
+    navigate.mockReset();
+    signUpMock.mockReset();
+    signUpMock.mockImplementation(
+      async (_payload: unknown, callbacks: { onSuccess: (ctx: unknown) => Promise<void> }) => {
+        await callbacks.onSuccess({ data: null });
+      },
+    );
+  });
+
+  it.each([
+    ["/groups/1?tab=a#b", "/groups/1?tab=a#b"],
+    ["https://evil.example", "/groups"],
+    ["//evil.example", "/groups"],
+    [undefined, "/groups"],
+  ])("sends the redirect param %j to %j", async (redirectTo, expected) => {
+    render(<SignUpForm redirectTo={redirectTo} />);
+    const user = userEvent.setup();
+    await user.type(getNameInput(), "Alice");
+    await user.type(getEmailInput(), "a@b.com");
+    await user.type(getPasswordInput(), "password123");
+    await user.click(getSubmitButton());
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(navigate).toHaveBeenCalledWith({ href: expected });
   });
 });

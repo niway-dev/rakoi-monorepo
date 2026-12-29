@@ -6,6 +6,7 @@ import { useTranslations } from "@rakoi/i18n";
 import { Button, Input, Label } from "@rakoi/web-ui";
 import { authClient } from "@/lib/auth/auth-client";
 import { track, identify, captureException } from "@/lib/analytics";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
 
 export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const t = useTranslations("auth");
@@ -30,8 +31,7 @@ export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
               identify(ctx.data.user.id, { email: ctx.data.user.email, name: ctx.data.user.name });
             }
             await router.invalidate();
-            // navigate({ to: (redirectTo ?? "/groups") as any });
-            navigate({ to: redirectTo ?? "/groups" });
+            navigate({ href: safeRedirect(redirectTo) });
             toast.success(t("signInSuccess"));
           },
           onError: (error) => {

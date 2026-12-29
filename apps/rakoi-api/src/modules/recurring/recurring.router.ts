@@ -116,6 +116,9 @@ export const recurringRouter = impl.router({
         if (e instanceof NotAdmin) {
           throw new ORPCError("FORBIDDEN", { message: "Only admins can toggle recurring configs" });
         }
+        if (e instanceof ConfigNotFound) {
+          throw new ORPCError("NOT_FOUND", { message: "Recurring config not found" });
+        }
         logError("api:toggleRecurringConfig", String(e), { actorId, groupId, configId });
         throw new ORPCError("INTERNAL_SERVER_ERROR", {
           message: "Failed to toggle recurring config",

@@ -5,6 +5,7 @@ import { validateCrossSettlement } from "@rakoi/domain/settlement";
 import { computeCurrencyBalances } from "@rakoi/domain/balances";
 import { MemberRepo, SettlementRepo, GroupRepo, ExpenseRepo, PaymentRepo } from "../services";
 import { InternalError, NotMember } from "../errors/payment.errors";
+import { MemberNotFound } from "../errors/groups.errors";
 import { SelfSettlement, NotParty, InvalidCrossSettlement } from "../errors/settlements.errors";
 
 export type CreateSettlementInput = {
@@ -31,7 +32,7 @@ export const createSettlement = (
   userId: string,
 ): Effect.Effect<
   Settlement,
-  SelfSettlement | NotMember | NotParty | InvalidCrossSettlement | InternalError,
+  SelfSettlement | NotMember | NotParty | MemberNotFound | InvalidCrossSettlement | InternalError,
   MemberRepo | SettlementRepo | GroupRepo | ExpenseRepo | PaymentRepo
 > =>
   Effect.gen(function* () {
@@ -113,6 +114,18 @@ export const createSettlement = (
 
     if (membership.id !== debtorId && membership.id !== creditorId) {
       yield* Effect.fail(new NotParty());
+      return undefined as never;
+    }
+
+    // Both sides must be members of this group. Members who left stay valid:
+    // they can still owe.
+    const parties = yield* Effect.tryPromise({
+      try: () => Promise.all([memberRepo.findById(debtorId), memberRepo.findById(creditorId)]),
+      catch: () => new InternalError({ operation: "createSettlement.findParties" }),
+    });
+
+    if (parties.some((party) => !party || party.groupId !== groupId)) {
+      yield* Effect.fail(new MemberNotFound());
       return undefined as never;
     }
 
