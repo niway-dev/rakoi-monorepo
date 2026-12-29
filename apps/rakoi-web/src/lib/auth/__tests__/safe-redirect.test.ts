@@ -29,6 +29,8 @@ describe("safeRedirect", () => {
     ["an auth page behind dot segments", "/groups/../auth/login"],
     ["an auth page with an encoded letter", "/%61uth/login"],
     ["an empty string", ""],
+    ["a protocol-relative URL with an unparsable host", "//["],
+    ["a protocol-relative URL with only a port", "//:80"],
   ])("falls back to /groups for %s", (_name, target) => {
     expect(safeRedirect(target)).toBe("/groups");
   });

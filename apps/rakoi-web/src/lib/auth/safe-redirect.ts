@@ -29,6 +29,11 @@ export function safeRedirect(target: string | undefined): string {
     return DEFAULT_REDIRECT;
   }
 
+  // A protocol-relative target with a broken host does not parse at all.
+  if (!URL.canParse(target, PLACEHOLDER_ORIGIN)) {
+    return DEFAULT_REDIRECT;
+  }
+
   const url = new URL(target, PLACEHOLDER_ORIGIN);
   const leavesSite = url.origin !== PLACEHOLDER_ORIGIN || url.pathname.startsWith("//");
   if (leavesSite || AUTH_PATH.test(decoded(url.pathname))) {
