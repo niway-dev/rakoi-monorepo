@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     include: ["lib/**/*.test.ts", "features/**/*.test.ts"],
     environment: "node",
+    // Processed by Vite so `vi.mock` reaches the native modules the Expo client imports.
+    server: { deps: { inline: ["@better-auth/expo"] } },
   },
 });

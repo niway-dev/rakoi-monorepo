@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from "vitest";
+
+// A session as the app stores it on the device.
+const stored = vi.hoisted(() => {
+  process.env.EXPO_PUBLIC_API_URL = "https://api.example.com";
+  const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  return new Map([
+    [
+      "mobile_cookie",
+      JSON.stringify({ "better-auth.session_token": { value: "stored-token", expires } }),
+    ],
+  ]);
+});
+
+vi.mock("expo-secure-store", () => ({
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, value: string) => void stored.set(key, value),
+  getItemAsync: async (key: string) => stored.get(key) ?? null,
+  setItemAsync: async (key: string, value: string) => void stored.set(key, value),
+}));
+
+// The real Better Auth Expo client runs; only the native modules under it are replaced.
+vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
+}));
+vi.mock("expo-constants", () => ({ default: { expoConfig: { scheme: "mobile" } } }));
+vi.mock("expo-linking", () => ({ createURL: () => "mobile://" }));
+vi.mock("expo-web-browser", () => ({}));
+vi.mock("expo-network", () => ({ addNetworkStateListener: () => ({ remove: () => {} }) }));
+
+import { apiFetch } from "./api-client";
+
+describe("apiFetch", () => {
+  it("sends the stored session cookie", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ data: [] })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/groups");
+
+    const headers = new Headers(fetchMock.mock.calls[0]![1]?.headers);
+    expect(headers.get("cookie")).toContain("better-auth.session_token=stored-token");
+  });
+});
