@@ -11,9 +11,12 @@ const styles = stylex.create({
     alignSelf: "stretch",
     width: "100%",
   },
+  // Longhands: a shorthand would lose to the tab's own `flexShrink`. Each option
+  // is at least as wide as its label and they share what is left.
   option: {
-    flex: 1,
-    minWidth: 0,
+    flexBasis: "auto",
+    flexGrow: 1,
+    paddingInline: 8,
   },
 });
 

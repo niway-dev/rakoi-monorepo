@@ -40,15 +40,23 @@ export type PersonRowProps = {
   name: ReactNode;
   /** The person the initials come from. */
   avatarName: string;
+  avatarImage?: string | null;
   figure?: ReactNode;
   secondary?: ReactNode;
   action?: ReactNode;
 };
 
-export function PersonRow({ name, avatarName, figure, secondary, action }: PersonRowProps) {
+export function PersonRow({
+  name,
+  avatarName,
+  avatarImage,
+  figure,
+  secondary,
+  action,
+}: PersonRowProps) {
   return (
     <div {...stylex.props(styles.root)}>
-      <InitialsAvatar name={avatarName} />
+      <InitialsAvatar name={avatarName} image={avatarImage} />
       <div {...stylex.props(styles.text)}>
         <span {...stylex.props(styles.name)}>{name}</span>
         {figure != null && <span {...stylex.props(text.figure)}>{figure}</span>}

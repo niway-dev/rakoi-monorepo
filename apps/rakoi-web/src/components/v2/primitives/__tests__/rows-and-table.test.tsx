@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import {
   DataTable,
   DataTableBody,
@@ -36,6 +36,31 @@ describe("PersonRow", () => {
     expect(screen.getByRole("button", { name: "Record" })).toBeInTheDocument();
     // The initials repeat the name, so they stay out of the accessible text.
     expect(screen.getByText("MP").closest("[aria-hidden='true']")).not.toBeNull();
+  });
+});
+
+describe("PersonRow picture", () => {
+  it("shows the person's picture once it loads", async () => {
+    // jsdom never loads images, so this one reports success as soon as it has a source.
+    class LoadedImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      complete = false;
+      naturalWidth = 0;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", LoadedImage);
+
+    const { container } = render(
+      <PersonRow name="Mateo Paz" avatarName="Mateo Paz" avatarImage="/mateo.png" />,
+    );
+
+    await waitFor(() =>
+      expect(container.querySelector("img")).toHaveAttribute("src", "/mateo.png"),
+    );
+    vi.unstubAllGlobals();
   });
 });
 
