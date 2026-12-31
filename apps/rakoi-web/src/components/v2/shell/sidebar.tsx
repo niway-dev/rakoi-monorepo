@@ -11,6 +11,7 @@ import { api } from "@/lib/api-client";
 import type { Theme } from "@/server-functions/get-theme";
 import { NavRow } from "../primitives/nav-row";
 import { visuallyHidden } from "../primitives/visually-hidden";
+import { totalsByCurrency } from "../wallet/month-model";
 import { AddButton } from "./add-button";
 import { formatShellMoney } from "./money";
 import { ProfileMenu } from "./profile-menu";
@@ -83,6 +84,10 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     whiteSpace: "nowrap",
   },
+  line: {
+    display: "block",
+    textAlign: "right",
+  },
 });
 
 export type SidebarProps = {
@@ -148,8 +153,13 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
           icon={<Wallet size={22} />}
           trailing={
             wallet ? (
+              // One figure per currency: the server's total adds them together.
               <span {...stylex.props(styles.figure)}>
-                {formatShellMoney(wallet.netBalance, "PEN")}
+                {totalsByCurrency(wallet.recentEntries).map(({ currency, net }) => (
+                  <span key={currency} {...stylex.props(styles.line)}>
+                    {formatShellMoney(net, currency)}
+                  </span>
+                ))}
               </span>
             ) : null
           }

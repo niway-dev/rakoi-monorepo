@@ -2,6 +2,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// What the wallet's month holds; a test can replace it.
+const month = vi.hoisted(() => ({ entries: [] as object[] }));
+
 vi.mock("@/lib/api-client", () => ({
   api: {
     groups: {
@@ -17,7 +20,11 @@ vi.mock("@/lib/api-client", () => ({
       getDashboard: {
         queryOptions: () => ({
           queryKey: ["wallet-dashboard"],
-          queryFn: async () => ({ data: { netBalance: 208086 }, error: null }),
+          // The server's own total adds soles to dollars.
+          queryFn: async () => ({
+            data: { netBalance: 999999, recentEntries: month.entries },
+            error: null,
+          }),
         }),
       },
     },
@@ -57,7 +64,10 @@ function renderSidebar(path = "/groups") {
 
 const groupLink = (name: RegExp) => screen.findByRole("link", { name });
 
+const soles = { currency: "PEN", type: "income", amount: 208086 };
+
 beforeEach(() => {
+  month.entries = [soles];
   vi.clearAllMocks();
   vi.mocked(api.groups.listGroups).mockResolvedValue({ data: GROUPS, error: null });
   vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
@@ -211,6 +221,14 @@ describe("Sidebar navigation", () => {
     const wallet = await screen.findByRole("link", { name: /My wallet.*S\/\s2,080\.86/ });
     expect(wallet).toHaveAttribute("href", "/wallet");
     expect(wallet).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows each of the wallet's currencies on its own", async () => {
+    month.entries = [soles, { currency: "USD", type: "expense", amount: 1499 }];
+    await renderSidebar();
+
+    const wallet = await screen.findByRole("link", { name: /My wallet.*2,080\.86.*14\.99/ });
+    expect(wallet).not.toHaveTextContent("9,999.99");
   });
 
   it("reaches every control with the keyboard", async () => {
