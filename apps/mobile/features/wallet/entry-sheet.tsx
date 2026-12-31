@@ -9,6 +9,7 @@ import { Field, FormError } from "@/components/marea/field";
 import { Segmented } from "@/components/marea/segmented";
 import { Sheet, SheetCancel } from "@/components/marea/sheet";
 import { Title } from "@/components/marea/text";
+import { useI18n } from "@/components/marea/i18n";
 import { errorMessage } from "@/lib/error-message";
 import { buildEntryInput } from "./entry-input";
 import { useCreateEntry } from "./hooks";
@@ -19,6 +20,7 @@ const TYPE_OPTIONS: { value: LedgerEntryType; label: string }[] = [
 ];
 
 export function EntrySheet({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -32,7 +34,7 @@ export function EntrySheet({ onClose }: { onClose: () => void }) {
     createEntry.mutate(result.input, {
       onSuccess: onClose,
       onError: (e) =>
-        setError(errorMessage(e, "No pudimos guardar el movimiento. Inténtalo otra vez.")),
+        setError(errorMessage(e, "No pudimos guardar el movimiento. Inténtalo otra vez.", t)),
     });
   }
 

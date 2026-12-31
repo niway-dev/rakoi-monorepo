@@ -1,5 +1,6 @@
 import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 
+import { es } from "@/i18n/es";
 import { formatAmount } from "@/lib/format";
 import { joinNames } from "@/lib/names";
 import type { BalancesData, ExpenseRow, SettlementRow, SimplifiedDebt } from "./types";
@@ -42,7 +43,10 @@ export function expenseShares(expense: ExpenseRow, currentMemberId: string): Exp
 
 /** Who paid. Falls back to the stored name for members who left the group. */
 export function payerLabel(expense: ExpenseRow, names: Names): string {
-  return joinNames(expense.paidBy.map((p) => names[p.memberId] ?? p.displayName));
+  return joinNames(
+    expense.paidBy.map((p) => names[p.memberId] ?? p.displayName),
+    es,
+  );
 }
 
 /** "Pagaste tú", "Pagó Lucía", "Pagaron tú y Diego". */
@@ -50,9 +54,9 @@ export function paidBySentence(paidBy: ExpenseRow["paidBy"], names: Names): stri
   const payers = paidBy.map((p) => names[p.memberId] ?? p.displayName);
   const others = payers.filter((name) => name !== YOU);
   if (others.length === payers.length) {
-    return `${payers.length > 1 ? "Pagaron" : "Pagó"} ${joinNames(payers)}`;
+    return `${payers.length > 1 ? "Pagaron" : "Pagó"} ${joinNames(payers, es)}`;
   }
-  return others.length === 0 ? "Pagaste tú" : `Pagaron ${joinNames(["tú", ...others])}`;
+  return others.length === 0 ? "Pagaste tú" : `Pagaron ${joinNames(["tú", ...others], es)}`;
 }
 
 /** Your part of each expense, largest first, with its weight in your total. */

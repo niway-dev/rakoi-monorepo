@@ -6,6 +6,7 @@ import { Linking, StyleSheet, View } from "react-native";
 
 import { Cta, TextButton } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Screen, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
@@ -25,6 +26,7 @@ import { plural } from "@/lib/plural";
 export default function SummaryScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const { colors } = useMarea();
+  const { locale, t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupBalances(groupId);
   const share = useShareSummary(groupId);
@@ -37,7 +39,7 @@ export default function SummaryScreen() {
     return (
       <PendingScreen
         header={header}
-        error={failure ? errorMessage(failure, "No pudimos armar el resumen.") : null}
+        error={failure ? errorMessage(failure, "No pudimos armar el resumen.", t) : null}
         onRetry={() => Promise.all([detail.refetch(), balances.refetch()])}
       />
     );
@@ -47,7 +49,7 @@ export default function SummaryScreen() {
   const { expenses, totalExpenses, simplifiedDebts } = balances.data;
   const currency = group.currencyCode;
   // Other people read this one, so nobody is "Tú".
-  const names = shortNames(members, "");
+  const names = shortNames(members, "", t);
   const nameOf = (id: string, fallback: string) => names[id] ?? fallback;
 
   async function withLink(send: (url: string) => Promise<unknown>) {
@@ -55,7 +57,7 @@ export default function SummaryScreen() {
     try {
       await send(await share.mutateAsync());
     } catch (e) {
-      setError(errorMessage(e, "No pudimos compartir el resumen. Inténtalo otra vez."));
+      setError(errorMessage(e, "No pudimos compartir el resumen. Inténtalo otra vez.", t));
     }
   }
 
@@ -100,7 +102,12 @@ export default function SummaryScreen() {
             {group.name}
           </Title>
           {expenses.length > 0 ? (
-            <Caption>{dateRange(expenses.map((e) => e.createdAt))}</Caption>
+            <Caption>
+              {dateRange(
+                expenses.map((e) => e.createdAt),
+                locale,
+              )}
+            </Caption>
           ) : null}
         </View>
         <MoneyCard
@@ -111,8 +118,8 @@ export default function SummaryScreen() {
           label="Gastaron"
           footer={
             <>
-              <CardFact>{plural(members.length, "persona")}</CardFact>
-              <CardFact>{plural(expenses.length, "gasto")}</CardFact>
+              <CardFact>{plural(locale, members.length, "persona")}</CardFact>
+              <CardFact>{plural(locale, expenses.length, "gasto")}</CardFact>
             </>
           }
         />

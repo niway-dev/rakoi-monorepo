@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { BarRow } from "@/components/marea/bar-row";
+import { useI18n } from "@/components/marea/i18n";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
@@ -13,6 +14,7 @@ import { formatAmount } from "@/lib/format";
 /** What your share of the group went to. Expenses have no category to group by. */
 export default function SpendingScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupExpenses(groupId);
   const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
@@ -22,7 +24,7 @@ export default function SpendingScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos traer los gastos.") : null}
+        error={error ? errorMessage(error, "No pudimos traer los gastos.", t) : null}
         onRetry={refresh}
       />
     );

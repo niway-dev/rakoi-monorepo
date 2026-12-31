@@ -1,55 +1,58 @@
-const NAME_TAKEN = "Ese nombre ya no está disponible. Elige otro o únete sin elegir.";
+import type { Catalog } from "@/i18n";
 
-/** API errors a person can act on. The API answers in English; the app speaks Spanish. */
-const API_MESSAGES: Record<string, string> = {
-  "Invite not found": "Ese código no existe o ya venció.",
-  "Already a member": "Ya eres parte de este grupo.",
-  "You are already a member of this group": "Ya eres parte de este grupo.",
-  "Member already claimed": NAME_TAKEN,
-  "Member already left the group": NAME_TAKEN,
-  "Member not found": NAME_TAKEN,
-  "Not found": "Esto ya no existe o ya no tienes acceso.",
-  "Payment exceeds remaining amount":
-    "Ese monto supera lo que falta pagar, contando los pagos por confirmar.",
-  "Payment is not in submitted status": "Ese pago ya fue respondido.",
-  "Request is no longer pending": "Esa solicitud ya fue respondida.",
-  "Only admins can regenerate invite codes": "Solo un admin del grupo puede generar otro código.",
-  "Not authorized": "No tienes permiso para hacer esto.",
-  Forbidden: "No tienes permiso para hacer esto.",
-  "Not a member": "Ya no eres parte de este grupo.",
-  "Not a member of this group": "Ya no eres parte de este grupo.",
-  "Not a member of the group": "Ya no eres parte de este grupo.",
-  "Group not found": "Este grupo ya no existe.",
+type ApiKey = keyof Catalog["errors"]["api"];
+type AuthKey = keyof Catalog["errors"]["auth"];
+
+/** API errors a person can act on. The API answers in English; the catalog translates them. */
+const API_KEYS: Record<string, ApiKey> = {
+  "Invite not found": "inviteNotFound",
+  "Already a member": "alreadyMember",
+  "You are already a member of this group": "alreadyMember",
+  "Member already claimed": "nameTaken",
+  "Member already left the group": "nameTaken",
+  "Member not found": "nameTaken",
+  "Not found": "notFound",
+  "Payment exceeds remaining amount": "paymentExceeds",
+  "Payment is not in submitted status": "paymentAnswered",
+  "Request is no longer pending": "requestAnswered",
+  "Only admins can regenerate invite codes": "regenerateAdminsOnly",
+  "Not authorized": "forbidden",
+  Forbidden: "forbidden",
+  "Not a member": "notMember",
+  "Not a member of this group": "notMember",
+  "Not a member of the group": "notMember",
+  "Group not found": "groupNotFound",
 };
 
 /**
- * Spanish text for a failed request, or the screen's own fallback. `own` says
- * what a generic API message, such as "Not found", means on that screen.
+ * Text for a failed request, or the screen's own fallback. `own` says what a
+ * generic API message, such as "Not found", means on that screen.
  */
 export function errorMessage(
   error: unknown,
   fallback: string,
+  t: Catalog,
   own: Record<string, string> = {},
 ): string {
   if (!(error instanceof Error)) return fallback;
-  return own[error.message] ?? API_MESSAGES[error.message] ?? fallback;
+  if (own[error.message]) return own[error.message]!;
+  const key = API_KEYS[error.message];
+  return (key ? t.errors.api[key] : undefined) ?? fallback;
 }
 
 /** Better Auth error codes shown on the sign-in and sign-up screens. */
-const AUTH_MESSAGES: Record<string, string> = {
-  INVALID_EMAIL_OR_PASSWORD: "El correo o la contraseña no coinciden.",
-  INVALID_EMAIL: "Revisa el correo: no parece válido.",
-  USER_ALREADY_EXISTS: "Ya hay una cuenta con ese correo.",
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Ya hay una cuenta con ese correo.",
-  PASSWORD_TOO_SHORT: "La contraseña necesita al menos 8 caracteres.",
-  PASSWORD_TOO_LONG: "La contraseña es demasiado larga.",
+const AUTH_KEYS: Record<string, AuthKey> = {
+  INVALID_EMAIL_OR_PASSWORD: "invalidCredentials",
+  INVALID_EMAIL: "invalidEmail",
+  USER_ALREADY_EXISTS: "userExists",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "userExists",
+  PASSWORD_TOO_SHORT: "passwordShort",
+  PASSWORD_TOO_LONG: "passwordLong",
 };
 
-/** Spanish text for a refused sign-in or sign-up. Without an error, no answer came back. */
-export function authErrorMessage(error?: { code?: string }): string {
-  if (!error) return "No pudimos conectarnos. Inténtalo otra vez.";
-  return (
-    (error.code && AUTH_MESSAGES[error.code]) ||
-    "Algo falló de nuestro lado. Inténtalo en un momento."
-  );
+/** Text for a refused sign-in or sign-up. Without an error, no answer came back. */
+export function authErrorMessage(error: { code?: string } | undefined, t: Catalog): string {
+  if (!error) return t.errors.auth.offline;
+  const key = error.code ? AUTH_KEYS[error.code] : undefined;
+  return (key ? t.errors.auth[key] : undefined) ?? t.errors.auth.generic;
 }

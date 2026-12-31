@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
+import { useI18n } from "@/components/marea/i18n";
 import { StackHeader, goBack } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
 import { DeleteExpenseSheet } from "@/features/expenses/delete-expense-sheet";
@@ -10,6 +11,7 @@ import { errorMessage } from "@/lib/error-message";
 
 export default function EditExpenseScreen() {
   const { groupId, expenseId } = useLocalSearchParams<{ groupId: string; expenseId: string }>();
+  const { t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupExpenses(groupId);
   const updateExpense = useUpdateExpense(groupId);
@@ -21,7 +23,7 @@ export default function EditExpenseScreen() {
     return (
       <PendingScreen
         header={header}
-        error={error ? errorMessage(error, "No pudimos abrir el gasto.") : null}
+        error={error ? errorMessage(error, "No pudimos abrir el gasto.", t) : null}
         onRetry={() => Promise.all([detail.refetch(), balances.refetch()])}
       />
     );
@@ -40,6 +42,7 @@ export default function EditExpenseScreen() {
             ? errorMessage(
                 updateExpense.error,
                 "No pudimos guardar los cambios. Inténtalo otra vez.",
+                t,
               )
             : null
         }

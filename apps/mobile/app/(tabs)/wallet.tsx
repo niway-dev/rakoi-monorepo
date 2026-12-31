@@ -2,6 +2,7 @@ import { CURRENCIES, LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
 import { useState } from "react";
 
 import { SmallButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
 import { Fab } from "@/components/marea/fab";
 import { FormError } from "@/components/marea/field";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
@@ -16,6 +17,7 @@ import { errorMessage } from "@/lib/error-message";
 import { formatAmount, formatNet } from "@/lib/format";
 
 export default function WalletScreen() {
+  const { locale, t } = useI18n();
   const dashboard = useWalletDashboard(monthKey());
   const confirmEntry = useConfirmEntry();
   const [adding, setAdding] = useState(false);
@@ -26,7 +28,9 @@ export default function WalletScreen() {
       <PendingScreen
         header={header}
         error={
-          dashboard.isError ? errorMessage(dashboard.error, "No pudimos traer tu billetera.") : null
+          dashboard.isError
+            ? errorMessage(dashboard.error, "No pudimos traer tu billetera.", t)
+            : null
         }
         onRetry={dashboard.refetch}
       />
@@ -46,7 +50,7 @@ export default function WalletScreen() {
         <MoneyCard
           amount={left}
           currency={CURRENCIES.PEN}
-          label={`${netBalance < 0 ? "Te pasaste" : "Te queda"} en ${monthName()}`}
+          label={`${netBalance < 0 ? "Te pasaste" : "Te queda"} en ${monthName(locale)}`}
           footer={
             <>
               <CardFact>{`Entró ${formatAmount(totalIn, CURRENCIES.PEN)}`}</CardFact>
@@ -60,7 +64,7 @@ export default function WalletScreen() {
             <SectionHeading>Por pagar</SectionHeading>
             {confirmEntry.isError ? (
               <FormError>
-                {errorMessage(confirmEntry.error, "No pudimos marcarlo como pagado.")}
+                {errorMessage(confirmEntry.error, "No pudimos marcarlo como pagado.", t)}
               </FormError>
             ) : null}
             {pendingBills.map((bill, i) => {
@@ -69,7 +73,7 @@ export default function WalletScreen() {
                 <Row
                   key={bill.billEntryId}
                   title={`${bill.name}, ${formatAmount(bill.amount, bill.currency)}`}
-                  caption={dueLabel(bill.dueDate)}
+                  caption={dueLabel(bill.dueDate, locale)}
                   right={
                     entryId ? (
                       <SmallButton
@@ -94,7 +98,7 @@ export default function WalletScreen() {
             key={entry.id}
             minHeight={62}
             title={entry.description}
-            caption={relativeDay(entry.date)}
+            caption={relativeDay(entry.date, locale)}
             right={
               <Figure>
                 {formatNet(

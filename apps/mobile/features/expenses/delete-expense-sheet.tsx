@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 
 import { ConfirmSheet } from "@/components/marea/sheet";
+import { useI18n } from "@/components/marea/i18n";
 import { errorMessage } from "@/lib/error-message";
 import { useDeleteExpense } from "./hooks";
 import type { ExpenseRow } from "./types";
@@ -15,6 +16,7 @@ export function DeleteExpenseSheet({
   expense: ExpenseRow;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const deleteExpense = useDeleteExpense(groupId);
   return (
     <ConfirmSheet
@@ -24,7 +26,11 @@ export function DeleteExpenseSheet({
       loading={deleteExpense.isPending}
       error={
         deleteExpense.isError
-          ? errorMessage(deleteExpense.error, "No pudimos eliminar el gasto. Inténtalo otra vez.")
+          ? errorMessage(
+              deleteExpense.error,
+              "No pudimos eliminar el gasto. Inténtalo otra vez.",
+              t,
+            )
           : null
       }
       onConfirm={() =>

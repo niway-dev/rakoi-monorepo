@@ -1,5 +1,6 @@
 import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 
+import type { Catalog } from "@/i18n";
 import { firstName } from "@/lib/names";
 import type { NotificationRow } from "./types";
 
@@ -30,12 +31,13 @@ const after = (body: string | null, prefix: RegExp) => body?.match(prefix)?.[1] 
 
 /**
  * The API stores notification titles in English with the names already inside
- * them. This rewrites the ones it knows in Spanish and leaves any other as it is,
- * so a new notification type is still readable.
+ * them. This rewrites the ones it knows in the current language and leaves any
+ * other as it is, so a new notification type is still readable.
  */
-export function notificationCopy(n: Source): NotificationCopy {
+export function notificationCopy(n: Source, t: Catalog): NotificationCopy {
   const data = parseData(n.data);
   const match = (pattern: RegExp) => n.title.match(pattern);
+  const copy = t.notifications;
 
   switch (n.type) {
     case NOTIFICATION_TYPES.FRIEND_REQUEST: {
@@ -43,28 +45,28 @@ export function notificationCopy(n: Source): NotificationCopy {
       if (!who) break;
       return {
         who,
-        title: `${who} quiere agregarte`,
-        detail: "Toca para responder",
+        title: copy.friendRequest(who),
+        detail: copy.friendRequestDetail,
       };
     }
     case NOTIFICATION_TYPES.FRIEND_ACCEPTED: {
       const who = match(/^(.+) accepted your friend request$/)?.[1];
       if (!who) break;
-      return { who, title: `${who} aceptó tu solicitud`, detail: null };
+      return { who, title: copy.friendAccepted(who), detail: null };
     }
     case NOTIFICATION_TYPES.MEMBER_JOINED: {
       const group = typeof data.group_name === "string" ? data.group_name : null;
       const suffix = ` joined ${group}`;
       if (!group || !n.title.endsWith(suffix)) break;
       const who = n.title.slice(0, -suffix.length);
-      return { who, title: `${firstName(who)} se unió a ${group}`, detail: null };
+      return { who, title: copy.memberJoined(firstName(who), group), detail: null };
     }
     case NOTIFICATION_TYPES.PAYMENT_CONFIRMED: {
       const m = match(/^(.+) confirmed your (\S+) payment$/);
       if (!m) break;
       return {
         who: m[1]!,
-        title: `${m[1]} confirmó tu pago de ${spaced(m[2]!)}`,
+        title: copy.paymentConfirmed(m[1]!, spaced(m[2]!)),
         detail: after(n.body, /^In (.+)$/),
       };
     }
@@ -74,8 +76,8 @@ export function notificationCopy(n: Source): NotificationCopy {
       const reason = after(n.body, /^Reason: (.+)$/);
       return {
         who: m[1]!,
-        title: `A ${m[1]} no le llegó tu pago de ${spaced(m[2]!)}`,
-        detail: reason ? `Motivo: ${reason}` : after(n.body, /^In (.+)$/),
+        title: copy.paymentDisputed(m[1]!, spaced(m[2]!)),
+        detail: reason ? copy.disputeReason(reason) : after(n.body, /^In (.+)$/),
       };
     }
     case NOTIFICATION_TYPES.SETTLEMENT_REQUEST: {
@@ -83,7 +85,7 @@ export function notificationCopy(n: Source): NotificationCopy {
       if (!m) break;
       return {
         who: m[1]!,
-        title: `${m[1]} te recuerda que debes ${spaced(m[2]!)}`,
+        title: copy.settlementRequest(m[1]!, spaced(m[2]!)),
         detail: after(n.body, /^You owe \S+ in (.+)$/),
       };
     }
@@ -93,8 +95,8 @@ export function notificationCopy(n: Source): NotificationCopy {
       if (!m || !group) break;
       return {
         who: m[1]!,
-        title: `${m[1]}: ${spaced(m[2]!)}`,
-        detail: `Nuevo periodo en ${group}`,
+        title: copy.expenseAdded(m[1]!, spaced(m[2]!)),
+        detail: copy.newPeriod(group),
       };
     }
   }

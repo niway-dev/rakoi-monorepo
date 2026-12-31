@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AmountInput } from "@/components/marea/amount-input";
+import { useI18n } from "@/components/marea/i18n";
 import { Cta, IconButton, TextButton } from "@/components/marea/buttons";
 import { Field, FormError, RowAmountInput } from "@/components/marea/field";
 import { Icon } from "@/components/marea/icon";
@@ -68,10 +69,11 @@ export function ExpenseForm({
   onDelete?: () => void;
 }) {
   const { colors } = useMarea();
+  const { locale, t } = useI18n();
   const { group, members, currentMemberId } = detail;
   const currency = group.currencyCode;
   const memberIds = members.map((m) => m.id);
-  const names = shortNames(members, currentMemberId);
+  const names = shortNames(members, currentMemberId, t);
   const initialMode = resolveSplitMode(initial?.splitType);
 
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -199,7 +201,7 @@ export function ExpenseForm({
             initial ? (
               <>
                 <CardLink label={payerSentence} onPress={() => setChoosing("payer")} />
-                <CardFact>{formatDay(initial.createdAt)}</CardFact>
+                <CardFact>{formatDay(initial.createdAt, locale)}</CardFact>
               </>
             ) : (
               <>

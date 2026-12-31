@@ -1,3 +1,5 @@
+import type { Catalog } from "@/i18n";
+
 const LINKING_WORDS = new Set(["a", "al", "de", "del", "el", "en", "la", "las", "los", "y"]);
 
 function words(name: string): string[] {
@@ -29,6 +31,7 @@ export function groupInitials(name: string): string {
 export function shortNames(
   members: { id: string; displayName: string }[],
   currentMemberId: string,
+  t: Catalog,
 ): Record<string, string> {
   const first = (name: string) => name.trim().split(/\s+/)[0] || name;
   const others = members.filter((m) => m.id !== currentMemberId);
@@ -36,17 +39,17 @@ export function shortNames(
     others.filter((m) => first(m.displayName) === first(name)).length > 1;
   const result: Record<string, string> = {};
   for (const m of members) {
-    if (m.id === currentMemberId) result[m.id] = "Tú";
+    if (m.id === currentMemberId) result[m.id] = t.common.you;
     else result[m.id] = isShared(m.displayName) ? m.displayName : first(m.displayName);
   }
   return result;
 }
 
 /** "Lucía", "Lucía y Diego", "Lucía y 2 más". */
-export function joinNames(names: string[]): string {
+export function joinNames(names: string[], t: Catalog): string {
   if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return `${names[0]} y ${names[1]}`;
-  return `${names[0]} y ${names.length - 1} más`;
+  if (names.length === 2) return `${names[0]} ${t.common.and} ${names[1]}`;
+  return `${names[0]} ${t.common.andMore(names.length - 1)}`;
 }
 
 /** "Lucía Paredes" → "Lucía". A blank name stays as it is. */

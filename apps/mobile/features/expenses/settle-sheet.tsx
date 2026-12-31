@@ -6,6 +6,7 @@ import { AmountInput } from "@/components/marea/amount-input";
 import { Cta } from "@/components/marea/buttons";
 import { Field, FormError } from "@/components/marea/field";
 import { Sheet, SheetCancel } from "@/components/marea/sheet";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { errorMessage } from "@/lib/error-message";
@@ -39,6 +40,7 @@ export function SettleSheet({
   onClose: () => void;
 }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const [amount, setAmount] = useState(centsToInput(payable));
   const [method, setMethod] = useState<PaymentMethod>(PAYMENT_METHOD_OPTIONS[0]!);
   const [note, setNote] = useState("");
@@ -70,7 +72,7 @@ export function SettleSheet({
       {
         onSuccess: onClose,
         onError: (e) =>
-          setError(errorMessage(e, "No pudimos registrar el pago. Inténtalo otra vez.")),
+          setError(errorMessage(e, "No pudimos registrar el pago. Inténtalo otra vez.", t)),
       },
     );
   }

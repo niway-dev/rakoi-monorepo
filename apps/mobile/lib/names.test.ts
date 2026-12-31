@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { en } from "@/i18n/en";
+import { es } from "@/i18n/es";
 import { firstName, groupInitials, initials, joinNames, shortNames } from "./names";
 
 describe("initials", () => {
@@ -26,8 +28,21 @@ describe("shortNames", () => {
         { id: "d", displayName: "Diego Ramos" },
       ],
       "a",
+      es,
     );
     expect(names).toEqual({ a: "Tú", d: "Diego" });
+  });
+
+  it("says You in English", () => {
+    const names = shortNames(
+      [
+        { id: "a", displayName: "Andrea Salas" },
+        { id: "d", displayName: "Diego Ramos" },
+      ],
+      "a",
+      en,
+    );
+    expect(names).toEqual({ a: "You", d: "Diego" });
   });
 
   it("keeps the full name when two members share the first one", () => {
@@ -38,6 +53,7 @@ describe("shortNames", () => {
         { id: "3", displayName: "Lucía Torres" },
       ],
       "3",
+      es,
     );
     expect(names).toEqual({ "1": "Diego Ramos", "2": "Diego Paz", "3": "Tú" });
   });
@@ -45,9 +61,14 @@ describe("shortNames", () => {
 
 describe("joinNames", () => {
   it("lists two names and counts the rest", () => {
-    expect(joinNames(["Lucía"])).toBe("Lucía");
-    expect(joinNames(["Lucía", "Diego"])).toBe("Lucía y Diego");
-    expect(joinNames(["Lucía", "Diego", "Tú"])).toBe("Lucía y 2 más");
+    expect(joinNames(["Lucía"], es)).toBe("Lucía");
+    expect(joinNames(["Lucía", "Diego"], es)).toBe("Lucía y Diego");
+    expect(joinNames(["Lucía", "Diego", "Tú"], es)).toBe("Lucía y 2 más");
+  });
+
+  it("joins them in English", () => {
+    expect(joinNames(["Lucía", "Diego"], en)).toBe("Lucía and Diego");
+    expect(joinNames(["Lucía", "Diego", "You"], en)).toBe("Lucía and 2 more");
   });
 });
 
