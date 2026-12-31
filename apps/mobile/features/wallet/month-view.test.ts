@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
-import { buildWalletMonth, monthNav } from "./month-view";
+import { buildWalletMonth, errorInMonth, monthNav, walletMonthState } from "./month-view";
 import type { CurrencyTotal, LedgerEntry, PaidBill, PendingBill } from "./types";
 
 const now = new Date(2026, 11, 30, 12, 0);
@@ -70,6 +70,36 @@ describe("monthNav", () => {
       next: "2026-01",
     });
     expect(monthNav("2027-01", now)).toEqual({ previous: "2026-12", next: null });
+  });
+});
+
+describe("walletMonthState", () => {
+  it("derives the header month, nav and readiness from the selected month", () => {
+    expect(walletMonthState("2026-12", "2026-11", now)).toEqual({
+      month: "2026-12",
+      nav: { previous: "2026-11", next: null },
+      ready: false,
+    });
+    expect(walletMonthState("2026-12", "2026-12", now)).toEqual({
+      month: "2026-12",
+      nav: { previous: "2026-11", next: null },
+      ready: true,
+    });
+    expect(walletMonthState("2026-11", undefined, now)).toEqual({
+      month: "2026-11",
+      nav: { previous: "2026-10", next: "2026-12" },
+      ready: false,
+    });
+  });
+});
+
+describe("errorInMonth", () => {
+  const failure = { month: "2026-11", message: "No pudimos guardar." };
+
+  it("shows an error only in the month where the action started", () => {
+    expect(errorInMonth(failure, "2026-11")).toBe("No pudimos guardar.");
+    expect(errorInMonth(failure, "2026-12")).toBeNull();
+    expect(errorInMonth(null, "2026-12")).toBeNull();
   });
 });
 

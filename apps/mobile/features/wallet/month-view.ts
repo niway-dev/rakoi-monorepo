@@ -34,6 +34,37 @@ export function monthNav(month: string, now = new Date()): MonthNav {
   };
 }
 
+export interface WalletMonthState {
+  /** Month shown in the header and navigator: the one the person selected. */
+  month: string;
+  nav: MonthNav;
+  /** True only when the dashboard on screen belongs to the selected month. */
+  ready: boolean;
+}
+
+/** Header, navigator and readiness all read the selected month, never placeholder data. */
+export function walletMonthState(
+  selected: string,
+  dataMonth: string | undefined,
+  now = new Date(),
+): WalletMonthState {
+  return {
+    month: selected,
+    nav: monthNav(selected, now),
+    ready: dataMonth === selected,
+  };
+}
+
+export interface MonthError {
+  month: string;
+  message: string;
+}
+
+/** A failed action shows only under the month where it started. */
+export function errorInMonth(error: MonthError | null, month: string): string | null {
+  return error && error.month === month ? error.message : null;
+}
+
 export interface OtherCurrencyView {
   currency: string;
   net: number;

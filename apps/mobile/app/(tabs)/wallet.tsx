@@ -20,8 +20,13 @@ import {
   useUnskipEntry,
   useWalletDashboard,
 } from "@/features/wallet/hooks";
-import { WALLET_FILTERS, buildWalletMonth, monthNav } from "@/features/wallet/month-view";
-import type { BillRowView, WalletFilter } from "@/features/wallet/month-view";
+import {
+  WALLET_FILTERS,
+  buildWalletMonth,
+  errorInMonth,
+  walletMonthState,
+} from "@/features/wallet/month-view";
+import type { BillRowView, MonthError, WalletFilter } from "@/features/wallet/month-view";
 import { monthKey, monthLabel } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
 
@@ -30,7 +35,7 @@ export default function WalletScreen() {
   const { locale, t } = useI18n();
   const [month, setMonth] = useState(() => monthKey());
   const [filter, setFilter] = useState<WalletFilter>("all");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MonthError | null>(null);
   const inFlight = useRef(false);
 
   const dashboard = useWalletDashboard(month);
@@ -38,9 +43,10 @@ export default function WalletScreen() {
   const unconfirmEntry = useUnconfirmEntry();
   const unskipEntry = useUnskipEntry();
 
-  const nav = monthNav(month);
-  const displayedMonth = dashboard.data?.month ?? month;
+  const state = walletMonthState(month, dashboard.data?.month);
+  const nav = state.nav;
   const busy = confirmEntry.isPending || unconfirmEntry.isPending || unskipEntry.isPending;
+  const billError = errorInMonth(error, month);
 
   function changeMonth(next: string) {
     if (next === month) return;
@@ -64,7 +70,7 @@ export default function WalletScreen() {
             onPress={() => changeMonth(nav.previous)}
           />
           <Txt weight={600} style={styles.monthLabel}>
-            {monthLabel(displayedMonth, locale)}
+            {monthLabel(state.month, locale)}
           </Txt>
           <IconButton
             icon={ChevronRight}
@@ -117,13 +123,15 @@ export default function WalletScreen() {
   }
 
   function runBillAction(row: BillRowView) {
-    if (!row.entryId || !row.action || inFlight.current) return;
+    if (!row.entryId || !row.action || inFlight.current || !state.ready) return;
     inFlight.current = true;
     setError(null);
     const entryId = row.entryId;
+    const actionMonth = month;
     const fallback = row.action === "confirm" ? t.wallet.confirmError : t.wallet.undoError;
     const callbacks = {
-      onError: (e: unknown) => setError(errorMessage(e, fallback, t)),
+      onError: (e: unknown) =>
+        setError({ month: actionMonth, message: errorMessage(e, fallback, t) }),
       onSettled: () => {
         inFlight.current = false;
       },
@@ -169,7 +177,7 @@ export default function WalletScreen() {
           >
             {t.wallet.bills}
           </SectionHeading>
-          {error ? <FormError>{error}</FormError> : null}
+          {billError ? <FormError>{billError}</FormError> : null}
           {view.bills.total > 0 ? (
             <View
               accessibilityRole="progressbar"
@@ -205,7 +213,7 @@ export default function WalletScreen() {
                     label={row.actionLabel}
                     accessibilityLabel={row.actionAccessibilityLabel ?? undefined}
                     loading={rowPending(row)}
-                    disabled={busy}
+                    disabled={busy || !state.ready}
                     onPress={() => runBillAction(row)}
                   />
                 ) : null
