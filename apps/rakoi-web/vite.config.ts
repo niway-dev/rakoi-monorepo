@@ -12,6 +12,9 @@ const { stylexOptions } = require("./stylex.options.cjs") as {
   stylexOptions: Record<string, unknown>;
 };
 
+// Resolved path, so Vite also works when it starts from the monorepo root.
+const stylexBabel = [require.resolve("@stylexjs/babel-plugin"), stylexOptions];
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -22,7 +25,7 @@ export default defineConfig({
       },
     }),
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9232 }),
-    viteReact({ babel: { plugins: [["@stylexjs/babel-plugin", stylexOptions]] } }),
+    viteReact({ babel: { plugins: [stylexBabel] } }),
   ],
   server: {
     port: 3001,
