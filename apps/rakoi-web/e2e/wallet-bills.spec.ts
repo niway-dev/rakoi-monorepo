@@ -74,14 +74,41 @@ test("mark a pending bill as paid creates a ledger entry", async ({ page }) => {
   const pending = page.getByTestId("pending-bill-row").filter({ hasText: name });
   await expect(pending).toBeVisible({ timeout: 10_000 });
 
+  // One tap: no confirmation step.
   await pending.getByTestId("pending-mark-paid").click();
-  await page.getByTestId("mark-paid-confirm").click();
 
   // The pending row clears and a paid ledger entry for the bill shows up.
-  await expect(page.getByTestId("pending-bill-row").filter({ hasText: name })).toHaveCount(0, {
+  await expect(pending).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toBeVisible({
     timeout: 10_000,
   });
-  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toBeVisible({
+
+  // Undo puts the bill back and takes the entry out.
+  await page.getByRole("button", { name: `Undo ${name}` }).click();
+  await expect(pending.getByTestId("pending-mark-paid")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("an amount changed for this month is the one paid", async ({ page }) => {
+  const name = uniqueName("ChangedBill");
+  await gotoHydrated(page, "/wallet/bills");
+  await createBill(page, name, "20");
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
+    timeout: 10_000,
+  });
+
+  await gotoHydrated(page, "/wallet");
+  const pending = page.getByTestId("pending-bill-row").filter({ hasText: name });
+  await expect(pending).toBeVisible({ timeout: 10_000 });
+  await pending.getByRole("button", { name: "Change amount" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Amount").fill("23.45");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden({ timeout: 10_000 });
+  await expect(pending).toContainText("23.45", { timeout: 10_000 });
+
+  await pending.getByTestId("pending-mark-paid").click();
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toContainText("23.45", {
     timeout: 10_000,
   });
 });
@@ -117,7 +144,11 @@ test("skipping a pending bill does not create a ledger entry", async ({ page }) 
   await pending.getByTestId("pending-skip").click();
 
   // Skipped bills are not charged — no ledger entry for it.
-  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toHaveCount(0, {
-    timeout: 10_000,
-  });
+  const undo = page.getByRole("button", { name: `Undo ${name}` });
+  await expect(undo).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toHaveCount(0);
+
+  // Undo asks for it again.
+  await undo.click();
+  await expect(pending.getByTestId("pending-mark-paid")).toBeVisible({ timeout: 10_000 });
 });
