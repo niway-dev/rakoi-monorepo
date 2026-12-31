@@ -1,80 +1,99 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { createFileRoute } from "@tanstack/react-router";
 import { useTranslations } from "@rakoi/i18n";
-import { GroupsShell } from "@/components/groups/groups-shell";
-import { GroupsSidebar } from "@/components/groups/groups-sidebar";
-import { GroupsPreviewPane } from "@/components/groups/groups-preview-pane";
-import { GroupsPreviewEmptyState } from "@/components/groups/groups-preview-empty-state";
-import type { BadgeFilter } from "@/lib/groups/groups-badge-filters";
-import { useGroups, groupsQueryOptions } from "@/hooks/use-groups";
+import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
+import { Button } from "@rakoi/web-ui/v2";
+import { CreateGroupDialog } from "@/components/v2/shell/create-group-dialog";
+import { JoinGroupDialog } from "@/components/v2/shell/join-group-dialog";
+import { useGroups } from "@/hooks/use-groups";
 
 export const Route = createFileRoute("/_authenticated/groups/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(groupsQueryOptions()),
-  component: GroupsPage,
+  component: GroupsIndex,
 });
 
-function GroupsPage() {
-  const t = useTranslations("groups");
-  const { data: groupsResponse, isPending, error } = useGroups();
-  const groups = groupsResponse?.data ?? [];
-  const navigate = useNavigate();
+const styles = stylex.create({
+  root: {
+    alignItems: "center",
+    boxSizing: "border-box",
+    color: colors.foreground,
+    display: "flex",
+    flexDirection: "column",
+    fontFamily: typography.fontSans,
+    gap: 12,
+    justifyContent: "center",
+    lineHeight: 1.4,
+    minHeight: "100dvh",
+    padding: 32,
+    textAlign: "center",
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 700,
+    letterSpacing: "-0.03em",
+    margin: 0,
+  },
+  description: {
+    color: colors.mutedForeground,
+    fontSize: 15,
+    margin: 0,
+    maxWidth: 360,
+  },
+  actions: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "center",
+    marginBlockStart: 8,
+  },
+  button: {
+    height: 44,
+  },
+});
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<BadgeFilter>("all");
-  const [search, setSearch] = useState("");
+/**
+ * The home screen. The groups are in the sidebar, so this only says what to do
+ * next. It stays put rather than opening the first group: deleting a group
+ * returns here, and a redirect would break the Back button.
+ */
+export function GroupsIndex() {
+  const t = useTranslations();
+  const { data, isPending, isError } = useGroups();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
 
-  const visibleGroups = useMemo(() => groups.filter((g) => g.archivedAt === null), [groups]);
+  if (isPending) return null;
 
-  const selected = useMemo(
-    () => visibleGroups.find((g) => g.id === selectedId) ?? null,
-    [visibleGroups, selectedId],
-  );
-
-  const handleOpenGroup = (id: string) => {
-    navigate({ to: "/groups/$groupId", params: { groupId: id } });
-  };
-
-  if (isPending) {
-    return <div className="p-8 text-fg-muted text-sm">{t("loadingGroups")}</div>;
+  if (isError || data?.error) {
+    return (
+      <div role="alert" {...stylex.props(styles.root)}>
+        <p {...stylex.props(styles.description)}>{t("shell.groupsFailed")}</p>
+      </div>
+    );
   }
-  if (error) {
-    return <div className="p-8 text-negative text-sm">{t("failedToLoad")}</div>;
-  }
+
+  const hasGroups = (data?.data ?? []).some((group) => !group.archivedAt);
 
   return (
-    <GroupsShell
-      sidebar={
-        <GroupsSidebar
-          groups={visibleGroups}
-          filter={filter}
-          onFilterChange={setFilter}
-          search={search}
-          onSearchChange={setSearch}
-          selectedId={selectedId}
-          onSelectGroup={setSelectedId}
-        />
-      }
-      content={
-        selected ? (
-          <GroupsPreviewPane
-            group={{
-              id: selected.id,
-              name: selected.name,
-              category: selected.category,
-              memberCount: selected.memberCount,
-              expenseCount: selected.expenseCount,
-              totalExpenses: selected.totalExpenses,
-              currencyCode: selected.currencyCode,
-              userBalance: selected.userBalance,
-              pinnedAt: selected.pinnedAt,
-            }}
-            isAdmin={false}
-            onOpenGroup={handleOpenGroup}
-          />
-        ) : (
-          <GroupsPreviewEmptyState />
-        )
-      }
-    />
+    <div {...stylex.props(styles.root)}>
+      <h1 {...stylex.props(styles.title)}>
+        {hasGroups ? t("shell.pickTitle") : t("shell.emptyTitle")}
+      </h1>
+      <p {...stylex.props(styles.description)}>
+        {hasGroups ? t("shell.pickDescription") : t("shell.emptyDescription")}
+      </p>
+      {!hasGroups && (
+        <div {...stylex.props(styles.actions)}>
+          <Button style={styles.button} onClick={() => setCreateOpen(true)}>
+            {t("shell.newGroup")}
+          </Button>
+          <Button variant="outline" style={styles.button} onClick={() => setJoinOpen(true)}>
+            {t("shell.joinGroup")}
+          </Button>
+        </div>
+      )}
+      <CreateGroupDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <JoinGroupDialog open={joinOpen} onOpenChange={setJoinOpen} />
+    </div>
   );
 }

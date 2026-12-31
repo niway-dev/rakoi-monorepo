@@ -48,8 +48,6 @@
   },
   "groups": {
     "groupLabel": "Group",
-    "loadingGroups": "Loading groups...",
-    "failedToLoad": "Failed to load groups.",
     "notFound": "Group not found",
     "notFoundDesc": "This group doesn't exist or has been deleted.",
     "loadError": "Couldn't load this group",
@@ -102,49 +100,10 @@
       "descPlaceholder": "What's this group for?",
       "creating": "Creating...",
       "create": "Create",
-      "createTrigger": "Create group",
       "failed": "Failed to create group"
     },
-    "search": {
-      "placeholder": "Search groups..."
-    },
-    "sidebarHeader": {
-      "myGroups": "My groups",
-      "active": "{count} active",
-      "startNew": "Start a new group",
-      "startSubtitle": "Split a trip, dinner, or rent",
-      "join": "Join",
-      "joinTitle": "Join with invite code"
-    },
-    "previewHeader": {
-      "backToGroups": "Back to groups",
-      "pinGroup": "Pin group",
-      "unpinGroup": "Unpin group",
-      "groupSettings": "Group settings",
-      "openGroup": "Open group",
-      "stats": "{members} members · {expenses} expenses · {total} total"
-    },
-    "previewEmpty": {
-      "title": "Select a group to see balance",
-      "desc": "Pick any group from the list on the left to preview its balance, members, and recent activity."
-    },
-    "activity": {
-      "title": "Recent Activity",
-      "noActivity": "No activity yet",
-      "expenseYouAdded": "You added ''{description}''",
-      "expensePaid": "{payer} paid ''{description}''",
-      "expenseMultiple": "Multiple paid ''{description}''",
-      "settlementYouSettled": "You settled with {creditor}",
-      "settlementSettledWithYou": "{debtor} settled with you",
-      "settlementThirdParty": "{debtor} settled with {creditor}"
-    },
-    "noSearchResults": "No groups match your search.",
     "members": "Members",
-    "pinFailed": "Failed to pin group",
-    "filterAll": "All",
-    "filterPinned": "📌 Pinned",
-    "filterYouOwe": "You Owe",
-    "filterOwedToYou": "Owed to You"
+    "pinFailed": "Failed to pin group"
   },
   "expenses": {
     "addTitle": "Add Expense",

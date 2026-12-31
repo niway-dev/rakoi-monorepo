@@ -23,6 +23,7 @@ import type { AuthSession } from "@/lib/auth/types";
 import { getTheme, type Theme } from "@/server-functions/get-theme";
 import { clientEnv } from "@/env/client";
 import { identify } from "@/lib/analytics";
+import { usesShell } from "@/components/v2/shell/uses-shell";
 import { criticalStyles } from "@/lib/critical-styles";
 import { I18nProvider, type Locale } from "@rakoi/i18n";
 import { getLocale } from "@/server-functions/get-locale";
@@ -93,6 +94,8 @@ const posthogOptions = {
 function RootDocument() {
   const context = Route.useRouteContext();
   const router = useRouter();
+  // Signed-in screens bring their own navigation and `<main>`.
+  const inShell = useRouterState({ select: (s) => usesShell(s.matches) });
   const { isAuthenticated, session, theme, locale, messages } = context;
 
   useEffect(() => {
@@ -131,15 +134,21 @@ function RootDocument() {
             >
               <PendingIndicator />
               <div className="min-h-svh">
-                <Header
-                  isAuthenticated={isAuthenticated}
-                  userName={session?.user?.name ?? ""}
-                  userEmail={session?.user?.email ?? ""}
-                  theme={theme}
-                />
-                <main className="pt-14">
+                {inShell ? (
                   <Outlet />
-                </main>
+                ) : (
+                  <>
+                    <Header
+                      isAuthenticated={isAuthenticated}
+                      userName={session?.user?.name ?? ""}
+                      userEmail={session?.user?.email ?? ""}
+                      theme={theme}
+                    />
+                    <main className="pt-14">
+                      <Outlet />
+                    </main>
+                  </>
+                )}
               </div>
               <AppToasters />
               <TanStackRouterDevtools position="bottom-left" />

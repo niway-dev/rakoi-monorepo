@@ -100,37 +100,7 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.descPlaceholder": "What's this group for?",
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
-  "createDialog.createTrigger": "Create group",
   "createDialog.failed": "Failed to create group",
-  // groups.search
-  "search.placeholder": "Search groups...",
-  // groups.sidebarHeader
-  "sidebarHeader.myGroups": "My groups",
-  "sidebarHeader.active": "{count} active",
-  "sidebarHeader.startNew": "Start a new group",
-  "sidebarHeader.startSubtitle": "Split a trip, dinner, or rent",
-  "sidebarHeader.join": "Join",
-  "sidebarHeader.joinTitle": "Join with invite code",
-  // groups.previewHeader
-  "previewHeader.backToGroups": "Back to groups",
-  "previewHeader.pinGroup": "Pin group",
-  "previewHeader.unpinGroup": "Unpin group",
-  "previewHeader.groupSettings": "Group settings",
-  "previewHeader.openGroup": "Open group",
-  "previewHeader.stats": "{members} members · {expenses} expenses · {total} total",
-  // groups.previewEmpty
-  "previewEmpty.title": "Select a group to see balance",
-  "previewEmpty.desc":
-    "Pick any group from the list on the left to preview its balance, members, and recent activity.",
-  // groups.activity
-  "activity.title": "Recent Activity",
-  "activity.noActivity": "No activity yet",
-  "activity.expenseYouAdded": "You added ''{description}''",
-  "activity.expensePaid": "{payer} paid ''{description}''",
-  "activity.expenseMultiple": "Multiple paid ''{description}''",
-  "activity.settlementYouSettled": "You settled with {creditor}",
-  "activity.settlementSettledWithYou": "{debtor} settled with you",
-  "activity.settlementThirdParty": "{debtor} settled with {creditor}",
   // notifications
   unreadCount: "{count} unread",
   noUnread: "No unread notifications",
@@ -212,14 +182,9 @@ const I18N_KEY_MAP: Record<string, string> = {
   "categories.services": "Services",
   "categories.expenseOther": "Other expense",
   "categories.groupExpense": "Group expense",
-  // groups (sidebar + preview members)
-  noSearchResults: "No groups match your search.",
+  // groups
   members: "Members",
   pinFailed: "Failed to pin group",
-  filterAll: "All",
-  filterPinned: "📌 Pinned",
-  filterYouOwe: "You Owe",
-  filterOwedToYou: "Owed to You",
   // common
   you: "You",
 };

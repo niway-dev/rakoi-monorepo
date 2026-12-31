@@ -170,4 +170,40 @@ describe("FriendsPanel", () => {
     expect(await screen.findByText("José")).toBeInTheDocument();
     expect(screen.getByText("pending")).toBeInTheDocument();
   });
+
+  it("searches for the email without the spaces around it", async () => {
+    vi.mocked(api.friends.searchUsers).mockResolvedValue({ data: [], error: null });
+    renderPanel();
+
+    await search("  mateo@example.com ");
+
+    await waitFor(() => expect(api.friends.searchUsers).toHaveBeenCalled());
+    expect(vi.mocked(api.friends.searchUsers).mock.calls[0]![0]).toEqual({
+      query: "mateo@example.com",
+    });
+  });
+
+  it("says when the friends list fails to load", async () => {
+    vi.mocked(api.friends.listFriends).mockRejectedValue(new Error("nope"));
+    renderPanel();
+
+    expect(await screen.findByText("loadFailed")).toBeInTheDocument();
+  });
+
+  it("says when there are no requests", async () => {
+    vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
+      data: { received: [], sent: [] },
+      error: null,
+    });
+    renderPanel("requests");
+
+    expect(await screen.findByText("noRequests")).toBeInTheDocument();
+  });
+
+  it("says when the requests fail to load", async () => {
+    vi.mocked(api.friends.listPendingRequests).mockRejectedValue(new Error("nope"));
+    renderPanel("requests");
+
+    expect(await screen.findByText("loadRequestsFailed")).toBeInTheDocument();
+  });
 });

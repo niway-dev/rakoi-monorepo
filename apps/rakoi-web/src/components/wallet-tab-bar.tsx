@@ -5,7 +5,7 @@ const TAB_BASE = "flex-1 flex flex-col items-center justify-center gap-0.5 py-2.
 
 export function WalletTabBar() {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 bg-bg border-t border-border flex">
+    <div className="fixed bottom-0 left-[var(--app-sidebar-width,0px)] right-0 z-30 bg-bg border-t border-border flex">
       <Link
         to="/wallet"
         activeOptions={{ exact: true }}

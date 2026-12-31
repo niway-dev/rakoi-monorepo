@@ -48,8 +48,6 @@
   },
   "groups": {
     "groupLabel": "Grupo",
-    "loadingGroups": "Cargando grupos...",
-    "failedToLoad": "No se pudieron cargar los grupos.",
     "notFound": "Grupo no encontrado",
     "notFoundDesc": "Este grupo no existe o fue eliminado.",
     "loadError": "No se pudo cargar este grupo",
@@ -102,49 +100,10 @@
       "descPlaceholder": "¿Para qué es este grupo?",
       "creating": "Creando...",
       "create": "Crear",
-      "createTrigger": "Crear grupo",
       "failed": "No se pudo crear el grupo"
     },
-    "search": {
-      "placeholder": "Buscar grupos..."
-    },
-    "sidebarHeader": {
-      "myGroups": "Mis grupos",
-      "active": "{count} activos",
-      "startNew": "Iniciar un nuevo grupo",
-      "startSubtitle": "Divide un viaje, cena o alquiler",
-      "join": "Unirse",
-      "joinTitle": "Unirse con código de invitación"
-    },
-    "previewHeader": {
-      "backToGroups": "Volver a grupos",
-      "pinGroup": "Fijar grupo",
-      "unpinGroup": "Desfijar grupo",
-      "groupSettings": "Configuración del grupo",
-      "openGroup": "Abrir grupo",
-      "stats": "{members} miembros · {expenses} gastos · {total} en total"
-    },
-    "previewEmpty": {
-      "title": "Selecciona un grupo para ver el saldo",
-      "desc": "Elige cualquier grupo de la lista de la izquierda para ver su saldo, miembros y actividad reciente."
-    },
-    "activity": {
-      "title": "Actividad reciente",
-      "noActivity": "Sin actividad aún",
-      "expenseYouAdded": "Agregaste ''{description}''",
-      "expensePaid": "{payer} pagó ''{description}''",
-      "expenseMultiple": "Varios pagaron ''{description}''",
-      "settlementYouSettled": "Saldaste con {creditor}",
-      "settlementSettledWithYou": "{debtor} saldó contigo",
-      "settlementThirdParty": "{debtor} saldó con {creditor}"
-    },
-    "noSearchResults": "Ningún grupo coincide con tu búsqueda.",
     "members": "Miembros",
-    "pinFailed": "No se pudo fijar el grupo",
-    "filterAll": "Todos",
-    "filterPinned": "📌 Fijados",
-    "filterYouOwe": "Debes",
-    "filterOwedToYou": "Te deben"
+    "pinFailed": "No se pudo fijar el grupo"
   },
   "expenses": {
     "addTitle": "Agregar gasto",

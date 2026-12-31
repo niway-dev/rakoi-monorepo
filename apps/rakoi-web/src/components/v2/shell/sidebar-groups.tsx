@@ -7,7 +7,7 @@ import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button, Input } from "@rakoi/web-ui/v2";
 import { usePinGroup } from "@/hooks/use-pin-group";
-import { sortWithPinnedFirst } from "@/lib/groups/groups-badge-filters";
+import { sortWithPinnedFirst } from "@/lib/groups/sort-groups";
 import { CreateGroupDialog } from "./create-group-dialog";
 import { GroupRow } from "./group-row";
 import { JoinGroupDialog } from "./join-group-dialog";
