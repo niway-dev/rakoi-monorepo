@@ -32,7 +32,7 @@ function AddExpensePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showMembers, setShowMembers] = useState(false);
-  const { data: response, isPending: isLoading } = useGroupDetail(groupId);
+  const { data: response, isPending: isLoading, isFetching } = useGroupDetail(groupId);
 
   const createExpenseMutation = useMutation({
     mutationFn: async (data: {
@@ -105,6 +105,7 @@ function AddExpensePage() {
         currencySymbol={currencySymbol}
         currentMemberId={currentMemberId}
         isPending={createExpenseMutation.isPending}
+        isRefreshingMembers={isFetching}
         submitLabel={t("saveButton")}
         onSubmit={handleSubmit}
         onAddMember={() => setShowMembers(true)}

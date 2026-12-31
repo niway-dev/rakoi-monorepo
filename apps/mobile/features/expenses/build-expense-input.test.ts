@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPayers,
   buildSplits,
+  evenSplitMembers,
   resolveSplitMode,
   validateSplit,
   type SplitInputs,
@@ -21,6 +22,33 @@ function inputs(over: Partial<SplitInputs>): SplitInputs {
     ...over,
   };
 }
+
+describe("evenSplitMembers", () => {
+  it("includes everyone in a new expense, except who was tapped out", () => {
+    expect(evenSplitMembers({ memberIds: IDS, toggledIds: [] })).toEqual(IDS);
+    expect(evenSplitMembers({ memberIds: IDS, toggledIds: ["b"] })).toEqual(["a", "c"]);
+  });
+
+  it("includes a member who joins while a new expense is being written", () => {
+    expect(evenSplitMembers({ memberIds: [...IDS, "d"], toggledIds: ["b"] })).toEqual([
+      "a",
+      "c",
+      "d",
+    ]);
+  });
+
+  it("keeps an edited expense between the people it was split with", () => {
+    const originalIds = ["a", "b"];
+    expect(evenSplitMembers({ memberIds: [...IDS, "d"], originalIds, toggledIds: [] })).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(evenSplitMembers({ memberIds: IDS, originalIds, toggledIds: ["a", "c"] })).toEqual([
+      "b",
+      "c",
+    ]);
+  });
+});
 
 describe("resolveSplitMode", () => {
   it("keeps amounts/extras and defaults everything else to even", () => {

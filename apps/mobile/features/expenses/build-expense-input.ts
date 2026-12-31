@@ -30,6 +30,20 @@ export interface SplitInputs {
   currency: string;
 }
 
+/**
+ * Who shares an even split. It starts from the people of the edited expense, or
+ * from the whole group in a new one, so a member who joins while the form is
+ * open is included. `toggledIds` are the members tapped in or out since.
+ */
+export function evenSplitMembers(i: {
+  memberIds: string[];
+  originalIds?: string[];
+  toggledIds: string[];
+}): string[] {
+  const start = i.originalIds ?? i.memberIds;
+  return i.memberIds.filter((id) => start.includes(id) !== i.toggledIds.includes(id));
+}
+
 /** Build the `splits` payload for the chosen mode using the shared domain engine. */
 export function buildSplits(i: SplitInputs): NonNullable<CreateExpenseInput["splits"]> {
   if (i.splitMode === SPLIT_TYPES.AMOUNTS) {
