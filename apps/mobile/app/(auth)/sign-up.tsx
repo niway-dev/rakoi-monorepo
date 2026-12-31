@@ -1,195 +1,93 @@
+import { router } from "expo-router";
 import { useState } from "react";
-import {
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Alert,
-} from "react-native";
-import { Link, router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { Field } from "@/components/marea/field";
+import { AuthScreen } from "@/features/auth/auth-screen";
 import { signUp } from "@/lib/auth-client";
+import { authErrorMessage } from "@/lib/error-message";
+
+const MIN_PASSWORD_LENGTH = 8;
 
 export default function SignUpScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSignUp = async () => {
-    if (!name || !email || !password || !confirmPassword) {
-      Alert.alert("Error", "Please fill in all fields");
-      return;
+  function validate(): string | null {
+    if (!name.trim() || !email.trim() || !password || !confirmation) {
+      return "Completa todos los campos.";
     }
+    if (password.length < MIN_PASSWORD_LENGTH) return authErrorMessage("PASSWORD_TOO_SHORT");
+    if (password !== confirmation) return "Las contraseñas no coinciden.";
+    return null;
+  }
 
-    if (password !== confirmPassword) {
-      Alert.alert("Error", "Passwords do not match");
-      return;
-    }
-
-    if (password.length < 8) {
-      Alert.alert("Error", "Password must be at least 8 characters");
-      return;
-    }
+  async function handleSignUp() {
+    const problem = validate();
+    setError(problem);
+    if (problem) return;
 
     setLoading(true);
     try {
-      const result = await signUp.email({
-        name,
-        email,
-        password,
-      });
-
-      if (result.error) {
-        Alert.alert("Error", result.error.message || "Failed to create account");
-        return;
-      }
-
-      router.replace("/(tabs)");
-    } catch (error) {
-      Alert.alert("Error", "An unexpected error occurred");
-      console.error(error);
-    } finally {
-      setLoading(false);
+      const result = await signUp.email({ name: name.trim(), email: email.trim(), password });
+      if (result.error) setError(authErrorMessage(result.error.code));
+      else router.replace("/(tabs)");
+    } catch {
+      setError(authErrorMessage(undefined));
     }
-  };
+    setLoading(false);
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
-      >
-        <ThemedView style={styles.content}>
-          <ThemedText type="title" style={styles.title}>
-            Create Account
-          </ThemedText>
-          <ThemedText style={styles.subtitle}>Sign up to get started</ThemedText>
-
-          <ThemedView style={styles.form}>
-            <TextInput
-              style={styles.input}
-              placeholder="Name"
-              placeholderTextColor="#666"
-              value={name}
-              onChangeText={setName}
-              autoComplete="name"
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Email"
-              placeholderTextColor="#666"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              autoComplete="email"
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor="#666"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="new-password"
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder="Confirm Password"
-              placeholderTextColor="#666"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoComplete="new-password"
-            />
-
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleSignUp}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <ThemedText style={styles.buttonText}>Sign Up</ThemedText>
-              )}
-            </TouchableOpacity>
-          </ThemedView>
-
-          <ThemedView style={styles.footer}>
-            <ThemedText>Already have an account? </ThemedText>
-            <Link href="/(auth)/sign-in" asChild>
-              <TouchableOpacity>
-                <ThemedText type="link">Sign In</ThemedText>
-              </TouchableOpacity>
-            </Link>
-          </ThemedView>
-        </ThemedView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <AuthScreen
+      title="Crea tu cuenta"
+      gap={16}
+      submit="Crear cuenta"
+      loading={loading}
+      error={error}
+      onSubmit={handleSignUp}
+      question="¿Ya tienes cuenta?"
+      other="Entrar"
+      onOther={() => router.replace("/(auth)/sign-in")}
+    >
+      <Field
+        label="Nombre"
+        placeholder="Cómo te dicen tus amigos"
+        value={name}
+        onChangeText={setName}
+        autoComplete="name"
+      />
+      <Field
+        label="Correo"
+        placeholder="andrea@example.com"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        autoComplete="email"
+      />
+      <Field
+        label="Contraseña"
+        placeholder="Mínimo 8 caracteres"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="new-password"
+      />
+      <Field
+        label="Repite la contraseña"
+        placeholder="La misma de arriba"
+        value={confirmation}
+        onChangeText={setConfirmation}
+        secureTextEntry
+        autoComplete="new-password"
+        returnKeyType="go"
+        onSubmitEditing={handleSignUp}
+      />
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    padding: 24,
-    justifyContent: "center",
-  },
-  title: {
-    marginBottom: 8,
-  },
-  subtitle: {
-    marginBottom: 32,
-    opacity: 0.7,
-  },
-  form: {
-    gap: 16,
-  },
-  input: {
-    height: 50,
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    backgroundColor: "#f9f9f9",
-  },
-  button: {
-    height: 50,
-    backgroundColor: "#0a7ea4",
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginTop: 24,
-  },
-});

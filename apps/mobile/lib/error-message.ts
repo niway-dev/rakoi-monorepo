@@ -1,0 +1,34 @@
+/** API errors a person can act on. The API answers in English; the app speaks Spanish. */
+const API_MESSAGES: Record<string, string> = {
+  "Invite not found": "Ese código no existe o ya venció.",
+  "Payment exceeds remaining amount":
+    "Ese monto supera lo que falta pagar, contando los pagos por confirmar.",
+  "Payment is not in submitted status": "Ese pago ya fue respondido.",
+  "Request is no longer pending": "Esa solicitud ya fue respondida.",
+  "Only admins can regenerate invite codes": "Solo un admin del grupo puede generar otro código.",
+  "Not authorized": "No tienes permiso para hacer esto.",
+  Forbidden: "No tienes permiso para hacer esto.",
+  "Not a member": "Ya no eres parte de este grupo.",
+  "Not a member of this group": "Ya no eres parte de este grupo.",
+  "Not a member of the group": "Ya no eres parte de este grupo.",
+  "Group not found": "Este grupo ya no existe.",
+};
+
+/** Spanish text for a failed request, or the screen's own fallback. */
+export function errorMessage(error: unknown, fallback: string): string {
+  return (error instanceof Error && API_MESSAGES[error.message]) || fallback;
+}
+
+/** Better Auth error codes shown on the sign-in and sign-up screens. */
+const AUTH_MESSAGES: Record<string, string> = {
+  INVALID_EMAIL_OR_PASSWORD: "El correo o la contraseña no coinciden.",
+  INVALID_EMAIL: "Revisa el correo: no parece válido.",
+  USER_ALREADY_EXISTS: "Ya hay una cuenta con ese correo.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Ya hay una cuenta con ese correo.",
+  PASSWORD_TOO_SHORT: "La contraseña necesita al menos 8 caracteres.",
+  PASSWORD_TOO_LONG: "La contraseña es demasiado larga.",
+};
+
+export function authErrorMessage(code: string | undefined): string {
+  return (code && AUTH_MESSAGES[code]) || "No pudimos conectarnos. Inténtalo otra vez.";
+}

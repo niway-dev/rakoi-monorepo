@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPayers,
   buildSplits,
   resolveSplitMode,
   validateSplit,
@@ -97,5 +98,27 @@ describe("validateSplit", () => {
       validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }))
         .valid,
     ).toBe(true);
+  });
+});
+
+describe("buildPayers", () => {
+  const two = [
+    { memberId: "a", displayName: "A", amount: 600 },
+    { memberId: "b", displayName: "B", amount: 300 },
+  ];
+
+  it("charges the whole amount to the chosen payer", () => {
+    expect(buildPayers({ cents: 900, payerId: "a" })).toEqual([{ memberId: "a", amount: 900 }]);
+  });
+
+  it("keeps several payers when neither the payer nor the amount changed", () => {
+    expect(buildPayers({ cents: 900, payerId: null, initial: two })).toEqual([
+      { memberId: "a", amount: 600 },
+      { memberId: "b", amount: 300 },
+    ]);
+  });
+
+  it("asks who paid when the amount of a shared payment changes", () => {
+    expect(buildPayers({ cents: 1000, payerId: null, initial: two })).toBeNull();
   });
 });

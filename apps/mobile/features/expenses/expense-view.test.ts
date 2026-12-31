@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import {
+  debtLabel,
+  expenseShares,
+  extrasSentence,
+  myShare,
+  paymentsSentence,
+  payerLabel,
+  pendingForDebt,
+  pendingPayments,
+  settleTitle,
+  spendingByExpense,
+} from "./expense-view";
+import type { BalancesData, ExpenseRow, SettlementRow } from "./types";
+
+const names = { a: "Tú", d: "Diego", l: "Lucía", m: "Mateo" };
+const split = (memberId: string, amount: number, extraAmount = 0) => ({
+  memberId,
+  displayName: memberId,
+  amount,
+  extraAmount,
+});
+const dinner: ExpenseRow = {
+  id: "e1",
+  description: "Cena en San Blas",
+  amount: 21800,
+  splitType: "extras",
+  createdAt: "2026-12-30T12:00:00.000Z",
+  paidBy: [{ memberId: "l", displayName: "Lucía Torres", amount: 21800 }],
+  splits: [split("a", 4500), split("d", 8300, 3800), split("l", 4500), split("m", 4500)],
+};
+const taxi: ExpenseRow = {
+  ...dinner,
+  id: "e2",
+  description: "Taxi",
+  amount: 48000,
+  splits: [split("a", 13500)],
+};
+const debt = { fromMemberId: "m", fromName: "Mateo", toMemberId: "a", toName: "A", amount: 32300 };
+
+describe("expense shares", () => {
+  it("finds your part, or zero when you are not in the split", () => {
+    expect(myShare(dinner, "a")).toBe(4500);
+    expect(myShare(dinner, "x")).toBe(0);
+  });
+
+  it("puts you first and measures each part against the total", () => {
+    const shares = expenseShares(dinner, "l");
+    expect(shares.map((s) => s.memberId)).toEqual(["l", "a", "d", "m"]);
+    expect(shares[2]).toMatchObject({ amount: 8300, extra: 3800 });
+    expect(shares[2]!.ratio).toBeCloseTo(0.381, 3);
+  });
+
+  it("names whoever paid", () => {
+    expect(payerLabel(dinner, names)).toBe("Lucía");
+  });
+
+  it("falls back to the stored name for a member who left", () => {
+    expect(payerLabel(dinner, {})).toBe("Lucía Torres");
+  });
+});
+
+describe("spendingByExpense", () => {
+  it("orders your parts from largest to smallest and skips expenses you are not in", () => {
+    const rows = spendingByExpense([dinner, taxi, { ...taxi, id: "e3", splits: [] }], "a");
+    expect(rows.total).toBe(18000);
+    expect(rows.items.map((r) => [r.id, r.amount, r.ratio])).toEqual([
+      ["e2", 13500, 0.75],
+      ["e1", 4500, 0.25],
+    ]);
+  });
+});
+
+describe("extrasSentence", () => {
+  it("explains the extras and the shared rest", () => {
+    expect(
+      extrasSentence({ total: 21800, extras: { d: 3800 }, count: 4, names, currency: "PEN" }),
+    ).toBe("Diego pidió S/ 38.00 más. Los otros S/ 180.00 van entre 4.");
+    expect(
+      extrasSentence({ total: 21800, extras: { a: 3800 }, count: 4, names, currency: "PEN" }),
+    ).toBe("Pediste S/ 38.00 más. Los otros S/ 180.00 van entre 4.");
+    expect(
+      extrasSentence({
+        total: 20000,
+        extras: { d: 3000, m: 1000 },
+        count: 4,
+        names,
+        currency: "PEN",
+      }),
+    ).toBe("Hay S/ 40.00 en extras. Los otros S/ 160.00 van entre 4.");
+  });
+
+  it("invites to add one when there are none", () => {
+    expect(extrasSentence({ total: 1000, extras: {}, count: 4, names, currency: "PEN" })).toBe(
+      "Suma lo que alguien pidió de más. El resto se divide entre 4.",
+    );
+  });
+});
+
+describe("debts", () => {
+  it("speaks from your side", () => {
+    expect(debtLabel(debt, names)).toBe("Mateo a ti");
+    expect(debtLabel({ ...debt, fromMemberId: "a", toMemberId: "d" }, names)).toBe("Tú a Diego");
+    expect(debtLabel({ ...debt, fromMemberId: "l", toMemberId: "d" }, names)).toBe("Lucía a Diego");
+    expect(settleTitle(debt, names)).toBe("Mateo te paga");
+    expect(settleTitle({ ...debt, fromMemberId: "a", toMemberId: "d" }, names)).toBe(
+      "Le pagas a Diego",
+    );
+  });
+
+  it("counts the payments left", () => {
+    expect(paymentsSentence(0)).toBe("Todos están a mano.");
+    expect(paymentsSentence(1)).toBe("Un pago y quedan a mano.");
+    expect(paymentsSentence(3)).toBe("Tres pagos y quedan a mano.");
+    expect(paymentsSentence(14)).toBe("14 pagos y quedan a mano.");
+  });
+});
+
+describe("payments waiting for confirmation", () => {
+  const payment = (id: string, status: string, submittedBy: string, amount = 5000) => ({
+    id,
+    amount,
+    method: "yape",
+    status,
+    submittedBy,
+    submitterName: "Lucía Torres",
+    note: null,
+    createdAt: "2026-12-30T12:00:00.000Z",
+  });
+  const settlement: SettlementRow = {
+    id: "s1",
+    debtorId: "l",
+    debtorName: "Lucía Torres",
+    creditorId: "a",
+    creditorName: "Andrea",
+    originalAmount: 9200,
+    remainingAmount: 9200,
+    status: "pending",
+    fromCurrency: null,
+    payments: [
+      payment("p1", "payment_submitted", "l"),
+      payment("p2", "confirmed", "l"),
+      payment("p3", "disputed", "l"),
+    ],
+  };
+  const balances = {
+    currentMemberId: "a",
+    currencyCode: "PEN",
+    settlements: [
+      settlement,
+      {
+        ...settlement,
+        id: "s2",
+        debtorId: "a",
+        creditorId: "d",
+        payments: [payment("p4", "payment_submitted", "a")],
+      },
+    ],
+  } as unknown as BalancesData;
+
+  it("lists only what someone says they paid you", () => {
+    expect(pendingPayments(balances, { id: "g1", name: "Viaje a Cusco" })).toEqual([
+      {
+        id: "p1",
+        groupId: "g1",
+        groupName: "Viaje a Cusco",
+        from: "Lucía Torres",
+        amount: 5000,
+        currency: "PEN",
+        method: "yape",
+        createdAt: "2026-12-30T12:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("adds up what a debt already has in transit", () => {
+    expect(pendingForDebt({ ...debt, fromMemberId: "l" }, [settlement])).toBe(5000);
+    expect(pendingForDebt(debt, [settlement])).toBe(0);
+  });
+});

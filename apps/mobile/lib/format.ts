@@ -1,18 +1,34 @@
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 
+/** Split a céntimos amount into its symbol and its grouped figure ("S/", "1,522.00"). */
+export function splitAmount(
+  amount: number,
+  currencyCode: string,
+): { symbol: string; value: string } {
+  const info = CURRENCY_INFO[currencyCode as Currency];
+  if (!info) return { symbol: "", value: `${amount}` };
+  const [intPart, decPart] = (amount / 100).toFixed(info.decimalPlaces).split(".");
+  const grouped = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return { symbol: info.symbol, value: decPart === undefined ? grouped : `${grouped}.${decPart}` };
+}
+
 /**
  * Format a céntimos (integer minor-unit) amount to a display string with symbol
- * and thousands separators. Mirrors the web's `lib/format.ts` so both surfaces
- * render money identically. e.g. formatAmount(1000025, "PEN") → "S/10,000.25".
+ * and thousands separators, e.g. formatAmount(1000025, "PEN") → "S/ 10,000.25".
+ * The mobile design leaves a space after the symbol; the web does not.
  */
 export function formatAmount(amount: number, currencyCode: string): string {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return `${amount}`;
-  const value = (amount / 100).toFixed(info.decimalPlaces);
-  const [intPart, decPart] = value.split(".");
-  const formatted = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${info.symbol}${formatted}${decPart !== undefined ? `.${decPart}` : ""}`;
+  const { symbol, value } = splitAmount(amount, currencyCode);
+  return symbol ? `${symbol} ${value}` : value;
+}
+
+/** Font size that keeps a figure on one line of the number card. */
+export function amountFontSize(value: string): number {
+  if (value.length <= 6) return 58;
+  if (value.length <= 8) return 52;
+  if (value.length <= 10) return 44;
+  return 36;
 }
 
 /**
@@ -34,17 +50,12 @@ export function centsToInput(amount: number, decimalPlaces = 2): string {
 }
 
 /**
- * Format a net balance with a sign prefix (mirrors the web). Zero has no sign;
+ * Format a net balance with a sign prefix . Zero has no sign;
  * positive gets '+'; negative uses the unicode minus '−' (U+2212).
- * e.g. formatNet(1250, "PEN") → "+S/12.50", formatNet(-1250, "PEN") → "−S/12.50".
+ * e.g. formatNet(1250, "PEN") → "+ S/ 12.50", formatNet(-1250, "PEN") → "− S/ 12.50".
  */
 export function formatNet(amount: number, currencyCode: string): string {
   if (amount === 0) return formatAmount(0, currencyCode);
-  if (amount > 0) return `+${formatAmount(amount, currencyCode)}`;
-  return `−${formatAmount(Math.abs(amount), currencyCode)}`;
-}
-
-/** Short date for expense rows, in es-PE (e.g. "abr 8"). */
-export function formatDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString("es-PE", { month: "short", day: "numeric" });
+  if (amount > 0) return `+ ${formatAmount(amount, currencyCode)}`;
+  return `− ${formatAmount(Math.abs(amount), currencyCode)}`;
 }

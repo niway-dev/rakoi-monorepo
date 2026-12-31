@@ -1,0 +1,119 @@
+/**
+ * Spanish dates for the mobile screens. Month names are written here because the
+ * short forms `Intl` returns differ between Hermes, JavaScriptCore and Node.
+ */
+const SHORT_MONTHS = [
+  "ene.",
+  "feb.",
+  "mar.",
+  "abr.",
+  "may.",
+  "jun.",
+  "jul.",
+  "ago.",
+  "set.",
+  "oct.",
+  "nov.",
+  "dic.",
+];
+const MONTHS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "setiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/**
+ * The calendar day of an API date, as a local midnight. The API stores date-only
+ * values (a bill's due date, a wallet entry's day) as UTC midnight; reading those
+ * in local time would move them to the previous day in Peru.
+ */
+function calendarDay(iso: string): Date {
+  const date = new Date(iso);
+  const isDateOnly = date.getTime() % DAY === 0;
+  return isDateOnly
+    ? new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+    : new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Whole calendar days from `now` to the date: 0 today, -1 yesterday, 1 tomorrow. */
+function daysFromToday(iso: string, now: Date): number {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((calendarDay(iso).getTime() - today.getTime()) / DAY);
+}
+
+/** "30 dic." */
+export function formatDay(iso: string): string {
+  const day = calendarDay(iso);
+  return `${day.getDate()} ${SHORT_MONTHS[day.getMonth()]}`;
+}
+
+/** "Hoy", "Ayer" or "27 dic." */
+export function relativeDay(iso: string, now = new Date()): string {
+  const days = daysFromToday(iso, now);
+  if (days === 0) return "Hoy";
+  if (days === -1) return "Ayer";
+  return formatDay(iso);
+}
+
+/** Age of an event: "Ahora", "5 min", "2 h", "Ayer", "4 d" or "20 dic." */
+export function timeAgo(iso: string, now = new Date()): string {
+  const elapsed = now.getTime() - new Date(iso).getTime();
+  if (elapsed < MINUTE) return "Ahora";
+  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min`;
+  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)} h`;
+  if (elapsed < 2 * DAY) return "Ayer";
+  if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)} d`;
+  return formatDay(iso);
+}
+
+/** "Venció ayer", "Vence hoy", "Vence en 2 días". */
+export function dueLabel(iso: string, now = new Date()): string {
+  const days = daysFromToday(iso, now);
+  if (days === 0) return "Vence hoy";
+  if (days === 1) return "Vence mañana";
+  if (days > 1) return `Vence en ${days} días`;
+  if (days === -1) return "Venció ayer";
+  return `Venció hace ${-days} días`;
+}
+
+/** Span covered by a list of dates: "26 al 30 de diciembre". Empty without dates. */
+export function dateRange(isos: string[]): string {
+  if (isos.length === 0) return "";
+  const days = isos.map(calendarDay).sort((a, b) => a.getTime() - b.getTime());
+  const first = days[0]!;
+  const last = days[days.length - 1]!;
+  const end = `${last.getDate()} de ${MONTHS[last.getMonth()]}`;
+  if (first.getTime() === last.getTime()) return end;
+  const sameMonth =
+    first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear();
+  return sameMonth
+    ? `${first.getDate()} al ${end}`
+    : `${first.getDate()} de ${MONTHS[first.getMonth()]} al ${end}`;
+}
+
+/** Month key the wallet API expects, e.g. "2026-12". */
+export function monthKey(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function monthName(date = new Date()): string {
+  return MONTHS[date.getMonth()]!;
+}
+
+/** The device's calendar day as the date-only value the API stores (UTC midnight). */
+export function isoDay(date = new Date()): string {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString();
+}

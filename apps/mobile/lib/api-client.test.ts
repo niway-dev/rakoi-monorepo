@@ -43,4 +43,15 @@ describe("apiFetch", () => {
     const headers = new Headers(fetchMock.mock.calls[0]![1]?.headers);
     expect(headers.get("cookie")).toContain("better-auth.session_token=stored-token");
   });
+
+  it("sends PATCH bodies, which the wallet routes need", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ data: {} })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/wallet/entries/e1/confirm", { method: "PATCH", body: { note: "ok" } });
+
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PATCH", body: '{"note":"ok"}' });
+  });
 });

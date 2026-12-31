@@ -6,7 +6,7 @@ import {
   validateSplitAmounts,
 } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
-import type { CreateExpenseInput } from "./types";
+import type { CreateExpenseInput, ExpenseRow } from "./types";
 
 /**
  * The pure core of the expense form, extracted so the tricky split-assembly and
@@ -82,4 +82,20 @@ export function validateSplit(i: SplitInputs): SplitValidation {
   const totalExtras = Array.from(i.extrasMap.values()).reduce((a, b) => a + b, 0);
   if (validateExtras(i.cents, totalExtras).valid) return { valid: true };
   return { valid: false, message: "Los extras no pueden igualar o superar el total." };
+}
+
+/**
+ * Build the `payers` payload. `payerId` is null while an expense with several
+ * payers is left as it was: those payers are kept if the total did not change,
+ * and null is returned when it did, because the new total has no known split.
+ */
+export function buildPayers(i: {
+  cents: number;
+  payerId: string | null;
+  initial?: ExpenseRow["paidBy"];
+}): CreateExpenseInput["payers"] | null {
+  if (i.payerId) return [{ memberId: i.payerId, amount: i.cents }];
+  const payers = (i.initial ?? []).map(({ memberId, amount }) => ({ memberId, amount }));
+  const paid = payers.reduce((sum, p) => sum + p.amount, 0);
+  return payers.length > 0 && paid === i.cents ? payers : null;
 }

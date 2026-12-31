@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+
+import { authErrorMessage, errorMessage } from "./error-message";
+
+describe("errorMessage", () => {
+  it("translates the API errors a person can act on", () => {
+    expect(errorMessage(new Error("Invite not found"), "x")).toBe(
+      "Ese código no existe o ya venció.",
+    );
+    expect(errorMessage(new Error("Payment exceeds remaining amount"), "x")).toBe(
+      "Ese monto supera lo que falta pagar, contando los pagos por confirmar.",
+    );
+  });
+
+  it("falls back to the screen's own message for anything else", () => {
+    expect(errorMessage(new Error("Failed to load groups"), "No pudimos cargar tus grupos.")).toBe(
+      "No pudimos cargar tus grupos.",
+    );
+    expect(errorMessage("boom", "Algo falló.")).toBe("Algo falló.");
+  });
+});
+
+describe("authErrorMessage", () => {
+  it("explains wrong credentials and taken emails", () => {
+    expect(authErrorMessage("INVALID_EMAIL_OR_PASSWORD")).toBe(
+      "El correo o la contraseña no coinciden.",
+    );
+    expect(authErrorMessage("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL")).toBe(
+      "Ya hay una cuenta con ese correo.",
+    );
+  });
+
+  it("asks to retry when the reason is unknown", () => {
+    expect(authErrorMessage(undefined)).toBe("No pudimos conectarnos. Inténtalo otra vez.");
+  });
+});

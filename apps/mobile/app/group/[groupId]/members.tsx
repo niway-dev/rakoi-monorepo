@@ -1,132 +1,127 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { UserPlus, X } from "lucide-react-native";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { Avatar } from "@/components/marea/avatar";
+import { Cta, IconButton, SmallButton } from "@/components/marea/buttons";
+import { Field, FormError } from "@/components/marea/field";
+import { Row } from "@/components/marea/row";
+import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
+import { ConfirmSheet } from "@/components/marea/sheet";
+import { PendingScreen } from "@/components/marea/states";
 import { useAddOfflineMember, useGroupDetail, useRemoveMember } from "@/features/expenses/hooks";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import type { GroupMember } from "@/features/expenses/types";
+import { errorMessage } from "@/lib/error-message";
+import { initials } from "@/lib/names";
+
+function memberCaption(member: GroupMember, currentMemberId: string): string | null {
+  if (member.id === currentMemberId) return "Tú";
+  return member.isOffline ? "Sin cuenta todavía" : member.email;
+}
 
 export default function GroupMembersScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
-  const { data, isPending, isError, error } = useGroupDetail(groupId);
+  const detail = useGroupDetail(groupId);
   const addMember = useAddOfflineMember(groupId);
   const removeMember = useRemoveMember(groupId);
   const [name, setName] = useState("");
+  const [removing, setRemoving] = useState<GroupMember | null>(null);
 
-  const tint = useThemeColor({}, "tint");
-  const icon = useThemeColor({}, "icon");
-  const text = useThemeColor({}, "text");
+  if (!detail.data) {
+    return (
+      <PendingScreen
+        header={<StackHeader />}
+        error={detail.isError ? errorMessage(detail.error, "No pudimos traer los miembros.") : null}
+        onRetry={detail.refetch}
+      />
+    );
+  }
+  const { members, currentMemberId } = detail.data;
 
   function handleAdd() {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || addMember.isPending) return;
     addMember.mutate(trimmed, { onSuccess: () => setName("") });
   }
 
-  function confirmRemove(memberId: string, displayName: string) {
-    Alert.alert("Quitar miembro", `¿Quitar a ${displayName} del grupo?`, [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Quitar",
-        style: "destructive",
-        onPress: () => removeMember.mutate(memberId),
-      },
-    ]);
+  function askToRemove(member: GroupMember) {
+    removeMember.reset();
+    setRemoving(member);
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: "Miembros" }} />
+    <>
+      <Screen
+        header={<StackHeader />}
+        footer={
+          <Cta
+            icon={UserPlus}
+            label="Invitar con enlace"
+            onPress={() => router.push(`/group/${groupId}/invite`)}
+          />
+        }
+        onRefresh={detail.refetch}
+      >
+        <PageTitle gap={20}>Miembros</PageTitle>
+        <View style={styles.add}>
+          <View style={styles.name}>
+            <Field
+              label="Agregar por nombre"
+              placeholder="Sofía Ríos"
+              value={name}
+              onChangeText={setName}
+              returnKeyType="done"
+              onSubmitEditing={handleAdd}
+            />
+          </View>
+          <SmallButton label="Agregar" loading={addMember.isPending} onPress={handleAdd} />
+        </View>
+        {addMember.isError ? (
+          <FormError>
+            {errorMessage(addMember.error, "No pudimos agregar a esa persona. Inténtalo otra vez.")}
+          </FormError>
+        ) : null}
+        {members.map((member, i) => (
+          <Row
+            key={member.id}
+            left={<Avatar letters={initials(member.displayName)} />}
+            title={member.displayName}
+            caption={memberCaption(member, currentMemberId)}
+            right={
+              member.id === currentMemberId ? null : (
+                <IconButton
+                  icon={X}
+                  label={`Quitar a ${member.displayName}`}
+                  onPress={() => askToRemove(member)}
+                />
+              )
+            }
+            last={i === members.length - 1}
+          />
+        ))}
+      </Screen>
 
-      {isPending ? (
-        <ThemedView style={styles.centered}>
-          <ActivityIndicator />
-        </ThemedView>
-      ) : isError ? (
-        <ThemedView style={styles.centered}>
-          <ThemedText style={styles.error}>{(error as Error).message}</ThemedText>
-        </ThemedView>
-      ) : (
-        <FlatList
-          data={data.members}
-          keyExtractor={(m) => m.id}
-          ListHeaderComponent={
-            <View style={styles.addRow}>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Agregar miembro (nombre)"
-                placeholderTextColor={icon}
-                onSubmitEditing={handleAdd}
-                returnKeyType="done"
-                style={[styles.input, { color: text, borderColor: icon }]}
-              />
-              <Pressable
-                onPress={handleAdd}
-                disabled={addMember.isPending}
-                style={[
-                  styles.addBtn,
-                  { backgroundColor: tint },
-                  addMember.isPending && styles.disabled,
-                ]}
-              >
-                <ThemedText style={styles.addBtnText}>Agregar</ThemedText>
-              </Pressable>
-            </View>
+      {removing ? (
+        <ConfirmSheet
+          title={`¿Quitar a ${removing.displayName}?`}
+          body="Saldrá de la lista de miembros y ya no podrás sumarle gastos."
+          confirm="Quitar del grupo"
+          loading={removeMember.isPending}
+          error={
+            removeMember.isError
+              ? errorMessage(removeMember.error, "No pudimos quitar a esa persona del grupo.")
+              : null
           }
-          renderItem={({ item }) => (
-            <ThemedView style={[styles.row, { borderBottomColor: icon }]}>
-              <View style={styles.memberInfo}>
-                <ThemedText type="defaultSemiBold">{item.displayName}</ThemedText>
-                <ThemedText style={[styles.meta, { color: icon }]}>
-                  {item.isOffline ? "Offline" : (item.email ?? item.role)}
-                </ThemedText>
-              </View>
-              <Pressable onPress={() => confirmRemove(item.id, item.displayName)} hitSlop={10}>
-                <ThemedText style={styles.remove}>Quitar</ThemedText>
-              </Pressable>
-            </ThemedView>
-          )}
+          onConfirm={() => removeMember.mutate(removing.id, { onSuccess: () => setRemoving(null) })}
+          onClose={() => setRemoving(null)}
         />
-      )}
-    </ThemedView>
+      ) : null}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
-  addRow: { flexDirection: "row", gap: 8, padding: 16 },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  addBtn: { borderRadius: 10, paddingHorizontal: 16, justifyContent: "center" },
-  addBtnText: { color: "#fff", fontWeight: "600" },
-  disabled: { opacity: 0.6 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  memberInfo: { gap: 2 },
-  meta: { fontSize: 13 },
-  remove: { color: "#d93025", fontWeight: "600" },
-  error: { color: "#d93025" },
+  add: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingBottom: 12 },
+  name: { flex: 1 },
 });
