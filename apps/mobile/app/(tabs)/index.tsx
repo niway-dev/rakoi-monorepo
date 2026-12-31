@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
 import { IconButton, SmallButton } from "@/components/marea/buttons";
+import { useCurrencyPreference } from "@/components/marea/currency";
 import { Fab } from "@/components/marea/fab";
 import { FormError } from "@/components/marea/field";
 import { useI18n } from "@/components/marea/i18n";
@@ -21,13 +22,14 @@ import {
 } from "@/features/notifications/hooks";
 import { FriendRequestSheet } from "@/features/notifications/friend-request-sheet";
 import { SettleSheet } from "@/features/expenses/settle-sheet";
-import { netByCurrency, netLabel } from "@/features/groups/net-summary";
+import { netByCurrency } from "@/features/groups/net-summary";
 import { useHomeTodo, useRemindDebt } from "@/features/home/hooks";
+import { buildHomeSummary } from "@/features/home/summary";
 import { withHandled } from "@/features/home/todo";
 import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
+import { useRatesLatest } from "@/features/rates/hooks";
 import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
 import { apiErrorStatus, errorMessage } from "@/lib/error-message";
-import { formatAmount } from "@/lib/format";
 import { initials } from "@/lib/names";
 import { plural } from "@/lib/plural";
 
@@ -103,8 +105,10 @@ function TodoRow({
 }
 
 export default function HomeScreen() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const { currency: preferredCurrency } = useCurrencyPreference();
   const home = useHomeTodo();
+  const rates = useRatesLatest();
   const { data: unread = 0 } = useUnreadCount();
   const confirmPayment = useAnswerPayment();
   const confirmEntry = useConfirmEntry();
@@ -338,8 +342,15 @@ export default function HomeScreen() {
       : null,
   ].filter((error): error is { key: string; message: string } => error !== null);
 
-  const net = home.groups ? netByCurrency(home.groups) : null;
-  const [main, ...others] = net ?? [];
+  const summary = home.groups
+    ? buildHomeSummary({
+        nets: netByCurrency(home.groups),
+        preferredCurrency,
+        rates: rates.data,
+        locale,
+        t,
+      })
+    : null;
   const empty = shown.now.length === 0 && shown.later.length === 0;
 
   return (
@@ -349,29 +360,28 @@ export default function HomeScreen() {
         onRefresh={refresh}
         fab={<Fab label={t.home.fab} onPress={() => router.push("/add")} />}
       >
-        {main ? (
+        {summary ? (
           <>
             <MoneyCard
-              amount={Math.abs(main.net)}
-              currency={main.currency}
-              label={netLabel(main.net, t)}
+              amount={Math.abs(summary.net)}
+              currency={summary.currency}
+              label={summary.label}
               footer={
                 <>
-                  <CardFact>{t.common.youAreOwed(formatAmount(main.owed, main.currency))}</CardFact>
-                  <CardFact>{t.common.youOwe(formatAmount(main.owes, main.currency))}</CardFact>
+                  <CardFact>{summary.owedLabel}</CardFact>
+                  <CardFact>{summary.owesLabel}</CardFact>
                 </>
               }
             />
-            {others
-              .filter((other) => other.net !== 0)
-              .map((other) => (
+            {summary.rateNote ? (
+              <Caption style={styles.other}>{summary.rateNote}</Caption>
+            ) : (
+              summary.others.map((other) => (
                 <Caption key={other.currency} style={styles.other}>
-                  {t.home.otherCurrency(
-                    netLabel(other.net, t),
-                    formatAmount(Math.abs(other.net), other.currency),
-                  )}
+                  {other.label}
                 </Caption>
-              ))}
+              ))
+            )}
           </>
         ) : null}
 

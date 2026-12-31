@@ -3,8 +3,21 @@ import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
+import type { RatesSnapshot } from "@/features/rates/convert-totals";
+
 import { buildWalletMonth, errorInMonth, monthNav, walletMonthState } from "./month-view";
 import type { CurrencyTotal, LedgerEntry, PaidBill, PendingBill } from "./types";
+
+const rates = (rows: { quote: string; rate: string; rateDate?: string }[]): RatesSnapshot => ({
+  base: "USD",
+  rates: rows.map((row) => ({
+    quote: row.quote,
+    rate: row.rate,
+    rateDate: row.rateDate ?? "2026-12-29",
+    source: "test",
+  })),
+  fetchedAt: "2026-12-30T12:00:00.000Z",
+});
 
 const now = new Date(2026, 11, 30, 12, 0);
 
@@ -118,6 +131,7 @@ describe("buildWalletMonth card", () => {
       label: "Te queda en diciembre",
       inLabel: "Entró S/ 300.00",
       outLabel: "Salió S/ 120.00",
+      rateNote: null,
       others: [
         { currency: "USD", net: 7500, label: "Otra moneda: + US$ 75.00" },
         { currency: "JPY", net: 500, label: "Otra moneda: + ¥ 500" },
@@ -136,6 +150,7 @@ describe("buildWalletMonth card", () => {
       label: "Te pasaste en enero",
       inLabel: "Entró CLP$ 0",
       outLabel: "Salió CLP$ 1,200",
+      rateNote: null,
       others: [],
     });
   });
@@ -148,8 +163,84 @@ describe("buildWalletMonth card", () => {
       label: "Te queda en diciembre",
       inLabel: "Entró S/ 0.00",
       outLabel: "Salió S/ 0.00",
+      rateNote: null,
       others: [],
     });
+  });
+
+  it("puts the preferred currency on the card when it has its own amount", () => {
+    const view = build({
+      preferredCurrency: "USD",
+      totalsByCurrency: [
+        total({ currency: "PEN", totalIn: 30000, totalOut: 12000 }),
+        total({ currency: "USD", totalIn: 10000, totalOut: 2500 }),
+      ],
+    });
+    expect(view.card).toEqual({
+      currency: "USD",
+      net: 7500,
+      label: "Te queda en diciembre",
+      inLabel: "Entró US$ 100.00",
+      outLabel: "Salió US$ 25.00",
+      rateNote: null,
+      others: [{ currency: "PEN", net: 18000, label: "Otra moneda: + S/ 180.00" }],
+    });
+  });
+
+  it("falls back to the currency with the most movement when the preferred one has none", () => {
+    const view = build({
+      preferredCurrency: "EUR",
+      totalsByCurrency: [total({ currency: "USD", totalIn: 10000, totalOut: 2500 })],
+    });
+    expect(view.card.currency).toBe("USD");
+    expect(view.card.others).toEqual([]);
+  });
+
+  it("converts every currency to the preferred one when the rates are complete", () => {
+    const view = build({
+      preferredCurrency: "USD",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      totalsByCurrency: [
+        total({ currency: "PEN", totalIn: 37500, totalOut: 3750 }),
+        total({ currency: "USD", totalIn: 10000, totalOut: 2500 }),
+      ],
+    });
+    expect(view.card).toEqual({
+      currency: "USD",
+      net: 16500,
+      label: "Te queda en diciembre",
+      inLabel: "Entró US$ 200.00",
+      outLabel: "Salió US$ 35.00",
+      rateNote: "Convertido con el cambio del 29 dic.",
+      others: [],
+    });
+  });
+
+  it("keeps the original currencies when a needed rate is missing", () => {
+    const view = build({
+      preferredCurrency: "PEN",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      totalsByCurrency: [
+        total({ currency: "PEN", totalIn: 30000, totalOut: 12000 }),
+        total({ currency: "USD", totalIn: 10000, totalOut: 2500 }),
+        total({ currency: "EUR", totalIn: 5000, totalOut: 0 }),
+      ],
+    });
+    expect(view.card.currency).toBe("PEN");
+    expect(view.card.rateNote).toBeNull();
+    expect(view.card.others.map((other) => other.currency)).toEqual(["USD", "EUR"]);
+  });
+
+  it("says the conversion note in English", () => {
+    const view = build({
+      preferredCurrency: "USD",
+      locale: "en",
+      t: en,
+      rates: rates([{ quote: "PEN", rate: "3.75000000", rateDate: "2026-12-30" }]),
+      totalsByCurrency: [total({ currency: "PEN", totalIn: 37500, totalOut: 0 })],
+    });
+    expect(view.card.rateNote).toBe("Converted at the 30 Dec rate");
+    expect(view.card.inLabel).toBe("In US$ 100.00");
   });
 });
 

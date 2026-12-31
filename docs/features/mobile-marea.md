@@ -82,6 +82,15 @@ dark. The copy is Spanish and English; the code is English.
     off does not remove this month's bill. Group shares come from `/wallet/group-recurring` and
     link to the group; a non-monthly share shows its frequency. The floating button opens Agregar
     with `repeat=month`, and closing it returns to Fijos.
+16. Ajustes stores the currency the person uses on the device, soles by default: PEN, USD and EUR
+    in the list, and MXN, COP, BRL, ARS and GBP under "Otra moneda". It shows a sample amount and
+    says the choice applies to the wallet and totals while each group keeps its own. Agregar starts
+    with that currency unless the person picks another in its sheet; a wallet entry waits for the
+    stored value before saving when nobody picked one. Inicio, Billetera and Fijos convert their
+    totals with `/rates/latest` through the USD pivot (`features/rates/convert-totals.ts`). When a
+    needed rate is missing they convert nothing and show the preferred currency on the card when
+    it has an amount (otherwise the largest) with one line per other currency; when converted they
+    note the rate date. Rows always keep their original currency.
 
 ## Decisions
 
@@ -97,12 +106,17 @@ dark. The copy is Spanish and English; the code is English.
 - **A group expense has no date row, in Agregar or Nuevo gasto.** The API only stores when the
   expense was created; the wallet entry date is a ledger field. _Rejected:_ a control that saves
   nothing. _Reopen when:_ the API accepts an expense date.
-- **Home shows the currency the person uses most,** and names the others in one line each.
-  _Rejected:_ adding amounts of different currencies. _Reopen when:_ the API converts currencies.
-- **Billetera puts the currency with the most movement on the card,** soles win ties, and names
-  each other currency in one line of its own. _Rejected:_ adding amounts of different currencies
-  or ordering them by currency code, which rarely puts the currency the person uses first.
-  _Reopen when:_ the currency preference of Ajustes lands and replaces this choice.
+- **Currency preference lives on the device and drives the default currency of Agregar and the
+  currency of the totals in Inicio, Billetera and Fijos.** Totals convert with `/rates/latest`
+  through the USD pivot only when every needed rate exists; when one is missing, nothing converts
+  and the preferred currency stays on the card when it has an amount (otherwise the largest
+  currency on screen), with one line per other currency. Amounts of different currencies are never
+  added, each converted figure is rounded once from its original amount, and rows keep their
+  original currency. A stored value that is no longer offered falls back to soles.
+  _Rejected:_ keeping the most-used or most-active currency on the card, which ignored the
+  person's choice, and converting only the currencies that have a rate, which would mix converted
+  and unconverted figures. _Reopen when:_ the API converts currencies or stores the preference for
+  a person across devices.
 - **Billetera counts skipped bills out of the month's progress and hides "Cuentas del mes" when
   there is nothing to show.** Skipped bills still appear as rows so they can be brought back;
   with no countable bills the section shows no "0 de 0" bar. _Rejected:_ counting skipped bills
@@ -120,10 +134,10 @@ dark. The copy is Spanish and English; the code is English.
 - **Anything that cannot be undone asks first in a sheet:** deleting an expense, removing a member,
   replacing the invite code and disputing a payment. _Rejected:_ the native alert, which ignores the
   theme. _Reopen when:_ the app gets an undo.
-- **Agregar offers only two-decimal currencies and leaves JPY and CLP out.** The web divides every
-  wallet amount by 100, so those currencies would show and save the wrong figure. _Rejected:_
-  offering every supported currency before the web reads `CURRENCY_EXPONENT`. _Reopen when:_ the
-  web formats wallet amounts by exponent.
+- **Agregar and Ajustes offer only two-decimal currencies and leave JPY and CLP out.** The web
+  divides every wallet amount by 100, so those currencies would show and save the wrong figure.
+  _Rejected:_ offering every supported currency before the web reads `CURRENCY_EXPONENT`. _Reopen
+  when:_ the web formats wallet amounts by exponent.
 - **A group expense saved from Agregar is always an even split computed by the server.** Changing
   who paid or the split opens the existing new-expense screen with amount and description prefilled;
   Agregar has no second split editor. _Rejected:_ duplicating the split controls in Agregar.
@@ -174,6 +188,12 @@ dark. The copy is Spanish and English; the code is English.
 
 - `lib/format.ts` reads decimals from `CURRENCY_EXPONENT` and keeps its own symbol table; the
   shared `CURRENCY_INFO` only has PEN and USD. USD displays as `US$`.
+- `/rates/latest` returns USD→X rows with no USD→USD row, so every pair goes through the USD pivot
+  with `deriveCrossRate`. Nothing writes exchange rates today, so the unconverted layout (preferred
+  currency on the card and one line per other currency) is the one people see.
+- Wallet create entry and create bill accept any currency string, but updating an entry and
+  payment or reminder inputs use `z.enum(CURRENCY_VALUES)` (PEN, USD only). The mobile app never
+  sends the preferred currency to those inputs; reminders and payments keep the group's currency.
 - Agregar's monthly repeat relies on the API creating the bill, its bill entry, ledger entry and
   confirmation in one transaction, so retrying a failed request cannot leave half a bill.
 - The wallet dashboard is scoped to one month, so Inicio reads the current and previous month to
