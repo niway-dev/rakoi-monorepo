@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPayers,
   buildSplits,
   resolveSplitMode,
   validateSplit,
@@ -16,6 +17,7 @@ function inputs(over: Partial<SplitInputs>): SplitInputs {
     selectedIds: IDS,
     amountsCents: {},
     extrasMap: new Map(),
+    currency: "PEN",
     ...over,
   };
 }
@@ -70,7 +72,7 @@ describe("validateSplit", () => {
     expect(validateSplit(inputs({ splitMode: "even", selectedIds: ["a"] })).valid).toBe(true);
   });
 
-  it("amounts: must sum to the total (±1), with a helpful message otherwise", () => {
+  it("amounts: must sum to the total to the céntimo, with a helpful message otherwise", () => {
     expect(
       validateSplit(inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1000 } })).valid,
     ).toBe(true);
@@ -79,13 +81,18 @@ describe("validateSplit", () => {
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 600 } }),
     );
     expect(short.valid).toBe(false);
-    expect(short.message).toContain("Faltan");
+    expect(short.message).toBe("Faltan S/ 4.00 por asignar.");
+
+    const byOne = validateSplit(
+      inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 500, b: 499 } }),
+    );
+    expect(byOne).toEqual({ valid: false, message: "Faltan S/ 0.01 por asignar." });
 
     const over = validateSplit(
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1200 } }),
     );
     expect(over.valid).toBe(false);
-    expect(over.message).toContain("de más");
+    expect(over.message).toBe("Te pasaste por S/ 2.00.");
   });
 
   it("extras: total extras cannot equal or exceed the total", () => {
@@ -97,5 +104,27 @@ describe("validateSplit", () => {
       validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }))
         .valid,
     ).toBe(true);
+  });
+});
+
+describe("buildPayers", () => {
+  const two = [
+    { memberId: "a", displayName: "A", amount: 600 },
+    { memberId: "b", displayName: "B", amount: 300 },
+  ];
+
+  it("charges the whole amount to the chosen payer", () => {
+    expect(buildPayers({ cents: 900, payerId: "a" })).toEqual([{ memberId: "a", amount: 900 }]);
+  });
+
+  it("keeps several payers when neither the payer nor the amount changed", () => {
+    expect(buildPayers({ cents: 900, payerId: null, initial: two })).toEqual([
+      { memberId: "a", amount: 600 },
+      { memberId: "b", amount: 300 },
+    ]);
+  });
+
+  it("asks who paid when the amount of a shared payment changes", () => {
+    expect(buildPayers({ cents: 1000, payerId: null, initial: two })).toBeNull();
   });
 });

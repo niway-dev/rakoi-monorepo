@@ -43,4 +43,52 @@ describe("apiFetch", () => {
     const headers = new Headers(fetchMock.mock.calls[0]![1]?.headers);
     expect(headers.get("cookie")).toContain("better-auth.session_token=stored-token");
   });
+
+  it("sends PATCH bodies, which the wallet routes need", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ data: {} })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/wallet/entries/e1/confirm", { method: "PATCH", body: { note: "ok" } });
+
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PATCH", body: '{"note":"ok"}' });
+  });
+
+  it("sends an empty object when a write has no body, as the API requires", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ data: null })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/notifications/read-all", { method: "POST" });
+    await apiFetch("/api/v1/groups");
+
+    const [write, read] = fetchMock.mock.calls.map((call) => call[1]!);
+    expect(write!.body).toBe("{}");
+    expect(new Headers(write!.headers).get("content-type")).toBe("application/json");
+    expect(read!.body).toBeUndefined();
+  });
+
+  it("fails with the message of the API, whose routes send it at the top level", async () => {
+    const answer = (body: unknown, status: number) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify(body), { status })),
+      );
+
+    answer({ defined: false, code: "NOT_FOUND", status: 404, message: "Invite not found" }, 404);
+    await expect(apiFetch("/api/v1/groups/join")).rejects.toThrow("Invite not found");
+
+    answer({ data: null, error: { message: "Forbidden" } }, 403);
+    await expect(apiFetch("/api/v1/groups")).rejects.toThrow("Forbidden");
+  });
+
+  it("fails with the status when the answer explains nothing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })),
+    );
+    await expect(apiFetch("/api/v1/groups")).rejects.toThrow("HTTP 502");
+  });
 });

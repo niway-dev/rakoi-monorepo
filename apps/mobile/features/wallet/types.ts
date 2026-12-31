@@ -1,0 +1,39 @@
+import type { LedgerEntryType } from "@rakoi/domain/constants";
+
+/** Wire types mirroring `wallet.contract.ts`, limited to what the app reads. */
+export interface PendingBill {
+  /** Ledger entry to confirm; null when the bill has none for this month. */
+  entryId: string | null;
+  billEntryId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  dueDate: string;
+}
+
+export interface LedgerEntry {
+  id: string;
+  type: LedgerEntryType;
+  amount: number;
+  currency: string;
+  description: string;
+  date: string;
+}
+
+export interface WalletDashboard {
+  month: string;
+  totalIn: number;
+  totalOut: number;
+  netBalance: number;
+  pendingBills: PendingBill[];
+  recentEntries: LedgerEntry[];
+}
+
+export interface CreateEntryInput {
+  type: LedgerEntryType;
+  amount: number;
+  currency: string;
+  category: string;
+  description: string;
+  date: string;
+}

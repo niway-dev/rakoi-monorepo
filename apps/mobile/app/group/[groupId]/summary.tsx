@@ -1,0 +1,169 @@
+import * as Clipboard from "expo-clipboard";
+import { useLocalSearchParams } from "expo-router";
+import { Check, Copy, MessageCircle } from "lucide-react-native";
+import { useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
+
+import { Cta, TextButton } from "@/components/marea/buttons";
+import { FormError } from "@/components/marea/field";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
+import { Screen, StackHeader } from "@/components/marea/screen";
+import { PendingScreen } from "@/components/marea/states";
+import { useMarea } from "@/components/marea/theme";
+import { Caption, Figure, Title, Txt } from "@/components/marea/text";
+import { paymentsSentence } from "@/features/expenses/expense-view";
+import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
+import { useShareSummary } from "@/features/sharing/hooks";
+import { buildSummaryMessage, whatsappUrl } from "@/features/sharing/share-message";
+import { dateRange } from "@/lib/dates";
+import { errorMessage } from "@/lib/error-message";
+import { formatAmount } from "@/lib/format";
+import { shortNames } from "@/lib/names";
+import { plural } from "@/lib/plural";
+
+/** What the group will see behind the shared link. */
+export default function SummaryScreen() {
+  const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { colors } = useMarea();
+  const detail = useGroupDetail(groupId);
+  const balances = useGroupBalances(groupId);
+  const share = useShareSummary(groupId);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const header = <StackHeader close title="Compartir resumen" />;
+
+  if (!detail.data || !balances.data) {
+    const failure = detail.error ?? balances.error;
+    return (
+      <PendingScreen
+        header={header}
+        error={failure ? errorMessage(failure, "No pudimos armar el resumen.") : null}
+        onRetry={() => Promise.all([detail.refetch(), balances.refetch()])}
+      />
+    );
+  }
+
+  const { group, members } = detail.data;
+  const { expenses, totalExpenses, simplifiedDebts } = balances.data;
+  const currency = group.currencyCode;
+  // Other people read this one, so nobody is "Tú".
+  const names = shortNames(members, "");
+  const nameOf = (id: string, fallback: string) => names[id] ?? fallback;
+
+  async function withLink(send: (url: string) => Promise<unknown>) {
+    setError(null);
+    try {
+      await send(await share.mutateAsync());
+    } catch (e) {
+      setError(errorMessage(e, "No pudimos compartir el resumen. Inténtalo otra vez."));
+    }
+  }
+
+  return (
+    <Screen
+      header={header}
+      footer={
+        <>
+          <FormError>{error}</FormError>
+          <Cta
+            quiet
+            icon={MessageCircle}
+            label="Enviar por WhatsApp"
+            loading={share.isPending}
+            onPress={() =>
+              withLink((url) => Linking.openURL(whatsappUrl(buildSummaryMessage(group.name, url))))
+            }
+          />
+          <TextButton
+            icon={copied ? Check : Copy}
+            label={copied ? "Enlace copiado" : "Copiar enlace"}
+            disabled={share.isPending}
+            style={styles.copy}
+            onPress={() =>
+              withLink(async (url) => {
+                await Clipboard.setStringAsync(url);
+                setCopied(true);
+              })
+            }
+          />
+        </>
+      }
+    >
+      <View
+        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.borderSubtle }]}
+      >
+        <View style={[styles.inner, styles.heading]}>
+          <Title size={18} color={colors.accentText} accessibilityRole="text">
+            Rakoi
+          </Title>
+          <Title size={34} style={styles.name}>
+            {group.name}
+          </Title>
+          {expenses.length > 0 ? (
+            <Caption>{dateRange(expenses.map((e) => e.createdAt))}</Caption>
+          ) : null}
+        </View>
+        <MoneyCard
+          amount={totalExpenses}
+          currency={currency}
+          // The card is narrower here than on the other screens.
+          maxSize={52}
+          label="Gastaron"
+          footer={
+            <>
+              <CardFact>{plural(members.length, "persona")}</CardFact>
+              <CardFact>{plural(expenses.length, "gasto")}</CardFact>
+            </>
+          }
+        />
+        <View style={[styles.inner, styles.debts]}>
+          {simplifiedDebts.map((debt, i) => (
+            <View
+              key={`${debt.fromMemberId}-${debt.toMemberId}`}
+              style={[
+                styles.debt,
+                i < simplifiedDebts.length - 1 && {
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.borderSubtle,
+                },
+              ]}
+            >
+              <Txt weight={500} style={styles.debtText}>
+                {`${nameOf(debt.fromMemberId, debt.fromName)} le paga a ${nameOf(debt.toMemberId, debt.toName)}`}
+              </Txt>
+              <Figure>{formatAmount(debt.amount, currency)}</Figure>
+            </View>
+          ))}
+          <Txt weight={600} color={colors.winkText} style={styles.outcome}>
+            {paymentsSentence(simplifiedDebts.length)}
+          </Txt>
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderRadius: 28,
+    paddingHorizontal: 16,
+    paddingTop: 24,
+    paddingBottom: 20,
+  },
+  inner: { paddingHorizontal: 4 },
+  name: { paddingTop: 20, paddingBottom: 4 },
+  heading: { paddingBottom: 20 },
+  debts: { paddingTop: 16 },
+  debt: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    minHeight: 52,
+  },
+  debtText: { flexShrink: 1 },
+  outcome: { paddingTop: 12 },
+  copy: { alignSelf: "center", marginBottom: -12 },
+});

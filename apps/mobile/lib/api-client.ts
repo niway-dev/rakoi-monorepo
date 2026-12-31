@@ -3,12 +3,14 @@ import { env } from "./env";
 
 type FetchOptions = {
   params?: Record<string, string | number | boolean | undefined>;
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
 };
 
 export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const { params, method = "GET", body } = options;
+  const { params, method = "GET" } = options;
+  // The API validates the input of every write as an object, even an empty one.
+  const body = options.body ?? (method === "GET" || method === "DELETE" ? undefined : {});
 
   // Build URL with query params
   let url = `${env.EXPO_PUBLIC_API_URL}${endpoint}`;
@@ -43,8 +45,9 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: { message: "Request failed" } }));
-    throw new Error(error.error?.message || `HTTP ${response.status}`);
+    // The routes answer `{ message }` (oRPC); the middleware before them, `{ error: { message } }`.
+    const problem = await response.json().catch(() => null);
+    throw new Error(problem?.message || problem?.error?.message || `HTTP ${response.status}`);
   }
 
   return response.json();

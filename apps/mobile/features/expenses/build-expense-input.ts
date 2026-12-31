@@ -1,12 +1,7 @@
-import {
-  SPLIT_TYPES,
-  splitEvenly,
-  splitWithExtras,
-  validateExtras,
-  validateSplitAmounts,
-} from "@rakoi/domain/constants";
+import { SPLIT_TYPES, splitEvenly, splitWithExtras, validateExtras } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
-import type { CreateExpenseInput } from "./types";
+import { assignedHint } from "./expense-view";
+import type { CreateExpenseInput, ExpenseRow } from "./types";
 
 /**
  * The pure core of the expense form, extracted so the tricky split-assembly and
@@ -32,6 +27,7 @@ export interface SplitInputs {
   amountsCents: Record<string, number>;
   /** Per-member extra (EXTRAS mode), in céntimos. */
   extrasMap: Map<string, number>;
+  currency: string;
 }
 
 /** Build the `splits` payload for the chosen mode using the shared domain engine. */
@@ -67,19 +63,29 @@ export function validateSplit(i: SplitInputs): SplitValidation {
   }
 
   if (i.splitMode === SPLIT_TYPES.AMOUNTS) {
-    const check = validateSplitAmounts(i.cents, Object.values(i.amountsCents));
-    if (check.valid) return { valid: true };
-    return {
-      valid: false,
-      message:
-        check.difference > 0
-          ? `Los montos suman ${(check.difference / 100).toFixed(2)} de más.`
-          : `Faltan ${(-check.difference / 100).toFixed(2)} por asignar.`,
-    };
+    const difference = i.cents - Object.values(i.amountsCents).reduce((sum, a) => sum + a, 0);
+    if (difference === 0) return { valid: true };
+    return { valid: false, message: assignedHint(difference, i.cents, i.currency) };
   }
 
   // EXTRAS
   const totalExtras = Array.from(i.extrasMap.values()).reduce((a, b) => a + b, 0);
   if (validateExtras(i.cents, totalExtras).valid) return { valid: true };
   return { valid: false, message: "Los extras no pueden igualar o superar el total." };
+}
+
+/**
+ * Build the `payers` payload. `payerId` is null while an expense with several
+ * payers is left as it was: those payers are kept if the total did not change,
+ * and null is returned when it did, because the new total has no known split.
+ */
+export function buildPayers(i: {
+  cents: number;
+  payerId: string | null;
+  initial?: ExpenseRow["paidBy"];
+}): CreateExpenseInput["payers"] | null {
+  if (i.payerId) return [{ memberId: i.payerId, amount: i.cents }];
+  const payers = (i.initial ?? []).map(({ memberId, amount }) => ({ memberId, amount }));
+  const paid = payers.reduce((sum, p) => sum + p.amount, 0);
+  return payers.length > 0 && paid === i.cents ? payers : null;
 }

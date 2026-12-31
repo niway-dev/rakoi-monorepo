@@ -53,6 +53,9 @@ export interface ExpenseRow {
   splits: { memberId: string; displayName: string; amount: number; extraAmount: number }[];
 }
 
+/** What the API returns after saving an expense: its row, without who paid or the split. */
+export type SavedExpense = Omit<ExpenseRow, "paidBy" | "splits">;
+
 export interface MemberBreakdown {
   memberId: string;
   displayName: string;
@@ -77,6 +80,32 @@ export interface BalancesData {
   expenses: ExpenseRow[];
   memberBreakdown: MemberBreakdown[];
   simplifiedDebts: SimplifiedDebt[];
+  settlements: SettlementRow[];
+}
+
+export interface PaymentRow {
+  id: string;
+  amount: number;
+  method: string;
+  status: string;
+  submittedBy: string;
+  submitterName: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface SettlementRow {
+  id: string;
+  debtorId: string;
+  debtorName: string;
+  creditorId: string;
+  creditorName: string;
+  originalAmount: number;
+  remainingAmount: number;
+  status: string;
+  /** Currency of the debt; null or absent means the group currency. */
+  fromCurrency?: string | null;
+  payments: PaymentRow[];
 }
 
 /** Record a payment against a debt: creates the settlement, then the payment. */

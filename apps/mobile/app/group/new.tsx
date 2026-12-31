@@ -1,25 +1,28 @@
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import { Stack, router } from "expo-router";
+import { CURRENCIES } from "@rakoi/domain/constants";
+import type { Currency } from "@rakoi/domain/constants";
+import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { Cta } from "@/components/marea/buttons";
+import { Field, FormError } from "@/components/marea/field";
+import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
+import { Segmented } from "@/components/marea/segmented";
+import { Caption } from "@/components/marea/text";
 import { useCreateGroup } from "@/features/expenses/hooks";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { errorMessage } from "@/lib/error-message";
 
-const CURRENCIES = Object.keys(CURRENCY_INFO);
+const CURRENCY_OPTIONS: { value: Currency; label: string }[] = [
+  { value: CURRENCIES.PEN, label: "Soles" },
+  { value: CURRENCIES.USD, label: "Dólares" },
+];
 
 export default function NewGroupScreen() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [currencyCode, setCurrencyCode] = useState(CURRENCIES[0]!);
+  const [currencyCode, setCurrencyCode] = useState<Currency>(CURRENCIES.PEN);
   const [error, setError] = useState<string | null>(null);
   const createGroup = useCreateGroup();
-
-  const tint = useThemeColor({}, "tint");
-  const icon = useThemeColor({}, "icon");
-  const text = useThemeColor({}, "text");
 
   function handleSubmit() {
     const trimmed = name.trim();
@@ -30,89 +33,53 @@ export default function NewGroupScreen() {
     setError(null);
     createGroup.mutate(
       { name: trimmed, description: description.trim() || undefined, currencyCode },
-      { onSuccess: (group) => router.replace(`/group/${group.id}`) },
+      {
+        onSuccess: (group) => router.replace(`/group/${group.id}`),
+        onError: (e) => setError(errorMessage(e, "No pudimos crear el grupo. Inténtalo otra vez.")),
+      },
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: "Nuevo grupo" }} />
-
-      <ThemedText type="defaultSemiBold">Nombre</ThemedText>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej. Viaje a Japón"
-        placeholderTextColor={icon}
-        style={[styles.input, { color: text, borderColor: icon }]}
-      />
-
-      <ThemedText type="defaultSemiBold" style={styles.label}>
-        Descripción (opcional)
-      </ThemedText>
-      <TextInput
-        value={description}
-        onChangeText={setDescription}
-        placeholder="Para qué es este grupo"
-        placeholderTextColor={icon}
-        style={[styles.input, { color: text, borderColor: icon }]}
-      />
-
-      <ThemedText type="defaultSemiBold" style={styles.label}>
-        Moneda
-      </ThemedText>
-      <View style={styles.chips}>
-        {CURRENCIES.map((code) => {
-          const selected = code === currencyCode;
-          return (
-            <Pressable
-              key={code}
-              onPress={() => setCurrencyCode(code)}
-              style={[
-                styles.chip,
-                { borderColor: selected ? tint : icon },
-                selected && { backgroundColor: tint },
-              ]}
-            >
-              <ThemedText style={selected ? styles.chipTextSelected : undefined}>{code}</ThemedText>
-            </Pressable>
-          );
-        })}
+    <Screen
+      header={<StackHeader close />}
+      footer={
+        <>
+          <FormError>{error}</FormError>
+          <Cta label="Crear grupo" loading={createGroup.isPending} onPress={handleSubmit} />
+        </>
+      }
+    >
+      <PageTitle gap={28}>Nuevo grupo</PageTitle>
+      <View style={styles.fields}>
+        <Field
+          label="Nombre"
+          placeholder="Viaje a Japón"
+          size={20}
+          value={name}
+          onChangeText={setName}
+        />
+        <Field
+          label="Para qué es (opcional)"
+          placeholder="Una línea basta"
+          value={description}
+          onChangeText={setDescription}
+        />
+        <View>
+          <Caption style={styles.currency}>Moneda</Caption>
+          <Segmented
+            label="Moneda"
+            options={CURRENCY_OPTIONS}
+            value={currencyCode}
+            onChange={setCurrencyCode}
+          />
+        </View>
       </View>
-
-      {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
-      {createGroup.isError ? (
-        <ThemedText style={styles.error}>{(createGroup.error as Error).message}</ThemedText>
-      ) : null}
-
-      <Pressable
-        onPress={handleSubmit}
-        disabled={createGroup.isPending}
-        style={[styles.submit, { backgroundColor: tint }, createGroup.isPending && styles.disabled]}
-      >
-        <ThemedText style={styles.submitText}>
-          {createGroup.isPending ? "Creando…" : "Crear grupo"}
-        </ThemedText>
-      </Pressable>
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, gap: 8 },
-  label: { marginTop: 12 },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-  chipTextSelected: { color: "#fff", fontWeight: "600" },
-  error: { color: "#d93025", marginTop: 8 },
-  submit: { marginTop: 20, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  disabled: { opacity: 0.6 },
-  submitText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  fields: { gap: 24 },
+  currency: { paddingBottom: 8 },
 });
