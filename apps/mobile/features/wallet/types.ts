@@ -9,6 +9,8 @@ export interface PendingBill {
   amount: number;
   currency: string;
   dueDate: string;
+  /** Ledger entry status: pending or skipped. */
+  status: string;
 }
 
 export interface LedgerEntry {

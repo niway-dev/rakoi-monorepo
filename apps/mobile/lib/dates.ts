@@ -71,7 +71,7 @@ function calendarDay(iso: string): Date {
 }
 
 /** Whole calendar days from `now` to the date: 0 today, -1 yesterday, 1 tomorrow. */
-function daysFromToday(iso: string, now: Date): number {
+export function daysFromToday(iso: string, now: Date = new Date()): number {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((calendarDay(iso).getTime() - today.getTime()) / DAY);
 }
