@@ -38,6 +38,7 @@ test("recording a settlement clears the outstanding debt", async ({ page }) => {
 
   // Once settled, there is no outstanding debt to act on.
   await expect(page.getByTestId("settle-trigger")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByText("Everyone is settled up.")).toBeVisible();
 });
 
 test("a partial payment leaves the debt open", async ({ page }) => {
@@ -50,5 +51,6 @@ test("a partial payment leaves the debt open", async ({ page }) => {
   await page.getByTestId("settle-confirm").click();
 
   // Debt is reduced but not cleared — the settle action is still available.
-  await expect(page.getByTestId("settle-trigger").first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("debt-row")).toContainText("S/ 5.00", { timeout: 10_000 });
+  await expect(page.getByTestId("settle-trigger")).toBeVisible();
 });
