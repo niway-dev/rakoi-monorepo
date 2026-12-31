@@ -143,6 +143,8 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
 - `data-ui="v2"` on any element restyles the whole document. Set it on a screen only when that screen
   and its popups all use v2 components.
 - Tailwind classes cannot override StyleX, and CSS outside a layer wins over StyleX.
+- Screens without `data-ui="v2"` reset `color-scheme` on the root, so native controls draw light
+  there. Marea sets it back to dark inside a sheet; another kind of popup would need the same.
 - Mounting a second v2 `Toaster` shows every toast twice.
 - A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
   shows old numbers for up to 30 seconds.

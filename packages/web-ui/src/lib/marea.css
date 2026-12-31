@@ -150,6 +150,21 @@
   --popover-foreground: var(--foreground);
 }
 
+/*
+ * A sheet is drawn in Marea over any screen, so its native controls (date field,
+ * select popup, scrollbar) follow the theme too. Screens that are not v2 reset
+ * `color-scheme` on the root, which the sheet would inherit. Dark, two blocks.
+ */
+:is(.dark, [data-theme="dark"]) [data-slot="sheet-content"] {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not([data-theme="light"]) [data-slot="sheet-content"] {
+    color-scheme: dark;
+  }
+}
+
 /* The segmented control takes the control radius; its tabs keep the small one. */
 [data-slot="tabs-list"] {
   --radius-lg: var(--radius-md);
