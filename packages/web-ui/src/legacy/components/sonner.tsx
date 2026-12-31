@@ -29,7 +29,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-bg": "var(--color-surface)",
           "--normal-text": "var(--color-fg)",
           "--normal-border": "var(--color-border)",
-          "--border-radius": "var(--radius-xl)",
+          "--border-radius": "14px",
         } as React.CSSProperties
       }
       toastOptions={{
