@@ -40,6 +40,7 @@ const recurringBillSchema = z.object({
   amount: z.number(),
   currency: z.string(),
   category: z.string(),
+  type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
   dueDayOfMonth: z.number(),
   active: z.boolean(),
   createdAt: z.coerce.date(),
@@ -76,6 +77,10 @@ const paidBillCardSchema = pendingBillCardSchema.extend({
   paidAt: z.coerce.date(),
 });
 
+const incomeCardSchema = pendingBillCardSchema.extend({
+  paidAt: z.coerce.date().nullable(),
+});
+
 const totalsByCurrencySchema = z.object({
   currency: z.string(),
   totalIn: z.number(),
@@ -100,6 +105,7 @@ const walletDashboardSchema = z.object({
   netBalance: z.number(),
   pendingBills: z.array(pendingBillCardSchema),
   paidBills: z.array(paidBillCardSchema),
+  expectedIncome: z.array(incomeCardSchema),
   totalsByCurrency: z.array(totalsByCurrencySchema),
   recentEntries: z.array(ledgerEntrySchema),
 });
@@ -163,7 +169,11 @@ export const walletContract = {
 
   listBills: oc
     .route({ method: "GET", path: "/wallet/bills" })
-    .input(z.object({}))
+    .input(
+      z.object({
+        type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
+      }),
+    )
     .output(apiResponseSchema(z.array(recurringBillSchema))),
 
   createBill: oc
@@ -174,6 +184,7 @@ export const walletContract = {
         amount: z.number().int().positive(),
         currency: z.string(),
         category: z.string(),
+        type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
         dueDayOfMonth: z.number().int().min(1).max(31),
         active: z.boolean().optional(),
         paidOn: z.coerce.date().optional(),
@@ -256,6 +267,7 @@ export type RecurringBillRow = JsonifiedValue<z.infer<typeof recurringBillSchema
 export type RecurringBillEntryRow = JsonifiedValue<z.infer<typeof recurringBillEntrySchema>>;
 export type PendingBillCardRow = JsonifiedValue<z.infer<typeof pendingBillCardSchema>>;
 export type PaidBillCardRow = JsonifiedValue<z.infer<typeof paidBillCardSchema>>;
+export type IncomeCardRow = JsonifiedValue<z.infer<typeof incomeCardSchema>>;
 export type GroupRecurringRow = JsonifiedValue<z.infer<typeof groupRecurringSchema>>;
 export type WalletDashboardRow = JsonifiedValue<z.infer<typeof walletDashboardSchema>>;
 
@@ -264,6 +276,7 @@ export type WalletDashboardRow = JsonifiedValue<z.infer<typeof walletDashboardSc
 export {
   pendingBillCardSchema,
   paidBillCardSchema,
+  incomeCardSchema,
   totalsByCurrencySchema,
   groupRecurringSchema,
   walletDashboardSchema,

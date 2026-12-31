@@ -45,7 +45,7 @@ import {
 } from "@rakoi/application/wallet";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
-import type { LedgerCategory } from "@rakoi/domain/constants";
+import { LEDGER_ENTRY_TYPE, type LedgerCategory } from "@rakoi/domain/constants";
 import { currentMonth, isMonthCurrentInAnyTimezone } from "./month";
 
 const db = createDatabaseClient(env.DATABASE_URL);
@@ -209,10 +209,11 @@ export const walletRouter = impl.router({
     }
   }),
 
-  listBills: impl.listBills.use(authMiddleware).handler(async ({ context }) => {
+  listBills: impl.listBills.use(authMiddleware).handler(async ({ input, context }) => {
     const userId = context.user.id;
+    const type = input.type ?? LEDGER_ENTRY_TYPE.EXPENSE;
     try {
-      const bills = await billRepo.findAllBillsByUserId(userId);
+      const bills = await billRepo.findAllBillsByUserId(userId, { type });
       return { data: bills, error: null };
     } catch (e) {
       logError("api:listBills", String(e), { userId });
@@ -227,6 +228,7 @@ export const walletRouter = impl.router({
       amount: input.amount,
       currency: input.currency,
       category: input.category,
+      ...(input.type !== undefined && { type: input.type }),
       dueDayOfMonth: input.dueDayOfMonth,
       active: input.active,
     };

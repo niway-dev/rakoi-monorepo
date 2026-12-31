@@ -2,9 +2,22 @@ import { describe, expect, it } from "vitest";
 import { signUpAndGetCookie, uniqueEmail, uniqueName } from "./helpers";
 import { addOfflineMember, api, createGroup, getDetail } from "./support";
 
-type RecurringBill = { id: string; name: string; amount: number; active: boolean };
-type LedgerEntry = { id: string; type: string; amount: number; description: string };
-type PaidBillCard = {
+type RecurringBill = {
+  id: string;
+  name: string;
+  amount: number;
+  active: boolean;
+  type: string;
+};
+type LedgerEntry = {
+  id: string;
+  type: string;
+  amount: number;
+  description: string;
+  source: string;
+  status: string;
+};
+type BillCard = {
   entryId: string | null;
   billEntryId: string;
   billId: string;
@@ -13,18 +26,25 @@ type PaidBillCard = {
   currency: string;
   note: string | null;
   status: string;
-  paidAt: string;
 };
+type PaidBillCard = BillCard & { paidAt: string };
+type IncomeCard = BillCard & { paidAt: string | null };
 
 type WalletDashboard = {
   month: string;
   totalIn: number;
   totalOut: number;
-  pendingBills: unknown[];
+  pendingBills: BillCard[];
   paidBills: PaidBillCard[];
+  expectedIncome: IncomeCard[];
   totalsByCurrency: { currency: string; totalIn: number; totalOut: number }[];
   recentEntries: unknown[];
 };
+
+function currentMonth(): string {
+  const now = new Date();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+}
 
 type GroupRecurringItem = {
   configId: string;
@@ -255,5 +275,201 @@ describe("GET /api/v1/wallet/group-recurring", () => {
   it("returns 401 without auth", async () => {
     const { status } = await api<GroupRecurringItem[]>(null, "/wallet/group-recurring");
     expect(status).toBe(401);
+  });
+});
+
+describe("recurring income", () => {
+  const incomeBody = {
+    name: "Sueldo",
+    amount: 300000,
+    currency: "PEN",
+    category: "salary",
+    dueDayOfMonth: 1,
+  };
+
+  it("stores the bill type, defaults missing type to expense and filters listBills by type", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-bill-type"));
+
+    const expense = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Luz",
+        amount: 11240,
+        currency: "PEN",
+        category: "services",
+        dueDayOfMonth: 20,
+      }),
+    });
+    expect(expense.status).toBe(201);
+    expect(expense.body.data?.type).toBe("expense");
+
+    const income = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(income.status).toBe(201);
+    expect(income.body.data?.type).toBe("income");
+
+    const defaultList = await api<RecurringBill[]>(cookie, "/wallet/bills");
+    expect(defaultList.status).toBe(200);
+    const defaultIds = defaultList.body.data?.map((b) => b.id) ?? [];
+    expect(defaultIds).toContain(expense.body.data?.id);
+    expect(defaultIds).not.toContain(income.body.data?.id);
+
+    const expenseList = await api<RecurringBill[]>(cookie, "/wallet/bills?type=expense");
+    expect(expenseList.body.data?.map((b) => b.id)).toEqual([expense.body.data?.id]);
+
+    const incomeList = await api<RecurringBill[]>(cookie, "/wallet/bills?type=income");
+    expect(incomeList.body.data?.map((b) => b.id)).toEqual([income.body.data?.id]);
+  });
+
+  it("keeps the bill type when updating even if the request tries to change it", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-bill-update-type"));
+    const created = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(created.status).toBe(201);
+
+    const updated = await api<RecurringBill>(cookie, `/wallet/bills/${created.body.data!.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Sueldo neto", type: "expense" }),
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data?.name).toBe("Sueldo neto");
+    expect(updated.body.data?.type).toBe("income");
+
+    const incomeList = await api<RecurringBill[]>(cookie, "/wallet/bills?type=income");
+    expect(incomeList.body.data?.map((b) => b.id)).toEqual([created.body.data?.id]);
+    const defaultList = await api<RecurringBill[]>(cookie, "/wallet/bills");
+    expect(defaultList.body.data).toEqual([]);
+  });
+
+  it("creates an income bill already paid and returns it in expectedIncome, not paidBills", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-paid"));
+    const created = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income", paidOn: "2026-04-03" }),
+    });
+    expect(created.status).toBe(201);
+
+    const { status, body } = await api<WalletDashboard>(cookie, "/wallet/dashboard?month=2026-04");
+    expect(status).toBe(200);
+    expect(body.data?.pendingBills).toEqual([]);
+    expect(body.data?.paidBills).toEqual([]);
+    expect(body.data?.expectedIncome).toHaveLength(1);
+    expect(body.data?.expectedIncome[0]).toMatchObject({
+      billId: created.body.data?.id,
+      name: "Sueldo",
+      amount: 300000,
+      currency: "PEN",
+      status: "confirmed",
+      entryId: expect.any(String),
+    });
+    expect(new Date(body.data!.expectedIncome[0]!.paidAt!).toISOString()).toBe(
+      "2026-04-03T00:00:00.000Z",
+    );
+    expect(body.data?.totalIn).toBe(300000);
+    expect(body.data?.totalOut).toBe(0);
+    expect(body.data?.totalsByCurrency).toEqual([
+      { currency: "PEN", totalIn: 300000, totalOut: 0 },
+    ]);
+  });
+
+  it("keeps unpaid income pending until confirmed and lets it be unconfirmed", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-pending"));
+    const month = currentMonth();
+    const created = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(created.status).toBe(201);
+
+    const pending = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(pending.status).toBe(200);
+    expect(pending.body.data?.pendingBills).toEqual([]);
+    expect(pending.body.data?.expectedIncome).toHaveLength(1);
+    const pendingCard = pending.body.data!.expectedIncome[0]!;
+    expect(pendingCard).toMatchObject({
+      billId: created.body.data?.id,
+      name: "Sueldo",
+      status: "pending",
+      paidAt: null,
+    });
+    expect(pendingCard.entryId).toBeTypeOf("string");
+    expect(pending.body.data?.totalIn).toBe(0);
+
+    const confirm = await api<LedgerEntry>(
+      cookie,
+      `/wallet/entries/${pendingCard.entryId}/confirm`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      },
+    );
+    expect(confirm.status).toBe(200);
+
+    const confirmed = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(confirmed.body.data?.expectedIncome[0]).toMatchObject({ status: "confirmed" });
+    expect(confirmed.body.data?.expectedIncome[0]?.paidAt).toBeTypeOf("string");
+    expect(confirmed.body.data?.totalIn).toBe(300000);
+    expect(confirmed.body.data?.totalOut).toBe(0);
+
+    const unconfirm = await api<{ ok: boolean }>(
+      cookie,
+      `/wallet/bill-entries/${pendingCard.entryId}/unconfirm`,
+      { method: "POST" },
+    );
+    expect(unconfirm.status).toBe(200);
+
+    const afterUndo = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(afterUndo.body.data?.expectedIncome[0]).toMatchObject({
+      status: "pending",
+      paidAt: null,
+    });
+    expect(afterUndo.body.data?.totalIn).toBe(0);
+  });
+
+  it("creates monthly entries for both types once when the dashboard loads twice", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-idempotent"));
+    const month = currentMonth();
+    const income = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(income.status).toBe(201);
+    const expense = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Luz",
+        amount: 11240,
+        currency: "PEN",
+        category: "services",
+        dueDayOfMonth: 1,
+      }),
+    });
+    expect(expense.status).toBe(201);
+
+    for (let i = 0; i < 2; i++) {
+      const dashboard = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+      expect(dashboard.status).toBe(200);
+      expect(dashboard.body.data?.pendingBills.map((b) => b.name)).toEqual(["Luz"]);
+      expect(dashboard.body.data?.expectedIncome.map((b) => b.name)).toEqual(["Sueldo"]);
+    }
+
+    const entries = await api<LedgerEntry[]>(cookie, `/wallet/entries?month=${month}`);
+    expect(entries.status).toBe(200);
+    const recurringEntries = (entries.body.data ?? []).filter((e) => e.source === "recurring_bill");
+    expect(recurringEntries).toHaveLength(2);
+    expect(recurringEntries.map((e) => e.type).sort()).toEqual(["expense", "income"]);
   });
 });

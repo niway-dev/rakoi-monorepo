@@ -8,6 +8,7 @@ import { ensureMonthlyBillEntries } from "@rakoi/application/wallet";
 import { EmailService, ResendEmailProvider, EMAIL_TEMPLATE_VALUES } from "@rakoi/infra-email";
 import type { EmailTemplate, TemplateDataMap } from "@rakoi/infra-email";
 import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
+import { LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
 import { env } from "../env";
 
 export interface CronDeps {
@@ -69,7 +70,9 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
         await ensureEntries(userId, month);
         const user = userMap.get(userId);
         if (!user) continue;
-        const activeBills = await billRepo.findActiveBillsByUserId(userId);
+        const activeBills = await billRepo.findActiveBillsByUserId(userId, {
+          type: LEDGER_ENTRY_TYPE.EXPENSE,
+        });
         if (activeBills.length === 0) continue;
         const totalAmount = activeBills.reduce((sum, b) => sum + b.amount, 0);
         await sendEmail(EMAIL_TEMPLATE_VALUES.BILLING_BEGINNING, user.email, {
@@ -94,7 +97,9 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
 
   for (const user of fetchedUsers) {
     try {
-      const pendingCards = await billRepo.findPendingBillCardsForMonth(user.id, month);
+      const pendingCards = await billRepo.findPendingBillCardsForMonth(user.id, month, {
+        type: LEDGER_ENTRY_TYPE.EXPENSE,
+      });
       if (pendingCards.length === 0) continue;
       const pendingBills = pendingCards.map((c) => ({
         name: c.name,
@@ -104,7 +109,9 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
       }));
 
       if (isDay15) {
-        const activeBills = await billRepo.findActiveBillsByUserId(user.id);
+        const activeBills = await billRepo.findActiveBillsByUserId(user.id, {
+          type: LEDGER_ENTRY_TYPE.EXPENSE,
+        });
         const paidCount = Math.max(0, activeBills.length - pendingCards.length);
         await sendEmail(EMAIL_TEMPLATE_VALUES.BILLING_MID_MONTH, user.email, {
           userName: user.name,

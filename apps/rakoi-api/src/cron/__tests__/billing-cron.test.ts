@@ -163,6 +163,75 @@ describe("runBillingCron", () => {
         expect.anything(),
       );
     });
+
+    it("creates income entries but lists and totals expenses only in the beginning email", async () => {
+      const expense = makeActiveBill({
+        id: "b_expense",
+        name: "Netflix",
+        amount: 3500,
+        type: "expense",
+      });
+      const income = makeActiveBill({
+        id: "b_income",
+        name: "Sueldo",
+        amount: 300000,
+        category: "salary",
+        dueDayOfMonth: 1,
+        type: "income",
+      });
+      const findActiveBillsByUserId = vi.fn(async (_userId: string, opts?: { type?: string }) =>
+        opts?.type === "expense" ? [expense] : [expense, income],
+      );
+      const billRepo: Partial<IRecurringBillRepository> = {
+        findAllActiveUserIds: vi.fn().mockResolvedValue(["u_1"]),
+        findActiveBillsByUserId,
+        findPendingBillCardsForMonth: vi.fn().mockResolvedValue([]),
+      };
+      const deps = makeDeps({
+        now: new Date("2026-05-01"),
+        billRepo: billRepo as IRecurringBillRepository,
+        fetchUsers: vi.fn().mockResolvedValue([user1]),
+      });
+
+      await runBillingCron(deps);
+
+      expect(deps.ensureEntries).toHaveBeenCalledWith("u_1", "2026-05");
+      expect(findActiveBillsByUserId).toHaveBeenCalledWith("u_1", { type: "expense" });
+      const emailData = vi.mocked(deps.sendEmail).mock.calls[0]![2] as {
+        bills: { name: string }[];
+        totalAmount: number;
+      };
+      expect(emailData.bills.map((b) => b.name)).toEqual(["Netflix"]);
+      expect(emailData.totalAmount).toBe(3500);
+    });
+
+    it("creates entries but sends no beginning email when the user has only income bills", async () => {
+      const income = makeActiveBill({
+        id: "b_income",
+        name: "Sueldo",
+        amount: 300000,
+        category: "salary",
+        dueDayOfMonth: 1,
+        type: "income",
+      });
+      const billRepo: Partial<IRecurringBillRepository> = {
+        findAllActiveUserIds: vi.fn().mockResolvedValue(["u_1"]),
+        findActiveBillsByUserId: vi.fn(async (_userId: string, opts?: { type?: string }) =>
+          opts?.type === "expense" ? [] : [income],
+        ),
+        findPendingBillCardsForMonth: vi.fn().mockResolvedValue([]),
+      };
+      const deps = makeDeps({
+        now: new Date("2026-05-01"),
+        billRepo: billRepo as IRecurringBillRepository,
+        fetchUsers: vi.fn().mockResolvedValue([user1]),
+      });
+
+      await runBillingCron(deps);
+
+      expect(deps.ensureEntries).toHaveBeenCalledWith("u_1", "2026-05");
+      expect(deps.sendEmail).not.toHaveBeenCalled();
+    });
   });
 
   describe("day 15", () => {
@@ -208,6 +277,82 @@ describe("runBillingCron", () => {
       await runBillingCron(deps);
 
       expect(deps.ensureEntries).not.toHaveBeenCalled();
+    });
+
+    it("filters pending bills and paid count to expenses on day 15", async () => {
+      const pendingExpense = makePendingCard();
+      const pendingIncome = makePendingCard({
+        billId: "b_income",
+        name: "Sueldo",
+        category: "salary",
+        amount: 300000,
+      });
+      const expenseBills = [
+        makeActiveBill({ id: "b_1" }),
+        makeActiveBill({ id: "b_2", name: "Luz" }),
+      ];
+      const incomeBill = makeActiveBill({
+        id: "b_income",
+        name: "Sueldo",
+        category: "salary",
+        type: "income",
+      });
+      const findPendingBillCardsForMonth = vi.fn(
+        async (_userId: string, _month: string, opts?: { type?: string }) =>
+          opts?.type === "expense" ? [pendingExpense] : [pendingExpense, pendingIncome],
+      );
+      const findActiveBillsByUserId = vi.fn(async (_userId: string, opts?: { type?: string }) =>
+        opts?.type === "expense" ? expenseBills : [...expenseBills, incomeBill],
+      );
+      const billRepo: Partial<IRecurringBillRepository> = {
+        findAllActiveUserIds: vi.fn().mockResolvedValue(["u_1"]),
+        findActiveBillsByUserId,
+        findPendingBillCardsForMonth,
+      };
+      const deps = makeDeps({
+        now: new Date("2026-05-15"),
+        billRepo: billRepo as IRecurringBillRepository,
+        fetchUsers: vi.fn().mockResolvedValue([user1]),
+      });
+
+      await runBillingCron(deps);
+
+      expect(findPendingBillCardsForMonth).toHaveBeenCalledWith("u_1", "2026-05", {
+        type: "expense",
+      });
+      expect(findActiveBillsByUserId).toHaveBeenCalledWith("u_1", { type: "expense" });
+      const emailData = vi.mocked(deps.sendEmail).mock.calls[0]![2] as {
+        pendingBills: { name: string }[];
+        paidCount: number;
+      };
+      expect(emailData.pendingBills.map((b) => b.name)).toEqual(["Netflix"]);
+      expect(emailData.paidCount).toBe(1);
+    });
+
+    it("skips the day 15 email when only income is pending", async () => {
+      const pendingIncome = makePendingCard({
+        billId: "b_income",
+        name: "Sueldo",
+        category: "salary",
+        amount: 300000,
+      });
+      const billRepo: Partial<IRecurringBillRepository> = {
+        findAllActiveUserIds: vi.fn().mockResolvedValue(["u_1"]),
+        findActiveBillsByUserId: vi.fn().mockResolvedValue([makeActiveBill()]),
+        findPendingBillCardsForMonth: vi.fn(
+          async (_userId: string, _month: string, opts?: { type?: string }) =>
+            opts?.type === "expense" ? [] : [pendingIncome],
+        ),
+      };
+      const deps = makeDeps({
+        now: new Date("2026-05-15"),
+        billRepo: billRepo as IRecurringBillRepository,
+        fetchUsers: vi.fn().mockResolvedValue([user1]),
+      });
+
+      await runBillingCron(deps);
+
+      expect(deps.sendEmail).not.toHaveBeenCalled();
     });
   });
 
@@ -258,6 +403,19 @@ describe("runBillingCron", () => {
         "ana@example.com",
         expect.objectContaining({ daysLeft: 3 }),
       );
+    });
+  });
+
+  it("asks for expense pending bills only at end of month", async () => {
+    const deps = makeDeps({
+      now: new Date("2026-05-28"),
+      fetchUsers: vi.fn().mockResolvedValue([user1]),
+    });
+
+    await runBillingCron(deps);
+
+    expect(deps.billRepo.findPendingBillCardsForMonth).toHaveBeenCalledWith("u_1", "2026-05", {
+      type: "expense",
     });
   });
 
