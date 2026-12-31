@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RatesSnapshot } from "@/features/rates/convert-totals";
+import { netByCurrency } from "@/features/groups/net-summary";
 import type { CurrencyNet } from "@/features/groups/net-summary";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
@@ -55,13 +56,61 @@ describe("buildHomeSummary", () => {
     });
   });
 
-  it("falls back to the largest currency when the preferred one has no amount", () => {
+  it("shows zero in the preferred currency when there are no groups", () => {
+    const view = build({
+      preferredCurrency: "USD",
+      nets: netByCurrency([]),
+    });
+    expect(view).toEqual({
+      currency: "USD",
+      net: 0,
+      label: "Estás a mano",
+      owedLabel: "Te deben US$ 0.00",
+      owesLabel: "Debes US$ 0.00",
+      rateNote: null,
+      others: [],
+    });
+  });
+
+  it("skips a settled preferred currency for the first currency with an amount", () => {
+    const view = build({
+      preferredCurrency: "PEN",
+      nets: netByCurrency([
+        { currencyCode: "PEN", userBalance: 0 },
+        { currencyCode: "USD", userBalance: 10000 },
+      ]),
+    });
+    expect(view).toEqual({
+      currency: "USD",
+      net: 10000,
+      label: "A tu favor",
+      owedLabel: "Te deben US$ 100.00",
+      owesLabel: "Debes US$ 0.00",
+      rateNote: null,
+      others: [],
+    });
+  });
+
+  it("falls back to the first currency with an amount in list order when the preferred one has none", () => {
     const view = build({
       preferredCurrency: "EUR",
       nets: [net("USD", 1200, 0), net("PEN", 0, 500)],
     });
     expect(view?.currency).toBe("USD");
     expect(view?.others.map((other) => other.currency)).toEqual(["PEN"]);
+  });
+
+  it("picks the currency with the most groups, not the largest amount, on Inicio", () => {
+    const view = build({
+      preferredCurrency: "EUR",
+      nets: netByCurrency([
+        { currencyCode: "PEN", userBalance: 100 },
+        { currencyCode: "PEN", userBalance: 100 },
+        { currencyCode: "USD", userBalance: 10000 },
+      ]),
+    });
+    expect(view?.currency).toBe("PEN");
+    expect(view?.others.map((other) => other.currency)).toEqual(["USD"]);
   });
 
   it("leaves out other currencies whose net is zero", () => {

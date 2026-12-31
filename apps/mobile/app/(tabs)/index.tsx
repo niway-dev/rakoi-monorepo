@@ -28,6 +28,7 @@ import { buildHomeSummary } from "@/features/home/summary";
 import { withHandled } from "@/features/home/todo";
 import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
 import { useRatesLatest } from "@/features/rates/hooks";
+import { refreshWithRates } from "@/features/rates/refresh";
 import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
 import { apiErrorStatus, errorMessage } from "@/lib/error-message";
 import { initials } from "@/lib/names";
@@ -148,7 +149,10 @@ export default function HomeScreen() {
     resetErrors();
     setHandled({});
     setSettlingKey(null);
-    return home.refetch();
+    return refreshWithRates(
+      () => home.refetch(),
+      () => rates.refetch(),
+    );
   };
 
   // The sheet always reads the live debt, never a snapshot taken when it opened.

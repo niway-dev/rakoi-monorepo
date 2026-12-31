@@ -67,9 +67,11 @@ function usableUsdRates(rates: RatesSnapshot | null | undefined): Map<string, Ra
  * rounded and then multiplied.
  *
  * `/rates/latest` gives USD→X rows and no USD→USD row, so every pair goes
- * through the USD pivot with `deriveCrossRate`. `totals` is ordered by the
- * caller's own ranking, which picks the largest currency when the target has
- * no amount of its own.
+ * through the USD pivot with `deriveCrossRate`. When nothing converts, the
+ * card shows the target if it has an amount; otherwise the first entry with an
+ * amount in the caller's order (each screen ranks currencies its own way,
+ * which is not comparable across currencies without rates). With no amount
+ * anywhere, the card shows zero in the target currency.
  */
 export function convertTotals(
   totals: CurrencyValues[],
@@ -164,13 +166,20 @@ export function convertTotals(
     }
   }
 
-  const card = totals.find((entry) => entry.currency === target) ?? totals[0]!;
+  const preferred = totals.find((entry) => entry.currency === target);
+  const card =
+    preferred && hasAmount(preferred.values)
+      ? preferred
+      : totals.find((entry) => hasAmount(entry.values));
+  if (!card) {
+    return { converted: false, currency: target, values: {}, others: [], rateDate: null };
+  }
   return {
     converted: false,
     currency: card.currency,
     values: { ...card.values },
     others: totals
-      .filter((entry) => entry !== card)
+      .filter((entry) => entry !== card && hasAmount(entry.values))
       .map((entry) => ({ currency: entry.currency, values: { ...entry.values } })),
     rateDate: null,
   };

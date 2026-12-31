@@ -17,6 +17,7 @@ import { Loading, Notice } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure, Txt } from "@/components/marea/text";
 import { useRatesLatest } from "@/features/rates/hooks";
+import { refreshWithRates } from "@/features/rates/refresh";
 import { FixedCostsScreen } from "@/features/wallet/recurring-list";
 import {
   useConfirmEntry,
@@ -110,7 +111,10 @@ function MonthScreen({
 
   function refresh() {
     setError(null);
-    return dashboard.refetch();
+    return refreshWithRates(
+      () => dashboard.refetch(),
+      () => rates.refetch(),
+    );
   }
 
   const header = (

@@ -17,6 +17,7 @@ import { Switch } from "@/components/marea/switch";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure } from "@/components/marea/text";
 import { useRatesLatest } from "@/features/rates/hooks";
+import { refreshWithRates } from "@/features/rates/refresh";
 import { errorMessage } from "@/lib/error-message";
 
 import { clearFailedBillToggles, isBillPending } from "./bill-toggle";
@@ -64,7 +65,10 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
 
   function retry() {
     clearFailedBillToggles(qc);
-    return Promise.all([bills.refetch(), groupRecurring.refetch()]);
+    return refreshWithRates(
+      () => Promise.all([bills.refetch(), groupRecurring.refetch()]),
+      () => rates.refetch(),
+    );
   }
 
   if (!hasData) {

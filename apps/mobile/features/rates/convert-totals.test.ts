@@ -41,7 +41,7 @@ describe("convertTotals without rates", () => {
     });
   });
 
-  it("falls back to the largest currency when the preferred one has no amount", () => {
+  it("falls back to the first currency with an amount in the caller's order", () => {
     const result = convertTotals(
       [amounts("USD", { total: 5000 }), amounts("PEN", { total: 1000 })],
       "EUR",
@@ -52,6 +52,51 @@ describe("convertTotals without rates", () => {
       currency: "USD",
       values: { total: 5000 },
       others: [{ currency: "PEN", values: { total: 1000 } }],
+      rateDate: null,
+    });
+  });
+
+  it("takes the caller's first currency with an amount even when it is smaller", () => {
+    const result = convertTotals(
+      [amounts("GBP", { total: 500 }), amounts("USD", { total: 100000 })],
+      "EUR",
+      rates([]),
+    );
+    expect(result).toEqual({
+      converted: false,
+      currency: "GBP",
+      values: { total: 500 },
+      others: [{ currency: "USD", values: { total: 100000 } }],
+      rateDate: null,
+    });
+  });
+
+  it("skips a zero preferred currency for the first currency with an amount", () => {
+    const result = convertTotals(
+      [amounts("PEN", { owed: 0, owes: 0 }), amounts("USD", { owed: 10000, owes: 0 })],
+      "PEN",
+      null,
+    );
+    expect(result).toEqual({
+      converted: false,
+      currency: "USD",
+      values: { owed: 10000, owes: 0 },
+      others: [],
+      rateDate: null,
+    });
+  });
+
+  it("shows the preferred currency when no currency has an amount", () => {
+    const result = convertTotals(
+      [amounts("PEN", { owed: 0, owes: 0 }), amounts("USD", { owed: 0, owes: 0 })],
+      "EUR",
+      null,
+    );
+    expect(result).toEqual({
+      converted: false,
+      currency: "EUR",
+      values: {},
+      others: [],
       rateDate: null,
     });
   });

@@ -89,8 +89,11 @@ dark. The copy is Spanish and English; the code is English.
     stored value before saving when nobody picked one. Inicio, Billetera and Fijos convert their
     totals with `/rates/latest` through the USD pivot (`features/rates/convert-totals.ts`). When a
     needed rate is missing they convert nothing and show the preferred currency on the card when
-    it has an amount (otherwise the largest) with one line per other currency; when converted they
-    note the rate date. Rows always keep their original currency.
+    it has an amount; otherwise the card takes the first currency with an amount in that screen's
+    order (Inicio: most groups first; Billetera: most movement first; Fijos: highest monthly total
+    first), with one line per other currency. With no amount anywhere the card shows zero in the
+    preferred currency. When converted they note the rate date. Rows always keep their original
+    currency.
 
 ## Decisions
 
@@ -109,8 +112,10 @@ dark. The copy is Spanish and English; the code is English.
 - **Currency preference lives on the device and drives the default currency of Agregar and the
   currency of the totals in Inicio, Billetera and Fijos.** Totals convert with `/rates/latest`
   through the USD pivot only when every needed rate exists; when one is missing, nothing converts
-  and the preferred currency stays on the card when it has an amount (otherwise the largest
-  currency on screen), with one line per other currency. Amounts of different currencies are never
+  and the preferred currency stays on the card when it has an amount; otherwise the first currency
+  with an amount in the screen's own order takes the card (most groups on Inicio, most movement on
+  Billetera, highest monthly total on Fijos), with one line per other currency. With no amount
+  anywhere the card shows zero in the preferred currency. Amounts of different currencies are never
   added, each converted figure is rounded once from its original amount, and rows keep their
   original currency. A stored value that is no longer offered falls back to soles.
   _Rejected:_ keeping the most-used or most-active currency on the card, which ignored the

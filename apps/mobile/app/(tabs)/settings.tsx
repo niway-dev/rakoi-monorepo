@@ -47,7 +47,7 @@ function CurrencyRow({
         pressed && styles.pressed,
       ]}
     >
-      <Txt weight={600} color={colors.accentText} style={styles.currencySymbol}>
+      <Txt weight={600} color={colors.accentText} numberOfLines={1} style={styles.currencySymbol}>
         {currencySymbol(code)}
       </Txt>
       <Txt weight={selected ? 600 : 500} style={styles.currencyName}>
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 2,
   },
-  currencySymbol: { width: 40 },
+  currencySymbol: { minWidth: 40, flexShrink: 0 },
   currencyName: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },
   sample: {

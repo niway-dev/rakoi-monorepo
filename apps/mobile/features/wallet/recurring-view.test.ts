@@ -163,7 +163,7 @@ describe("buildRecurringView card", () => {
     });
   });
 
-  it("falls back to the largest currency when the preferred one has no amount", () => {
+  it("falls back to the first currency with an amount in the monthly ranking", () => {
     const view = build({
       preferredCurrency: "GBP",
       bills: [
