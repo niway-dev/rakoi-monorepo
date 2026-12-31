@@ -65,28 +65,48 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
   // What was last sent. The server takes both fields at once, so a change to
   // one must carry the latest of the other.
   const sent = useRef<Saved>({ name: group.name, category: group.category });
+  // The server's values as last taken in, and as they are right now.
+  const taken = useRef<Saved>({ name: group.name, category: group.category });
+  const latest = useRef(group);
+  latest.current = group;
 
+  // A refetch during a save may not have it yet, so it waits for the save.
   useEffect(() => {
-    sent.current = { name: group.name, category: group.category };
-    setName(group.name);
-  }, [group.name, group.category]);
+    if (update.isPending) return;
+    if (group.category !== taken.current.category) {
+      taken.current.category = sent.current.category = group.category;
+    }
+    const previous = taken.current.name;
+    if (group.name !== previous) {
+      taken.current.name = sent.current.name = group.name;
+      // A name typed and not saved yet stays.
+      setName((typed) => ([previous, group.name].includes(typed.trim()) ? group.name : typed));
+    }
+  }, [group.name, group.category, update.isPending]);
 
   const save = (change: Partial<Saved>) => {
     const next = { ...sent.current, ...change };
     if (next.name === sent.current.name && next.category === sent.current.category) return;
     sent.current = next;
-    update.mutate(next, {
-      onError: () => {
-        sent.current = { name: group.name, category: group.category };
-      },
+    // The hook reports a failure. `mutate` would drop this callback for every
+    // save but the latest one.
+    update.mutateAsync(next).catch(() => {
+      if (sent.current !== next) return;
+      sent.current = { name: latest.current.name, category: latest.current.category };
     });
   };
 
   const saveName = () => {
+    if (name === sent.current.name) return;
     const next = name.trim();
     if (!next) return setName(group.name);
     save({ name: next });
   };
+
+  // Escape and the Back button close the sheet without leaving the field first.
+  const saveOnClose = useRef(saveName);
+  saveOnClose.current = saveName;
+  useEffect(() => () => saveOnClose.current(), []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

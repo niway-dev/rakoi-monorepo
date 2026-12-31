@@ -355,6 +355,98 @@ describe("PeopleSettingsSheet: group", () => {
     await waitFor(() => expect(api.groups.updateGroup).toHaveBeenCalledTimes(1));
   });
 
+  it("keeps a name being typed when only the category is refetched", async () => {
+    const { sheet, user, refetch } = await renderSheet();
+    const input = sheet.getByRole("textbox", { name: "Group name" });
+    await user.type(input, " 2");
+    refetch({ category: "food" });
+    expect(input).toHaveValue("Viaje a Cusco 2");
+    expect(sheet.getByRole("button", { name: "Category: Food" })).toBeInTheDocument();
+  });
+
+  it("shows a name changed by someone else", async () => {
+    const { sheet, refetch } = await renderSheet();
+    refetch({ name: "Cusco 2027" });
+    expect(sheet.getByRole("textbox", { name: "Group name" })).toHaveValue("Cusco 2027");
+  });
+
+  it("keeps a name being typed when someone else renames the group", async () => {
+    const { sheet, user, refetch } = await renderSheet();
+    const input = sheet.getByRole("textbox", { name: "Group name" });
+    await user.type(input, " 2");
+    refetch({ name: "Cusco 2027" });
+    expect(input).toHaveValue("Viaje a Cusco 2");
+  });
+
+  it("saves one change at a time, so a later one never reverts an earlier one", async () => {
+    type Updated = ReturnType<typeof ok<{ updated: boolean }>>;
+    const rename = deferred<Updated>();
+    const recategorise = deferred<Updated>();
+    vi.mocked(api.groups.updateGroup)
+      .mockReturnValueOnce(rename.promise)
+      .mockReturnValueOnce(recategorise.promise);
+    const { sheet, user, refetch } = await renderSheet();
+    const input = sheet.getByRole("textbox", { name: "Group name" });
+    await user.clear(input);
+    await user.type(input, "Cusco dos{Enter}");
+    await user.click(sheet.getByRole("button", { name: "Category: Trip" }));
+    await user.click(sheet.getByRole("button", { name: /Food/ }));
+    expect(api.groups.updateGroup).toHaveBeenCalledTimes(1);
+
+    rename.resolve(ok({ updated: true }));
+    await waitFor(() => expect(api.groups.updateGroup).toHaveBeenCalledTimes(2));
+    // The refetch after the first save, which the second has not reached yet.
+    refetch({ name: "Cusco dos", category: "travel" });
+    expect(sheet.getByRole("button", { name: "Category: Food" })).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, "Cusco tres{Enter}");
+    recategorise.resolve(ok({ updated: true }));
+
+    await waitFor(() => expect(api.groups.updateGroup).toHaveBeenCalledTimes(3));
+    expect(api.groups.updateGroup).toHaveBeenLastCalledWith({
+      groupId: "g-1",
+      name: "Cusco tres",
+      category: "food",
+    });
+  });
+
+  it("sends the same category again after it failed", async () => {
+    vi.mocked(api.groups.updateGroup).mockResolvedValueOnce(failed);
+    const { sheet, user } = await renderSheet();
+    await user.click(sheet.getByRole("button", { name: "Category: Trip" }));
+    await user.click(sheet.getByRole("button", { name: /Food/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await user.click(sheet.getByRole("button", { name: /Food/ }));
+    await waitFor(() => expect(api.groups.updateGroup).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+    [
+      "the close button",
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("button", { name: "Close" })),
+    ],
+    [
+      "the backdrop",
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(document.querySelector('[data-slot="dialog-overlay"]')!),
+    ],
+  ])("saves a typed name when the sheet is closed with %s", async (_how, close) => {
+    const { sheet, user } = await renderSheet();
+    await user.type(sheet.getByRole("textbox", { name: "Group name" }), " 2");
+    await close(user);
+    await waitFor(() => expect(screen.queryByTestId("people-panel")).not.toBeInTheDocument());
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Group updated"));
+    expect(api.groups.updateGroup).toHaveBeenCalledTimes(1);
+    expect(api.groups.updateGroup).toHaveBeenCalledWith({
+      groupId: "g-1",
+      name: "Viaje a Cusco 2",
+      category: "travel",
+    });
+  });
+
   it("reports when renaming fails", async () => {
     vi.mocked(api.groups.updateGroup).mockResolvedValue(failed);
     const { sheet, user } = await renderSheet();
