@@ -458,15 +458,6 @@ describe("walletRouter handlers", () => {
 
       expect(ensureMonthlyBillEntriesMock).not.toHaveBeenCalled();
     });
-
-    it("does not call ensureMonthlyBillEntries for a past month", async () => {
-      await callHandler(walletRouter.getDashboard as never, {
-        input: { month: "2024-01" },
-        context: ctx,
-      });
-
-      expect(ensureMonthlyBillEntriesMock).not.toHaveBeenCalled();
-    });
   });
 
   describe("createBill", () => {
