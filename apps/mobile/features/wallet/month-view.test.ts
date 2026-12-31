@@ -348,6 +348,28 @@ describe("buildWalletMonth bills", () => {
     expect(view.bills.rows[0]!.kind).toBe("skipped");
   });
 
+  it("keeps the section and its progress bar when every bill was paid on an earlier day", () => {
+    const view = build({
+      paidBills: [
+        paidBill({
+          entryId: "le-alq",
+          billEntryId: "be-alq",
+          name: "Alquiler",
+          amount: 145000,
+          paidAt: new Date(2026, 11, 28, 9, 0).toISOString(),
+        }),
+      ],
+    });
+    expect(view.bills).toMatchObject({
+      visible: true,
+      paid: 1,
+      total: 1,
+      percent: 100,
+      progressLabel: "1 de 1 pagadas",
+      rows: [],
+    });
+  });
+
   it("hides the section when the month has no bills", () => {
     const view = build({});
     expect(view.bills).toEqual({

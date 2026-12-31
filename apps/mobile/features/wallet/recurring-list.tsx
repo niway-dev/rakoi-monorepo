@@ -99,6 +99,7 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
     preferredCurrency,
     rates: rates.data,
     locale,
+    incomeReady,
   });
   function toggle(id: string, active: boolean, kind: "bill" | "income") {
     const ready = kind === "income" ? incomeReady : billsReady;

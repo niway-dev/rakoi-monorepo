@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import { clearFailedEntryActions, isEntryActionPending } from "./entry-actions";
+import { isEntryActionPending } from "./entry-actions";
 import { walletKeys } from "./query-keys";
 
 function deferred<T>() {
@@ -39,25 +39,5 @@ describe("entry action pending and errors", () => {
     request.resolve({});
     await confirm.settled;
     expect(isEntryActionPending(qc, "confirm", "e1")).toBe(false);
-  });
-
-  it("clears only failed entry actions, keeping other requests in flight", async () => {
-    const qc = new QueryClient();
-    const failure = new Error("boom");
-    const pending = deferred<unknown>();
-    const failed = startEntryAction(qc, walletKeys.confirmEntry, "e1", () =>
-      Promise.reject(failure),
-    );
-    await expect(failed.settled).rejects.toBe(failure);
-    const running = startEntryAction(qc, walletKeys.unconfirmEntry, "e2", () => pending.promise);
-
-    clearFailedEntryActions(qc);
-    expect(
-      qc.getMutationCache().findAll({ mutationKey: walletKeys.confirmEntry, status: "error" }),
-    ).toEqual([]);
-    expect(isEntryActionPending(qc, "unconfirm", "e2")).toBe(true);
-
-    pending.resolve({});
-    await running.settled;
   });
 });

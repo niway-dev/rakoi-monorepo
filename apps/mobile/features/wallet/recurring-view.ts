@@ -86,6 +86,8 @@ export interface RecurringViewInput {
   preferredCurrency?: string;
   rates?: RatesSnapshot | null;
   locale?: Locale;
+  /** False while recurring income loads or after it fails. */
+  incomeReady?: boolean;
 }
 
 /** Integer division rounded half up for positive minor-unit amounts. */
@@ -303,6 +305,10 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
         amount: formatAmount(item.userShare, item.currency),
       };
     }),
-    empty: bills.length === 0 && incomeBills.length === 0 && groupRecurring.length === 0,
+    empty:
+      (input.incomeReady ?? true) &&
+      bills.length === 0 &&
+      incomeBills.length === 0 &&
+      groupRecurring.length === 0,
   };
 }

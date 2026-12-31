@@ -318,7 +318,7 @@ function billsView(input: {
   const paid = paidBills.length;
   const total = unpaid.length + paid;
   return {
-    visible: rows.length > 0,
+    visible: total > 0 || rows.length > 0,
     paid,
     total,
     percent: total > 0 ? Math.round((paid / total) * 100) : 0,

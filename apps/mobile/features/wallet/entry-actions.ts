@@ -4,7 +4,7 @@ import { walletKeys } from "./query-keys";
 
 export type EntryAction = "confirm" | "unconfirm" | "unskip";
 
-export const ENTRY_ACTION_KEYS: Record<EntryAction, readonly unknown[]> = {
+const ENTRY_ACTION_KEYS: Record<EntryAction, readonly unknown[]> = {
   confirm: walletKeys.confirmEntry,
   unconfirm: walletKeys.unconfirmEntry,
   unskip: walletKeys.unskipEntry,
@@ -22,14 +22,4 @@ export function isEntryActionPending(
       predicate: (mutation) => mutation.state.variables === entryId,
     }) > 0
   );
-}
-
-/** Drop earlier failures of ledger entry actions, so only the new one shows. */
-export function clearFailedEntryActions(qc: QueryClient): void {
-  const cache = qc.getMutationCache();
-  for (const key of Object.values(ENTRY_ACTION_KEYS)) {
-    for (const mutation of cache.findAll({ mutationKey: key, status: "error" })) {
-      cache.remove(mutation);
-    }
-  }
 }

@@ -153,6 +153,21 @@ describe("buildRecurringView card", () => {
     expect(view.empty).toBe(true);
   });
 
+  it("waits for recurring income before showing the empty state", () => {
+    expect(build({ incomeReady: false }).empty).toBe(false);
+    expect(build({ incomeReady: true }).empty).toBe(true);
+  });
+
+  it("keeps expense rows and the card when recurring income fails", () => {
+    const view = build({
+      bills: [bill()],
+      incomeReady: false,
+    });
+    expect(view.empty).toBe(false);
+    expect(view.bills).toHaveLength(1);
+    expect(view.card.monthly).toBe(145000);
+  });
+
   it("puts the preferred currency on the card and lists the others apart, never adding them", () => {
     const view = build({
       bills: [
