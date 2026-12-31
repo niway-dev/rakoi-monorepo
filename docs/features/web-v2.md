@@ -17,7 +17,9 @@ paths:
 
 Signed-in people move around the app from a sidebar: add an expense, open the inbox, the wallet or a
 group, and manage friends and their account. A group shows what you owe or are owed, its expenses
-(your share, or a table by person) and what repeats every period. The landing, sign-in, join and shared summary screens
+(your share, or a table by person), who pays whom and what repeats every period. A debt of yours can
+be recorded as paid, in full or in part, and the person who receives a payment confirms or disputes
+it. The landing, sign-in, join and shared summary screens
 have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
@@ -37,8 +39,11 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
    items. `expense-matrix.ts` turns the expenses into the by-person table and the sentence that says
    why the balance is what it is. `?view=person` keeps that table in the address.
 8. "People & settings" opens the legacy members drawer, with the invite link, the share summary and,
-   for admins, the settings. "Who owes who" and payments stay in the legacy settlements section
-   under the new content.
+   for admins, the settings.
+9. "Who pays whom" (`settle-up/`) lists the simplified debts, one row per pair and currency.
+   `settle-model.ts` decides what can be recorded on each. Recording creates a settlement in the
+   debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
+   by the debtor waits until the creditor confirms it. "History" lists every payment.
 
 ## Decisions
 
@@ -64,6 +69,13 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
   menu there. _Rejected:_ the old floating button. _Reopen when:_ phone navigation is designed.
 - **Pinning a group lives only in the sidebar row menu.** _Rejected:_ a second pin button on the
   group screen. _Reopen when:_ people cannot find it.
+- **One simplified list of debts replaces the other debt views.** The pair-by-pair cards, their
+  expense chains, the consolidation summary and the view switch are gone. _Rejected:_ keeping them
+  behind a toggle, which the design drops. _Reopen when:_ people cannot tell why they owe someone.
+- **In-app reminders are offered for debts in soles only.** The server takes no currency and words
+  the notification with "S/". Other currencies, and people without an account, get the WhatsApp
+  reminder. _Rejected:_ sending an amount the notification would label wrong. _Reopen when:_ the
+  reminder endpoint takes a currency.
 
 ## Gotchas
 
@@ -82,6 +94,12 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
   legacy `memberBreakdown` balance adds currencies together.
 - The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
   hydration fails for people in other time zones.
+- The server books a payment on the newest open settlement of the pair in that currency and refuses
+  more than what is left on it, even when the pair now owes more. The record sheet caps the amount
+  and says so.
+- A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
+  means the group's currency.
+- Payment and reminder notifications written by the server say "S/" whatever the currency.
 - An expense does not say which recurring item created it, so rows cannot be marked as repeating.
 - `vite build` does not report a missing import. Run `tsc` before trusting a green build.
 - Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and
