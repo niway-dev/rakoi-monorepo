@@ -23,6 +23,7 @@ export default function NewExpenseScreen() {
   return (
     <ExpenseForm
       detail={detail.data}
+      refreshing={detail.isFetching}
       submitting={createExpense.isPending}
       submitError={
         createExpense.isError

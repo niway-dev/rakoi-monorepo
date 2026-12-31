@@ -66,6 +66,8 @@ dark. The copy is Spanish; the code is English.
 
 ## Gotchas
 
+- "Agregar gasto" stays off while the group is being refetched, and a member who arrives meanwhile
+  joins the even split. Without both, an expense saved right after adding someone left them out.
 - A payment to someone without an account stays pending until that person joins the group and claims
   their place; the payment sheet says so.
 - Lucide draws `Users` differently from the canvas since its 1.x versions; use `People` from

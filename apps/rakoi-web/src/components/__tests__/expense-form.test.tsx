@@ -116,6 +116,33 @@ describe("<ExpenseForm /> — submit gating", () => {
     expect(saving).toBeDisabled();
   });
 
+  it("blocks saving while the member list is refreshing, so nobody is left out of the split", async () => {
+    const { onSubmit, rerender } = renderForm({ isRefreshingMembers: true });
+    const user = userEvent.setup();
+    await user.type(getDescriptionInput(), "Cena");
+    await user.type(getAmountInput(), "10");
+
+    expect(getSaveButton()).toBeDisabled();
+    await user.type(getAmountInput(), "{Enter}");
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    rerender(
+      <ExpenseForm
+        members={[...members, { memberId: "m3", displayName: "Carla" }]}
+        currencySymbol="S/"
+        currentMemberId="m1"
+        isPending={false}
+        isRefreshingMembers={false}
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    await user.click(getSaveButton());
+
+    const { splits } = onSubmit.mock.calls[0]![0];
+    expect(splits.map((s: { memberId: string }) => s.memberId)).toEqual(["m1", "m2", "m3"]);
+  });
+
   it("uses the submitLabel prop for the action button", () => {
     renderForm({ submitLabel: "Update expense" });
     expect(screen.getByRole("button", { name: /update expense/i })).toBeInTheDocument();

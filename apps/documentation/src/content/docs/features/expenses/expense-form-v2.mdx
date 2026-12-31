@@ -55,6 +55,7 @@ N/A — pure UI changes.
 - ⚠️ **`inputMode="decimal"` is essential** — without it, mobile keyboards show the full QWERTY layout instead of the numeric pad
 - ⚠️ **Comma stripping on parse** — the raw state (`amountStr`) never contains commas. Commas are only in the display value. All downstream calculations use `amountStr` directly.
 - ⚠️ **Fixed bottom bar z-index** — uses `z-40` to stay above content but below drawers (`z-50`). If new overlays are added, check stacking.
+- ⚠️ **Save waits for the member list** — a new expense cannot be saved while the group is being refetched (`isRefreshingMembers`). Adding a member only starts that refetch, so saving earlier sent an even split without the new member.
 
 ## Dependencies
 

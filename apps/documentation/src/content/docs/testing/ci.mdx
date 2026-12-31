@@ -39,6 +39,15 @@ Both jobs run `db:push:ci` because they execute on separate runners and each nee
 
 To recover, reset the branch to a clean schema so push has no ambiguity: drop the `rakoi_*` tables and re-push (a clean DB creates everything from scratch with no prompts). The weekly reset is the durable place to do this.
 
+## Gotcha: slow connections from the runner
+
+RelayRunner sends the jobs to a Mac mini on Wi-Fi first. Opening a connection to Neon from there sometimes takes more than 10 seconds, and the integration tests then failed with `ConnectTimeoutError` or `signUp failed: 422`. Two settings absorb this:
+
+- Integration tests repeat a request whose connection never opened (`src/test/retry-connect.ts`), three attempts in total. A request that did reach the database is never repeated.
+- Playwright waits longer in CI: 15 seconds per assertion and 60 per test.
+
+If `Request attempt … failed` shows up often in the logs, look at the network of the runner, not at the tests.
+
 ## Debugging a failing run
 
 - API errors are logged as `InternalError` and hide the cause. To see the real DB error temporarily, log `e.cause` in the failing use case's `catch` (NeonDbError carries `message` + `code`, e.g. `42703` = undefined column).

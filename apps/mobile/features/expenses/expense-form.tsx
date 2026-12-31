@@ -17,7 +17,13 @@ import { Caption, Figure, Txt } from "@/components/marea/text";
 import { formatDay } from "@/lib/dates";
 import { centsToInput, formatAmount, isLongFigure, parseAmountToCents } from "@/lib/format";
 import { shortNames } from "@/lib/names";
-import { buildPayers, buildSplits, resolveSplitMode, validateSplit } from "./build-expense-input";
+import {
+  buildPayers,
+  buildSplits,
+  evenSplitMembers,
+  resolveSplitMode,
+  validateSplit,
+} from "./build-expense-input";
 import { assignedHint, extrasSentence, paidBySentence, payerLabel } from "./expense-view";
 import type { CreateExpenseInput, ExpenseRow, GroupDetailResult } from "./types";
 
@@ -45,6 +51,7 @@ function toCents(inputs: Record<string, string>, memberIds: string[]): Record<st
 export function ExpenseForm({
   detail,
   initial,
+  refreshing = false,
   submitting,
   submitError,
   onSubmit,
@@ -53,6 +60,8 @@ export function ExpenseForm({
   detail: GroupDetailResult;
   /** When present, the form edits this expense. */
   initial?: ExpenseRow;
+  /** The group is being refetched: saving now could leave someone out of the split. */
+  refreshing?: boolean;
   submitting: boolean;
   submitError: string | null;
   onSubmit: (input: CreateExpenseInput) => void;
@@ -73,11 +82,7 @@ export function ExpenseForm({
     return initial.paidBy.length === 1 ? initial.paidBy[0]!.memberId : null;
   });
   const [splitMode, setSplitMode] = useState<SplitType>(initialMode);
-  const [selected, setSelected] = useState<string[]>(() =>
-    initial && initialMode === SPLIT_TYPES.EVEN && initial.splits.length > 0
-      ? initial.splits.map((s) => s.memberId)
-      : memberIds,
-  );
+  const [toggledIds, setToggledIds] = useState<string[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
     initial && initialMode === SPLIT_TYPES.AMOUNTS
       ? Object.fromEntries(initial.splits.map((s) => [s.memberId, centsToInput(s.amount)]))
@@ -96,13 +101,21 @@ export function ExpenseForm({
   const [error, setError] = useState<string | null>(null);
 
   const cents = parseAmountToCents(amount) ?? 0;
+  const selected = evenSplitMembers({
+    memberIds,
+    originalIds:
+      initial && initialMode === SPLIT_TYPES.EVEN && initial.splits.length > 0
+        ? initial.splits.map((s) => s.memberId)
+        : undefined,
+    toggledIds,
+  });
   const amountsCents = toCents(amounts, memberIds);
   const extrasCents = toCents(extras, memberIds);
   const splitInputs = {
     splitMode,
     cents,
     memberIds,
-    selectedIds: memberIds.filter((id) => selected.includes(id)),
+    selectedIds: selected,
     amountsCents,
     extrasMap: new Map(Object.entries(extrasCents).filter(([, extra]) => extra > 0)),
     currency,
@@ -113,7 +126,7 @@ export function ExpenseForm({
     : {};
 
   const count = {
-    [SPLIT_TYPES.EVEN]: splitInputs.selectedIds.length,
+    [SPLIT_TYPES.EVEN]: selected.length,
     [SPLIT_TYPES.AMOUNTS]: Object.values(amountsCents).filter((part) => part > 0).length,
     [SPLIT_TYPES.EXTRAS]: memberIds.length,
   }[splitMode];
@@ -149,11 +162,11 @@ export function ExpenseForm({
   }
 
   function toggle(id: string) {
-    setSelected((current) => {
-      if (!current.includes(id)) return [...current, id];
-      // Someone has to pay for it.
-      return splitInputs.selectedIds.length > 1 ? current.filter((other) => other !== id) : current;
-    });
+    // Someone has to pay for it.
+    if (selected.length === 1 && selected[0] === id) return;
+    setToggledIds((current) =>
+      current.includes(id) ? current.filter((other) => other !== id) : [...current, id],
+    );
   }
 
   return (
@@ -173,6 +186,7 @@ export function ExpenseForm({
               quiet
               label={initial ? "Guardar cambios" : "Agregar gasto"}
               loading={submitting}
+              disabled={refreshing}
               onPress={handleSubmit}
             />
           </>

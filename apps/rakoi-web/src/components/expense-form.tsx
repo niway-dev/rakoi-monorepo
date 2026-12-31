@@ -32,6 +32,8 @@ type ExpenseFormProps = {
   currencySymbol: string;
   currentMemberId: string | undefined;
   isPending: boolean;
+  /** The member list is being refetched: saving now could leave someone out of the split. */
+  isRefreshingMembers?: boolean;
   submitLabel: string;
   initialValues?: InitialValues;
   onSubmit: (data: ExpenseFormData) => void;
@@ -85,6 +87,7 @@ export function ExpenseForm({
   currencySymbol,
   currentMemberId,
   isPending,
+  isRefreshingMembers = false,
   submitLabel,
   initialValues,
   onSubmit,
@@ -827,7 +830,7 @@ export function ExpenseForm({
           data-testid="expense-submit"
           className="w-full"
           size="lg"
-          disabled={isPending || !description.trim() || amountCentimos <= 0}
+          disabled={isPending || isRefreshingMembers || !description.trim() || amountCentimos <= 0}
         >
           {isPending ? t("saving") : submitLabel}
         </Button>

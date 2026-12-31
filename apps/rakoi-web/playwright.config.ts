@@ -5,8 +5,10 @@ const API_PORT = Number(process.env.E2E_API_PORT ?? 3101);
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 30_000,
-  expect: { timeout: 5_000 },
+  // The CI runner reaches the test database over Wi-Fi, where a sign-up has
+  // taken just over 5 s.
+  timeout: process.env.CI ? 60_000 : 30_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
