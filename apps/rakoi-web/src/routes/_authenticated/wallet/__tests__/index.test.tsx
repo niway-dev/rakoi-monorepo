@@ -315,7 +315,7 @@ describe("<WalletPage /> — filter & pagination", () => {
 describe("<WalletPage /> — adding", () => {
   it("opens the add sheet from its button", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
-    const { router } = await await renderPage();
+    const { router } = await renderPage();
 
     await userEvent.click(await screen.findByTestId("add-entry-fab"));
 
