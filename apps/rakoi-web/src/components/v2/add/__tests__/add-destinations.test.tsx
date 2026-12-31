@@ -357,6 +357,19 @@ describe("<AddSheet /> — a repeating wallet expense", () => {
     ).toBeVisible();
   });
 
+  it("says where a day past the 28th falls in shorter months", async () => {
+    const { user } = await renderSheet("/wallet?add=1");
+    const shortMonths = () => screen.queryByText("In shorter months it falls on the last day.");
+    expect(shortMonths()).not.toBeInTheDocument();
+
+    await user.click(repeat("Every month"));
+    expect(shortMonths()).toBeVisible();
+    await user.selectOptions(dayOfMonth(), "28");
+    expect(shortMonths()).not.toBeInTheDocument();
+    await user.selectOptions(dayOfMonth(), "29");
+    expect(shortMonths()).toBeVisible();
+  });
+
   it("creates a bill", async () => {
     const { user, router } = await renderSheet("/wallet?add=1");
     await type(user);
@@ -449,6 +462,26 @@ describe("<AddSheet /> — a repeating group expense", () => {
     expect(toast.success).toHaveBeenCalledWith("Recurring payment created");
     expect(api.groups.createExpense).not.toHaveBeenCalled();
     expect(at(router)).toBe("/groups/g-1");
+  });
+
+  it("sends 28 for a later day chosen in the wallet, which keeps it", async () => {
+    const { user } = await renderSheet("/wallet?add=repeat");
+    await type(user, "90");
+    await user.selectOptions(dayOfMonth(), "30");
+    await user.selectOptions(dayOfMonth(), "31");
+
+    await user.click(await chip("Viaje a Cusco"));
+    await loaded();
+    expect(dayOfMonth()).toHaveValue("28");
+    await user.click(await chip("My wallet"));
+    expect(dayOfMonth()).toHaveValue("31");
+    await user.click(await chip("Viaje a Cusco"));
+    await user.click(submit());
+
+    await waitFor(() => expect(api.recurring.createRecurringConfig).toHaveBeenCalled());
+    expect(api.recurring.createRecurringConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ groupId: "g-1", billingDay: 28 }),
+    );
   });
 
   it("creates a weekly item billed on the start date's day", async () => {

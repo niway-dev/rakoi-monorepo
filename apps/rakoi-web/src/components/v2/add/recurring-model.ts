@@ -29,9 +29,12 @@ export type RecurringPayload = {
   startDate: string;
 };
 
-/** The server takes 1 to 28, so that every month has the day. */
+/**
+ * The server takes 1 to 28, so that every month has the day. A day chosen while
+ * the form pointed at My wallet can be later.
+ */
 export const monthDayFor = (startDate: string, chosen: number | null) =>
-  chosen ?? Math.min(dayOfMonth(startDate), 28);
+  Math.min(chosen ?? dayOfMonth(startDate), 28);
 
 export function buildRecurring(
   expense: ExpensePayload,

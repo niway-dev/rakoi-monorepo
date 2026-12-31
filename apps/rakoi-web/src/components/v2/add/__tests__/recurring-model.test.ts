@@ -29,6 +29,11 @@ describe("monthDayFor", () => {
     expect(monthDayFor("2026-12-31", null)).toBe(28);
     expect(monthDayFor("2026-12-31", 3)).toBe(3);
   });
+
+  // A day chosen for a wallet bill can be past what a group item takes.
+  it("caps a chosen day at 28 too", () => {
+    expect(monthDayFor("2026-12-05", 31)).toBe(28);
+  });
 });
 
 describe("buildRecurring", () => {

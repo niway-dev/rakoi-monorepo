@@ -677,6 +677,7 @@
     "myWallet": "My wallet",
     "walletNote": "Goes to My wallet. Only you see it.",
     "billNote": "It shows up in My wallet as pending every month. Only you see it.",
+    "billShortMonth": "In shorter months it falls on the last day.",
     "recurringNote": "It is not added by itself: an admin adds each one from the group.",
     "repeats": "Does it repeat?",
     "repeatNone": "No",

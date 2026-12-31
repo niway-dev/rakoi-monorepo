@@ -677,6 +677,7 @@
     "myWallet": "Mi billetera",
     "walletNote": "Entra a Mi billetera. Solo lo ves tú.",
     "billNote": "Cada mes aparece como pendiente en Mi billetera. Solo lo ves tú.",
+    "billShortMonth": "En los meses más cortos cae el último día.",
     "recurringNote": "No se agrega solo: un admin registra cada uno desde el grupo.",
     "repeats": "¿Se repite?",
     "repeatNone": "No",

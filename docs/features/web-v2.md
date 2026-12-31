@@ -189,6 +189,7 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
   means the group's currency.
 - Payment and reminder notifications written by the server say "S/" whatever the currency.
 - An expense does not say which recurring item created it, so rows cannot be marked as repeating.
+- A day past 28 chosen for a wallet bill stays in the form while it points at a group, which gets 28. The bill itself falls on the last day of shorter months.
 - A group recurring item is not charged by itself. The only cron handles wallet bills; a group
   expense appears when an admin picks "Generate now". The sheet's hint says so.
 - A recurring item has one payer, and the server accepts it from group admins only. The sheet

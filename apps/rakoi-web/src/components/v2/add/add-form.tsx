@@ -370,12 +370,11 @@ export function AddForm({
   };
   const startLabel = () =>
     draft.day === today() ? t("startsToday") : t("startsOn", { day: formatDay(draft.day, locale) });
+  const billDay = draft.monthDay ?? dayOfMonth(draft.day);
   const monthDay = () => {
     if (repeat !== "monthly") return null;
     return {
-      value: toWallet
-        ? (draft.monthDay ?? dayOfMonth(draft.day))
-        : Math.min(monthDayFor(draft.day, draft.monthDay), 28),
+      value: toWallet ? billDay : monthDayFor(draft.day, draft.monthDay),
       last: toWallet ? 31 : 28,
       onChange: (day: number) => change({ monthDay: day }),
     };
@@ -532,6 +531,9 @@ export function AddForm({
             <p {...stylex.props(formStyles.note)}>
               {t(repeat === "monthly" ? "billNote" : "walletNote")}
             </p>
+            {repeat === "monthly" && billDay > 28 && (
+              <p {...stylex.props(formStyles.note)}>{t("billShortMonth")}</p>
+            )}
             {!income && groups.length === 0 && !groupsState && <NoGroups />}
           </>
         ) : !groupId ? (
