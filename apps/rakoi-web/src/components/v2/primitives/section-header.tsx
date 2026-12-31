@@ -7,6 +7,8 @@ const styles = stylex.create({
   root: {
     alignItems: "center",
     display: "flex",
+    // On the narrowest phones the action moves under the title.
+    flexWrap: "wrap",
     gap: 12,
     justifyContent: "space-between",
     minHeight: 48,

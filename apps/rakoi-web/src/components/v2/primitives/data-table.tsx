@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, MouseEventHandler, ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
@@ -17,6 +17,10 @@ const styles = stylex.create({
     backgroundColor: "transparent",
     borderBottomColor: colors.border,
     borderBottomWidth: 1,
+  },
+  clickableRow: {
+    backgroundColor: { default: "transparent", ":hover": colors.secondary },
+    cursor: "pointer",
   },
   footer: {
     backgroundColor: "transparent",
@@ -84,8 +88,17 @@ export const DataTableFooter = ({ children }: { children: ReactNode }) => (
   <TableFooter style={styles.footer}>{children}</TableFooter>
 );
 
-export const DataTableRow = ({ children }: { children: ReactNode }) => (
-  <TableRow style={styles.row}>{children}</TableRow>
+export const DataTableRow = ({
+  children,
+  onClick,
+}: {
+  children: ReactNode;
+  /** A shortcut for the pointer; the row still needs a link or a button. */
+  onClick?: MouseEventHandler<HTMLTableRowElement>;
+}) => (
+  <TableRow onClick={onClick} style={[styles.row, onClick && styles.clickableRow]}>
+    {children}
+  </TableRow>
 );
 
 type CellProps = Omit<ComponentProps<"td">, "className" | "style"> & { numeric?: boolean };

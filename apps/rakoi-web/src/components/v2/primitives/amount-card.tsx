@@ -23,10 +23,15 @@ const styles = stylex.create({
     width: "min(300px, 36%)",
   },
   body: {
+    columnGap: 40,
+    containerType: "inline-size",
+    display: "flex",
+    flexWrap: "wrap",
     minHeight: 126,
     paddingBlockStart: 18,
     paddingInline: 20,
     position: "relative",
+    rowGap: 14,
   },
   label: {
     fontSize: 16,
@@ -37,15 +42,17 @@ const styles = stylex.create({
   },
   amount: {
     display: "block",
-    fontSize: "clamp(40px, 12vw, 64px)",
     margin: 0,
   },
+  // As large as the board's figure while it fits; a long amount shrinks instead
+  // of being cut off by the card.
+  amountSize: (ems: number) => ({ fontSize: `min(64px, calc(100cqi / ${ems}))` }),
   footer: {
     alignItems: "center",
     borderTopColor: brand.cyanDeep,
     borderTopStyle: "solid",
     borderTopWidth: 1,
-    columnGap: 16,
+    columnGap: 12,
     display: "flex",
     flexWrap: "wrap",
     fontSize: 15,
@@ -53,6 +60,7 @@ const styles = stylex.create({
     justifyContent: "space-between",
     marginInline: 20,
     minHeight: 44,
+    paddingBlock: 6,
     position: "relative",
   },
 });
@@ -61,17 +69,33 @@ const WAVES = Array.from({ length: 9 }, (_, index) => 210 + index * 12);
 /** The one wave the board draws in the accent color. */
 const WINK_WAVE = 270;
 
-export type AmountCardProps = {
+export type AmountFigure = {
   label: string;
   /** Already formatted, without the currency: "365.00". */
   amount: string;
   currency: string;
+};
+
+export type AmountCardProps = AmountFigure & {
+  /** Further figures, e.g. the balance in another currency. */
+  more?: ReadonlyArray<AmountFigure>;
   footerStart?: ReactNode;
   footerEnd?: ReactNode;
 };
 
+/** Roughly how wide a figure is, counted in its own font size. */
+const widthInEms = ({ amount, currency }: AmountFigure) =>
+  0.55 * amount.length + 0.4 * currency.length + 0.2;
+
 /** The cyan card with the one figure a screen is about. */
-export function AmountCard({ label, amount, currency, footerStart, footerEnd }: AmountCardProps) {
+export function AmountCard({
+  label,
+  amount,
+  currency,
+  more = [],
+  footerStart,
+  footerEnd,
+}: AmountCardProps) {
   const labelId = useId();
   const hasFooter = footerStart != null || footerEnd != null;
 
@@ -94,13 +118,17 @@ export function AmountCard({ label, amount, currency, footerStart, footerEnd }: 
         ))}
       </svg>
       <div {...stylex.props(styles.body)}>
-        <p id={labelId} {...stylex.props(styles.label)}>
-          {label}
-        </p>
-        <p {...stylex.props(text.amount, styles.amount)}>
-          <span {...stylex.props(text.amountUnit)}>{currency}</span>
-          {amount}
-        </p>
+        {[{ label, amount, currency }, ...more].map((figure, index) => (
+          <div key={figure.currency}>
+            <p id={index === 0 ? labelId : undefined} {...stylex.props(styles.label)}>
+              {figure.label}
+            </p>
+            <p {...stylex.props(text.amount, styles.amount, styles.amountSize(widthInEms(figure)))}>
+              <span {...stylex.props(text.amountUnit)}>{figure.currency}</span>
+              {figure.amount}
+            </p>
+          </div>
+        ))}
       </div>
       {hasFooter && (
         <div {...stylex.props(styles.footer)}>
