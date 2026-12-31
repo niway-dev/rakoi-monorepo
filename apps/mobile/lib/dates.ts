@@ -135,6 +135,12 @@ export function monthKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+/** The month before a month key, e.g. "2026-11" for "2026-12". */
+export function previousMonthKey(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return monthKey(new Date(year!, monthNumber! - 2, 1));
+}
+
 export function monthName(locale: Locale, date = new Date()): string {
   return MONTHS[locale][date.getMonth()]!;
 }

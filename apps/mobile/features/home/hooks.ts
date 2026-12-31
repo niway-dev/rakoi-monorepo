@@ -6,31 +6,47 @@ import type { ApiEnvelope } from "@/features/expenses/types";
 import { useAllBalances, usePendingRequests } from "@/features/notifications/hooks";
 import { useWalletDashboard } from "@/features/wallet/hooks";
 import { apiFetch } from "@/lib/api-client";
-import { monthKey } from "@/lib/dates";
+import { monthKey, previousMonthKey } from "@/lib/dates";
 
 import { buildTodo } from "./todo";
 
-/** Everything Inicio needs: group balances, friend requests and the wallet month. */
+/**
+ * Everything Inicio needs: group balances, friend requests and this month's
+ * wallet plus the previous month's, so an unpaid bill survives the 1st.
+ */
 export function useHomeTodo() {
   const { locale, t } = useI18n();
   const balances = useAllBalances();
   const friends = usePendingRequests();
-  const wallet = useWalletDashboard(monthKey());
+  const month = monthKey();
+  const wallet = useWalletDashboard(month);
+  const previousWallet = useWalletDashboard(previousMonthKey(month));
   const todo = buildTodo({
     balances: balances.data,
     friends: friends.data ?? [],
     wallet: wallet.data ?? null,
+    previousWallet: previousWallet.data ?? null,
     locale,
     t,
   });
   return {
     todo,
     groups: balances.groups,
-    isPending: balances.isPending || friends.isPending || wallet.isPending,
-    isError: balances.isError || friends.isError || wallet.isError,
+    isPending:
+      balances.isPending || friends.isPending || wallet.isPending || previousWallet.isPending,
+    isError: balances.isError || friends.isError || wallet.isError || previousWallet.isError,
     hasData:
-      balances.groups !== undefined || friends.data !== undefined || wallet.data !== undefined,
-    refetch: () => Promise.all([balances.refetch(), friends.refetch(), wallet.refetch()]),
+      balances.groups !== undefined ||
+      friends.data !== undefined ||
+      wallet.data !== undefined ||
+      previousWallet.data !== undefined,
+    refetch: () =>
+      Promise.all([
+        balances.refetch(),
+        friends.refetch(),
+        wallet.refetch(),
+        previousWallet.refetch(),
+      ]),
   };
 }
 

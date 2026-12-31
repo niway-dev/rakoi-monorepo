@@ -73,8 +73,8 @@ const bill = (overrides: Partial<PendingBill> = {}): PendingBill => ({
   ...overrides,
 });
 
-const wallet = (pendingBills: PendingBill[] = []): WalletDashboard => ({
-  month: "2026-12",
+const wallet = (pendingBills: PendingBill[] = [], month = "2026-12"): WalletDashboard => ({
+  month,
   totalIn: 0,
   totalOut: 0,
   netBalance: 0,
@@ -125,31 +125,53 @@ describe("buildTodo", () => {
           dueDate: "2026-12-27T00:00:00.000Z",
         }),
         bill({
-          entryId: "le-3",
-          billEntryId: "b-3",
+          entryId: "le-soon",
+          billEntryId: "b-soon",
           name: "Luz",
           amount: 8450,
-          dueDate: "2027-01-02T00:00:00.000Z",
-        }),
-        bill({
-          entryId: "le-future",
-          billEntryId: "b-future",
-          name: "Agua",
-          dueDate: "2027-01-03T00:00:00.000Z",
+          dueDate: "2026-12-31T00:00:00.000Z",
         }),
         bill({ entryId: "le-skip", billEntryId: "b-skip", name: "Gimnasio", status: "skipped" }),
         bill({ entryId: null, billEntryId: "b-none", name: "Cable" }),
       ]),
+      previousWallet: wallet(
+        [
+          bill({
+            entryId: "le-prev",
+            billEntryId: "b-prev",
+            name: "Agua",
+            amount: 5000,
+            dueDate: "2026-11-29T00:00:00.000Z",
+          }),
+        ],
+        "2026-11",
+      ),
     });
     expect(lists.now.map((i) => [i.title, i.detail, i.actionLabel])).toEqual([
       ["Internet, S/ 129.90", "Billetera, venció hace 3 días", "Ya pagué"],
-      ["Luz, S/ 84.50", "Billetera, vence en 3 días", "Ya pagué"],
+      ["Luz, S/ 84.50", "Billetera, vence mañana", "Ya pagué"],
+      ["Agua, S/ 50.00", "Billetera, venció hace 31 días", "Ya pagué"],
     ]);
     expect(lists.now[0]).toMatchObject({
       kind: "bill",
       undo: true,
       action: { kind: "confirmBill", entryId: "le-over" },
     });
+  });
+
+  it("leaves out bills that are still more than three days away", () => {
+    const lists = build({
+      now: new Date(2026, 11, 20, 12, 0),
+      wallet: wallet([
+        bill({
+          entryId: "le-future",
+          billEntryId: "b-future",
+          name: "Agua",
+          dueDate: "2026-12-31T00:00:00.000Z",
+        }),
+      ]),
+    });
+    expect(lists.now).toEqual([]);
   });
 
   it("lists pending friend requests with Accept", () => {
@@ -161,7 +183,7 @@ describe("buildTodo", () => {
         id: "friend:f1",
         kind: "friend",
         who: "Carla Vega",
-        title: "Carla Vega quiere ser tu amiga",
+        title: "Carla Vega quiere agregarte a sus amigos",
         detail: "Solicitud de amistad",
         actionLabel: "Aceptar",
         action: { kind: "acceptFriend", friendshipId: "f1" },
@@ -327,6 +349,101 @@ describe("buildTodo", () => {
     });
   });
 
+  it("subtracts payments already sent from a debt owed to you", () => {
+    const owed = inGroup({
+      memberBreakdown: [
+        {
+          memberId: "me",
+          displayName: "Andrea Salas",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+        {
+          memberId: "m3",
+          displayName: "Mateo Ruiz",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+      ],
+      simplifiedDebts: [
+        {
+          fromMemberId: "m3",
+          fromName: "Mateo Ruiz",
+          toMemberId: "me",
+          toName: "Andrea Salas",
+          amount: 5000,
+        },
+      ],
+      settlements: [
+        settlement({
+          debtorId: "m3",
+          debtorName: "Mateo Ruiz",
+          creditorId: "me",
+          creditorName: "Andrea Salas",
+          payments: [payment({ amount: 2000 })],
+        }),
+      ],
+    });
+    const [item] = build({ balances: [owed] }).later;
+    expect(item).toMatchObject({
+      kind: "owed",
+      title: "Mateo te debe S/ 30.00",
+      action: {
+        kind: "remind",
+        groupId: "g1",
+        debtorMemberId: "m3",
+        amount: 3000,
+        currency: "PEN",
+      },
+    });
+  });
+
+  it("hides a debt owed to you once a payment covers it, because the confirm row shows it", () => {
+    const owed = inGroup({
+      memberBreakdown: [
+        {
+          memberId: "me",
+          displayName: "Andrea Salas",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+        {
+          memberId: "m3",
+          displayName: "Mateo Ruiz",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+      ],
+      simplifiedDebts: [
+        {
+          fromMemberId: "m3",
+          fromName: "Mateo Ruiz",
+          toMemberId: "me",
+          toName: "Andrea Salas",
+          amount: 5000,
+        },
+      ],
+      settlements: [
+        settlement({
+          debtorId: "m3",
+          debtorName: "Mateo Ruiz",
+          creditorId: "me",
+          creditorName: "Andrea Salas",
+          payments: [payment({ amount: 5000 })],
+        }),
+      ],
+    });
+    expect(build({ balances: [owed] }).later).toEqual([]);
+  });
+
   it("leaves the remind button off for people without an account", () => {
     const offline = inGroup({
       memberBreakdown: [
@@ -438,6 +555,15 @@ describe("withHandled", () => {
   it("does not double a handled row the source still has", () => {
     const handled: Record<string, HandledEntry> = { b: { item: b, section: "now", index: 1 } };
     const merged = withHandled({ now: [a, b, c], later: [] }, handled);
+    expect(merged.now.map((i) => i.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("keeps a second handled row in its shown place after the source dropped the first", () => {
+    const handled: Record<string, HandledEntry> = {
+      b: { item: b, section: "now", index: 1 },
+      c: { item: c, section: "now", index: 2 },
+    };
+    const merged = withHandled({ now: [a], later: [] }, handled);
     expect(merged.now.map((i) => i.id)).toEqual(["a", "b", "c"]);
   });
 });

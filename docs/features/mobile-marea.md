@@ -45,13 +45,15 @@ dark. The copy is Spanish and English; the code is English.
     fails when a `.tsx` under `app/`, `components/` or `features/` holds a string with Spanish
     accents or `¿¡` (`i18n/source-copy.test.ts`). Pure helpers take the catalog (`t`) as an argument.
 12. Inicio has two lists built from data the app already loads (`features/home/todo.ts`): "Te toca
-    ahora" with payments waiting for your answer, bills overdue or due within three days (not
-    skipped, and only cards with a ledger entry) and pending friend requests; "Sin apuro" with
-    debts you owe (payment sheet, or "a payment is waiting" when nothing is left to pay) and debts
-    owed to you ("Recordar", with no button for people without an account, whose row opens the
-    group accounts). If one source fails the rest still show and a notice says something is
-    missing. A handled row stays in place as "Listo" until the screen reloads, refreshes or loses
-    focus; only bills offer "Deshacer".
+    ahora" with payments waiting for your answer (their row opens Actividad), bills overdue or due
+    within three days from the current and previous month dashboards (skipped bills and cards with
+    no ledger entry are left out) and pending friend requests; "Sin apuro" with debts you owe
+    (payment sheet, or "a payment is waiting" when nothing is left to pay) and debts owed to you
+    ("Recordar", which subtracts payments already submitted; a debt covered by them leaves only the
+    confirm row, and people without an account get no button and the row opens the group accounts).
+    The payment sheet reads the live debt from the loaded data and closes if it is gone. If one
+    source fails the rest still show and a notice says something is missing. A handled row stays in
+    place as "Listo" until the screen reloads, refreshes or loses focus; only bills offer "Deshacer".
 
 ## Decisions
 
@@ -93,20 +95,25 @@ dark. The copy is Spanish and English; the code is English.
   the next month in UTC, and the month's bills would not be created. _Rejected:_ sending the
   device's timezone. _Reopen when:_ the API stores a timezone per person.
 - **Inicio builds its lists from the sources the rest of the app already loads** (group balances,
-  pending friend requests, wallet dashboard) instead of a server inbox endpoint. _Rejected:_ a
-  new server inbox endpoint for two lists the app can derive. _Reopen when:_ the API has a server
-  inbox with state the app cannot derive.
+  pending friend requests, the current and previous month wallet dashboards) instead of a server
+  inbox endpoint. _Rejected:_ a new server inbox endpoint for two lists the app can derive.
+  _Reopen when:_ the API has a server inbox with state the app cannot derive.
 - **Only bills can be undone from Inicio, and a handled row stays until reload or blur.** A paid
   bill can be unconfirmed (`POST /wallet/bill-entries/{ledgerEntryId}/unconfirm`); confirming a
   payment or accepting a friend has no undo in the API. _Rejected:_ an "Deshacer" that pretends
   to revert irreversible actions. _Reopen when:_ payments or friend requests become reversible.
-- **"Recordar" sends the currency of the debt and treats HTTP 429 as "Ya le recordaste hoy".**
-  `apiFetch` errors carry the HTTP status so the screen can say why it refused. _Rejected:_ a
-  second wording without the status, which looked like a network failure. _Reopen when:_ the API
-  allows more than one reminder a day.
+- **"Recordar" sends the remainder and currency of the debt and treats HTTP 429 as "Ya le recordaste hoy".**
+  Submitted-but-unconfirmed payments reduce what is owed to you, as they do for what you owe, and a
+  debt fully covered hides its "Recordar" row because the confirm row already shows it. `apiFetch`
+  errors carry the HTTP status so the screen can say why it refused. _Rejected:_ a second wording
+  without the status, which looked like a network failure. _Reopen when:_ the API allows more than
+  one reminder a day.
 
 ## Gotchas
 
+- The wallet dashboard is scoped to one month, so Inicio reads the current and previous month to
+  keep an unpaid bill visible after the 1st. Next-month bills have no ledger entry yet because the
+  API creates entries only for the current month; they show up once that month begins.
 - "Agregar gasto" stays off while the group is being refetched, and a member who arrives meanwhile
   joins the even split. Without both, an expense saved right after adding someone left them out.
 - A payment to someone without an account stays pending until that person joins the group and claims

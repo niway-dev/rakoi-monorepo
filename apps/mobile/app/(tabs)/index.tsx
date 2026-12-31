@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { Bell } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -24,7 +24,7 @@ import { SettleSheet } from "@/features/expenses/settle-sheet";
 import { netByCurrency, netLabel } from "@/features/groups/net-summary";
 import { useHomeTodo, useRemindDebt } from "@/features/home/hooks";
 import { withHandled } from "@/features/home/todo";
-import type { HandledEntry, TodoAction, TodoItem, TodoSection } from "@/features/home/todo";
+import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
 import { EntrySheet } from "@/features/wallet/entry-sheet";
 import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
 import { apiErrorStatus, errorMessage } from "@/lib/error-message";
@@ -114,23 +114,48 @@ export default function HomeScreen() {
   const remind = useRemindDebt();
   const [adding, setAdding] = useState(false);
   const [handled, setHandled] = useState<Record<string, HandledEntry>>({});
-  const [settling, setSettling] = useState<Extract<TodoAction, { kind: "settle" }> | null>(null);
+  const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [request, setRequest] = useState<{ who: string; friendshipId: string } | null>(null);
+  const inFlight = useRef(false);
+  const resetConfirmPayment = confirmPayment.reset;
+  const resetConfirmEntry = confirmEntry.reset;
+  const resetUnconfirmEntry = unconfirmEntry.reset;
+  const resetAcceptFriend = acceptFriend.reset;
+  const resetRemind = remind.reset;
+  const resetErrors = useCallback(() => {
+    resetConfirmPayment();
+    resetConfirmEntry();
+    resetUnconfirmEntry();
+    resetAcceptFriend();
+    resetRemind();
+  }, [resetConfirmPayment, resetConfirmEntry, resetUnconfirmEntry, resetAcceptFriend, resetRemind]);
   const header = <TabHeader title="Rakoi" action={<ActivityBell unread={unread} />} />;
 
-  // A handled row stays until the screen reloads or loses focus.
+  // A handled row stays until the screen reloads or loses focus; errors clear on focus too.
   useFocusEffect(
     useCallback(() => {
-      return () => setHandled({});
-    }, []),
+      resetErrors();
+      return () => {
+        setHandled({});
+        setSettlingKey(null);
+      };
+    }, [resetErrors]),
   );
 
   const refresh = () => {
+    resetErrors();
     setHandled({});
+    setSettlingKey(null);
     return home.refetch();
   };
 
-  if (home.isPending) return <PendingScreen header={header} onRetry={home.refetch} />;
+  // The sheet always reads the live debt, never a snapshot taken when it opened.
+  const settlingItem = settlingKey
+    ? [...home.todo.now, ...home.todo.later].find((item) => item.id === settlingKey)
+    : null;
+  const settlingAction = settlingItem?.action?.kind === "settle" ? settlingItem.action : null;
+
+  if (home.isPending) return <PendingScreen header={header} onRetry={refresh} />;
   if (!home.hasData && home.isError) {
     return <PendingScreen header={header} error={t.home.loadError} onRetry={refresh} />;
   }
@@ -147,24 +172,36 @@ export default function HomeScreen() {
     remind.isPending;
 
   function markDone(item: TodoItem, section: TodoSection, shownIndex: number) {
-    const base = home.todo[section].findIndex((candidate) => candidate.id === item.id);
-    const index = base >= 0 ? base : shownIndex;
-    setHandled((previous) => ({ ...previous, [item.id]: { item, section, index } }));
+    setHandled((previous) => ({ ...previous, [item.id]: { item, section, index: shownIndex } }));
   }
 
   function act(item: TodoItem, section: TodoSection, index: number) {
     const action = item.action;
     if (!action) return;
+    if (action.kind === "settle") {
+      resetErrors();
+      setSettlingKey(item.id);
+      return;
+    }
+    if (inFlight.current) return;
+    inFlight.current = true;
+    resetErrors();
     const done = () => markDone(item, section, index);
+    const settled = () => {
+      inFlight.current = false;
+    };
     if (action.kind === "confirmPayment") {
       confirmPayment.mutate(
         { paymentId: action.paymentId, groupId: action.groupId, received: true },
-        { onSuccess: done },
+        { onSuccess: done, onSettled: settled },
       );
     } else if (action.kind === "confirmBill") {
-      confirmEntry.mutate(action.entryId, { onSuccess: done });
+      confirmEntry.mutate(action.entryId, { onSuccess: done, onSettled: settled });
     } else if (action.kind === "acceptFriend") {
-      acceptFriend.mutate({ friendshipId: action.friendshipId, accept: true }, { onSuccess: done });
+      acceptFriend.mutate(
+        { friendshipId: action.friendshipId, accept: true },
+        { onSuccess: done, onSettled: settled },
+      );
     } else if (action.kind === "remind") {
       remind.mutate(
         {
@@ -173,15 +210,16 @@ export default function HomeScreen() {
           amount: action.amount,
           currency: action.currency,
         },
-        { onSuccess: done },
+        { onSuccess: done, onSettled: settled },
       );
-    } else if (action.kind === "settle") {
-      setSettling(action);
     }
   }
 
   function undo(item: TodoItem) {
     if (item.action?.kind !== "confirmBill") return;
+    if (inFlight.current) return;
+    inFlight.current = true;
+    resetErrors();
     const entryId = item.action.entryId;
     unconfirmEntry.mutate(entryId, {
       onSuccess: () =>
@@ -190,6 +228,9 @@ export default function HomeScreen() {
           delete next[item.id];
           return next;
         }),
+      onSettled: () => {
+        inFlight.current = false;
+      },
     });
   }
 
@@ -229,6 +270,10 @@ export default function HomeScreen() {
       setRequest({ who: item.who, friendshipId: item.action.friendshipId });
       return;
     }
+    if (item.kind === "payment") {
+      router.push("/activity");
+      return;
+    }
     if (item.kind === "bill") {
       router.push("/wallet");
       return;
@@ -260,16 +305,40 @@ export default function HomeScreen() {
   }
 
   const errors = [
-    confirmPayment.isError ? errorMessage(confirmPayment.error, t.activity.confirmError, t) : null,
-    confirmEntry.isError ? errorMessage(confirmEntry.error, t.wallet.confirmError, t) : null,
-    unconfirmEntry.isError ? errorMessage(unconfirmEntry.error, t.home.undoError, t) : null,
-    acceptFriend.isError ? errorMessage(acceptFriend.error, t.activity.friendAnswerError, t) : null,
-    remind.isError
-      ? apiErrorStatus(remind.error) === 429
-        ? t.home.remindSent
-        : errorMessage(remind.error, t.home.remindError, t)
+    confirmPayment.isError
+      ? {
+          key: "confirmPayment",
+          message: errorMessage(confirmPayment.error, t.activity.confirmError, t),
+        }
       : null,
-  ].filter((message): message is string => message !== null);
+    confirmEntry.isError
+      ? {
+          key: "confirmEntry",
+          message: errorMessage(confirmEntry.error, t.wallet.confirmError, t),
+        }
+      : null,
+    unconfirmEntry.isError
+      ? {
+          key: "unconfirmEntry",
+          message: errorMessage(unconfirmEntry.error, t.home.undoError, t),
+        }
+      : null,
+    acceptFriend.isError
+      ? {
+          key: "acceptFriend",
+          message: errorMessage(acceptFriend.error, t.activity.friendAnswerError, t),
+        }
+      : null,
+    remind.isError
+      ? {
+          key: "remind",
+          message:
+            apiErrorStatus(remind.error) === 429
+              ? t.home.remindSent
+              : errorMessage(remind.error, t.home.remindError, t),
+        }
+      : null,
+  ].filter((error): error is { key: string; message: string } => error !== null);
 
   const net = home.groups ? netByCurrency(home.groups) : null;
   const [main, ...others] = net ?? [];
@@ -314,8 +383,8 @@ export default function HomeScreen() {
           </Notice>
         ) : null}
 
-        {errors.map((message) => (
-          <FormError key={message}>{message}</FormError>
+        {errors.map((error) => (
+          <FormError key={error.key}>{error.message}</FormError>
         ))}
 
         <SectionHeading action={<Caption>{countLabel}</Caption>}>{t.home.nowTitle}</SectionHeading>
@@ -351,17 +420,17 @@ export default function HomeScreen() {
 
       {adding ? <EntrySheet onClose={() => setAdding(false)} /> : null}
 
-      {settling ? (
+      {settlingAction ? (
         <SettleSheet
-          groupId={settling.groupId}
-          debt={settling.debt}
-          pending={settling.pending}
-          payable={settling.payable}
-          creditorIsOffline={settling.creditorIsOffline}
-          names={settling.names}
-          currentMemberId={settling.currentMemberId}
-          currency={settling.currency}
-          onClose={() => setSettling(null)}
+          groupId={settlingAction.groupId}
+          debt={settlingAction.debt}
+          pending={settlingAction.pending}
+          payable={settlingAction.payable}
+          creditorIsOffline={settlingAction.creditorIsOffline}
+          names={settlingAction.names}
+          currentMemberId={settlingAction.currentMemberId}
+          currency={settlingAction.currency}
+          onClose={() => setSettlingKey(null)}
         />
       ) : null}
 

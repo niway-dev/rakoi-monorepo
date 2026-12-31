@@ -215,8 +215,6 @@ export const en: Catalog = {
     activity: "Activity",
     activityUnread: (count: number) => `Activity, ${count} unread`,
     otherCurrency: (net: string, amount: string) => `${net} in another currency: ${amount}`,
-    myGroups: "My groups",
-    goToGroups: "Go to Groups",
     fab: "Add",
     nowTitle: "Your turn",
     laterTitle: "No rush",

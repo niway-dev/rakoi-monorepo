@@ -2,7 +2,7 @@ import { payableForDebt, pendingForDebt, pendingPayments } from "@/features/expe
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { SimplifiedDebt } from "@/features/expenses/types";
 import type { GroupBalances } from "@/features/notifications/feed";
-import type { WalletDashboard } from "@/features/wallet/types";
+import type { PendingBill, WalletDashboard } from "@/features/wallet/types";
 import type { Catalog } from "@/i18n";
 import { daysFromToday, dueLabel } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
@@ -68,6 +68,8 @@ export interface TodoInput {
   balances: GroupBalances[];
   friends: PendingFriend[];
   wallet: WalletDashboard | null;
+  /** Last month's dashboard, so overdue bills do not vanish on the 1st. */
+  previousWallet?: WalletDashboard | null;
   locale: Locale;
   t: Catalog;
   now?: Date;
@@ -87,8 +89,14 @@ function paymentItems({ group, balances: data }: GroupBalances, t: Catalog): Tod
   }));
 }
 
-function billItems(wallet: WalletDashboard, locale: Locale, t: Catalog, now: Date): TodoItem[] {
-  return wallet.pendingBills
+function billItems(bills: PendingBill[], locale: Locale, t: Catalog, now: Date): TodoItem[] {
+  const seen = new Set<string>();
+  return bills
+    .filter((bill) => {
+      if (seen.has(bill.billEntryId)) return false;
+      seen.add(bill.billEntryId);
+      return true;
+    })
     .filter((bill) => bill.status !== "skipped")
     .filter((bill) => bill.entryId !== null)
     .filter((bill) => daysFromToday(bill.dueDate, now) <= BILL_WINDOW_DAYS)
@@ -173,6 +181,10 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
         ];
       }
       if (debt.toMemberId === currentMemberId) {
+        const pending = pendingForDebt(debt, settlements, currencyCode);
+        const remaining = debt.amount - pending;
+        // The payment waiting for confirmation is already a row in "Te toca ahora".
+        if (remaining <= 0) return [];
         const offline = isOffline(debt.fromMemberId);
         const from = names[debt.fromMemberId] ?? firstName(debt.fromName);
         return [
@@ -180,7 +192,7 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
             id: `debt:${group.id}:${debt.fromMemberId}:${debt.toMemberId}:${currencyCode}`,
             kind: "owed",
             who: debt.fromName,
-            title: t.home.owedToYou(from, formatAmount(debt.amount, currencyCode)),
+            title: t.home.owedToYou(from, formatAmount(remaining, currencyCode)),
             detail: group.name,
             actionLabel: offline ? null : t.home.remind,
             action: offline
@@ -189,7 +201,7 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
                   kind: "remind",
                   groupId: group.id,
                   debtorMemberId: debt.fromMemberId,
-                  amount: debt.amount,
+                  amount: remaining,
                   currency: currencyCode,
                 },
             undo: false,
@@ -207,11 +219,12 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
  * currency keeps its own figure; amounts of different currencies are never added.
  */
 export function buildTodo(input: TodoInput): TodoLists {
-  const { balances, friends, wallet, locale, t } = input;
+  const { balances, friends, wallet, previousWallet, locale, t } = input;
   const now = input.now ?? new Date();
+  const bills = [...(wallet?.pendingBills ?? []), ...(previousWallet?.pendingBills ?? [])];
   const nowItems: TodoItem[] = [
     ...balances.flatMap((b) => paymentItems(b, t)),
-    ...(wallet ? billItems(wallet, locale, t, now) : []),
+    ...billItems(bills, locale, t, now),
     ...friendItems(friends, t),
   ];
   const laterItems = balances.flatMap((b) => debtItems(b, t));
