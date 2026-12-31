@@ -107,7 +107,7 @@ const s = stylex.create({
     padding: "0.5rem",
   },
   inner: {
-    backgroundColor: colors.muted,
+    backgroundColor: `var(--sidebar-background, ${colors.muted})`,
     color: colors.foreground,
     display: "flex",
     flexDirection: "column",
@@ -192,7 +192,7 @@ const s = stylex.create({
     width: "100%",
   },
   menuButtonActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: `var(--sidebar-active-background, ${colors.accent})`,
     color: colors.accentForeground,
     fontWeight: 500,
   },
@@ -244,7 +244,7 @@ const s = stylex.create({
     transition: "background-color 0.1s ease, color 0.1s ease",
   },
   menuSubButtonActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: `var(--sidebar-active-background, ${colors.accent})`,
     color: colors.accentForeground,
   },
   menuSubItem: {

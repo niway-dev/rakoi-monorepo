@@ -18,10 +18,26 @@ import { Button, Dialog } from "@rakoi/web-ui/v2";
 import "@rakoi/web-ui/v2/styles.css";
 ```
 
-`v2/styles.css` does not load the Inter font; today it comes from the legacy
-stylesheet. Its tokens also share names with the legacy theme (`--font-sans`,
-`--radius-*`), so loading both on one page restyles the legacy components until
-the Web v2 theme separates them.
+`v2/styles.css` is the Marea theme: the @niway defaults (`src/lib/tokens.css`)
+with the Rakoi palette and Geist over them (`src/lib/marea.css`). Dark values
+follow the `.dark` class on `<html>`, or the system setting when neither `.dark`
+nor `.light` is set.
+
+- The variables are global, so dialogs and menus rendered into `<body>` get them.
+- The page styles (font, background, borders, `color-scheme`) apply only while an
+  element with `data-ui="v2"` is in the document. Put it on the root of a v2
+  screen. They sit in a `v2` cascade layer, which the app orders between `base`
+  and `components`.
+- Legacy Tailwind keeps its `--font-sans`, `--font-mono` and `--radius-*` values
+  in `@theme inline`, so it emits none of the names the v2 theme sets.
+- Colors that have no @niway name, and the money and title text styles:
+
+```ts
+import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
+import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
+```
+
+Cyan fills only the amount card; violet is a small accent.
 
 Override a component's styles with its `style` prop, never with `className`.
 
@@ -50,7 +66,9 @@ Then:
 Files copied from the registry are excluded from the formatter in
 `.oxfmtrc.json`, so `bunx shadcn@4.24.1 add @niway/<name> --diff` only shows
 real upstream changes. `sidebar.tsx` and `markdown-content.tsx` are not in the
-registry; they come from monorepo-template.
+registry; they come from monorepo-template. `sidebar.tsx` also reads two
+variables of ours, `--sidebar-background` and `--sidebar-active-background`; keep
+them when updating it.
 
 ## Development
 
