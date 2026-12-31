@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { ChevronDown } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import type { GroupDetail } from "@rakoi/api-contract";
 import { Button, Input, Label } from "@rakoi/web-ui/v2";
@@ -23,16 +24,9 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   categories: {
-    borderWidth: 0,
     display: "flex",
     flexWrap: "wrap",
     gap: 8,
-    margin: 0,
-    padding: 0,
-  },
-  legend: {
-    marginBottom: 6,
-    padding: 0,
   },
   category: {
     fontSize: 14,
@@ -41,6 +35,7 @@ const styles = stylex.create({
 });
 
 type Saved = { name: string; category: string };
+type Category = keyof typeof CATEGORY_ICONS;
 
 /** The group's name and category. Only an admin can change them. */
 export function GroupFields({ group, isAdmin }: { group: GroupDetail; isAdmin: boolean }) {
@@ -61,6 +56,7 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
   const t = useTranslations("peopleSettings");
   const update = useUpdateGroup(group.id);
   const [name, setName] = useState(group.name);
+  const [choosing, setChoosing] = useState(false);
   // What was last sent. The server takes both fields at once, so a change to
   // one must carry the latest of the other.
   const sent = useRef<Saved>({ name: group.name, category: group.category });
@@ -92,7 +88,9 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
     saveName();
   };
 
-  const category = update.isPending ? update.variables.category : group.category;
+  const chosen = update.isPending ? update.variables.category : group.category;
+  // A category the app does not know reads as "other".
+  const category = (chosen in CATEGORY_ICONS ? chosen : "other") as Category;
 
   return (
     <>
@@ -110,22 +108,35 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
           onBlur={saveName}
         />
       </form>
-      <fieldset {...stylex.props(styles.categories)}>
-        <legend {...stylex.props(sheetStyles.label, styles.legend)}>{t("category")}</legend>
-        {Object.entries(CATEGORY_ICONS).map(([value, icon]) => (
-          <Button
-            key={value}
-            type="button"
-            variant={category === value ? "default" : "outline"}
-            aria-pressed={category === value}
-            style={styles.category}
-            onClick={() => save({ category: value })}
-          >
-            <span aria-hidden="true">{icon.emoji}</span>
-            {t(`categories.${value as keyof typeof CATEGORY_ICONS}`)}
-          </Button>
-        ))}
-      </fieldset>
+      <div {...stylex.props(styles.field)}>
+        <Button
+          type="button"
+          variant="ghost"
+          style={sheetStyles.textButton}
+          aria-expanded={choosing}
+          onClick={() => setChoosing(!choosing)}
+        >
+          {t("categoryIs", { category: t(`categories.${category}`) })}
+          <ChevronDown size={18} aria-hidden="true" />
+        </Button>
+        {choosing && (
+          <div role="group" aria-label={t("category")} {...stylex.props(styles.categories)}>
+            {Object.entries(CATEGORY_ICONS).map(([value, icon]) => (
+              <Button
+                key={value}
+                type="button"
+                variant={category === value ? "default" : "outline"}
+                aria-pressed={category === value}
+                style={styles.category}
+                onClick={() => save({ category: value })}
+              >
+                <span aria-hidden="true">{icon.emoji}</span>
+                {t(`categories.${value as Category}`)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
     </>
   );
 }

@@ -326,9 +326,13 @@ describe("PeopleSettingsSheet: group", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("changes the category", async () => {
+  it("changes the category, kept folded away until asked for", async () => {
     const { sheet, user } = await renderSheet();
-    expect(sheet.getByRole("button", { name: /Trip/ })).toHaveAttribute("aria-pressed", "true");
+    const toggle = sheet.getByRole("button", { name: "Category: Trip" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(sheet.queryByRole("button", { name: /Food/ })).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(sheet.getByRole("button", { name: /Trip$/, pressed: true })).toBeInTheDocument();
     await user.click(sheet.getByRole("button", { name: /Food/ }));
     await waitFor(() =>
       expect(api.groups.updateGroup).toHaveBeenCalledWith({
@@ -378,7 +382,7 @@ describe("PeopleSettingsSheet: group", () => {
     const { sheet } = await renderSheet({ role: "member" });
     expect(sheet.queryByRole("textbox", { name: "Group name" })).not.toBeInTheDocument();
     expect(sheet.getByText("Viaje a Cusco")).toBeInTheDocument();
-    expect(sheet.queryByRole("button", { name: /Food/ })).not.toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: /^Category/ })).not.toBeInTheDocument();
     expect(sheet.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
     expect(sheet.queryByRole("button", { name: "Invite settings" })).not.toBeInTheDocument();
     expect(sheet.queryByRole("button", { name: "Update summary" })).not.toBeInTheDocument();
@@ -554,6 +558,12 @@ describe("PeopleSettingsSheet: invite settings", () => {
 });
 
 describe("PeopleSettingsSheet: closing", () => {
+  // Focusing the name field would raise the keyboard on a phone.
+  it("opens with the focus on the sheet, not on a field", async () => {
+    await renderSheet();
+    await waitFor(() => expect(screen.getByTestId("people-panel")).toHaveFocus());
+  });
+
   it("asks to be closed from its close button", async () => {
     const { sheet, user } = await renderSheet();
     await user.click(sheet.getByRole("button", { name: "Close" }));

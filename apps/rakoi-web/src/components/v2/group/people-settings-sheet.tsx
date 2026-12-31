@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import type { BalancesData, GroupDetailResult } from "@rakoi/api-contract";
@@ -40,10 +41,19 @@ export function PeopleSettingsSheet({ detail, data, open, onClose }: PeopleSetti
   const t = useTranslations("peopleSettings");
   const tCommon = useTranslations("common");
   const isAdmin = members.find((member) => member.id === currentMemberId)?.role === "admin";
+  // Focus goes to the sheet itself: on the first field it would raise the
+  // keyboard on a phone.
+  const panel = useRef<HTMLDivElement>(null);
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent closeLabel={tCommon("close")} style={styles.content} data-testid="people-panel">
+      <SheetContent
+        ref={panel}
+        initialFocus={panel}
+        closeLabel={tCommon("close")}
+        style={styles.content}
+        data-testid="people-panel"
+      >
         <SheetHeader>
           <SheetTitle style={styles.title}>{t("title")}</SheetTitle>
         </SheetHeader>

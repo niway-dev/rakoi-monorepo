@@ -32,6 +32,9 @@ export const sheetStyles = stylex.create({
     minHeight: 60,
     paddingBlock: 8,
   },
+  shareRow: {
+    gap: 8,
+  },
   text: {
     display: "flex",
     flex: 1,

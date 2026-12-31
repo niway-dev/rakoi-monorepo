@@ -711,6 +711,7 @@
     "typeToConfirm": "Escribe {name} para confirmar",
     "deleting": "Eliminando…",
     "deleted": "Grupo eliminado",
-    "deleteFailed": "No se pudo eliminar el grupo"
+    "deleteFailed": "No se pudo eliminar el grupo",
+    "categoryIs": "Categoría: {category}"
   }
 }

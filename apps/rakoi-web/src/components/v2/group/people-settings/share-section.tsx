@@ -77,7 +77,7 @@ function InvitationRow({ group, code }: { group: GroupDetail; code: string }) {
   };
 
   return (
-    <div {...stylex.props(sheetStyles.row)}>
+    <div {...stylex.props(sheetStyles.row, sheetStyles.shareRow)}>
       <div {...stylex.props(sheetStyles.text)}>
         <span {...stylex.props(sheetStyles.name)}>{t("invitation")}</span>
         <span {...stylex.props(sheetStyles.secondary)}>{t("code", { code })}</span>
@@ -150,7 +150,7 @@ function SummaryRow({ group, isAdmin }: { group: GroupDetail; isAdmin: boolean }
 
   return (
     <>
-      <div {...stylex.props(sheetStyles.row)}>
+      <div {...stylex.props(sheetStyles.row, sheetStyles.shareRow)}>
         <div {...stylex.props(sheetStyles.text)}>
           <span {...stylex.props(sheetStyles.name)}>{t("summary")}</span>
           <span {...stylex.props(sheetStyles.secondary)}>{t("summaryHint")}</span>

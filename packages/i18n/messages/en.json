@@ -711,6 +711,7 @@
     "typeToConfirm": "Type {name} to confirm",
     "deleting": "Deleting…",
     "deleted": "Group deleted",
-    "deleteFailed": "Couldn't delete the group"
+    "deleteFailed": "Couldn't delete the group",
+    "categoryIs": "Category: {category}"
   }
 }
