@@ -24,6 +24,7 @@ import {
   type StoredExpense,
 } from "./expense-model";
 import { formStyles } from "./form-styles";
+import type { AddSheetKey } from "./keys";
 import { MoneyInput } from "./money-input";
 import { PayerPicker } from "./payer-picker";
 import { SplitSection } from "./split-section";
@@ -173,6 +174,17 @@ const styles = stylex.create({
   },
 });
 
+/** The button is off while something is missing, so that one is never shown. */
+type ShownError = Exclude<ExpenseError, "incomplete">;
+
+const ERRORS = {
+  noPayer: "errors.noPayer",
+  payerTotal: "errors.payerTotal",
+  noAmounts: "errors.noAmounts",
+  splitTotal: "errors.splitTotal",
+  extrasExceed: "errors.extrasExceed",
+} as const satisfies Record<ShownError, AddSheetKey>;
+
 const WAVES = Array.from({ length: 7 }, (_, index) => index * 9);
 /** The one wave the board draws in the accent color. */
 const WINK_WAVE = 3;
@@ -235,7 +247,7 @@ export function ExpenseForm({
   const [draft, setDraft] = useState<ExpenseDraft>(() =>
     expense ? draftFromExpense(expense, context) : newDraft(),
   );
-  const [error, setError] = useState<ExpenseError | null>(null);
+  const [error, setError] = useState<ShownError | null>(null);
   const [choosingPayer, setChoosingPayer] = useState(draft.payer.several);
   const change = (next: Partial<ExpenseDraft>) => {
     setError(null);
@@ -296,7 +308,7 @@ export function ExpenseForm({
     if (!ready || isPending) return;
     const result = buildExpense(draft, context);
     if (result.ok) onSubmit(result.expense);
-    else setError(result.error);
+    else if (result.error !== "incomplete") setError(result.error);
   };
 
   const symbol = splitShellMoney(0, currency).currency;
@@ -443,7 +455,7 @@ export function ExpenseForm({
       <div {...stylex.props(styles.footer)}>
         {error && (
           <p role="alert" {...stylex.props(styles.error)}>
-            {t(`errors.${error}`)}
+            {t(ERRORS[error])}
           </p>
         )}
         <Button

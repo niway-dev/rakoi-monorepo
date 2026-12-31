@@ -7,6 +7,7 @@ import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { Button, Checkbox } from "@rakoi/web-ui/v2";
 import { formStyles } from "./form-styles";
+import type { AddSheetKey } from "./keys";
 import {
   amountsTotal,
   shares,
@@ -53,7 +54,7 @@ const LABELS = {
   [SPLIT_TYPES.EVEN]: "splitEven",
   [SPLIT_TYPES.AMOUNTS]: "splitAmounts",
   [SPLIT_TYPES.EXTRAS]: "splitExtras",
-} as const;
+} as const satisfies Record<SplitType, AddSheetKey>;
 
 type SplitSectionProps = {
   draft: ExpenseDraft;
