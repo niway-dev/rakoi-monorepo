@@ -5,6 +5,8 @@ lastVerified: 2026-12-31
 paths:
   - apps/rakoi-web/src/components/v2
   - apps/rakoi-web/src/components/public
+  - apps/rakoi-web/src/components/group-people-panel.tsx
+  - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx
   - apps/rakoi-web/src/components/app-toasters.tsx
   - apps/rakoi-web/src/routes/__root.tsx
   - apps/rakoi-web/src/routes/_authenticated.tsx
@@ -14,7 +16,8 @@ paths:
 ## What it does
 
 Signed-in people move around the app from a sidebar: add an expense, open the inbox, the wallet or a
-group, and manage friends and their account. The landing, sign-in, join and shared summary screens
+group, and manage friends and their account. A group shows what you owe or are owed, its expenses
+(your share, or a table by person) and what repeats every period. The landing, sign-in, join and shared summary screens
 have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
@@ -30,6 +33,12 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
 5. New screens use components from `@rakoi/web-ui/v2` and `components/v2/primitives`; old ones use
    `@rakoi/web-ui` with Tailwind classes.
 6. `AppToasters`, mounted once in `__root.tsx`, holds one toast container per component library.
+7. The group screen (`components/v2/group`) reads the group detail, its balances and its recurring
+   items. `expense-matrix.ts` turns the expenses into the by-person table and the sentence that says
+   why the balance is what it is. `?view=person` keeps that table in the address.
+8. "People & settings" opens the legacy members drawer, with the invite link, the share summary and,
+   for admins, the settings. "Who owes who" and payments stay in the legacy settlements section
+   under the new content.
 
 ## Decisions
 
@@ -47,6 +56,14 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
 - **The group list stays fresh for 30 seconds.** The layout loader, the sidebar and `/groups` ask
   moments apart. Changes made in this app invalidate it, so only what others change can lag.
   _Rejected:_ refetching on every mount. _Reopen when:_ groups update live.
+- **One expense table with two views replaces the old expense matrix.** "My share" shows the last
+  five expenses with a link to the rest; "By person" shows all of them so its totals add up.
+  _Rejected:_ keeping the matrix and its derivation panel, which the design drops. _Reopen when:_
+  people cannot tell how their balance was computed.
+- **Phones get an "Add expense" button in the group header.** The sidebar's Add button is behind the
+  menu there. _Rejected:_ the old floating button. _Reopen when:_ phone navigation is designed.
+- **Pinning a group lives only in the sidebar row menu.** _Rejected:_ a second pin button on the
+  group screen. _Reopen when:_ people cannot find it.
 
 ## Gotchas
 
@@ -57,6 +74,11 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
 - A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
   shows old numbers for up to 30 seconds.
 - The `_authenticated` loader runs on entering the layout, not between signed-in screens.
+- The legacy drawer has no `dialog` role. End-to-end specs find the people panel by its
+  `people-panel` test id.
+- Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
+  the sentences are computed per currency.
+- An expense does not say which recurring item created it, so rows cannot be marked as repeating.
 - `vite build` does not report a missing import. Run `tsc` before trusting a green build.
 - Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and
   break responsive classes such as `md:static`; `vite dev` does not show it.
