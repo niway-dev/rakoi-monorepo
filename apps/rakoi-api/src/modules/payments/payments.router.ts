@@ -110,7 +110,7 @@ export const paymentsRouter = impl.router({
   }),
 
   sendReminder: impl.sendReminder.use(authMiddleware).handler(async ({ input, context }) => {
-    const { groupId, debtorMemberId, amount } = input;
+    const { groupId, debtorMemberId, amount, currency } = input;
     const userId = context.user.id;
 
     const membership = await memberRepo.verifyActiveMembership(groupId, userId);
@@ -145,7 +145,10 @@ export const paymentsRouter = impl.router({
       });
     }
 
-    const displayAmount = formatMoneyForNotification(amount, group?.currencyCode ?? "PEN");
+    const displayAmount = formatMoneyForNotification(
+      amount,
+      currency ?? group?.currencyCode ?? "PEN",
+    );
 
     await notificationRepo.create({
       userId: debtor.userId,

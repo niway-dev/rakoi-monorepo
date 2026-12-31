@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
+import { CURRENCY_VALUES } from "@rakoi/domain/constants";
 
 const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({ data: dataSchema.nullable(), error: z.object({ message: z.string() }).nullable() });
@@ -22,6 +23,7 @@ export const paymentsContract = {
         groupId: z.string().min(1),
         debtorMemberId: z.string().min(1),
         amount: z.number().int().positive(),
+        currency: z.enum(CURRENCY_VALUES).optional(),
       }),
     )
     .output(apiResponseSchema(z.object({ success: z.boolean() }))),
