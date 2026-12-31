@@ -9,6 +9,54 @@ import en from "../../../../packages/i18n/messages/en.json";
 // Values may contain {param} placeholders — the mock substitutes them from the
 // params argument so interpolated strings render correctly in test assertions.
 const I18N_KEY_MAP: Record<string, string> = {
+  // shell (app shell sidebar)
+  "shell.account": "Account menu",
+  "shell.toasts": "Notifications",
+  "shell.navigation": "Main",
+  "shell.openMenu": "Open menu",
+  "shell.closeMenu": "Close menu",
+  "shell.menuTitle": "Menu",
+  "shell.add": "Add",
+  "shell.addWalletEntry": "Entry in my wallet",
+  "shell.addGroupExpense": "Expense in {name}",
+  "shell.inbox": "Inbox",
+  "shell.unread": "{count} unread",
+  "shell.myWallet": "My wallet",
+  "shell.groups": "Groups",
+  "shell.searchGroups": "Search groups",
+  "shell.searchPlaceholder": "Group name",
+  "shell.newGroup": "New group",
+  "shell.joinGroup": "Join with a code",
+  "shell.owed": "You're owed",
+  "shell.owe": "You owe",
+  "shell.settled": "Settled",
+  "shell.pinned": "Pinned",
+  "shell.groupOptions": "Options for {name}",
+  "shell.pin": "Pin group",
+  "shell.unpin": "Unpin group",
+  "shell.noGroups": "No groups yet",
+  "shell.noMatches": "No group matches",
+  "shell.loadingGroups": "Loading groups...",
+  "shell.groupsFailed": "Failed to load groups.",
+  "shell.retry": "Try again",
+  "shell.friendRequests": "Requests",
+  "shell.language": "Language",
+  "shell.languageName.en": "English",
+  "shell.languageName.es": "Español",
+  "shell.friendsDescription": "Find people and answer their requests.",
+  "shell.friendsViews": "Friends views",
+  "shell.joinTitle": "Join a group",
+  "shell.joinDescription": "Enter the invite code shared by a group member.",
+  "shell.joinCode": "Invite code",
+  "shell.joinPlaceholder": "e.g., ABC12345",
+  "shell.joinSubmit": "Join",
+  "shell.joining": "Joining...",
+  "shell.joined": 'Joined "{name}"',
+  "shell.joinFailed": "Failed to join group",
+  "shell.pickTitle": "Pick a group",
+  "shell.pickDescription": "Choose a group on the side to see its expenses and balances.",
+  "shell.emptyTitle": "You're not in a group yet",
+  "shell.emptyDescription": "Create one, or join with an invite code.",
   // nav
   wallet: "Wallet",
   splits: "Splits",
@@ -193,13 +241,16 @@ function publicPagesMessage(key: string): string {
   return message;
 }
 
+// One spy for the whole file, so a test can assert on a language change.
+const setLocale = vi.fn();
+
 vi.mock("@rakoi/i18n", () => ({
   useTranslations: (ns: string) => (key: string, params?: Record<string, string>) =>
     interpolate(
       ns === "publicPages" ? publicPagesMessage(key) : (I18N_KEY_MAP[key] ?? key),
       params,
     ),
-  useLocale: () => ({ locale: "en", setLocale: vi.fn() }),
+  useLocale: () => ({ locale: "en", setLocale }),
   AVAILABLE_LOCALES: ["en", "es"],
   I18nProvider: ({ children }: { children: unknown }) => children,
 }));
