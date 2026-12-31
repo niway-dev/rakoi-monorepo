@@ -437,6 +437,142 @@ describe("recurring income", () => {
     expect(afterUndo.body.data?.totalIn).toBe(0);
   });
 
+  it("shows the month override on a pending income card in the dashboard", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-override-dashboard"));
+    const month = currentMonth();
+    const created = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(created.status).toBe(201);
+
+    const before = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(before.status).toBe(200);
+    const card = before.body.data!.expectedIncome[0]!;
+    expect(card.amount).toBe(300000);
+
+    const override = await api<unknown>(
+      cookie,
+      `/wallet/bill-entries/${card.billEntryId}/override`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountOverride: 350000, note: "Sueldo neto" }),
+      },
+    );
+    expect(override.status).toBe(200);
+
+    const after = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(after.status).toBe(200);
+    expect(after.body.data?.expectedIncome[0]).toMatchObject({
+      billId: created.body.data?.id,
+      amount: 350000,
+      baseAmount: 300000,
+      note: "Sueldo neto",
+      status: "pending",
+      paidAt: null,
+    });
+  });
+
+  it("confirms a pending income card without an explicit amount using the month override", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-override-confirm"));
+    const month = currentMonth();
+    const created = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(created.status).toBe(201);
+
+    const before = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(before.status).toBe(200);
+    const card = before.body.data!.expectedIncome[0]!;
+
+    const override = await api<unknown>(
+      cookie,
+      `/wallet/bill-entries/${card.billEntryId}/override`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountOverride: 350000, note: "Sueldo neto" }),
+      },
+    );
+    expect(override.status).toBe(200);
+
+    const confirm = await api<LedgerEntry>(cookie, `/wallet/entries/${card.entryId}/confirm`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body.data?.amount).toBe(350000);
+
+    const after = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(after.status).toBe(200);
+    expect(after.body.data?.expectedIncome[0]).toMatchObject({
+      amount: 350000,
+      status: "confirmed",
+    });
+    expect(after.body.data?.expectedIncome[0]?.paidAt).toBeTypeOf("string");
+    expect(after.body.data?.totalIn).toBe(350000);
+    expect(after.body.data?.totalOut).toBe(0);
+    expect(after.body.data?.totalsByCurrency).toEqual([
+      { currency: "PEN", totalIn: 350000, totalOut: 0 },
+    ]);
+  });
+
+  it("shows the override instead of the stale ledger values after unconfirming an income card", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-unconfirm-override"));
+    const month = currentMonth();
+    const created = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...incomeBody, type: "income" }),
+    });
+    expect(created.status).toBe(201);
+
+    const before = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(before.status).toBe(200);
+    const card = before.body.data!.expectedIncome[0]!;
+
+    const confirm = await api<LedgerEntry>(cookie, `/wallet/entries/${card.entryId}/confirm`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: 320000, note: "Adelanto" }),
+    });
+    expect(confirm.status).toBe(200);
+
+    const unconfirm = await api<{ ok: boolean }>(
+      cookie,
+      `/wallet/bill-entries/${card.entryId}/unconfirm`,
+      { method: "POST" },
+    );
+    expect(unconfirm.status).toBe(200);
+
+    const override = await api<unknown>(
+      cookie,
+      `/wallet/bill-entries/${card.billEntryId}/override`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountOverride: 350000, note: "Sueldo neto" }),
+      },
+    );
+    expect(override.status).toBe(200);
+
+    const after = await api<WalletDashboard>(cookie, `/wallet/dashboard?month=${month}`);
+    expect(after.status).toBe(200);
+    expect(after.body.data?.expectedIncome[0]).toMatchObject({
+      amount: 350000,
+      baseAmount: 300000,
+      note: "Sueldo neto",
+      status: "pending",
+      paidAt: null,
+    });
+    expect(after.body.data?.totalIn).toBe(0);
+  });
+
   it("creates monthly entries for both types once when the dashboard loads twice", async () => {
     const cookie = await signUpAndGetCookie(uniqueEmail("wallet-income-idempotent"));
     const month = currentMonth();

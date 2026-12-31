@@ -161,13 +161,13 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         billId: recurringBillTable.id,
         name: recurringBillTable.name,
         category: recurringBillTable.category,
-        amount: sql<number>`COALESCE(${ledgerEntryTable.amount}, ${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount})`,
+        amount: sql<number>`CASE WHEN ${recurringBillEntryTable.paidAt} IS NULL THEN COALESCE(${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount}) ELSE COALESCE(${ledgerEntryTable.amount}, ${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount}) END`,
         baseAmount: recurringBillTable.amount,
         currency: sql<string>`COALESCE(${ledgerEntryTable.currency}, ${recurringBillTable.currency})`,
         dueDate: recurringBillEntryTable.dueDate,
         note: sql<
           string | null
-        >`COALESCE(${ledgerEntryTable.note}, ${recurringBillEntryTable.note})`,
+        >`CASE WHEN ${recurringBillEntryTable.paidAt} IS NULL THEN ${recurringBillEntryTable.note} ELSE COALESCE(${ledgerEntryTable.note}, ${recurringBillEntryTable.note}) END`,
         status: sql<string>`COALESCE(${ledgerEntryTable.status}, 'pending')`,
         paidAt: recurringBillEntryTable.paidAt,
       })
@@ -230,6 +230,15 @@ export class RecurringBillRepository implements IRecurringBillRepository {
       .returning();
     if (!entry) throw new Error("Failed to create bill entry");
     return entry;
+  }
+
+  async findEntryById(id: string) {
+    const [entry] = await this.db
+      .select()
+      .from(recurringBillEntryTable)
+      .where(and(eq(recurringBillEntryTable.id, id), isNull(recurringBillEntryTable.deletedAt)))
+      .limit(1);
+    return entry ?? null;
   }
 
   async findEntryByBillAndMonth(recurringBillId: string, month: string) {

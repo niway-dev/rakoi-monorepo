@@ -62,6 +62,8 @@ export interface IRecurringBillRepository {
     dueDate: Date;
   }): Promise<RecurringBillEntry>;
 
+  findEntryById(id: string): Promise<RecurringBillEntry | null>;
+
   findEntryByBillAndMonth(
     recurringBillId: string,
     month: string,
