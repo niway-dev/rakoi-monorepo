@@ -172,6 +172,11 @@ export const walletContract = {
     .input(z.object({ id: z.string() }))
     .output(apiResponseSchema(ledgerEntrySchema)),
 
+  unskipEntry: oc
+    .route({ method: "PATCH", path: "/wallet/entries/{id}/unskip" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponseSchema(ledgerEntrySchema)),
+
   deleteBill: oc
     .route({ method: "DELETE", path: "/wallet/bills/{id}" })
     .input(z.object({ id: z.string() }))

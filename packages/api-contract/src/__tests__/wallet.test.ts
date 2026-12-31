@@ -156,6 +156,13 @@ describe("wallet.contract", () => {
       expectTypeOf(walletContract.skipEntry).not.toBeNever();
     });
 
+    it("exposes unskipEntry as PATCH /wallet/entries/{id}/unskip", () => {
+      expect(walletContract.unskipEntry["~orpc"].route).toMatchObject({
+        method: "PATCH",
+        path: "/wallet/entries/{id}/unskip",
+      });
+    });
+
     it("exposes deleteBill route", () => {
       expect(walletContract.deleteBill).toBeDefined();
       expectTypeOf(walletContract.deleteBill).not.toBeNever();

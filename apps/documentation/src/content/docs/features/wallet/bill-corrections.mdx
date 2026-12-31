@@ -95,11 +95,13 @@ created by ensureMonthlyBillEntries
          │                                         │
          ├── skipBillEntry ──► SKIPPED ────────────┘
          │                      │
-         │              unconfirmBillEntry (undo skip)
+         │              unskipBillEntry (undo skip)
          │
          └── confirmLedgerEntry ──► CONFIRMED
 ```
 
+- `PATCH /wallet/entries/{id}/unskip` (`unskipEntry`) runs `unskipBillEntry`: it returns a skipped entry to `pending`, answers 404 when the entry is missing or belongs to someone else, and 400 when it is not skipped.
+- The current web screen still undoes a skip through `unconfirmBillEntry`, which also accepts skipped entries. New screens use `unskipEntry`.
 - Entries are **never deleted** by user actions. Only the status changes.
 - `resetLedgerEntryToPending` sets `status = 'pending'`, `confirmedAt = null`. The LedgerEntry row stays in place.
 - The dashboard entries list filters to `status = 'confirmed'` so PENDING recurring-bill entries do not appear in the entries section after an undo.
@@ -140,6 +142,7 @@ Use cases covered:
 | `updateBillEntryOverride`            | 5     | `packages/application/src/wallet/__tests__/update-bill-entry-override.test.ts`  |
 | `getWalletDashboard` (status filter) | 4     | `packages/application/src/wallet/__tests__/get-wallet-dashboard.test.ts`        |
 | `skipBillEntry`                      | 5     | `packages/application/src/wallet/__tests__/skip-bill-entry.test.ts`             |
+| `unskipBillEntry`                    | 5     | `packages/application/src/wallet/__tests__/unskip-bill-entry.test.ts`           |
 | `confirmLedgerEntry`                 | 3     | `packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts`        |
 | `ensureMonthlyBillEntries`           | 3     | `packages/application/src/wallet/__tests__/ensure-monthly-bill-entries.test.ts` |
 

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { SPLIT_TYPES, validateSplitAmounts, validateExtras } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
 import type { Expense } from "@rakoi/domain/types";
-import { GroupRepo, MemberRepo, ExpenseRepo } from "../services";
+import { GroupRepo, MemberRepo, ExpenseRepo, NotificationRepo } from "../services";
 import {
   NotMember,
   GroupNotFound,
@@ -11,6 +11,7 @@ import {
   InvalidExtras,
   InternalError,
 } from "../errors";
+import { notifyExpenseAdded } from "./notify-expense-added";
 
 export type CreateExpenseInput = {
   groupId: string;
@@ -28,7 +29,7 @@ export const createExpense = (
 ): Effect.Effect<
   Expense,
   NotMember | GroupNotFound | InvalidPayers | InvalidSplits | InvalidExtras | InternalError,
-  GroupRepo | MemberRepo | ExpenseRepo
+  GroupRepo | MemberRepo | ExpenseRepo | NotificationRepo
 > =>
   Effect.gen(function* () {
     const groupRepo = yield* GroupRepo;
@@ -114,6 +115,14 @@ export const createExpense = (
           splits: resolvedSplits,
         }),
       catch: () => new InternalError({ operation: "createExpense" }),
+    });
+
+    yield* notifyExpenseAdded({
+      expense,
+      groupName: group!.name,
+      members: activeMembers,
+      splits: resolvedSplits,
+      actorId: userId,
     });
 
     return expense;

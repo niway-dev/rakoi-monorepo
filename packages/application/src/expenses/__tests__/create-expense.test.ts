@@ -1,14 +1,20 @@
 import { describe, it, expect, vi } from "vitest";
 import { Effect, Layer } from "effect";
 import { createExpense } from "../create-expense";
-import { GroupRepo, MemberRepo, ExpenseRepo } from "../../services";
-import { mockGroupRepo, mockMemberRepo, mockExpenseRepo } from "../../__tests__/mocks/repos";
+import { GroupRepo, MemberRepo, ExpenseRepo, NotificationRepo } from "../../services";
+import {
+  mockGroupRepo,
+  mockMemberRepo,
+  mockExpenseRepo,
+  mockNotificationRepo,
+} from "../../__tests__/mocks/repos";
 import {
   NotMember,
   GroupNotFound,
   InvalidPayers,
   InvalidSplits,
   InvalidExtras,
+  InternalError,
 } from "../../errors";
 import { makeGroup, makeExpense } from "@rakoi/domain/testing";
 
@@ -22,22 +28,25 @@ function makeLayer(
   const group = overrides.group ?? mockGroupRepo();
   const member = overrides.member ?? mockMemberRepo();
   const expense = overrides.expense ?? mockExpenseRepo();
+  const notification = mockNotificationRepo();
+  vi.mocked(notification.createMany).mockResolvedValue(undefined);
   return {
     layer: Layer.mergeAll(
       Layer.succeed(GroupRepo, group),
       Layer.succeed(MemberRepo, member),
       Layer.succeed(ExpenseRepo, expense),
+      Layer.succeed(NotificationRepo, notification),
     ),
     group,
     member,
     expense,
+    notification,
   };
 }
 
-function run<A, E>(
-  effect: Effect.Effect<A, E, GroupRepo | MemberRepo | ExpenseRepo>,
-  layer: Layer.Layer<GroupRepo | MemberRepo | ExpenseRepo>,
-) {
+type Services = GroupRepo | MemberRepo | ExpenseRepo | NotificationRepo;
+
+function run<A, E>(effect: Effect.Effect<A, E, Services>, layer: Layer.Layer<Services>) {
   return Effect.runPromise(effect.pipe(Effect.provide(layer)));
 }
 
@@ -297,5 +306,124 @@ describe("createExpense — extras split", () => {
         layer,
       ),
     ).rejects.toBeInstanceOf(InvalidExtras);
+  });
+});
+
+describe("createExpense — notifications", () => {
+  const roster = [
+    { memberId: "m1", userId: "u1", displayName: "Lucía", isOffline: false },
+    { memberId: "m2", userId: "u2", displayName: "Marco", isOffline: false },
+    { memberId: "m3", userId: "u3", displayName: "Sofía", isOffline: false },
+    { memberId: "m4", userId: null, displayName: "No account", isOffline: true },
+    { memberId: "m5", userId: "u5", displayName: "Offline", isOffline: true },
+    { memberId: "m6", userId: "u6", displayName: "Not in split", isOffline: false },
+  ];
+
+  const INPUT = {
+    groupId: "g1",
+    description: "  Dinner in San Blas ",
+    amount: 18000,
+    splitType: "amounts" as const,
+    payers: [{ memberId: "m1", amount: 18000 }],
+    splits: [
+      { memberId: "m1", amount: 4500 },
+      { memberId: "m2", amount: 4500 },
+      { memberId: "m3", amount: 9000 },
+      { memberId: "m4", amount: 0 },
+      { memberId: "m5", amount: 0 },
+      { memberId: "m6", amount: 0 },
+    ],
+  };
+
+  function setup(currencyCode = "PEN") {
+    const ctx = makeLayer();
+    vi.mocked(ctx.member.verifyActiveMembership).mockResolvedValue({ id: "m1" } as never);
+    vi.mocked(ctx.group.findById).mockResolvedValue(
+      makeGroup({ id: "g1", name: "Trip to Cusco", currencyCode }),
+    );
+    vi.mocked(ctx.member.getActiveMembers).mockResolvedValue(roster);
+    vi.mocked(ctx.expense.create).mockResolvedValue(
+      makeExpense({
+        id: "e1",
+        groupId: "g1",
+        description: "Dinner in San Blas",
+        amount: 18000,
+        currencyCode,
+      }),
+    );
+    return ctx;
+  }
+
+  const sent = (notification: ReturnType<typeof mockNotificationRepo>) =>
+    vi.mocked(notification.createMany).mock.calls.flatMap(([rows]) => rows);
+
+  it("notifies every other member with an account of their own share", async () => {
+    const { layer, notification } = setup();
+
+    await run(createExpense(INPUT, "u1"), layer);
+
+    const rows = sent(notification);
+    expect(rows.map((r) => r.userId)).toEqual(["u2", "u3"]);
+    expect(rows[0]).toMatchObject({
+      type: "expense_added",
+      title: "Lucía added Dinner in San Blas",
+      body: "Your share S/45.00 in Trip to Cusco",
+    });
+    expect(JSON.parse(rows[1]!.data!)).toEqual({
+      group_id: "g1",
+      expense_id: "e1",
+      amount: 9000,
+      currency: "PEN",
+      actor_name: "Lucía",
+      group_name: "Trip to Cusco",
+      description: "Dinner in San Blas",
+    });
+  });
+
+  it("formats the share with the group's currency", async () => {
+    const { layer, notification } = setup("USD");
+
+    await run(createExpense(INPUT, "u1"), layer);
+
+    const rows = sent(notification);
+    expect(rows[0]!.body).toBe("Your share $45.00 in Trip to Cusco");
+    expect(JSON.parse(rows[0]!.data!).currency).toBe("USD");
+  });
+
+  it("notifies the payer when someone else records the expense", async () => {
+    const { layer, notification } = setup();
+
+    await run(createExpense(INPUT, "u2"), layer);
+
+    expect(sent(notification).map((r) => r.userId)).toEqual(["u1", "u3"]);
+  });
+
+  it("uses the auto-computed share when splits are omitted", async () => {
+    const { layer, notification } = setup();
+
+    await run(createExpense(BASE_INPUT, "u1"), layer);
+
+    // 1000 across 6 active members: 167 for the first four, 166 for the rest.
+    expect(sent(notification).map((r) => [r.userId, JSON.parse(r.data!).amount])).toEqual([
+      ["u2", 167],
+      ["u3", 167],
+      ["u6", 166],
+    ]);
+  });
+
+  it("still returns the created expense when the notification insert fails", async () => {
+    const { layer, notification } = setup();
+    vi.mocked(notification.createMany).mockRejectedValue(new Error("db down"));
+
+    await expect(run(createExpense(INPUT, "u1"), layer)).resolves.toMatchObject({ id: "e1" });
+    expect(notification.createMany).toHaveBeenCalled();
+  });
+
+  it("sends nothing when the expense is not created", async () => {
+    const { layer, expense, notification } = setup();
+    vi.mocked(expense.create).mockRejectedValue(new Error("db down"));
+
+    await expect(run(createExpense(INPUT, "u1"), layer)).rejects.toBeInstanceOf(InternalError);
+    expect(notification.createMany).not.toHaveBeenCalled();
   });
 });

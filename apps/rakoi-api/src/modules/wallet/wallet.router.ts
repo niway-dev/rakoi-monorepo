@@ -17,6 +17,7 @@ import {
   confirmLedgerEntry,
   syncLedgerEntry,
   skipBillEntry,
+  unskipBillEntry,
   createRecurringBill,
   updateRecurringBill,
   ensureMonthlyBillEntries,
@@ -25,6 +26,7 @@ import {
   updateBillEntryOverride,
   EntryNotFound,
   EntryAlreadyConfirmed,
+  EntryNotSkipped,
   BillNotFound,
   BillEntryNotFound,
   InvalidAmount,
@@ -248,6 +250,24 @@ export const walletRouter = impl.router({
       }
       logError("api:skipEntry", String(e), { userId, entryId: id });
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to skip entry" });
+    }
+  }),
+
+  unskipEntry: impl.unskipEntry.use(authMiddleware).handler(async ({ input, context }) => {
+    const userId = context.user.id;
+    const { id } = input;
+    try {
+      const entry = await run(unskipBillEntry(id, userId).pipe(Effect.provide(appLayer)));
+      return { data: entry, error: null };
+    } catch (e) {
+      if (e instanceof EntryNotFound) {
+        throw new ORPCError("NOT_FOUND", { message: "Entry not found" });
+      }
+      if (e instanceof EntryNotSkipped) {
+        throw new ORPCError("BAD_REQUEST", { message: "Entry is not skipped" });
+      }
+      logError("api:unskipEntry", String(e), { userId, entryId: id });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to unskip entry" });
     }
   }),
 
