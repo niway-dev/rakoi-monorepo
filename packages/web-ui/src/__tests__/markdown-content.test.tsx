@@ -31,4 +31,11 @@ describe("MarkdownContent (v2)", () => {
     expect([...own].filter((name) => legacy.has(name))).toEqual([]);
     for (const name of container.firstElementChild!.classList) expect(own).toContain(`.${name}`);
   });
+
+  // Tailwind's preflight, which the app loads, removes the markers of every list.
+  it("keeps the numbers of ordered lists", () => {
+    const css = readFileSync(resolve(__dirname, "../components/markdown-content.css"), "utf8");
+
+    expect(css).toMatch(/\.markdown-content-v2 ol \{\s*list-style-type: decimal;/);
+  });
 });

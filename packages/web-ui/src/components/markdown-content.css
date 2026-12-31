@@ -65,6 +65,10 @@
   list-style-type: disc;
 }
 
+.markdown-content-v2 ol {
+  list-style-type: decimal;
+}
+
 .markdown-content-v2 ul > li::marker {
   color: var(--primary-text, var(--primary));
 }

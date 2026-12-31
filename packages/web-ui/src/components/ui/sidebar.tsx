@@ -271,6 +271,13 @@ const s = stylex.create({
     width: "1rem",
     zIndex: 20,
   },
+  // The rail sits on the edge that faces the page, clear of the menu rows' start.
+  railLeft: {
+    insetInlineEnd: 0,
+  },
+  railRight: {
+    insetInlineStart: 0,
+  },
   separator: {
     backgroundColor: colors.border,
     marginInline: "0.5rem",
@@ -486,6 +493,7 @@ const SidebarTrigger = ({ onClick, ...props }: ButtonProps) => {
   const { toggleSidebar } = useSidebar();
   return (
     <Button
+      aria-label="Toggle Sidebar"
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       onClick={(event) => {
@@ -501,8 +509,13 @@ const SidebarTrigger = ({ onClick, ...props }: ButtonProps) => {
   );
 };
 
-const SidebarRail = ({ style, ...props }: ElementProps<"button">) => {
-  const { toggleSidebar } = useSidebar();
+const SidebarRail = ({
+  side = "left",
+  style,
+  ...props
+}: ElementProps<"button"> & { side?: "left" | "right" }) => {
+  const { isMobile, toggleSidebar } = useSidebar();
+  if (isMobile) return null;
   return (
     <button
       aria-label="Toggle Sidebar"
@@ -512,7 +525,7 @@ const SidebarRail = ({ style, ...props }: ElementProps<"button">) => {
       tabIndex={-1}
       title="Toggle Sidebar"
       type="button"
-      {...stylex.props(s.rail, style)}
+      {...stylex.props(s.rail, side === "left" ? s.railLeft : s.railRight, style)}
       {...props}
     />
   );
