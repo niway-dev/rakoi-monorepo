@@ -11,7 +11,9 @@ export default defineConfig({
     tsconfigPaths(),
     react(),
     dts({
-      entryRoot: "src",
+      entryRoot: "src/legacy",
+      // Only the legacy Tailwind library is built; the v2 tree ships as source.
+      include: ["src/legacy/**/*"],
       outDir: "dist",
       insertTypesEntry: true,
     }),
@@ -25,7 +27,7 @@ export default defineConfig({
   },
   build: {
     lib: {
-      entry: "src/index.ts",
+      entry: "src/legacy/index.ts",
       name: "WebUI",
       fileName: (format) => `index.${format}.js`,
       formats: ["es"],

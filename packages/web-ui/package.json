@@ -5,7 +5,7 @@
   "license": "MIT",
   "files": [
     "dist",
-    "src/styles.css"
+    "src/legacy/styles.css"
   ],
   "type": "module",
   "sideEffects": [
@@ -17,10 +17,10 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "development": "./src/index.ts",
+      "development": "./src/legacy/index.ts",
       "import": "./dist/index.es.js"
     },
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/legacy/styles.css"
   },
   "scripts": {
     "build": "vite build",
