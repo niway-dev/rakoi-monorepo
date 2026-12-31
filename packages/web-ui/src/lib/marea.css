@@ -143,3 +143,14 @@
 [data-slot="switch"] {
   --primary-border: var(--cyan);
 }
+
+/* In the design a side sheet is a page, not a card. */
+[data-slot="sheet-content"] {
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+}
+
+/* The segmented control takes the control radius; its tabs keep the small one. */
+[data-slot="tabs-list"] {
+  --radius-lg: var(--radius-md);
+}

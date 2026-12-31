@@ -198,6 +198,20 @@ describe("marea.css", () => {
     });
   });
 
+  // A side sheet in the design is a page surface, not a card.
+  it("gives a sheet the page color", () => {
+    expect(block(marea, '[data-slot="sheet-content"]')).toMatchObject({
+      "--popover": "var(--background)",
+      "--popover-foreground": "var(--foreground)",
+    });
+  });
+
+  it("rounds a segmented tab list like a control", () => {
+    expect(block(marea, '[data-slot="tabs-list"]')).toMatchObject({
+      "--radius-lg": "var(--radius-md)",
+    });
+  });
+
   it.each(themeNames)("keeps the active sidebar item visible in %s", (name) => {
     const theme = themes[name];
     const sidebar = resolve("var(--sidebar-background)", theme);
