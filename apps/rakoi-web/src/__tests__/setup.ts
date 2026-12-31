@@ -187,9 +187,18 @@ const publicPages = (en as Record<string, unknown>).publicPages as
   | Record<string, string>
   | undefined;
 
+function publicPagesMessage(key: string): string {
+  const message = publicPages?.[key];
+  if (message === undefined) throw new Error(`publicPages.${key} is not in en.json`);
+  return message;
+}
+
 vi.mock("@rakoi/i18n", () => ({
   useTranslations: (ns: string) => (key: string, params?: Record<string, string>) =>
-    interpolate((ns === "publicPages" ? publicPages?.[key] : I18N_KEY_MAP[key]) ?? key, params),
+    interpolate(
+      ns === "publicPages" ? publicPagesMessage(key) : (I18N_KEY_MAP[key] ?? key),
+      params,
+    ),
   useLocale: () => ({ locale: "en", setLocale: vi.fn() }),
   AVAILABLE_LOCALES: ["en", "es"],
   I18nProvider: ({ children }: { children: unknown }) => children,

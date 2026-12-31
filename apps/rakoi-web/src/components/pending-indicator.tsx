@@ -36,7 +36,10 @@ const styles = stylex.create({
   bar: {
     animationDuration: "0.9s",
     animationIterationCount: "infinite",
-    animationName: slide,
+    animationName: {
+      default: slide,
+      "@media (prefers-reduced-motion: reduce)": "none",
+    },
     animationTimingFunction: "ease-in-out",
     backgroundColor: brand.cyan,
     height: "100%",

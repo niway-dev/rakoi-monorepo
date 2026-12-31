@@ -18,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from "@rakoi/web-ui/v2";
 import { colors, layout, radius, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { useSignOut } from "@/hooks/use-session";
 import { api } from "@/lib/api-client";
 import { setTheme } from "@/server-functions/set-theme";
@@ -57,7 +56,7 @@ export function PublicHeader({ isAuthenticated, userName, userEmail, theme }: Pu
             <Link to={"/wallet" as never} {...stylex.props(styles.navLink)}>
               {t("wallet")}
             </Link>
-            <Link to="/groups" {...stylex.props(styles.navLink, styles.navLinkActive)}>
+            <Link to="/groups" {...stylex.props(styles.navLink)}>
               {t("splits")}
             </Link>
           </nav>
@@ -270,10 +269,6 @@ const styles = stylex.create({
     fontWeight: 500,
     height: 44,
     textDecorationLine: "none",
-  },
-  navLinkActive: {
-    borderBottomColor: brand.cyanDeep,
-    color: colors.foreground,
   },
   iconLink: {
     alignItems: "center",

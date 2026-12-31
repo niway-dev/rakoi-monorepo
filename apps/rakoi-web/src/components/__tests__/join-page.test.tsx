@@ -8,10 +8,16 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     to,
-    params: _params,
+    params,
     ...rest
-  }: { children: React.ReactNode; to: string; params?: unknown } & Record<string, unknown>) => (
-    <a href={to} {...(rest as Record<string, string>)}>
+  }: { children: React.ReactNode; to: string; params?: { groupId?: string } } & Record<
+    string,
+    unknown
+  >) => (
+    <a
+      href={to.replace("$groupId", params?.groupId ?? "$groupId")}
+      {...(rest as Record<string, string>)}
+    >
       {children}
     </a>
   ),
@@ -223,7 +229,10 @@ describe("JoinPage as a v2 screen", () => {
   it("links a member to the group with one control", async () => {
     getGroupByInviteCode.mockResolvedValue(preview("active"));
     wrap(<JoinPage />);
-    expect(await screen.findByRole("link", { name: "goToGroup" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "goToGroup" })).toHaveAttribute(
+      "href",
+      "/groups/g1",
+    );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -247,11 +256,11 @@ describe("JoinPage as a v2 screen", () => {
     expect(track).toHaveBeenCalledWith("group_joined_via_link");
   });
 
-  it("goes back to the list when a claim is cancelled", async () => {
+  it.each([/newton/i, /notInList/i])("goes back to the list when %s is cancelled", async (name) => {
     getGroupByInviteCode.mockResolvedValue(preview("none", [{ id: "m1", displayName: "newton" }]));
     wrap(<JoinPage />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /notInList/i }));
+    await user.click(await screen.findByRole("button", { name }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: /newton/i })).toBeInTheDocument();
     expect(joinGroup).not.toHaveBeenCalled();

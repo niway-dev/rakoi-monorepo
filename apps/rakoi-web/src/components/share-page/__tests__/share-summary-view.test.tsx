@@ -61,7 +61,7 @@ describe("<ShareSummaryView />", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Viaje a Cusco" })).toBeInTheDocument();
     expect(screen.getByText("Total Expenses").parentElement).toHaveTextContent("S/1,840.50");
     expect(screen.getByText("2 members")).toBeInTheDocument();
-    expect(screen.getByText(/^Generated on .*2026/)).toBeInTheDocument();
+    expect(screen.getByText(/^Generated on April 5, 2026/)).toBeInTheDocument();
     expect(screen.getByText("12 views")).toBeInTheDocument();
   });
 
@@ -86,6 +86,10 @@ describe("<ShareSummaryView />", () => {
       "data-redirect",
       "/s/demo",
     );
+
+    for (const link of screen.getAllByRole("link", { name: "Sign up free" })) {
+      expect(link).toHaveAttribute("data-redirect", "/s/demo");
+    }
 
     await user.click(screen.getByRole("button", { name: "See details" }));
     const dialog = await screen.findByRole("dialog", { name: "Full details require an account" });

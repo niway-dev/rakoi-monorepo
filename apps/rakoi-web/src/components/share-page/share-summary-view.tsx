@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import { Eye, ListFilter, Lock, LogIn, Receipt, UserPlus } from "lucide-react";
-import { useTranslations } from "@rakoi/i18n";
+import { useLocale, useTranslations } from "@rakoi/i18n";
 import {
   Button,
   Card,
@@ -55,8 +55,8 @@ interface ShareSummaryViewProps {
   redirectPath: string;
 }
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("es-PE", {
+function formatDate(dateStr: string, locale: string): string {
+  return new Date(dateStr).toLocaleDateString(locale === "es" ? "es-PE" : "en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -67,6 +67,7 @@ function formatDate(dateStr: string): string {
 
 export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareSummaryViewProps) {
   const t = useTranslations("publicPages");
+  const { locale } = useLocale();
 
   if (!data) {
     return (
@@ -115,7 +116,7 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
 
       <div {...stylex.props(styles.footer)}>
         <p {...stylex.props(styles.footerText)}>
-          {t("generatedOn", { date: formatDate(data.generated_at) })}
+          {t("generatedOn", { date: formatDate(data.generated_at, locale) })}
         </p>
         <p {...stylex.props(styles.footerText, styles.views)}>
           <Eye size={14} aria-hidden="true" />

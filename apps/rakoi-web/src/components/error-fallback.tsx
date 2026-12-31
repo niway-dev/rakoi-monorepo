@@ -99,6 +99,8 @@ const styles = stylex.create({
     justifyContent: "center",
     minHeight: "100svh",
     padding: layout.space8,
+    // Clears the fixed header on short windows.
+    paddingTop: 57,
   },
   content: {
     maxWidth: 448,
