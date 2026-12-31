@@ -12,7 +12,7 @@ function fetchError({ message, ...details }: Cause): TypeError {
 const TIMED_OUT = { code: "UND_ERR_CONNECT_TIMEOUT" };
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 });
+  vi.useFakeTimers();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -20,7 +20,6 @@ afterEach(() => {
 
 describe("retryConnect", () => {
   it("waits before each new attempt, so a short outage does not use them all up", async () => {
-    vi.useFakeTimers();
     const send = vi.fn<Send>().mockRejectedValue(fetchError(TIMED_OUT));
     const result = retryConnect(send)("https://db.test/sql").catch(() => "failed");
 
@@ -60,8 +59,10 @@ describe("retryConnect", () => {
       .mockRejectedValueOnce(fetchError(cause))
       .mockResolvedValueOnce(new Response("ok"));
 
-    const response = await retryConnect(send)("https://db.test/sql", { method: "POST" });
+    const request = retryConnect(send)("https://db.test/sql", { method: "POST" });
+    await vi.runAllTimersAsync();
 
+    const response = await request;
     expect(await response.text()).toBe("ok");
     expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenLastCalledWith("https://db.test/sql", { method: "POST" });
@@ -71,7 +72,10 @@ describe("retryConnect", () => {
     const error = fetchError(TIMED_OUT);
     const send = vi.fn<Send>().mockRejectedValue(error);
 
-    await expect(retryConnect(send)("https://db.test/sql")).rejects.toBe(error);
+    const rejection = expect(retryConnect(send)("https://db.test/sql")).rejects.toBe(error);
+    await vi.runAllTimersAsync();
+
+    await rejection;
     expect(send).toHaveBeenCalledTimes(3);
   });
 
