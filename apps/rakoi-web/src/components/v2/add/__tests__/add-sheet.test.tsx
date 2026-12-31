@@ -568,6 +568,27 @@ describe("<AddSheet /> — editing", () => {
     expect(toast.success).toHaveBeenCalledWith("Expense deleted");
   });
 
+  it("cannot be backed out of while the delete is on its way", async () => {
+    let finish = (_value: unknown) => {};
+    vi.mocked(api.groups.deleteExpense).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    const { user, router } = await renderSheet("/groups/g-1?edit=e1");
+    await user.click(await screen.findByTestId("expense-delete-trigger"));
+    await user.click(screen.getByTestId("expense-delete-confirm"));
+
+    const confirm = within(screen.getByRole("alertdialog"));
+    expect(confirm.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(at(router).search).toEqual({ edit: "e1" });
+
+    finish(ok({ deleted: true }));
+    await waitFor(() => expect(at(router).search).toEqual({}));
+  });
+
   it("reports a failed delete", async () => {
     vi.mocked(api.groups.deleteExpense).mockResolvedValue({
       data: null,

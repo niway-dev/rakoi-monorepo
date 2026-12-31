@@ -38,14 +38,17 @@ export function DeleteExpense({
         <Trash2 size={18} aria-hidden="true" />
         {t("delete")}
       </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
+      {/* No backing out, by Escape either, once the request is on its way. */}
+      <AlertDialog open={open} onOpenChange={(next) => !isDeleting && setOpen(next)}>
         <AlertDialogContent style={dialogStyles.content}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("deleteDesc", { description })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel style={dialogStyles.button}>{tCommon("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel style={dialogStyles.button} disabled={isDeleting}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <Button
               variant="destructive"
               style={dialogStyles.button}
