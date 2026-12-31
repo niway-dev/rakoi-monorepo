@@ -1,0 +1,39 @@
+/* Token values: the @niway defaults. */
+@import "./lib/tokens.css";
+
+/* The base rules sit in a layer declared before StyleX's priority layers, so any component style
+   wins over them. Unlayered CSS would beat every layer and override component colors. */
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+
+  /* Links take their color and decoration from context, as Tailwind's preflight did; a component
+     that wants a visible link (the button "link" variant, inline text links) styles it. */
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  html {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    /* Unset in the default theme; some themes paint the page with it. */
+    background-image: var(--background-image, none);
+    background-size: var(--background-size, auto);
+    background-attachment: fixed;
+  }
+}

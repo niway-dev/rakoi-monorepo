@@ -7,6 +7,17 @@
 @source "./components/**/*.tsx";
 @source "./lib/**/*.ts";
 
+/* The v2 (StyleX) tree and the package docs must not add utilities here. */
+@source not "../components";
+@source not "../hooks";
+@source not "../lib";
+@source not "../__tests__";
+@source not "../styles.css";
+@source not "../v2.ts";
+@source not "../../README.md";
+@source not "../../NOTICE";
+@source not "../../vitest.config.ts";
+
 @custom-variant dark (&:is(.dark *));
 
 /* ─────────────────────────────────────────────────────────────

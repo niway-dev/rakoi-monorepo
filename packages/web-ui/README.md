@@ -1,94 +1,59 @@
 # @rakoi/web-ui
 
-Shared UI component library for the rakoi monorepo.
+Shared UI component library for the rakoi monorepo. It holds two generations of
+components while the web app moves from one to the other.
 
-## Installation
+| Entry              | Source                                      | Styling                                                  | Shipped as                            |
+| ------------------ | ------------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
+| `@rakoi/web-ui`    | `src/legacy/`                               | Tailwind                                                 | Built library in `dist/`              |
+| `@rakoi/web-ui/v2` | `src/components/`, `src/lib/`, `src/hooks/` | StyleX ([niway-ui](https://github.com/csdev19/niway-ui)) | Source only, compiled by the consumer |
 
-This package is part of the monorepo workspace. Install dependencies:
+New screens use `./v2`. Existing screens keep using the root entry until they are
+rebuilt.
+
+## Using v2
+
+```tsx
+import { Button, Dialog } from "@rakoi/web-ui/v2";
+import "@rakoi/web-ui/v2/styles.css";
+```
+
+Override a component's styles with its `style` prop, never with `className`.
+
+The consumer compiles this source with StyleX, so it needs:
+
+- the StyleX Babel and PostCSS plugins, with `@rakoi/web-ui/*` in `aliases`;
+- a PostCSS `include` that covers `packages/web-ui/src/**/*.{ts,tsx}`.
+
+`apps/rakoi-web` has both (`stylex.options.cjs`, `postcss.config.cjs`).
+
+## Adding or updating a v2 component
 
 ```bash
-bun install
+cd packages/web-ui
+bunx shadcn@4.24.1 add @niway/<name>
 ```
+
+Then:
+
+1. Answer **no** when the CLI asks to overwrite a file that already exists,
+   unless updating that file is the point of the change.
+2. Put the `catalog:` entries back in `package.json`: the CLI replaces them with
+   version ranges.
+3. Export the new component from `src/v2.ts`.
+
+Files copied from the registry are excluded from the formatter in
+`.oxfmtrc.json`, so `bunx shadcn@4.24.1 add @niway/<name> --diff` only shows
+real upstream changes. `sidebar.tsx` and `markdown-content.tsx` are not in the
+registry; they come from monorepo-template.
 
 ## Development
 
-Build the library:
-
 ```bash
-bun run build
+bun run build   # builds the legacy library into dist/
+bun run dev     # the same, watching
+bun run test    # Vitest, with the StyleX Babel plugin
 ```
 
-Watch mode for development:
-
-```bash
-bun run dev
-```
-
-The build process uses Vite to:
-
-- Bundle and optimize components
-- Generate TypeScript declarations
-- Inject CSS automatically
-- Create source maps
-
-### Adding Components with shadcn/ui
-
-This package uses shadcn/ui for component management. To add new components:
-
-```bash
-# From the package directory
-cd packages/web-ui
-npx shadcn@latest add button
-
-# Or use --cwd flag from root
-npx shadcn@latest add button --cwd packages/web-ui
-```
-
-Components will be added to `src/components/` and should be exported from `src/index.ts`.
-
-## Usage
-
-### Import Components
-
-```tsx
-import { Button, Card, TestComponent } from "@rakoi/web-ui";
-```
-
-### Import Styles
-
-```tsx
-import "@rakoi/web-ui/styles.css";
-```
-
-### Test Component
-
-A simple test component is included to verify the setup:
-
-```tsx
-import { TestComponent } from "@rakoi/web-ui";
-
-function App() {
-  return <TestComponent />;
-}
-```
-
-## Components
-
-- Button
-- Card
-- Checkbox
-- DropdownMenu
-- Input
-- Label
-- Skeleton
-- Sonner (Toaster)
-- Table
-- Textarea
-- TestComponent
-
-## Build Output
-
-- `dist/index.es.js` - Bundled ES module
-- `dist/index.d.ts` - TypeScript declarations
-- `dist/index.css` - Compiled Tailwind CSS
-- Source maps are included for debugging
+Only the legacy library has a build output: `dist/index.es.js`, its type
+declarations and `dist/index.css`.

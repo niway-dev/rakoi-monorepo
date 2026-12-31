@@ -34,7 +34,10 @@
       "@stylexjs/postcss-plugin": "0.19.2",
       "@babel/core": "^7.28.0",
       "@babel/preset-react": "^7.28.5",
-      "@babel/preset-typescript": "^7.28.5"
+      "@babel/preset-typescript": "^7.28.5",
+      "@base-ui/react": "^1.10.0",
+      "lucide-react": "^1.96.0",
+      "shadcn": "4.24.1"
     }
   },
   "type": "module",
