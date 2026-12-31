@@ -1,11 +1,13 @@
 /*
  * One cascade for Tailwind and StyleX. StyleX's `priority*` layers (src/stylex.css)
- * come after these, so StyleX beats preflight (`base`) and `utilities`. `reset`
- * stays below `base` so that v2 base rules cannot restyle the Tailwind screens.
+ * come after these, so StyleX beats preflight (`base`) and `utilities`. `v2` sits
+ * above `base` so that new screens get the v2 page styles over the legacy ones;
+ * those rules only match a document with a v2 screen in it.
  */
-@layer properties, theme, reset, base, components, utilities;
+@layer properties, theme, reset, base, v2, components, utilities;
 
 @import "@rakoi/web-ui/styles.css";
+@import "@rakoi/web-ui/v2/styles.css";
 @source "../../";
 
 :root {
@@ -42,6 +44,6 @@
 }
 
 [data-highlight="true"] {
-  box-shadow: 0 0 0 2px var(--accent, oklch(0.7 0.15 212)) !important;
+  box-shadow: 0 0 0 2px oklch(0.7 0.15 212) !important;
   transition: box-shadow 0.3s ease;
 }

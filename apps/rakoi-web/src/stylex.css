@@ -3,6 +3,6 @@
  * its own file so Tailwind never parses the directive. The layer order below
  * repeats the one in index.css: whichever file loads first fixes it.
  */
-@layer properties, theme, reset, base, components, utilities;
+@layer properties, theme, reset, base, v2, components, utilities;
 
 @stylex;

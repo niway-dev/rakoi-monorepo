@@ -24,6 +24,7 @@ import type { AuthSession } from "@/lib/auth/types";
 import { getTheme, type Theme } from "@/server-functions/get-theme";
 import { clientEnv } from "@/env/client";
 import { identify } from "@/lib/analytics";
+import { criticalStyles } from "@/lib/critical-styles";
 import { I18nProvider, type Locale } from "@rakoi/i18n";
 import { getLocale } from "@/server-functions/get-locale";
 import { setLocale as setLocaleFn } from "@/server-functions/set-locale";
@@ -80,22 +81,6 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     };
   },
 });
-
-// Critical inline styles to prevent flash of unstyled content
-const criticalStyles = `
-  html.dark, html.dark body {
-    background-color: oklch(0.18 0 0);
-    color: oklch(0.94 0 0);
-    margin: 0;
-    padding: 0;
-  }
-  html.light, html.light body {
-    background-color: oklch(0.984 0.003 247);
-    color: oklch(0.30 0.015 260);
-    margin: 0;
-    padding: 0;
-  }
-`;
 
 const posthogOptions = {
   api_host: clientEnv.VITE_PUBLIC_POSTHOG_HOST,
