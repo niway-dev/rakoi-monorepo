@@ -9,8 +9,9 @@ const { stylexOptions: shared } = require("../../packages/web-ui/stylex.options.
 const stylexOptions = {
   ...shared,
   unstable_moduleResolution: { type: "commonJS", rootDir: __dirname },
-  // The StyleX resolver does not read tsconfig `paths`; mirror the app's alias.
-  aliases: { "@/*": [path.join(__dirname, "src/*")] },
+  // The StyleX resolver does not read tsconfig `paths`; mirror the app's alias
+  // next to web-ui's package-name alias.
+  aliases: { ...shared.aliases, "@/*": [path.join(__dirname, "src/*")] },
 };
 
 module.exports = { stylexOptions };

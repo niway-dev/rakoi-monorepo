@@ -30,7 +30,7 @@ Users can switch between light and dark mode from the user menu. The selected th
 | `apps/rakoi-web/src/router.tsx`                               | `theme: 'dark' as const` added to initial context to satisfy TypeScript                                                                                        |
 | `apps/rakoi-web/src/components/header.tsx`                    | `theme: Theme` prop added and forwarded to `UserMenu`                                                                                                          |
 | `apps/rakoi-web/src/components/user-menu.tsx`                 | `DropdownMenuItem` with Sun/Moon icon calls `setTheme` + `router.invalidate()`                                                                                 |
-| `packages/web-ui/src/styles.css`                              | Light palette as `@theme` defaults; `.dark {}` block overrides for dark mode                                                                                   |
+| `packages/web-ui/src/legacy/styles.css`                       | Light palette as `@theme` defaults; `.dark {}` block overrides for dark mode                                                                                   |
 
 **Domain touchpoints:** None — purely presentational.
 

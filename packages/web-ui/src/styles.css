@@ -1,303 +1,39 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/space-grotesk";
+/* Token values: the @niway defaults. */
+@import "./lib/tokens.css";
 
-/* Scan component files for Tailwind classes */
-@source "./components/**/*.tsx";
-@source "./lib/**/*.ts";
-
-@custom-variant dark (&:is(.dark *));
-
-/* ─────────────────────────────────────────────────────────────
-   Rakoi Design System — all hex values translated to OKLch
-   Fonts: Space Grotesk Variable (display/numbers) · Inter Variable (body)
-
-   Conversion reference (hex → OKLch):
-     #121212 → oklch(0.18 0 0)       bg
-     #1A1A1A → oklch(0.22 0 0)       surface
-     #222222 → oklch(0.25 0 0)       surface-raised
-     #2A2A2A → oklch(0.29 0 0)       surface-hover
-     #2E2E2E → oklch(0.30 0 0)       border
-     #242424 → oklch(0.26 0 0)       border-subtle
-     #ECECEC → oklch(0.94 0 0)       fg (text-primary)
-     #8A8A8A → oklch(0.63 0 0)       fg-secondary
-     #5C5C5C → oklch(0.47 0 0)       fg-muted
-     #22D3EE → oklch(0.80 0.13 212)  accent (cyan)
-     #67E8F9 → oklch(0.87 0.12 207)  accent-light
-     #0891B2 → oklch(0.61 0.11 221)  accent-dim
-     #34D399 → oklch(0.77 0.15 163)  positive (emerald)
-     #F87171 → oklch(0.71 0.17 22)   negative (red)
-   ───────────────────────────────────────────────────────────── */
-
-@theme {
-  /* ── Surfaces (light mode defaults — .dark overrides below) ── */
-  --color-bg: oklch(0.984 0.003 247);
-  --color-surface: oklch(0.944 0.002 247);
-  --color-surface-raised: oklch(0.924 0.002 247);
-  --color-surface-hover: oklch(0.884 0.002 247);
-
-  /* ── Borders ── */
-  --color-border: oklch(0.83 0 0);
-  --color-border-subtle: oklch(0.88 0 0);
-
-  /* ── Foreground / Text ── */
-  --color-fg: oklch(0.3 0.015 260);
-  --color-fg-secondary: oklch(0.5 0.012 260);
-  --color-fg-muted: oklch(0.63 0.008 260);
-  --color-fg-inverse: oklch(0.984 0.003 247);
-
-  /* ── Complementary — Gold (coin/total) — theme-agnostic ──
-     #F5C842 → oklch(0.83 0.18 88)   gold-400
-     #FADA6E → oklch(0.89 0.13 92)   gold-200
-     #E09C28 → oklch(0.73 0.17 70)   gold-600
-     #B8800C → oklch(0.62 0.15 60)   gold-800  */
-  --color-gold-800: oklch(0.62 0.15 60);
-  --color-gold-600: oklch(0.73 0.17 70);
-  --color-gold-400: oklch(0.83 0.18 88);
-  --color-gold-200: oklch(0.89 0.13 92);
-  --color-gold-muted: oklch(0.83 0.18 88 / 10%);
-  --color-gold-border: oklch(0.83 0.18 88 / 18%);
-
-  /* ── Accent — Cyan (darkened for contrast on light bg) ── */
-  --color-accent: oklch(0.55 0.15 212);
-  --color-accent-light: oklch(0.45 0.15 207);
-  --color-accent-dim: oklch(0.4 0.12 221);
-  --color-accent-muted: oklch(0.55 0.15 212 / 10%);
-  --color-accent-border: oklch(0.55 0.15 212 / 18%);
-  --color-accent-glow: oklch(0.55 0.15 212 / 6%);
-
-  /* ── Semantic: Positive ── */
-  --color-positive: oklch(0.5 0.15 163);
-  --color-positive-muted: oklch(0.5 0.15 163 / 12%);
-  --color-positive-border: oklch(0.5 0.15 163 / 25%);
-
-  /* ── Semantic: Negative ── */
-  --color-negative: oklch(0.5 0.17 22);
-  --color-negative-muted: oklch(0.5 0.17 22 / 12%);
-  --color-negative-border: oklch(0.5 0.17 22 / 25%);
-
-  /* ── Semantic: Warning ── */
-  --color-warning: oklch(0.55 0.16 86);
-  --color-warning-muted: oklch(0.55 0.16 86 / 12%);
-  --color-warning-border: oklch(0.55 0.16 86 / 25%);
-
-  /* ── Semantic aliases used by components ── */
-  --color-destructive: oklch(0.5 0.17 22);
-  --color-destructive-foreground: oklch(0.97 0 0);
-  --color-ring: oklch(0.55 0.15 212);
-
-  /* ── Shadcn-compat aliases ── */
-  --color-background: oklch(0.984 0.003 247);
-  --color-foreground: oklch(0.3 0.015 260);
-  --color-card: oklch(0.944 0.002 247);
-  --color-card-foreground: oklch(0.3 0.015 260);
-  --color-popover: oklch(0.944 0.002 247);
-  --color-popover-foreground: oklch(0.3 0.015 260);
-  --color-primary: oklch(0.55 0.15 212);
-  --color-primary-foreground: oklch(0.984 0.003 247);
-  --color-secondary: oklch(0.924 0.002 247);
-  --color-secondary-foreground: oklch(0.3 0.015 260);
-  --color-muted: oklch(0.924 0.002 247);
-  --color-muted-foreground: oklch(0.5 0.012 260);
-  --color-input: oklch(0.85 0.002 247);
-
-  /* ── Typography ── */
-  --font-display: "Space Grotesk Variable", "Space Grotesk", sans-serif;
-  --font-body: "Inter Variable", "Inter", sans-serif;
-  --font-sans: "Inter Variable", "Inter", sans-serif;
-
-  /* ── Border radius ──
-     sm:6px  md:8px  lg:10px  xl:14px  2xl:16px */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-2xl: 16px;
-}
-
-/* ── Dark theme — overrides all color tokens when .dark is on <html> ── */
-.dark {
-  /* Surfaces */
-  --color-bg: oklch(0.18 0 0);
-  --color-surface: oklch(0.22 0 0);
-  --color-surface-raised: oklch(0.25 0 0);
-  --color-surface-hover: oklch(0.29 0 0);
-
-  /* Borders */
-  --color-border: oklch(0.3 0 0);
-  --color-border-subtle: oklch(0.26 0 0);
-
-  /* Foreground / Text */
-  --color-fg: oklch(0.94 0 0);
-  --color-fg-secondary: oklch(0.63 0 0);
-  --color-fg-muted: oklch(0.47 0 0);
-  --color-fg-inverse: oklch(0.18 0 0);
-
-  /* Accent — Cyan #22D3EE */
-  --color-accent: oklch(0.8 0.13 212);
-  --color-accent-light: oklch(0.87 0.12 207);
-  --color-accent-dim: oklch(0.61 0.11 221);
-  --color-accent-muted: oklch(0.8 0.13 212 / 10%);
-  --color-accent-border: oklch(0.8 0.13 212 / 18%);
-  --color-accent-glow: oklch(0.8 0.13 212 / 6%);
-
-  /* Semantic: Positive */
-  --color-positive: oklch(0.77 0.15 163);
-  --color-positive-muted: oklch(0.77 0.15 163 / 12%);
-  --color-positive-border: oklch(0.77 0.15 163 / 25%);
-
-  /* Semantic: Negative */
-  --color-negative: oklch(0.71 0.17 22);
-  --color-negative-muted: oklch(0.71 0.17 22 / 12%);
-  --color-negative-border: oklch(0.71 0.17 22 / 25%);
-
-  /* Semantic: Warning */
-  --color-warning: oklch(0.83 0.16 86);
-  --color-warning-muted: oklch(0.83 0.16 86 / 12%);
-  --color-warning-border: oklch(0.83 0.16 86 / 25%);
-
-  /* Semantic aliases */
-  --color-destructive: oklch(0.71 0.17 22);
-  --color-destructive-foreground: oklch(0.94 0 0);
-  --color-ring: oklch(0.8 0.13 212);
-
-  /* Shadcn-compat aliases */
-  --color-background: oklch(0.18 0 0);
-  --color-foreground: oklch(0.94 0 0);
-  --color-card: oklch(0.22 0 0);
-  --color-card-foreground: oklch(0.94 0 0);
-  --color-popover: oklch(0.22 0 0);
-  --color-popover-foreground: oklch(0.94 0 0);
-  --color-primary: oklch(0.8 0.13 212);
-  --color-primary-foreground: oklch(0.18 0 0);
-  --color-secondary: oklch(0.25 0 0);
-  --color-secondary-foreground: oklch(0.94 0 0);
-  --color-muted: oklch(0.25 0 0);
-  --color-muted-foreground: oklch(0.63 0 0);
-  --color-input: oklch(0.3 0 0);
-}
-
-/* ── Drawer animations — enter ── */
-@keyframes drawer-fade-in {
-  from {
-    opacity: 0;
+/* The base rules sit in a layer declared before StyleX's priority layers, so any component style
+   wins over them. Unlayered CSS would beat every layer and override component colors. */
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
   }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes drawer-slide-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes drawer-slide-left {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes drawer-slide-bottom {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes drawer-slide-top {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
 
-/* ── Drawer animations — exit ── */
-@keyframes drawer-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@keyframes drawer-slide-right-out {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-@keyframes drawer-slide-left-out {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-100%);
-  }
-}
-@keyframes drawer-slide-bottom-out {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(100%);
-  }
-}
-@keyframes drawer-slide-top-out {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(-100%);
-  }
-}
-
-@layer base {
   * {
-    @apply border-border outline-accent/50;
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
-  html,
-  body {
-    @apply font-body bg-bg text-fg;
-  }
-}
 
-/* Scrollbar — standard API (Chrome 121+, Firefox) + webkit fallback.
-   Hex colors used intentionally: oklch() is not reliably supported in scrollbar properties. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #c0c7d0 transparent;
-}
-.dark * {
-  scrollbar-color: #404040 transparent;
-}
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #c0c7d0;
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #a0a8b4;
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: #404040;
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #525252;
+  /* Links take their color and decoration from context, as Tailwind's preflight did; a component
+     that wants a visible link (the button "link" variant, inline text links) styles it. */
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  html {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    /* Unset in the default theme; some themes paint the page with it. */
+    background-image: var(--background-image, none);
+    background-size: var(--background-size, auto);
+    background-attachment: fixed;
+  }
 }
