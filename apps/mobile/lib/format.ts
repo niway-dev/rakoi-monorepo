@@ -1,16 +1,36 @@
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
+import { CURRENCY_EXPONENT } from "@rakoi/domain/money";
+import type { CurrencyCode } from "@rakoi/domain/money";
+
+/** Symbols of the currencies the API supports. Hermes has no currency data of its own. */
+const SYMBOLS: Record<CurrencyCode, string> = {
+  PEN: "S/",
+  USD: "US$",
+  EUR: "€",
+  JPY: "¥",
+  MXN: "MX$",
+  COP: "COL$",
+  CLP: "CLP$",
+  BRL: "R$",
+  ARS: "AR$",
+  GBP: "£",
+};
+
+/** The symbol of a currency, or an empty string when the app does not know it. */
+export function currencySymbol(currencyCode: string): string {
+  return SYMBOLS[currencyCode as CurrencyCode] ?? "";
+}
 
 /** Split a céntimos amount into its symbol and its grouped figure ("S/", "1,522.00"). */
 export function splitAmount(
   amount: number,
   currencyCode: string,
 ): { symbol: string; value: string } {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return { symbol: "", value: `${amount}` };
-  const [intPart, decPart] = (amount / 100).toFixed(info.decimalPlaces).split(".");
+  const symbol = SYMBOLS[currencyCode as CurrencyCode];
+  const exponent = CURRENCY_EXPONENT[currencyCode as CurrencyCode];
+  if (!symbol || exponent === undefined) return { symbol: "", value: `${amount}` };
+  const [intPart, decPart] = (amount / 10 ** exponent).toFixed(exponent).split(".");
   const grouped = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return { symbol: info.symbol, value: decPart === undefined ? grouped : `${grouped}.${decPart}` };
+  return { symbol, value: decPart === undefined ? grouped : `${grouped}.${decPart}` };
 }
 
 /**

@@ -1,9 +1,7 @@
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { fonts } from "@/constants/marea";
-import { amountFontSize, typedAmount } from "@/lib/format";
+import { amountFontSize, currencySymbol, typedAmount } from "@/lib/format";
 import { useMarea } from "./theme";
 import { SYMBOL_RATIO, Txt } from "./text";
 
@@ -39,7 +37,7 @@ export function AmountInput({
         // The symbol sits on the figure's baseline, not at the bottom of its box.
         style={{ marginRight: size * SYMBOL_RATIO * 0.3, marginBottom: size * 0.02 }}
       >
-        {CURRENCY_INFO[currency as Currency]?.symbol ?? currency}
+        {currencySymbol(currency) || currency}
       </Txt>
       <TextInput
         value={value}
