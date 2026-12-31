@@ -47,7 +47,12 @@ test("edit an expense updates its amount", async ({ page }) => {
   await page.getByTestId("expense-submit").click();
 
   await page.waitForURL(/\/groups\/[^/]+$/);
-  await expect(page.getByText(/30[.,]00/).first()).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page
+      .getByRole("main")
+      .getByText(/30[.,]00/)
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
 });
 
 test("delete an expense removes it from the group", async ({ page }) => {
@@ -86,5 +91,11 @@ test("by-amount split applies custom shares", async ({ page }) => {
 
   // A 5/15 split (not the even 10/10) means a member balance of 15.00 exists.
   await page.getByTestId("open-members").click();
-  await expect(page.getByText(/15[.,]00/).first()).toBeVisible({ timeout: 10_000 });
+  // Look inside the drawer: the sidebar shows the group balance too.
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(/15[.,]00/)
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
 });

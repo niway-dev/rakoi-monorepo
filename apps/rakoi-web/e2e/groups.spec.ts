@@ -12,5 +12,6 @@ test("create group navigates to the new group", async ({ page }) => {
 
   // Creating a group navigates straight to its detail page.
   await page.waitForURL(/\/groups\/[^/]+$/);
-  await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
+  // The sidebar lists the name too, so look at the page itself.
+  await expect(page.getByRole("main").getByText(name).first()).toBeVisible({ timeout: 10_000 });
 });
