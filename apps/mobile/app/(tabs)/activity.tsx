@@ -49,7 +49,7 @@ export default function ActivityScreen() {
   function open(item: FeedItem) {
     if (item.kind === "expense") return router.push(`/group/${item.groupId}/expense/${item.id}`);
     if (item.kind === "payment") return router.push(`/group/${item.groupId}/balances`);
-    if (item.target?.kind === "friend-request" && item.unread) {
+    if (item.target?.kind === "friend-request") {
       // It stays unread until it is answered.
       const { friendshipId } = item.target;
       return setRequest({ who: item.who, friendshipId, notificationId: item.id });
@@ -74,6 +74,11 @@ export default function ActivityScreen() {
               confirmPayment.error,
               "No pudimos confirmar el pago. Inténtalo otra vez.",
             )}
+          </FormError>
+        ) : null}
+        {markAllRead.isError ? (
+          <FormError>
+            {errorMessage(markAllRead.error, "No pudimos marcar todo como leído.")}
           </FormError>
         ) : null}
         {feed.items.map((item, i) => (

@@ -54,6 +54,6 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0 },
   when: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  actions: { flexDirection: "row", gap: 8, paddingLeft: 54, paddingBottom: 16 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingLeft: 54, paddingBottom: 16 },
   pressed: { opacity: 0.6 },
 });

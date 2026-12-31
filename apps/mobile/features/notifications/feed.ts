@@ -65,29 +65,42 @@ function expenseItems({ group, balances }: GroupBalances, now: Date): FeedItem[]
     });
 }
 
+function notificationItem(
+  n: NotificationRow,
+  pendingRequests: ReadonlySet<string> | null,
+): FeedItem {
+  const target = notificationTarget(n);
+  const copy = notificationCopy(n);
+  const answered =
+    target?.kind === "friend-request" &&
+    (pendingRequests ? !pendingRequests.has(target.friendshipId) : n.isRead);
+  return {
+    kind: "notification",
+    id: n.id,
+    ...copy,
+    detail: answered ? null : copy.detail,
+    createdAt: n.createdAt,
+    unread: !n.isRead,
+    target: answered ? null : target,
+  };
+}
+
 /**
  * Everything that happened around you, newest first. The API notifies neither
  * new expenses nor payments that wait for your confirmation, so both are read
- * from the balances of each group.
+ * from the balances of each group. `pendingRequests` holds the friend requests
+ * still open, or null when that is unknown.
  */
 export function buildFeed(
   groups: GroupBalances[],
   notifications: NotificationRow[],
+  pendingRequests: ReadonlySet<string> | null,
   now = new Date(),
 ): FeedItem[] {
   const items: FeedItem[] = [
     ...groups.flatMap(paymentItems),
     ...groups.flatMap((g) => expenseItems(g, now)),
-    ...notifications.map(
-      (n): FeedItem => ({
-        kind: "notification",
-        id: n.id,
-        ...notificationCopy(n),
-        createdAt: n.createdAt,
-        unread: !n.isRead,
-        target: notificationTarget(n),
-      }),
-    ),
+    ...notifications.map((n) => notificationItem(n, pendingRequests)),
   ];
   return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }

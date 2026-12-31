@@ -8,7 +8,9 @@ type FetchOptions = {
 };
 
 export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const { params, method = "GET", body } = options;
+  const { params, method = "GET" } = options;
+  // The API validates the input of every write as an object, even an empty one.
+  const body = options.body ?? (method === "GET" || method === "DELETE" ? undefined : {});
 
   // Build URL with query params
   let url = `${env.EXPO_PUBLIC_API_URL}${endpoint}`;

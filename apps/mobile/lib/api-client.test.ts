@@ -54,4 +54,19 @@ describe("apiFetch", () => {
 
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PATCH", body: '{"note":"ok"}' });
   });
+
+  it("sends an empty object when a write has no body, as the API requires", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ data: null })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/notifications/read-all", { method: "POST" });
+    await apiFetch("/api/v1/groups");
+
+    const [write, read] = fetchMock.mock.calls.map((call) => call[1]!);
+    expect(write!.body).toBe("{}");
+    expect(new Headers(write!.headers).get("content-type")).toBe("application/json");
+    expect(read!.body).toBeUndefined();
+  });
 });

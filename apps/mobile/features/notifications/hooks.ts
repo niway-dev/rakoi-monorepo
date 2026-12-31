@@ -9,6 +9,8 @@ import { buildFeed } from "./feed";
 import type { GroupBalances } from "./feed";
 import type { NotificationRow } from "./types";
 
+const pendingRequestsKey = ["friends", "pending"] as const;
+
 const PAGE_SIZE = 50;
 
 const notificationKeys = {
@@ -55,11 +57,22 @@ export function useFeed() {
         }),
       ),
   });
+  const pendingRequests = useQuery({
+    queryKey: pendingRequestsKey,
+    queryFn: async () =>
+      unwrap(
+        await apiFetch<ApiEnvelope<{ received: { friendshipId: string }[] }>>(
+          "/api/v1/friends/pending",
+        ),
+      ),
+    select: (data) => new Set(data.received.map((r) => r.friendshipId)),
+  });
   return {
-    items: buildFeed(balances.data, notifications.data ?? []),
+    items: buildFeed(balances.data, notifications.data ?? [], pendingRequests.data ?? null),
     isPending: balances.isPending || notifications.isPending,
     isError: balances.isError || notifications.isError,
-    refetch: () => Promise.all([balances.refetch(), notifications.refetch()]),
+    refetch: () =>
+      Promise.all([balances.refetch(), notifications.refetch(), pendingRequests.refetch()]),
   };
 }
 
@@ -109,8 +122,10 @@ export function useAnswerPayment() {
 }
 
 export function useAnswerFriendRequest() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (i: { friendshipId: string; accept: boolean }) =>
       post(`/api/v1/friends/${i.friendshipId}/${i.accept ? "accept" : "reject"}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: pendingRequestsKey }),
   });
 }

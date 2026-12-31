@@ -73,7 +73,7 @@ describe("buildFeed", () => {
         },
       ],
     });
-    const feed = buildFeed([{ group, balances: data }], [notification], now);
+    const feed = buildFeed([{ group, balances: data }], [notification], null, now);
     expect(feed.map((i) => `${i.kind}:${i.id}`)).toEqual([
       "payment:p1",
       "expense:e1",
@@ -83,7 +83,7 @@ describe("buildFeed", () => {
 
   it("says who paid and what your part is", () => {
     const data = balances({ expenses: [expense("e1", "lucia", "2026-12-30T15:00:00.000Z")] });
-    expect(buildFeed([{ group, balances: data }], [], now)[0]).toMatchObject({
+    expect(buildFeed([{ group, balances: data }], [], null, now)[0]).toMatchObject({
       who: "Lucía Torres",
       title: "Lucía pagó Gasto e1",
       detail: "S/ 218.00, tu parte 45.00",
@@ -97,6 +97,24 @@ describe("buildFeed", () => {
         expense("old", "lucia", "2026-11-01T15:00:00.000Z"),
       ],
     });
-    expect(buildFeed([{ group, balances: data }], [], now)).toEqual([]);
+    expect(buildFeed([{ group, balances: data }], [], null, now)).toEqual([]);
+  });
+
+  it("offers to answer a friend request only while it is pending", () => {
+    const request = {
+      ...notification,
+      type: "friend_request",
+      title: "Carla Vega wants to be your friend",
+      data: JSON.stringify({ friendship_id: "f1" }),
+    };
+    const build = (isRead: boolean, pending: Set<string> | null) => {
+      const item = buildFeed([], [{ ...request, isRead }], pending, now)[0]!;
+      return item.kind === "notification" && item.target ? item.detail : null;
+    };
+    expect(build(true, new Set(["f1"]))).toBe("Toca para responder");
+    expect(build(false, new Set())).toBeNull();
+    // Not knowing what is pending, an unread request still waits for an answer.
+    expect(build(false, null)).toBe("Toca para responder");
+    expect(build(true, null)).toBeNull();
   });
 });
