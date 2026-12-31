@@ -5,7 +5,6 @@ lastVerified: 2026-12-31
 paths:
   - apps/rakoi-web/src/components/v2
   - apps/rakoi-web/src/components/public
-  - apps/rakoi-web/src/components/group-people-panel.tsx
   - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx
   - apps/rakoi-web/src/components/app-toasters.tsx
   - apps/rakoi-web/src/routes/__root.tsx
@@ -19,8 +18,9 @@ Signed-in people move around the app from a sidebar: add an expense, open the in
 group, and manage friends and their account. A group shows what you owe or are owed, its expenses
 (your share, or a table by person), who pays whom and what repeats every period. A debt of yours can
 be recorded as paid, in full or in part, and the person who receives a payment confirms or disputes
-it. The landing, sign-in, join and shared summary screens
-have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
+it. From a group, "People & settings" shows who is in it, adds and removes people, shares the
+invitation and the summary, and lets an admin rename or delete the group. The landing, sign-in, join
+and shared summary screens have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
 
@@ -38,8 +38,11 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
 7. The group screen (`components/v2/group`) reads the group detail, its balances and its recurring
    items. `expense-matrix.ts` turns the expenses into the by-person table and the sentence that says
    why the balance is what it is. `?view=person` keeps that table in the address.
-8. "People & settings" opens the legacy members drawer, with the invite link, the share summary and,
-   for admins, the settings.
+8. "People & settings" is one sheet (`people-settings-sheet.tsx` and `people-settings/`), opened by
+   `?panel=people` on the group, with the same history rule as the friends sheet. It offers only what
+   the server accepts: any member adds a person without an account; an admin removes anyone but
+   themselves, renames, changes the category and the invitation limits, and deletes the group; other
+   members can remove only a person without an account and without expenses or payments.
 9. "Who pays whom" (`settle-up/`) lists the simplified debts, one row per pair and currency.
    `settle-model.ts` decides what can be recorded on each. Recording creates a settlement in the
    debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
@@ -76,6 +79,16 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
   the notification with "S/". Other currencies, and people without an account, get the WhatsApp
   reminder. _Rejected:_ sending an amount the notification would label wrong. _Reopen when:_ the
   reminder endpoint takes a currency.
+- **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
+  removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
+  adds currencies together. _Reopen when:_ people look for one person's total.
+- **The group's category is folded under its name.** The design has no category, and this sheet is
+  the only place to change it. _Rejected:_ dropping it, or six buttons always open. _Reopen when:_
+  the app shows categories, or stops storing them.
+- **Invitation limits and a new code are folded under "Invite settings", for admins.** _Rejected:_
+  leaving the endpoints without a screen. _Reopen when:_ nobody uses limits.
+- **The summary link is made when someone copies it.** _Rejected:_ making it on opening the sheet,
+  which publishes a summary nobody asked for. _Reopen when:_ sharing moves to its own screen.
 
 ## Gotchas
 
@@ -86,8 +99,14 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
 - A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
   shows old numbers for up to 30 seconds.
 - The `_authenticated` loader runs on entering the layout, not between signed-in screens.
-- The legacy drawer has no `dialog` role. End-to-end specs find the people panel by its
-  `people-panel` test id.
+- End-to-end specs find the people sheet by its `people-panel` test id, and a person by their row:
+  the "added" toast repeats the name.
+- The server removes a member who still has a balance, so the group's numbers can stop adding up. The
+  sheet warns; it does not block.
+- Updating the summary keeps the same link: `generateShareSummary` reuses the slug.
+- Add and edit expense still use the legacy `members-drawer.tsx`.
+- jsdom throws when it validates a `type="number"` field, so the invitation form validates itself
+  (`noValidate`).
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
   the sentences are computed per currency.
 - The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
