@@ -47,6 +47,13 @@ function totalsByCurrency(data: BalancesData, groupCurrency: string): string[] {
   return [...totals].map(([currency, amount]) => formatShellMoney(amount, currency));
 }
 
+/** One per debt and currency. */
+function pendingDebts(data: BalancesData, currentMemberId: string, groupCurrency: string) {
+  const { debts } = buildSettleUp(data, { currentMemberId, groupCurrency });
+  // Unable to tell currencies apart, the legacy list still says something is owed.
+  return (debts ?? data.simplifiedDebts).length;
+}
+
 /** Deleting asks for the group's name. The server allows only an admin to. */
 export function DeleteGroup(props: DeleteGroupProps) {
   const t = useTranslations("peopleSettings");
@@ -78,10 +85,7 @@ function DeleteForm({ group, currentMemberId, data }: DeleteGroupProps) {
   const count = (one: string, many: string, value: number) =>
     value === 1 ? t(one as "personCountOne") : t(many as "personCount", { count: value });
 
-  const debts = data
-    ? (buildSettleUp(data, { currentMemberId, groupCurrency: group.currencyCode }).debts?.length ??
-      0)
-    : 0;
+  const debts = data ? pendingDebts(data, currentMemberId, group.currencyCode) : 0;
   const totals = data ? totalsByCurrency(data, group.currencyCode) : [];
   const expenses = count("expenseCountOne", "expenseCount", group.expenseCount);
 

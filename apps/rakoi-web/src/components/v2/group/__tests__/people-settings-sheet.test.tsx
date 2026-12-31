@@ -147,11 +147,11 @@ const failed = { data: null, error: { message: "Nope" } };
 
 const onClose = vi.fn();
 
-async function renderSheet(props: Parameters<typeof detail>[0] = {}) {
+async function renderSheet(props: Parameters<typeof detail>[0] = {}, data = balances) {
   const user = userEvent.setup();
   const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
   const view = await renderInRouter(
-    <PeopleSettingsSheet detail={detail(props)} data={balances} open onClose={onClose} />,
+    <PeopleSettingsSheet detail={detail(props)} data={data} open onClose={onClose} />,
     "/groups/g-1",
   );
   const invalidate = vi.spyOn(view.queryClient, "invalidateQueries");
@@ -341,6 +341,21 @@ describe("PeopleSettingsSheet: group", () => {
         category: "food",
       }),
     );
+  });
+
+  // Without per-currency debts and with mixed currencies the figures cannot be
+  // told apart, but there is still something pending.
+  it("still warns of pending debts when the currencies cannot be told apart", async () => {
+    const legacy = {
+      ...balances,
+      simplifiedDebtsByCurrency: undefined,
+      simplifiedDebts: [
+        { fromMemberId: "mateo", fromName: "Mateo", toMemberId: "me", toName: "Andrea", amount: 5 },
+      ],
+    };
+    const { sheet, user } = await renderSheet({}, legacy);
+    await user.click(sheet.getByRole("button", { name: "Delete group" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("1 pending debt");
   });
 
   it("deletes the group only after its name is typed", async () => {
