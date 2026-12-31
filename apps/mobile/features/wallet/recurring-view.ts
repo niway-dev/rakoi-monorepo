@@ -74,6 +74,20 @@ export function monthlyShare(amount: number, frequency: string): number {
   }
 }
 
+/** A recurring share as an integer yearly amount, before any monthly rounding. */
+export function yearlyShare(amount: number, frequency: string): number {
+  switch (frequency) {
+    case RECURRING_FREQUENCIES.WEEKLY:
+      return amount * 52;
+    case RECURRING_FREQUENCIES.BIWEEKLY:
+      return amount * 26;
+    case RECURRING_FREQUENCIES.YEARLY:
+      return amount;
+    default:
+      return amount * 12;
+  }
+}
+
 function frequencyLabel(frequency: string, t: Catalog): string | null {
   switch (frequency) {
     case RECURRING_FREQUENCIES.WEEKLY:
@@ -87,28 +101,46 @@ function frequencyLabel(frequency: string, t: Catalog): string | null {
   }
 }
 
-function addMonthly(totals: Map<string, number>, currency: string, amount: number): void {
-  totals.set(currency, (totals.get(currency) ?? 0) + amount);
+interface CurrencyTotals {
+  monthly: number;
+  yearly: number;
+}
+
+function addTotals(
+  totals: Map<string, CurrencyTotals>,
+  currency: string,
+  monthly: number,
+  yearly: number,
+): void {
+  const current = totals.get(currency) ?? { monthly: 0, yearly: 0 };
+  current.monthly += monthly;
+  current.yearly += yearly;
+  totals.set(currency, current);
 }
 
 /** Everything Fijos draws: the monthly card, bill switches and group shares. */
 export function buildRecurringView(input: RecurringViewInput): RecurringView {
   const { bills, groupRecurring, t } = input;
-  const totals = new Map<string, number>();
+  const totals = new Map<string, CurrencyTotals>();
   let activeCount = 0;
 
   for (const bill of bills) {
     if (!bill.active) continue;
     activeCount += 1;
-    addMonthly(totals, bill.currency, bill.amount);
+    addTotals(totals, bill.currency, bill.amount, bill.amount * 12);
   }
   for (const item of groupRecurring) {
     activeCount += 1;
-    addMonthly(totals, item.currency, monthlyShare(item.userShare, item.frequency));
+    addTotals(
+      totals,
+      item.currency,
+      monthlyShare(item.userShare, item.frequency),
+      yearlyShare(item.userShare, item.frequency),
+    );
   }
 
   const ranked = [...totals.entries()]
-    .map(([currency, monthly]) => ({ currency, monthly }))
+    .map(([currency, { monthly, yearly }]) => ({ currency, monthly, yearly }))
     .sort((a, b) => {
       if (b.monthly !== a.monthly) return b.monthly - a.monthly;
       const soles = Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN);
@@ -118,13 +150,14 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
   const [main, ...others] = ranked;
   const mainCurrency = main?.currency ?? CURRENCIES.PEN;
   const mainMonthly = main?.monthly ?? 0;
+  const mainYearly = main?.yearly ?? 0;
 
   return {
     card: {
       title: t.wallet.fixedCardTitle,
       currency: mainCurrency,
       monthly: mainMonthly,
-      yearlyLabel: t.wallet.fixedYearly(formatAmount(mainMonthly * 12, mainCurrency)),
+      yearlyLabel: t.wallet.fixedYearly(formatAmount(mainYearly, mainCurrency)),
       activeLabel: t.wallet.fixedActiveCount(activeCount),
       others: others.map((other) => ({
         currency: other.currency,

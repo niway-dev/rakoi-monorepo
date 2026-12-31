@@ -147,6 +147,53 @@ describe("buildRecurringView card", () => {
     });
   });
 
+  it("builds the yearly total from unrounded yearly amounts, not the rounded month", () => {
+    const view = build({
+      groupRecurring: [groupItem({ configId: "c1", userShare: 1000, frequency: "yearly" })],
+    });
+
+    expect(view.card.monthly).toBe(83);
+    expect(view.card.yearlyLabel).toBe("Al año S/ 10.00");
+  });
+
+  it("uses 52 weeks for the yearly total instead of multiplying the rounded month by 12", () => {
+    const view = build({
+      groupRecurring: [groupItem({ configId: "c1", userShare: 1000, frequency: "weekly" })],
+    });
+
+    expect(view.card.monthly).toBe(4333);
+    expect(view.card.yearlyLabel).toBe("Al año S/ 520.00");
+  });
+
+  it("keeps each currency's yearly total separate", () => {
+    const view = build({
+      bills: [bill({ id: "b1", amount: 10000, currency: "USD" })],
+      groupRecurring: [
+        groupItem({
+          configId: "c1",
+          currency: "USD",
+          userShare: 1000,
+          frequency: "biweekly",
+        }),
+        groupItem({
+          configId: "c2",
+          currency: "PEN",
+          userShare: 1000,
+          frequency: "yearly",
+        }),
+      ],
+    });
+
+    expect(view.card).toEqual({
+      title: "Tus fijos al mes",
+      currency: "USD",
+      monthly: 12167,
+      yearlyLabel: "Al año US$ 1,460.00",
+      activeLabel: "3 activos",
+      others: [{ currency: "PEN", monthly: 83, label: "Otra moneda: S/ 0.83 al mes" }],
+    });
+  });
+
   it("gives soles the tie on equal monthly totals", () => {
     const view = build({
       bills: [

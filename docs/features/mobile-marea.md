@@ -180,7 +180,7 @@ dark. The copy is Spanish and English; the code is English.
   keep an unpaid bill visible after the 1st. Next-month bills have no ledger entry yet because the
   API creates entries only for the current month; they show up once that month begins.
 - Turning a recurring bill off only stops future bills; this month's dashboard still carries its
-  bill, so Fijos explains that with a short caption under the bill rows.
+  bill, so Fijos explains that with a short caption between the card and the first bill row.
 - "Agregar gasto" stays off while the group is being refetched, and a member who arrives meanwhile
   joins the even split. Without both, an expense saved right after adding someone left them out.
 - A payment to someone without an account stays pending until that person joins the group and claims

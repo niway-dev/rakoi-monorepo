@@ -3,6 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { unwrap } from "@/features/expenses/envelope";
 import type { ApiEnvelope } from "@/features/expenses/types";
 import { apiFetch } from "@/lib/api-client";
+import { billToggleHandlers } from "./bill-toggle";
+import type { UpdateBillVariables } from "./bill-toggle";
 import { walletKeys } from "./query-keys";
 import type {
   CreateBillInput,
@@ -43,15 +45,13 @@ export function useGroupRecurring() {
   });
 }
 
-export interface UpdateBillVariables {
-  id: string;
-  active: boolean;
-}
+export type { UpdateBillVariables } from "./bill-toggle";
 
 /** Turn a recurring bill on or off, moving the switch before the server answers. */
 export function useUpdateBill() {
   const qc = useQueryClient();
   return useMutation({
+    ...billToggleHandlers(qc),
     mutationFn: async ({ id, active }: UpdateBillVariables) =>
       unwrap(
         await apiFetch<ApiEnvelope<RecurringBill>>(`/api/v1/wallet/bills/${id}`, {
@@ -59,20 +59,6 @@ export function useUpdateBill() {
           body: { active },
         }),
       ),
-    onMutate: async ({ id, active }) => {
-      await qc.cancelQueries({ queryKey: walletKeys.bills });
-      const previous = qc.getQueryData<RecurringBill[]>(walletKeys.bills);
-      qc.setQueryData<RecurringBill[]>(walletKeys.bills, (old) =>
-        old?.map((bill) => (bill.id === id ? { ...bill, active } : bill)),
-      );
-      return { previous };
-    },
-    onError: (_error, _variables, context) => {
-      if (context?.previous !== undefined) {
-        qc.setQueryData(walletKeys.bills, context.previous);
-      }
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
   });
 }
 
