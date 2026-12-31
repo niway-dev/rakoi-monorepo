@@ -123,7 +123,7 @@ describe("<ExpenseForm /> — submit gating", () => {
     await user.type(getAmountInput(), "10");
 
     expect(getSaveButton()).toBeDisabled();
-    await user.type(getDescriptionInput(), "{Enter}");
+    await user.type(getAmountInput(), "{Enter}");
     expect(onSubmit).not.toHaveBeenCalled();
 
     rerender(

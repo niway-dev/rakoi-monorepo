@@ -43,7 +43,7 @@ To recover, reset the branch to a clean schema so push has no ambiguity: drop th
 
 RelayRunner sends the jobs to a Mac mini on Wi-Fi first. Opening a connection to Neon from there sometimes takes more than 10 seconds, and the integration tests then failed with `ConnectTimeoutError` or `signUp failed: 422`. Two settings absorb this:
 
-- Integration tests repeat a request whose connection never opened (`src/test/retry-connect.ts`), up to three times. A request that did reach the database is never repeated.
+- Integration tests repeat a request whose connection never opened (`src/test/retry-connect.ts`), three attempts in total. A request that did reach the database is never repeated.
 - Playwright waits longer in CI: 15 seconds per assertion and 60 per test.
 
 If `Connection attempt … timed out` shows up often in the logs, look at the network of the runner, not at the tests.
