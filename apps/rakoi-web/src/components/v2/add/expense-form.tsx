@@ -30,6 +30,7 @@ import type { AddSheetKey } from "./keys";
 import { MoneyInput } from "./money-input";
 import { PayerPicker } from "./payer-picker";
 import { SplitSection } from "./split-section";
+import { useReportDirty } from "./use-report-dirty";
 
 const styles = stylex.create({
   form: {
@@ -208,6 +209,8 @@ export type ExpenseFormProps = {
   onAddPerson: (name: string) => Promise<void>;
   onDelete?: () => void;
   isDeleting?: boolean;
+  /** Whether something typed or chosen would be lost by closing. */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 /**
@@ -229,6 +232,7 @@ export function ExpenseForm({
   onAddPerson,
   onDelete,
   isDeleting = false,
+  onDirtyChange,
 }: ExpenseFormProps) {
   const t = useTranslations("addSheet");
   const payerId = useId();
@@ -245,6 +249,9 @@ export function ExpenseForm({
   const [draft, setDraft] = useState<ExpenseDraft>(() =>
     expense ? draftFromExpense(expense, context) : newDraft(),
   );
+  const [asOpened] = useState(() => JSON.stringify(draft));
+  const [namingPerson, setNamingPerson] = useState(false);
+  useReportDirty(namingPerson || JSON.stringify(draft) !== asOpened, onDirtyChange);
   const [error, setError] = useState<ShownError | null>(null);
   const [choosingPayer, setChoosingPayer] = useState(draft.payer.several);
   const change = (next: Partial<ExpenseDraft>) => {

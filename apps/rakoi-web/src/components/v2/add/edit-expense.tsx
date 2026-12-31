@@ -15,9 +15,10 @@ type EditExpenseProps = {
   groupId: string;
   expenseId: string;
   onSaved: (groupId: string) => void;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
-export function EditExpense({ groupId, expenseId, onSaved }: EditExpenseProps) {
+export function EditExpense({ groupId, expenseId, onSaved, onDirtyChange }: EditExpenseProps) {
   const t = useTranslations("addSheet");
   const meta = { reportsOwnErrors: true };
   const detail = useQuery({ ...groupDetailQueryOptions(groupId), meta });
@@ -74,6 +75,7 @@ export function EditExpense({ groupId, expenseId, onSaved }: EditExpenseProps) {
       onAddPerson={(name) => addPerson(groupId, name)}
       onDelete={() => remove.mutate({ groupId, expenseId }, { onSuccess: () => onSaved(groupId) })}
       isDeleting={remove.isPending}
+      onDirtyChange={onDirtyChange}
     />
   );
 }

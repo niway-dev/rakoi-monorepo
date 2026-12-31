@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ExpenseRow, GroupDetailResult } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({
@@ -274,6 +274,86 @@ describe("<AddSheet /> — closing", () => {
     await user.click(screen.getByRole("button", { name: "open sheet" }));
 
     await waitFor(() => expect(at(router).search).toEqual({ add: 1 }));
+  });
+});
+
+describe("<AddSheet /> — a press outside", () => {
+  const outside = () => document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!;
+  const stillOpen = async () => {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByRole("dialog", { name: /Add|Edit expense/ })).toBeInTheDocument();
+  };
+  const gone = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  it("closes a form nothing was typed into", async () => {
+    const { user } = await renderSheet("/groups/g-1?add=1");
+    await rows();
+
+    await user.click(outside());
+
+    await gone();
+  });
+
+  it.each([
+    ["an amount", "expense-amount"],
+    ["a description", "expense-description"],
+  ])("keeps a form with %s, which Close still discards", async (_what, field) => {
+    const { user } = await renderSheet("/groups/g-1?add=1");
+    await rows();
+    await user.type(screen.getByTestId(field), "9");
+
+    await user.click(outside());
+    await stillOpen();
+    expect(screen.getByTestId(field)).toHaveValue("9");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await gone();
+  });
+
+  it("keeps a form where the split was changed", async () => {
+    const { user } = await renderSheet("/groups/g-1?add=1");
+    await user.click((await rows()).getAllByRole("checkbox")[1]!);
+
+    await user.click(outside());
+
+    await stillOpen();
+  });
+
+  it("keeps a name typed for someone new", async () => {
+    const { user } = await renderSheet("/groups/g-1?add=1");
+    await rows();
+    await user.click(screen.getByRole("button", { name: "Add someone without an account" }));
+    await user.type(screen.getByTestId("add-sheet-person-name"), "Ana");
+
+    await user.click(outside());
+
+    await stillOpen();
+  });
+
+  it("closes an expense opened and left as it was, and keeps an edited one", async () => {
+    const { user } = await renderSheet("/groups/g-1?edit=e1");
+    await user.type(await screen.findByTestId("expense-description"), "!");
+
+    await user.click(outside());
+    await stillOpen();
+
+    await user.type(screen.getByTestId("expense-description"), "{Backspace}");
+    await user.click(outside());
+    await gone();
+  });
+
+  it("closes a new form again after one with input was closed", async () => {
+    const { user } = await renderSheet("/groups/g-1");
+    await user.click(screen.getByRole("button", { name: "open sheet" }));
+    await user.type(await screen.findByTestId("expense-description"), "Taxi");
+    await user.keyboard("{Escape}");
+    await gone();
+
+    await user.click(screen.getByRole("button", { name: "open sheet" }));
+    await rows();
+    await user.click(outside());
+
+    await gone();
   });
 });
 

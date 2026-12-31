@@ -12,9 +12,10 @@ type NewExpenseProps = {
   /** The group on screen, preselected. */
   routeGroupId: string | undefined;
   onSaved: (groupId: string) => void;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
-export function NewExpense({ routeGroupId, onSaved }: NewExpenseProps) {
+export function NewExpense({ routeGroupId, onSaved, onDirtyChange }: NewExpenseProps) {
   const t = useTranslations("addSheet");
   const groupList = useGroups();
   const groups = (groupList.data?.data ?? []).filter(
@@ -67,7 +68,10 @@ export function NewExpense({ routeGroupId, onSaved }: NewExpenseProps) {
         if (!groupId) return;
         create.mutate({ groupId, expense }, { onSuccess: () => onSaved(groupId) });
       }}
-      onAddPerson={(name) => addPerson(groupId!, name)}
+      onAddPerson={async (name) => {
+        if (groupId) await addPerson(groupId, name);
+      }}
+      onDirtyChange={onDirtyChange}
     />
   );
 }

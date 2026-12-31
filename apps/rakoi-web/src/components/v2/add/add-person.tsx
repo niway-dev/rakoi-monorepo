@@ -5,6 +5,7 @@ import { useTranslations } from "@rakoi/i18n";
 import { Button, Input } from "@rakoi/web-ui/v2";
 import { dialogStyles } from "../shell/dialog-styles";
 import { formStyles } from "./form-styles";
+import { useReportDirty } from "./use-report-dirty";
 
 const styles = stylex.create({
   root: {
@@ -25,11 +26,18 @@ const styles = stylex.create({
  * Adds someone without an account from inside the expense form, so what is
  * typed stays. It is not a `<form>`: it sits inside the expense's own.
  */
-export function AddPerson({ onAdd }: { onAdd: (name: string) => Promise<void> }) {
+export function AddPerson({
+  onAdd,
+  onDirtyChange,
+}: {
+  onAdd: (name: string) => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const t = useTranslations("addSheet");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  useReportDirty(name.trim() !== "", onDirtyChange);
 
   if (!open) {
     return (

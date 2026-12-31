@@ -54,9 +54,15 @@ export function AddSheet() {
     setShown({ groupId: sheet.groupId, expenseId: sheet.expenseId });
   }
   const { groupId, expenseId } = shown;
+  const [dirty, setDirty] = useState(false);
 
   return (
-    <Sheet open={sheet.open} onOpenChange={(open) => !open && sheet.close()}>
+    <Sheet
+      open={sheet.open}
+      onOpenChange={(open) => !open && sheet.close()}
+      // A stray press on the backdrop must not discard what was typed.
+      disablePointerDismissal={dirty}
+    >
       <SheetContent
         ref={panel}
         initialFocus={panel}
@@ -74,9 +80,10 @@ export function AddSheet() {
             groupId={groupId}
             expenseId={expenseId}
             onSaved={sheet.finish}
+            onDirtyChange={setDirty}
           />
         ) : (
-          <NewExpense routeGroupId={groupId} onSaved={sheet.finish} />
+          <NewExpense routeGroupId={groupId} onSaved={sheet.finish} onDirtyChange={setDirty} />
         )}
       </SheetContent>
     </Sheet>
