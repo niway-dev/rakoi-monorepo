@@ -23,8 +23,8 @@ dark. The copy is Spanish and English; the code is English.
 2. `components/marea/` holds the building blocks: `Screen` with a fixed footer or a floating `Fab`,
    the cyan `NumberCard`, `Row`, `BarRow`, `Field`, `Sheet` and the tab bar.
 3. The tabs are Inicio, Billetera, Grupos and Ajustes. The bell in Inicio opens Actividad as a
-   pushed screen; the Inicio tab shows a dot while there are unread notifications. Grupos filters
-   its list by name, ignoring accents and case.
+   pushed screen; the Inicio tab shows a dot while there are unread notifications or something in
+   "Te toca ahora". Grupos filters its list by name, ignoring accents and case.
 4. The theme and the language follow the phone unless the person picks one in Ajustes; both
    choices are stored on the device.
 5. Screens hold layout and calls. Amounts, splits, names, dates and copy are computed in `lib/` and
@@ -44,6 +44,14 @@ dark. The copy is Spanish and English; the code is English.
 11. Every visible string, accessibility label and form error lives in `i18n/{es,en}.ts`; a test
     fails when a `.tsx` under `app/`, `components/` or `features/` holds a string with Spanish
     accents or `¿¡` (`i18n/source-copy.test.ts`). Pure helpers take the catalog (`t`) as an argument.
+12. Inicio has two lists built from data the app already loads (`features/home/todo.ts`): "Te toca
+    ahora" with payments waiting for your answer, bills overdue or due within three days (not
+    skipped, and only cards with a ledger entry) and pending friend requests; "Sin apuro" with
+    debts you owe (payment sheet, or "a payment is waiting" when nothing is left to pay) and debts
+    owed to you ("Recordar", with no button for people without an account, whose row opens the
+    group accounts). If one source fails the rest still show and a notice says something is
+    missing. A handled row stays in place as "Listo" until the screen reloads, refreshes or loses
+    focus; only bills offer "Deshacer".
 
 ## Decisions
 
@@ -84,6 +92,18 @@ dark. The copy is Spanish and English; the code is English.
 - **The current month is accepted for any timezone.** In Peru the last evening of a month is already
   the next month in UTC, and the month's bills would not be created. _Rejected:_ sending the
   device's timezone. _Reopen when:_ the API stores a timezone per person.
+- **Inicio builds its lists from the sources the rest of the app already loads** (group balances,
+  pending friend requests, wallet dashboard) instead of a server inbox endpoint. _Rejected:_ a
+  new server inbox endpoint for two lists the app can derive. _Reopen when:_ the API has a server
+  inbox with state the app cannot derive.
+- **Only bills can be undone from Inicio, and a handled row stays until reload or blur.** A paid
+  bill can be unconfirmed (`POST /wallet/bill-entries/{ledgerEntryId}/unconfirm`); confirming a
+  payment or accepting a friend has no undo in the API. _Rejected:_ an "Deshacer" that pretends
+  to revert irreversible actions. _Reopen when:_ payments or friend requests become reversible.
+- **"Recordar" sends the currency of the debt and treats HTTP 429 as "Ya le recordaste hoy".**
+  `apiFetch` errors carry the HTTP status so the screen can say why it refused. _Rejected:_ a
+  second wording without the status, which looked like a network failure. _Reopen when:_ the API
+  allows more than one reminder a day.
 
 ## Gotchas
 
