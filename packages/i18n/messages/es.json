@@ -659,7 +659,7 @@
     "severalPaid": "Pagaron varias personas",
     "paidAmount": "Monto que pagó {name}",
     "what": "¿De qué es?",
-    "whatPlaceholder": "Cena, taxi, sueldo",
+    "whatPlaceholder": "Cena, taxi, mercado",
     "where": "¿Dónde va?",
     "pickGroup": "Elige un grupo para repartir este gasto.",
     "noGroups": "Necesitas un grupo antes de compartir un gasto.",

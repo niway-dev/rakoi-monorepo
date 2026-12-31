@@ -1,11 +1,13 @@
 import { useState } from "react";
+import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@rakoi/i18n";
 import { groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { useGroups } from "@/hooks/use-groups";
 import { ExpenseForm } from "./expense-form";
 import { formMembers } from "./form-members";
-import { Failure } from "./sheet-states";
+import { formStyles } from "./form-styles";
+import { Failure, SheetMessage } from "./sheet-states";
 import { useExpenseMutations } from "./use-expense-mutations";
 
 type NewExpenseProps = {
@@ -45,9 +47,21 @@ export function NewExpense({ routeGroupId, onSaved, onDirtyChange }: NewExpenseP
   // Without a list there is nothing to pick, unless the screen says which group.
   const listFailed = !groupList.isFetching && (groupList.isError || !!groupList.data?.error);
   if (!groupId && listFailed) {
-    return <Failure message={t("groupsFailed")} onRetry={() => void groupList.refetch()} />;
+    return (
+      <SheetMessage>
+        <Failure message={t("groupsFailed")} onRetry={() => void groupList.refetch()} />
+      </SheetMessage>
+    );
   }
-  if (!groupId && groupList.isPending) return <p role="status">{t("loading")}</p>;
+  if (!groupId && groupList.isPending) {
+    return (
+      <SheetMessage>
+        <p role="status" {...stylex.props(formStyles.note)}>
+          {t("loading")}
+        </p>
+      </SheetMessage>
+    );
+  }
 
   return (
     <ExpenseForm

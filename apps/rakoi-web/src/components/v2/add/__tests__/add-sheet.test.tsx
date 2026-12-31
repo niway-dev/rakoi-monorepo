@@ -497,6 +497,7 @@ describe("<AddSheet /> — adding", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't add them"));
     expect(captureException).toHaveBeenCalledWith(new Error("Nope"), {
       source: "add_offline_member",
+      groupId: "g-1",
     });
     expect(screen.getByTestId("add-sheet-person-name")).toHaveValue("Ana");
   });

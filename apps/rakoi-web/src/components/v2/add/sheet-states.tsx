@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
+import { Button } from "@rakoi/web-ui/v2";
 import { formStyles } from "./form-styles";
 
 const styles = stylex.create({
@@ -15,9 +16,9 @@ export function Failure({ message, onRetry }: { message: string; onRetry: () => 
       <p role="alert" {...stylex.props(formStyles.note)}>
         {message}
       </p>
-      <button type="button" {...stylex.props(formStyles.textButton)} onClick={onRetry}>
+      <Button type="button" variant="link" style={formStyles.textButton} onClick={onRetry}>
         {t("retry")}
-      </button>
+      </Button>
     </div>
   );
 }

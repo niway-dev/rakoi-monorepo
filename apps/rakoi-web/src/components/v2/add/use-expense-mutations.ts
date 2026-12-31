@@ -69,7 +69,7 @@ export function useExpenseMutations() {
     try {
       unwrap(await api.groups.addOfflineMember({ groupId, displayName: name }));
     } catch (error) {
-      failed(error, { source: "add_offline_member" }, t("personFailed"));
+      failed(error, { source: "add_offline_member", groupId }, t("personFailed"));
       throw error;
     }
     toast.success(t("personAdded", { name }));
