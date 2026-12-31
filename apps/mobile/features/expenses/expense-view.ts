@@ -1,6 +1,6 @@
 import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 
-import { es } from "@/i18n/es";
+import type { Catalog } from "@/i18n";
 import { formatAmount } from "@/lib/format";
 import { joinNames } from "@/lib/names";
 import type { BalancesData, ExpenseRow, SettlementRow, SimplifiedDebt } from "./types";
@@ -12,8 +12,6 @@ import type { BalancesData, ExpenseRow, SettlementRow, SimplifiedDebt } from "./
 
 /** Short name per member id, as built by `shortNames`. */
 type Names = Record<string, string>;
-
-const YOU = "Tú";
 
 export function myShare(expense: ExpenseRow, memberId: string): number {
   return expense.splits.find((s) => s.memberId === memberId)?.amount ?? 0;
@@ -42,21 +40,29 @@ export function expenseShares(expense: ExpenseRow, currentMemberId: string): Exp
 }
 
 /** Who paid. Falls back to the stored name for members who left the group. */
-export function payerLabel(expense: ExpenseRow, names: Names): string {
+export function payerLabel(expense: ExpenseRow, names: Names, t: Catalog): string {
   return joinNames(
     expense.paidBy.map((p) => names[p.memberId] ?? p.displayName),
-    es,
+    t,
   );
 }
 
-/** "Pagaste tú", "Pagó Lucía", "Pagaron tú y Diego". */
-export function paidBySentence(paidBy: ExpenseRow["paidBy"], names: Names): string {
-  const payers = paidBy.map((p) => names[p.memberId] ?? p.displayName);
-  const others = payers.filter((name) => name !== YOU);
-  if (others.length === payers.length) {
-    return `${payers.length > 1 ? "Pagaron" : "Pagó"} ${joinNames(payers, es)}`;
+/** "Pagaste tú", "Pagó Lucía", "Pagaron tú y Diego"; "You paid", "Lucía paid". */
+export function paidBySentence(
+  paidBy: ExpenseRow["paidBy"],
+  names: Names,
+  currentMemberId: string,
+  t: Catalog,
+): string {
+  const others = paidBy
+    .filter((p) => p.memberId !== currentMemberId)
+    .map((p) => names[p.memberId] ?? p.displayName);
+  if (others.length === paidBy.length) {
+    if (others.length === 1) return t.expenses.paidByOne(others[0]!);
+    return t.expenses.paidByMany(joinNames(others, t));
   }
-  return others.length === 0 ? "Pagaste tú" : `Pagaron ${joinNames(["tú", ...others], es)}`;
+  if (others.length === 0) return t.expenses.paidByYou;
+  return t.expenses.paidByMany(joinNames([t.expenses.youInList, ...others], t));
 }
 
 /** Your part of each expense, largest first, with its weight in your total. */
@@ -86,42 +92,65 @@ export function extrasSentence(i: {
   /** How many people share the rest. */
   count: number;
   names: Names;
+  currentMemberId: string;
   currency: string;
+  t: Catalog;
 }): string {
   const entries = Object.entries(i.extras).filter(([, amount]) => amount > 0);
-  if (entries.length === 0) {
-    return `Suma lo que alguien pidió de más. El resto se divide entre ${i.count}.`;
-  }
+  if (entries.length === 0) return i.t.expenses.extrasEmpty(i.count);
   const extra = entries.reduce((sum, [, amount]) => sum + amount, 0);
   const amount = formatAmount(extra, i.currency);
-  const name = i.names[entries[0]![0]];
-  let intro = `Hay ${amount} en extras.`;
+  let intro = i.t.expenses.extrasIntro(amount);
   if (entries.length === 1) {
-    intro = name === YOU ? `Pediste ${amount} más.` : `${name} pidió ${amount} más.`;
+    const [memberId] = entries[0]!;
+    const name = i.names[memberId];
+    intro =
+      memberId === i.currentMemberId
+        ? i.t.expenses.extrasYouAdded(amount)
+        : i.t.expenses.extrasAdded(name ?? "", amount);
   }
-  if (i.total <= extra) return `${intro} Falta el total del gasto.`;
-  return `${intro} Los otros ${formatAmount(i.total - extra, i.currency)} van entre ${i.count}.`;
+  if (i.total <= extra) return i.t.expenses.extrasMissingTotal(intro);
+  return i.t.expenses.extrasRest(intro, formatAmount(i.total - extra, i.currency), i.count);
 }
 
 /** How far the amounts typed for each person are from the total. */
-export function assignedHint(difference: number, total: number, currency: string): string {
-  if (difference < 0) return `Te pasaste por ${formatAmount(-difference, currency)}.`;
-  if (difference > 0) return `Faltan ${formatAmount(difference, currency)} por asignar.`;
-  return total > 0 ? "Cuadra exacto." : "Escribe cuánto le toca a cada uno.";
+export function assignedHint(
+  difference: number,
+  total: number,
+  currency: string,
+  t: Catalog,
+): string {
+  if (difference < 0) return t.expenses.assignedOver(formatAmount(-difference, currency));
+  if (difference > 0) return t.expenses.assignedLeft(formatAmount(difference, currency));
+  return total > 0 ? t.expenses.assignedExact : t.expenses.assignedEmpty;
 }
 
 /** "Mateo a ti", "Tú a Diego". */
-export function debtLabel(debt: SimplifiedDebt, names: Names): string {
+export function debtLabel(
+  debt: SimplifiedDebt,
+  names: Names,
+  currentMemberId: string,
+  t: Catalog,
+): string {
   const from = names[debt.fromMemberId] ?? debt.fromName;
   const to = names[debt.toMemberId] ?? debt.toName;
-  return `${from} a ${to === YOU ? "ti" : to}`;
+  return debt.toMemberId === currentMemberId
+    ? t.expenses.debtToYou(from)
+    : t.expenses.debtBetween(from, to);
 }
 
 /** Title of the payment sheet, from your side of the debt. */
-export function settleTitle(debt: SimplifiedDebt, names: Names): string {
+export function settleTitle(
+  debt: SimplifiedDebt,
+  names: Names,
+  currentMemberId: string,
+  t: Catalog,
+): string {
   const from = names[debt.fromMemberId] ?? debt.fromName;
   const to = names[debt.toMemberId] ?? debt.toName;
-  return from === YOU ? `Le pagas a ${to}` : `${from} te paga`;
+  return debt.fromMemberId === currentMemberId
+    ? t.expenses.settleYouPay(to)
+    : t.expenses.settleTheyPay(from);
 }
 
 /** What the payment sheet has to warn about, if anything. */
@@ -133,23 +162,21 @@ export function settleHint(i: {
   creditorIsOffline: boolean;
   names: Names;
   currency: string;
+  t: Catalog;
 }): string | null {
   if (i.creditorIsOffline) {
     const creditor = i.names[i.debt.toMemberId] ?? i.debt.toName;
-    return `${creditor} todavía no tiene cuenta. El pago quedará por confirmar hasta que entre al grupo.`;
+    return i.t.expenses.settleOffline(creditor);
   }
   if (i.payable < i.debt.amount - i.pending) {
-    return `La deuda creció después del último pago. Registra primero hasta ${formatAmount(i.payable, i.currency)} y luego el resto.`;
+    return i.t.expenses.settleGrew(formatAmount(i.payable, i.currency));
   }
-  return i.pending > 0 ? `${formatAmount(i.pending, i.currency)} ya esperan confirmación.` : null;
+  return i.pending > 0 ? i.t.expenses.settlePending(formatAmount(i.pending, i.currency)) : null;
 }
 
-const COUNTS = ["Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"];
-
 /** Closing line of the shared summary. */
-export function paymentsSentence(count: number): string {
-  if (count === 0) return "Todos están a mano.";
-  return `${COUNTS[count - 1] ?? count} ${count === 1 ? "pago" : "pagos"} y quedan a mano.`;
+export function paymentsSentence(count: number, t: Catalog): string {
+  return t.expenses.payments(count);
 }
 
 export interface PendingPayment {

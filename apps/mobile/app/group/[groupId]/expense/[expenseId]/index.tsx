@@ -68,7 +68,7 @@ export default function ExpenseScreen() {
           label="Costó"
           footer={
             <>
-              <CardFact>{paidBySentence(expense.paidBy, names)}</CardFact>
+              <CardFact>{paidBySentence(expense.paidBy, names, currentMemberId, t)}</CardFact>
               <CardFact>
                 {mine > 0 ? `Tu parte · ${formatAmount(mine, currency)}` : "No te toca"}
               </CardFact>

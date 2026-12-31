@@ -6,6 +6,55 @@ export const en: Catalog = {
     and: "and",
     andMore: (count: number) => `and ${count} more`,
   },
+  nouns: {
+    people: { one: "person", other: "people" },
+    expenses: { one: "expense", other: "expenses" },
+  },
+  expenses: {
+    paidByYou: "You paid",
+    paidByOne: (who: string) => `${who} paid`,
+    paidByMany: (who: string) => `${who} paid`,
+    youInList: "You",
+    debtToYou: (from: string) => `${from} to you`,
+    debtBetween: (from: string, to: string) => `${from} to ${to}`,
+    settleYouPay: (to: string) => `You pay ${to}`,
+    settleTheyPay: (from: string) => `${from} pays you`,
+    extrasEmpty: (count: number) =>
+      `Add what someone ordered extra. The rest is split between ${count}.`,
+    extrasIntro: (amount: string) => `There is ${amount} in extras.`,
+    extrasYouAdded: (amount: string) => `You added ${amount} extra.`,
+    extrasAdded: (who: string, amount: string) => `${who} added ${amount} extra.`,
+    extrasMissingTotal: (intro: string) => `${intro} The expense total is missing.`,
+    extrasRest: (intro: string, rest: string, count: number) =>
+      `${intro} The other ${rest} is split between ${count}.`,
+    assignedOver: (amount: string) => `You are over by ${amount}.`,
+    assignedLeft: (amount: string) => `${amount} is left to assign.`,
+    assignedExact: "Matches exactly.",
+    assignedEmpty: "Enter how much each person gets.",
+    settleOffline: (who: string) =>
+      `${who} does not have an account yet. The payment will wait for confirmation until they join the group.`,
+    settleGrew: (amount: string) =>
+      `The debt grew after the last payment. Record up to ${amount} first, then the rest.`,
+    settlePending: (amount: string) => `${amount} is already waiting for confirmation.`,
+    payments: (count: number) => {
+      if (count === 0) return "Everyone is settled.";
+      const words = [
+        "",
+        "One",
+        "Two",
+        "Three",
+        "Four",
+        "Five",
+        "Six",
+        "Seven",
+        "Eight",
+        "Nine",
+        "Ten",
+      ];
+      const amount = count <= 10 ? words[count] : String(count);
+      return `${amount} ${count === 1 ? "payment" : "payments"} and everyone is settled.`;
+    },
+  },
   tabs: {
     home: "Home",
     wallet: "Wallet",

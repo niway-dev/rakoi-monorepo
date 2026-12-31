@@ -47,14 +47,17 @@ interface MareaI18n {
 
 const MareaI18nContext = createContext<MareaI18n | null>(null);
 
+// One stable value per locale, so consumers do not re-render or invalidate
+// memoized work on every render of the provider.
+const I18N_VALUES: Record<Locale, MareaI18n> = {
+  es: { locale: "es", t: CATALOGS.es, setLocale: saveLocale },
+  en: { locale: "en", t: CATALOGS.en, setLocale: saveLocale },
+};
+
 export function MareaI18nProvider({ children }: { children: ReactNode }) {
   const locale = useSyncExternalStore(subscribeLocale, snapshotLocale, () => SERVER_LOCALE);
 
-  return (
-    <MareaI18nContext value={{ locale, t: CATALOGS[locale], setLocale: saveLocale }}>
-      {children}
-    </MareaI18nContext>
-  );
+  return <MareaI18nContext value={I18N_VALUES[locale]}>{children}</MareaI18nContext>;
 }
 
 export function useI18n(): MareaI18n {

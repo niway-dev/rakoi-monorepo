@@ -85,7 +85,7 @@ export default function BalancesScreen() {
             <Row
               key={`${debt.fromMemberId}-${debt.toMemberId}`}
               left={<Avatar letters={initials(debt.fromName)} />}
-              title={debtLabel(debt, names)}
+              title={debtLabel(debt, names, currentMemberId, t)}
               caption={pending > 0 ? `${formatAmount(pending, currency)} por confirmar` : null}
               right={
                 <>
@@ -93,14 +93,14 @@ export default function BalancesScreen() {
                   {toConfirm ? (
                     <SmallButton
                       label="Revisar"
-                      accessibilityLabel={`Revisar pago: ${debtLabel(debt, names)}`}
+                      accessibilityLabel={`Revisar pago: ${debtLabel(debt, names, currentMemberId, t)}`}
                       onPress={() => router.push("/activity")}
                     />
                   ) : null}
                   {isMine && !toConfirm && payable > 0 ? (
                     <SmallButton
                       label="Registrar"
-                      accessibilityLabel={`Registrar pago: ${debtLabel(debt, names)}`}
+                      accessibilityLabel={`Registrar pago: ${debtLabel(debt, names, currentMemberId, t)}`}
                       onPress={() => setSettling(debt)}
                     />
                   ) : null}
@@ -112,7 +112,7 @@ export default function BalancesScreen() {
         })}
         {simplifiedDebts.length === 0 ? (
           <Txt weight={600} color={colors.winkText} style={styles.settled}>
-            {paymentsSentence(0)}
+            {paymentsSentence(0, t)}
           </Txt>
         ) : null}
 
@@ -135,6 +135,7 @@ export default function BalancesScreen() {
           payable={payableForDebt(settling, settlements, currency)}
           creditorIsOffline={members.some((m) => m.id === settling.toMemberId && m.isOffline)}
           names={names}
+          currentMemberId={currentMemberId}
           currency={currency}
           onClose={() => setSettling(null)}
         />

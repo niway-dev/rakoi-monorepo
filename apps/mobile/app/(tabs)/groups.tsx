@@ -23,14 +23,14 @@ import { plural } from "@/lib/plural";
 
 function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
   const { colors } = useMarea();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { userBalance: balance } = group;
   return (
     <Row
       minHeight={74}
       left={<Avatar letters={groupInitials(group.name)} />}
       title={group.name}
-      caption={plural(locale, group.memberCount, "persona")}
+      caption={plural(locale, group.memberCount, t.nouns.people)}
       right={
         balance === 0 ? (
           <Caption weight={600} color={colors.winkText}>

@@ -72,7 +72,7 @@ export default function GroupScreen() {
         onRefresh={refresh}
       >
         <PageTitle
-          subtitle={`${plural(locale, members.length, "persona")} · ${plural(locale, expenses.length, "gasto")}`}
+          subtitle={`${plural(locale, members.length, t.nouns.people)} · ${plural(locale, expenses.length, t.nouns.expenses)}`}
         >
           {group.name}
         </PageTitle>
@@ -108,7 +108,7 @@ export default function GroupScreen() {
               key={expense.id}
               minHeight={70}
               title={expense.description}
-              caption={`${payerLabel(expense, names)} · ${formatDay(expense.createdAt, locale)}`}
+              caption={`${payerLabel(expense, names, t)} · ${formatDay(expense.createdAt, locale)}`}
               right={
                 <RowFigure
                   caption={

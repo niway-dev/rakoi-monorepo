@@ -1,3 +1,4 @@
+import type { Catalog } from "@/i18n";
 import { SPLIT_TYPES, splitEvenly, splitWithExtras, validateExtras } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
 import { assignedHint } from "./expense-view";
@@ -66,7 +67,7 @@ export interface SplitValidation {
 }
 
 /** Validate the split for the chosen mode, returning a user-facing message. */
-export function validateSplit(i: SplitInputs): SplitValidation {
+export function validateSplit(i: SplitInputs, t: Catalog): SplitValidation {
   if (i.cents <= 0) return { valid: false, message: "Ingresa un monto válido mayor a 0." };
 
   if (i.splitMode === SPLIT_TYPES.EVEN) {
@@ -79,7 +80,7 @@ export function validateSplit(i: SplitInputs): SplitValidation {
   if (i.splitMode === SPLIT_TYPES.AMOUNTS) {
     const difference = i.cents - Object.values(i.amountsCents).reduce((sum, a) => sum + a, 0);
     if (difference === 0) return { valid: true };
-    return { valid: false, message: assignedHint(difference, i.cents, i.currency) };
+    return { valid: false, message: assignedHint(difference, i.cents, i.currency, t) };
   }
 
   // EXTRAS

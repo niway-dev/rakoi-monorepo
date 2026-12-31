@@ -122,7 +122,7 @@ export function ExpenseForm({
     extrasMap: new Map(Object.entries(extrasCents).filter(([, extra]) => extra > 0)),
     currency,
   };
-  const check = validateSplit(splitInputs);
+  const check = validateSplit(splitInputs, t);
   const parts: Record<string, number> = check.valid
     ? Object.fromEntries(buildSplits(splitInputs).map((s) => [s.memberId, s.amount]))
     : {};
@@ -135,11 +135,13 @@ export function ExpenseForm({
 
   const payer = payerId
     ? (names[payerId] ?? initial?.paidBy[0]?.displayName ?? "")
-    : payerLabel(initial!, names);
+    : payerLabel(initial!, names, t);
 
   const payerSentence = paidBySentence(
     payerId ? [{ memberId: payerId, displayName: payer, amount: cents }] : initial!.paidBy,
     names,
+    currentMemberId,
+    t,
   );
 
   function handleSubmit() {
@@ -269,6 +271,7 @@ export function ExpenseForm({
                 cents - Object.values(amountsCents).reduce((sum, part) => sum + part, 0),
                 cents,
                 currency,
+                t,
               )}
             </Caption>
             {members.map((member) => (
@@ -295,7 +298,9 @@ export function ExpenseForm({
                     extras: extrasCents,
                     count: memberIds.length,
                     names,
+                    currentMemberId,
                     currency,
+                    t,
                   })}
             </Caption>
             {members.map((member) => (

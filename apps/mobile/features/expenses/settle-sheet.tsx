@@ -24,6 +24,7 @@ export function SettleSheet({
   payable,
   creditorIsOffline,
   names,
+  currentMemberId,
   currency,
   onClose,
 }: {
@@ -36,6 +37,7 @@ export function SettleSheet({
   /** Nobody can confirm the payment until that person has an account. */
   creditorIsOffline: boolean;
   names: Record<string, string>;
+  currentMemberId: string;
   currency: string;
   onClose: () => void;
 }) {
@@ -46,7 +48,15 @@ export function SettleSheet({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const settle = useSettleDebt(groupId);
-  const hint = settleHint({ debt, pending, payable, creditorIsOffline, names, currency });
+  const hint = settleHint({
+    debt,
+    pending,
+    payable,
+    creditorIsOffline,
+    names,
+    currency,
+    t,
+  });
 
   function handleConfirm() {
     const payAmount = parseAmountToCents(amount);
@@ -80,7 +90,7 @@ export function SettleSheet({
   return (
     <Sheet label="Registrar pago" onClose={onClose}>
       <Txt weight={500} style={styles.title}>
-        {settleTitle(debt, names)}
+        {settleTitle(debt, names, currentMemberId, t)}
       </Txt>
       <AmountInput label="Monto a pagar" value={amount} onChange={setAmount} currency={currency} />
       {hint ? <Caption style={styles.hint}>{hint}</Caption> : null}
