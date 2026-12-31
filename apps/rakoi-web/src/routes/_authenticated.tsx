@@ -24,13 +24,19 @@ export const Route = createFileRoute("/_authenticated")({
   // add sheet, and `?edit=` that sheet on an expense of the group on screen.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { friends?: FriendsTab; add?: 1; edit?: string } => {
+  ): { friends?: FriendsTab; add?: 1; edit?: string; panel?: undefined } => {
     const add = search.add === 1 || search.add === "1" ? 1 : undefined;
     const edit = typeof search.edit === "string" && search.edit ? search.edit : undefined;
     const friends =
       search.friends === "list" || search.friends === "requests" ? search.friends : undefined;
-    // One sheet at a time: a link that asks for two gets the add sheet.
-    return { friends: add || edit ? undefined : friends, add, edit };
+    // One sheet at a time: a link that asks for two gets the add sheet. `panel`
+    // is the group screen's own sheet, which would otherwise open on closing.
+    return {
+      friends: add || edit ? undefined : friends,
+      add,
+      edit,
+      ...((add || edit) && { panel: undefined }),
+    };
   },
   beforeLoad: async (ctx) => {
     const { isAuthenticated } = ctx.context;

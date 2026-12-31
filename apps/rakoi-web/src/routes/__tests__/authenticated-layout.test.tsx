@@ -269,6 +269,20 @@ describe("the signed-in layout", () => {
     expect(screen.queryByRole("dialog", { name: "Friends" })).not.toBeInTheDocument();
   });
 
+  it.each(["add=1", "edit=e1"])(
+    "drops people and settings from an address that also has %s, so closing leaves neither",
+    async (sheet) => {
+      const user = userEvent.setup();
+      const { router } = await renderAt(`/groups/g-1?panel=people&view=person&${sheet}`);
+      await screen.findByRole("dialog");
+      expect(router.state.location.search).not.toHaveProperty("panel");
+
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => expect(router.state.location.search).toEqual({ view: "person" }));
+    },
+  );
+
   it("leaves no extra Back step after closing the add sheet", async () => {
     const user = userEvent.setup();
     const { router } = await renderAt("/groups");
