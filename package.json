@@ -28,7 +28,13 @@
       "@orpc/client": "1.17.4",
       "@orpc/openapi-client": "1.17.4",
       "@orpc/tanstack-query": "1.17.4",
-      "effect": "4.0.0-beta.59"
+      "effect": "4.0.0-beta.59",
+      "@stylexjs/stylex": "0.19.2",
+      "@stylexjs/babel-plugin": "0.19.2",
+      "@stylexjs/postcss-plugin": "0.19.2",
+      "@babel/core": "^7.28.0",
+      "@babel/preset-react": "^7.28.5",
+      "@babel/preset-typescript": "^7.28.5"
     }
   },
   "type": "module",

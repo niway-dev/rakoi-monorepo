@@ -1,12 +1,25 @@
+import { createRequire } from "node:module";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
+
+const require = createRequire(import.meta.url);
+const { stylexOptions } = require("./stylex.options.cjs") as {
+  stylexOptions: Record<string, unknown>;
+};
+
+// Vitest runs from the monorepo root, where Babel cannot resolve the plugin by
+// name, so it gets the resolved path.
+const stylexBabel = [require.resolve("@stylexjs/babel-plugin"), stylexOptions];
 
 // vitest@^2 bundles Vite 5 types while @vitejs/plugin-react@^5 and the
 // workspace vite catalog are on Vite 7. The plugin instances are runtime-
 // compatible; we cast to bridge the type-only mismatch until vitest is
 // upgraded to v3 (which natively supports Vite 7 types).
-const plugins = [react(), tsconfigPaths()] as unknown as ViteUserConfig["plugins"];
+const plugins = [
+  react({ babel: { plugins: [stylexBabel] } }),
+  tsconfigPaths(),
+] as unknown as ViteUserConfig["plugins"];
 
 export default defineConfig({
   plugins,
