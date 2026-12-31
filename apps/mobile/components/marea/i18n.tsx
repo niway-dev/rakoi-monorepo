@@ -1,4 +1,4 @@
-import { createContext, use, useState } from "react";
+import { createContext, use, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
 import { CATALOGS } from "@/i18n";
@@ -8,6 +8,35 @@ import type { Locale } from "@/lib/locale-preference";
 import { storage } from "@/lib/storage";
 
 const STORAGE_KEY = "rakoi.locale";
+
+// The stored language and the device language live outside React so the web
+// export can prerender in Spanish (its server snapshot) and switch to the
+// person's language right after hydration without a mismatch.
+let currentLocale: Locale | null = null;
+const listeners = new Set<() => void>();
+
+function snapshotLocale(): Locale {
+  currentLocale ??= resolveLocale(
+    storage.get(STORAGE_KEY),
+    Intl.DateTimeFormat().resolvedOptions().locale,
+  );
+  return currentLocale;
+}
+
+function subscribeLocale(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function saveLocale(locale: Locale) {
+  currentLocale = locale;
+  storage.set(STORAGE_KEY, locale);
+  for (const listener of listeners) listener();
+}
+
+const SERVER_LOCALE: Locale = "es";
 
 interface MareaI18n {
   locale: Locale;
@@ -19,21 +48,10 @@ interface MareaI18n {
 const MareaI18nContext = createContext<MareaI18n | null>(null);
 
 export function MareaI18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() =>
-    resolveLocale(storage.get(STORAGE_KEY), Intl.DateTimeFormat().resolvedOptions().locale),
-  );
+  const locale = useSyncExternalStore(subscribeLocale, snapshotLocale, () => SERVER_LOCALE);
 
   return (
-    <MareaI18nContext
-      value={{
-        locale,
-        t: CATALOGS[locale],
-        setLocale: (next) => {
-          setLocaleState(next);
-          storage.set(STORAGE_KEY, next);
-        },
-      }}
-    >
+    <MareaI18nContext value={{ locale, t: CATALOGS[locale], setLocale: saveLocale }}>
       {children}
     </MareaI18nContext>
   );
