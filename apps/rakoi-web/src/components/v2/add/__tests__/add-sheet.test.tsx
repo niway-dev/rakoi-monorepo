@@ -256,16 +256,18 @@ describe("<AddSheet /> — closing", () => {
   });
 
   it("goes back when it was opened from the screen, so Back needs no extra press", async () => {
-    const { user, router } = await renderSheet("/groups/g-1");
+    const { user, router } = await renderSheet("/wallet");
+    await act(() => router.navigate({ to: "/groups/$groupId", params: { groupId: "g-1" } }));
 
     await user.click(screen.getByRole("button", { name: "open sheet" }));
     await dialog();
     expect(at(router).search).toEqual({ add: 1 });
 
     await user.keyboard("{Escape}");
+    await waitFor(() => expect(at(router)).toEqual({ path: "/groups/g-1", search: {} }));
+    act(() => router.history.back());
 
-    await waitFor(() => expect(at(router).search).toEqual({}));
-    expect(router.history.location.state.__TSR_index).toBe(0);
+    await waitFor(() => expect(at(router).path).toBe("/wallet"));
   });
 
   it("takes the place of the other sheets", async () => {
@@ -415,7 +417,14 @@ describe("<AddSheet /> — adding", () => {
     expect(submit()).toBeEnabled();
   });
 
+  // In a browser the sheet stays mounted while it slides away, and a save that
+  // ends then still reports back to it.
   it("does not move the screen when it was closed before the save ended", async () => {
+    const slide = { finished: new Promise<never>(() => {}) };
+    Element.prototype.getAnimations = () => [slide as unknown as Animation];
+    onTestFinished(() => {
+      delete (Element.prototype as Partial<Element>).getAnimations;
+    });
     let finish = (_value: unknown) => {};
     vi.mocked(api.groups.createExpense).mockReturnValue(
       new Promise((resolve) => {
@@ -429,9 +438,11 @@ describe("<AddSheet /> — adding", () => {
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(at(router).search).toEqual({}));
+    expect(screen.getByTestId("expense-submit")).toBeInTheDocument();
     finish(ok({ id: "new" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Expense added"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(at(router).path).toBe("/wallet");
   });
 
