@@ -19,7 +19,9 @@ group, and manage friends and their account. A group shows what you owe or are o
 (your share, or a table by person), who pays whom and what repeats every period. A debt of yours can
 be recorded as paid, in full or in part, and the person who receives a payment confirms or disputes
 it. From a group, "People & settings" shows who is in it, adds and removes people, shares the
-invitation and the summary, and lets an admin rename or delete the group. The landing, sign-in, join
+invitation and the summary, and lets an admin rename or delete the group. "Add" opens a sheet over
+the current screen to record a group expense: the group, the amount, who paid and how it is split.
+The same sheet edits and deletes an expense. The landing, sign-in, join
 and shared summary screens have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
@@ -48,6 +50,11 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
    `settle-model.ts` decides what can be recorded on each. Recording creates a settlement in the
    debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
    by the debtor waits until the creditor confirms it. "History" lists every payment.
+10. The add sheet (`components/v2/add`, mounted by `_authenticated.tsx`) opens with `?add=1` on any
+    signed-in address, or `?edit=<expenseId>` on a group, with the same history rule as the friends
+    sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
+    `expense-model.ts` turns the form into the payload and computes the shares shown; the form owns
+    its state, and `new-expense.tsx` and `edit-expense.tsx` run the mutations.
 
 ## Decisions
 
@@ -92,6 +99,20 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
   number of days, or a new code. _Rejected:_ sending the empty field, which the server reads as "no
   expiry" and turns the dead link on for good. _Reopen when:_ the endpoint can change one limit and
   keep the other.
+- **Adding is one sheet over the current screen.** It opens on the group on screen, or on the only
+  group; otherwise it asks which one. _Rejected:_ a page per action, which loses the screen behind
+  it. _Reopen when:_ adding needs more room than a sheet has.
+- **One payer by default, "Several people paid" for more.** Editing an expense with several payers
+  opens expanded. _Rejected:_ always showing an amount per person. _Reopen when:_ most expenses have
+  several payers.
+- **A group expense has no date or category in the form.** _Rejected:_ showing fields that are not
+  saved. _Reopen when:_ group expenses store them.
+- **An edit that leaves the amount and the split alone sends the stored split.** _Rejected:_
+  recomputing it, which moves cents or changes shares when people joined since. _Reopen when:_ the
+  server computes splits.
+- **Choosing "Equal parts" checks everyone again, and there is no "select all" switch.** _Rejected:_
+  the old form's switch, which the design drops. _Reopen when:_ large groups need to start from
+  nobody.
 - **The summary link is made when someone copies it.** _Rejected:_ making it on opening the sheet,
   which publishes a summary nobody asked for. _Reopen when:_ sharing moves to its own screen.
 
@@ -115,7 +136,15 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
 - `t()` accepts any string: the generated types augment `IntlMessages`, which use-intl 4 ignores.
   Check keys built in code against `MessageKey` from `@rakoi/i18n`.
 - Updating the summary keeps the same link: `generateShareSummary` reuses the slug.
-- Add and edit expense still use the legacy `members-drawer.tsx`.
+- The server stores the splits the client sends and allows their sum to be one smallest unit off.
+  Equal parts give the leftover to the first people in the list: you first, then by name. The API
+  returns members in no fixed order, so the form sorts them.
+- A new expense takes the group's currency; an edited one keeps its own. Some currencies have no
+  minor unit: convert with the currency's exponent, never by 100.
+- A new expense cannot be saved while the group is being refetched, so a person added a moment ago
+  is not left out of the split.
+- End-to-end specs find the add sheet by its `add-sheet` test id. Its people are listed by short
+  name.
 - jsdom throws when it validates a `type="number"` field, so the invitation form validates itself
   (`noValidate`).
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
