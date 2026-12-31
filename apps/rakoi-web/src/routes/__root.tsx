@@ -13,12 +13,13 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
-import { Button, Toaster } from "@rakoi/web-ui";
+import { Button } from "@rakoi/web-ui";
 
 import { authClient } from "@/lib/auth/auth-client";
 import Header from "../components/header";
 import appCss from "../index.css?url";
 import stylexCss from "../stylex.css?url";
+import { AppToasters } from "@/components/app-toasters";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import type { AuthSession } from "@/lib/auth/types";
 import { getTheme, type Theme } from "@/server-functions/get-theme";
@@ -206,7 +207,7 @@ function RootDocument() {
                   <Outlet />
                 </main>
               </div>
-              <Toaster richColors />
+              <AppToasters />
               <TanStackRouterDevtools position="bottom-left" />
               <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
             </PostHogErrorBoundary>

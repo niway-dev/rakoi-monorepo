@@ -10,11 +10,7 @@ type AuthSearchParams = {
 function LoginPage() {
   const { redirect: redirectTo } = Route.useSearch();
 
-  return (
-    <div className="mx-auto w-full mt-10 max-w-md p-6">
-      <SignInForm redirectTo={redirectTo} />
-    </div>
-  );
+  return <SignInForm redirectTo={redirectTo} />;
 }
 
 export const Route = createFileRoute("/auth/login")({
