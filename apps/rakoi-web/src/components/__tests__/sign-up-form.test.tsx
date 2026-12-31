@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "sonner";
+import { toast } from "@rakoi/web-ui/v2";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
 vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
   identify: vi.fn(),
@@ -35,6 +39,7 @@ const toastError = vi.mocked(toast.error);
 const toastSuccess = vi.mocked(toast.success);
 
 import SignUpForm from "../sign-up-form";
+import { track, identify, captureException } from "@/lib/analytics";
 
 const getNameInput = () => screen.getByLabelText(/name/i);
 const getEmailInput = () => screen.getByLabelText(/email/i);
@@ -280,5 +285,79 @@ describe("<SignUpForm /> — redirect after success", () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     expect(navigate).toHaveBeenCalledWith({ href: expected });
+  });
+});
+
+describe("<SignUpForm /> — v2 screen", () => {
+  beforeEach(() => {
+    signUpMock.mockReset();
+    vi.mocked(track).mockClear();
+    vi.mocked(identify).mockClear();
+    vi.mocked(captureException).mockClear();
+    toastSuccess.mockClear();
+  });
+
+  const fillValid = async () => {
+    const user = userEvent.setup();
+    await user.type(getNameInput(), "Alice");
+    await user.type(getEmailInput(), "alice@example.com");
+    await user.type(getPasswordInput(), "password123");
+    await user.click(getSubmitButton());
+  };
+
+  it("is a v2 screen headed by the create account title", () => {
+    const { container } = render(<SignUpForm />);
+    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Create Account" })).toBeInTheDocument();
+  });
+
+  it("marks each invalid field and describes it with its error", async () => {
+    render(<SignUpForm />);
+    const user = userEvent.setup();
+    await user.type(getNameInput(), "a");
+    await user.type(getEmailInput(), "ana@local");
+    await user.type(getPasswordInput(), "123");
+    await user.click(getSubmitButton());
+
+    await waitFor(() => expect(getNameInput()).toHaveAttribute("aria-invalid", "true"));
+    expect(getNameInput()).toHaveAccessibleDescription("Name must be at least 2 characters");
+    expect(getEmailInput()).toHaveAccessibleDescription("Invalid email address");
+    expect(screen.getAllByRole("alert")).toHaveLength(3);
+  });
+
+  it("tracks, identifies and confirms a successful sign up", async () => {
+    signUpMock.mockImplementation(
+      async (_payload: unknown, callbacks: { onSuccess: (ctx: unknown) => Promise<void> }) => {
+        await callbacks.onSuccess({
+          data: { user: { id: "u1", email: "alice@example.com", name: "Alice" } },
+        });
+      },
+    );
+    render(<SignUpForm />);
+    await fillValid();
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Sign up successful"));
+    expect(track).toHaveBeenCalledWith("sign_up_success");
+    expect(identify).toHaveBeenCalledWith("u1", { email: "alice@example.com", name: "Alice" });
+  });
+
+  it("tracks and captures a rejected sign up", async () => {
+    signUpMock.mockImplementation(
+      async (_payload: unknown, callbacks: { onError: (e: unknown) => void }) => {
+        callbacks.onError({
+          error: { message: "User already exists", statusText: "Unprocessable", status: 422 },
+        });
+      },
+    );
+    render(<SignUpForm />);
+    await fillValid();
+
+    await waitFor(() =>
+      expect(track).toHaveBeenCalledWith("sign_up_failed", { error: "User already exists" }),
+    );
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+      source: "sign_up",
+      statusCode: 422,
+    });
   });
 });

@@ -1,10 +1,22 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useMutation } from "@tanstack/react-query";
-import { Avatar, AvatarFallback, Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
+import * as stylex from "@stylexjs/stylex";
+import {
+  Avatar,
+  AvatarFallback,
+  Button,
+  Card,
+  CardContent,
+  Skeleton,
+  toast,
+} from "@rakoi/web-ui/v2";
+import { colors, layout, radius, typography } from "@rakoi/web-ui/lib/tokens.stylex";
+import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
+import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { Users, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api-client";
-import { track } from "@/lib/analytics";
+import { captureException, track } from "@/lib/analytics";
 import { useTranslations } from "@rakoi/i18n";
 
 const joinPreviewQueryOptions = (inviteCode: string) =>
@@ -38,6 +50,10 @@ export function JoinPage() {
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
+    onError: (error) => {
+      captureException(error, { source: "join_group" });
+      toast.error(t("joinFailed"));
+    },
   });
 
   const preview = response?.data;
@@ -53,23 +69,25 @@ export function JoinPage() {
 
   if (isPending) {
     return (
-      <div className="container mx-auto px-4 py-16 max-w-md">
-        <Skeleton className="h-64" />
+      <div data-ui="v2" aria-busy="true" {...stylex.props(styles.page)}>
+        <Skeleton style={styles.skeleton} />
       </div>
     );
   }
 
   if (!preview) {
     return (
-      <div className="container mx-auto px-4 py-16 max-w-md">
+      <div data-ui="v2" {...stylex.props(styles.page)}>
         <Card>
-          <CardContent className="p-8 text-center">
-            <p className="text-4xl mb-4">🔗</p>
-            <h1 className="text-xl font-semibold mb-2">{t("invalidLink")}</h1>
-            <p className="text-fg-secondary mb-6">{t("invalidLinkDesc")}</p>
-            <Link to="/groups">
-              <Button variant="outline">{t("goToGroups")}</Button>
-            </Link>
+          <CardContent style={styles.content}>
+            <p aria-hidden="true" {...stylex.props(styles.emoji)}>
+              🔗
+            </p>
+            <h1 {...stylex.props(text.title, styles.title)}>{t("invalidLink")}</h1>
+            <p {...stylex.props(styles.muted)}>{t("invalidLinkDesc")}</p>
+            <Button variant="outline" nativeButton={false} render={<Link to="/groups" />}>
+              {t("goToGroups")}
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -100,132 +118,215 @@ export function JoinPage() {
   const memberLabel = group.memberCount === 1 ? t("member") : t("members");
 
   return (
-    <div className="container mx-auto px-4 py-16 max-w-md">
+    <div data-ui="v2" {...stylex.props(styles.page)}>
       <Card>
-        <CardContent className="p-8 text-center space-y-4">
-          <p className="text-4xl">👥</p>
-          <h1 className="text-2xl font-bold">{group.name}</h1>
-          {group.description && <p className="text-fg-secondary">{group.description}</p>}
-          <div className="flex items-center justify-center gap-2 text-sm text-fg-secondary">
-            <Users className="h-4 w-4" />
+        <CardContent style={styles.content}>
+          <p aria-hidden="true" {...stylex.props(styles.emoji)}>
+            👥
+          </p>
+          <h1 {...stylex.props(text.title, styles.title)}>{group.name}</h1>
+          {group.description && <p {...stylex.props(styles.muted)}>{group.description}</p>}
+          <p {...stylex.props(styles.muted, styles.members)}>
+            <Users size={16} aria-hidden="true" />
             <span>
               {group.memberCount} {memberLabel}
             </span>
-          </div>
+          </p>
 
           {userMembershipStatus === "active" && (
-            <div>
-              <p className="text-sm text-fg-secondary mb-4">{t("alreadyMember")}</p>
-              <Link to="/groups/$groupId" params={{ groupId: group.id }}>
-                <Button>
-                  {t("goToGroup")} <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
-              </Link>
+            <div {...stylex.props(styles.stack)}>
+              <p {...stylex.props(styles.muted)}>{t("alreadyMember")}</p>
+              <Button
+                nativeButton={false}
+                render={<Link to="/groups/$groupId" params={{ groupId: group.id }} />}
+              >
+                {t("goToGroup")} <ArrowRight size={16} aria-hidden="true" />
+              </Button>
             </div>
           )}
 
           {userMembershipStatus === "left" && (
-            <div className="space-y-3">
-              <p className="text-sm text-fg-secondary">{t("welcomeBack")}</p>
-              <Button onClick={submitSelfAdd} disabled={joinMutation.isPending} className="w-full">
+            <div {...stylex.props(styles.stack)}>
+              <p {...stylex.props(styles.muted)}>{t("welcomeBack")}</p>
+              <Button onClick={submitSelfAdd} disabled={joinMutation.isPending}>
                 {joinMutation.isPending ? t("rejoining") : t("rejoin")}
               </Button>
             </div>
           )}
 
           {userMembershipStatus === "none" && offlineMembers.length === 0 && (
-            <Button onClick={submitSelfAdd} disabled={joinMutation.isPending} className="w-full">
+            <Button onClick={submitSelfAdd} disabled={joinMutation.isPending}>
               {joinMutation.isPending ? t("joining") : t("join")}
             </Button>
           )}
 
           {userMembershipStatus === "none" && offlineMembers.length > 0 && !confirm && (
-            <div className="space-y-3 text-left">
-              <p className="text-sm text-fg-secondary text-center">
-                {t("whoAreYou", { name: group.name })}
-              </p>
-              <div className="space-y-2">
+            <div {...stylex.props(styles.stack)}>
+              <p {...stylex.props(styles.muted)}>{t("whoAreYou", { name: group.name })}</p>
+              <ul {...stylex.props(styles.memberList)}>
                 {offlineMembers.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() =>
-                      setConfirm({ kind: "claim", memberId: m.id, displayName: m.displayName })
-                    }
-                    className="w-full flex items-center gap-3 px-3 py-2 border border-border rounded-lg hover:bg-surface-raised transition-colors"
-                  >
-                    <Avatar size="sm">
-                      <AvatarFallback className="bg-gold-muted text-gold-400 font-bold">
-                        {m.displayName.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm font-medium">{m.displayName}</span>
-                  </button>
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirm({ kind: "claim", memberId: m.id, displayName: m.displayName })
+                      }
+                      {...stylex.props(styles.memberButton)}
+                    >
+                      <Avatar size="sm" aria-hidden="true">
+                        <AvatarFallback>{m.displayName.charAt(0).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      {m.displayName}
+                    </button>
+                  </li>
                 ))}
-              </div>
-              <button
-                type="button"
+              </ul>
+              <Button
+                variant="link"
                 onClick={() => setConfirm({ kind: "self" })}
-                className="block w-full text-center text-xs text-fg-muted hover:text-fg underline pt-2"
+                style={styles.notInList}
               >
                 {t("notInList")}
-              </button>
+              </Button>
             </div>
           )}
 
-          {confirm && confirm.kind === "claim" && (
-            <div className="space-y-3 text-left">
-              <p className="text-sm">{t("confirmClaim", { name: confirm.displayName })}</p>
-              <div className="flex gap-2">
+          {confirm && (
+            <div {...stylex.props(styles.stack)}>
+              <p {...stylex.props(styles.question)}>
+                {confirm.kind === "claim"
+                  ? t("confirmClaim", { name: confirm.displayName })
+                  : t("confirmSelf", { name: group.name })}
+              </p>
+              <div {...stylex.props(styles.row)}>
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="flex-1"
+                  style={styles.grow}
                   onClick={() => setConfirm(null)}
                   disabled={joinMutation.isPending}
                 >
                   {tCommon("cancel")}
                 </Button>
                 <Button
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => submitClaim(confirm.memberId)}
+                  style={styles.grow}
+                  onClick={() =>
+                    confirm.kind === "claim" ? submitClaim(confirm.memberId) : submitSelfAdd()
+                  }
                   disabled={joinMutation.isPending}
                 >
-                  {joinMutation.isPending ? t("confirming") : t("confirm")}
+                  {!joinMutation.isPending
+                    ? t("confirm")
+                    : confirm.kind === "claim"
+                      ? t("confirming")
+                      : t("joining")}
                 </Button>
               </div>
             </div>
           )}
 
-          {confirm && confirm.kind === "self" && (
-            <div className="space-y-3 text-left">
-              <p className="text-sm">{t("confirmSelf", { name: group.name })}</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => setConfirm(null)}
-                  disabled={joinMutation.isPending}
-                >
-                  {tCommon("cancel")}
-                </Button>
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  onClick={submitSelfAdd}
-                  disabled={joinMutation.isPending}
-                >
-                  {joinMutation.isPending ? t("joining") : t("confirm")}
-                </Button>
-              </div>
-            </div>
+          {joinMutation.isError && (
+            <p role="alert" {...stylex.props(styles.error)}>
+              {t("joinFailed")}
+            </p>
           )}
-
-          {joinMutation.isError && <p className="text-xs text-negative">{t("joinFailed")}</p>}
         </CardContent>
       </Card>
     </div>
   );
 }
+
+const styles = stylex.create({
+  page: {
+    boxSizing: "border-box",
+    marginInline: "auto",
+    maxWidth: 448,
+    paddingBlock: 64,
+    paddingInline: layout.space4,
+    width: "100%",
+  },
+  skeleton: {
+    height: 256,
+  },
+  content: {
+    alignItems: "stretch",
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.space4,
+    padding: layout.space8,
+    textAlign: "center",
+  },
+  emoji: {
+    fontSize: 36,
+    lineHeight: 1.2,
+    margin: 0,
+  },
+  title: {
+    fontSize: 24,
+    overflowWrap: "anywhere",
+  },
+  muted: {
+    color: colors.mutedForeground,
+    fontSize: 14,
+    margin: 0,
+  },
+  members: {
+    alignItems: "center",
+    display: "flex",
+    gap: layout.space2,
+    justifyContent: "center",
+  },
+  stack: {
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.space3,
+  },
+  memberList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.space2,
+    listStyleType: "none",
+    margin: 0,
+    padding: 0,
+  },
+  memberButton: {
+    alignItems: "center",
+    backgroundColor: { default: "transparent", ":hover": brand.surfaceHover },
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderStyle: "solid",
+    borderWidth: 1,
+    color: colors.foreground,
+    cursor: "pointer",
+    display: "flex",
+    fontFamily: typography.fontSans,
+    fontSize: 14,
+    fontWeight: 500,
+    gap: layout.space3,
+    minHeight: 48,
+    paddingInline: layout.space3,
+    textAlign: "start",
+    width: "100%",
+  },
+  notInList: {
+    color: colors.mutedForeground,
+    minHeight: 44,
+    textDecorationLine: "underline",
+  },
+  question: {
+    fontSize: 14,
+    margin: 0,
+    textAlign: "start",
+  },
+  row: {
+    display: "flex",
+    gap: layout.space2,
+  },
+  grow: {
+    flexGrow: 1,
+  },
+  error: {
+    color: colors.destructive,
+    fontSize: 13,
+    margin: 0,
+  },
+});

@@ -24,9 +24,5 @@ export const Route = createFileRoute("/auth/signup")({
 function SignUpPage() {
   const { redirect: redirectTo } = Route.useSearch();
 
-  return (
-    <div className="mx-auto w-full mt-10 max-w-md p-6">
-      <SignUpForm redirectTo={redirectTo} />
-    </div>
-  );
+  return <SignUpForm redirectTo={redirectTo} />;
 }

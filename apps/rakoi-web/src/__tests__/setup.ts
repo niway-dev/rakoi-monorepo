@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
+import en from "../../../../packages/i18n/messages/en.json";
 
 // Mock @rakoi/i18n so components using useTranslations work without a provider.
 // The key map converts dot-notation i18n keys to readable English so existing
@@ -29,9 +30,13 @@ const I18N_KEY_MAP: Record<string, string> = {
   name: "Name",
   alreadyHaveAccount: "Already have an account?",
   signUpSuccess: "Sign up successful",
+  "validation.invalidEmail": "Invalid email address",
+  "validation.passwordMin": "Password must be at least 8 characters",
+  "validation.nameMin": "Name must be at least 2 characters",
   // common
   confirm: "Confirm",
   cancel: "Cancel",
+  close: "Close",
   save: "Save",
   delete: "Delete",
   deleting: "Deleting...",
@@ -176,9 +181,24 @@ function interpolate(template: string, params?: Record<string, string>): string 
   return template.replace(/\{(\w+)\}/g, (_, key) => params[key] ?? `{${key}}`);
 }
 
+// The public screens' namespace reads the real English messages, so a missing
+// key fails a test instead of rendering as a made-up label.
+const publicPages = (en as Record<string, unknown>).publicPages as
+  | Record<string, string>
+  | undefined;
+
+function publicPagesMessage(key: string): string {
+  const message = publicPages?.[key];
+  if (message === undefined) throw new Error(`publicPages.${key} is not in en.json`);
+  return message;
+}
+
 vi.mock("@rakoi/i18n", () => ({
-  useTranslations: (_ns: string) => (key: string, params?: Record<string, string>) =>
-    interpolate(I18N_KEY_MAP[key] ?? key, params),
+  useTranslations: (ns: string) => (key: string, params?: Record<string, string>) =>
+    interpolate(
+      ns === "publicPages" ? publicPagesMessage(key) : (I18N_KEY_MAP[key] ?? key),
+      params,
+    ),
   useLocale: () => ({ locale: "en", setLocale: vi.fn() }),
   AVAILABLE_LOCALES: ["en", "es"],
   I18nProvider: ({ children }: { children: unknown }) => children,
