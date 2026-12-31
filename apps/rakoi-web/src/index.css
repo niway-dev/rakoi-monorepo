@@ -34,15 +34,6 @@
   background: oklch(0.45 0 0);
 }
 
-@keyframes loading-bar {
-  0% {
-    transform: translateX(-150%);
-  }
-  100% {
-    transform: translateX(250%);
-  }
-}
-
 [data-highlight="true"] {
   box-shadow: 0 0 0 2px oklch(0.7 0.15 212) !important;
   transition: box-shadow 0.3s ease;
