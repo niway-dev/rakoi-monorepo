@@ -41,10 +41,11 @@ The split type is stored in the database so the edit form can restore the correc
 | `apps/rakoi-web/src/server-functions/create-expense.ts`      | Accepts `splitType`, validates with `isValidSplitType()`                           |
 | `apps/rakoi-web/src/server-functions/update-expense.ts`      | Accepts `splitType`, validates extras, passes to repo                              |
 | `apps/rakoi-web/src/server-functions/get-group-balances.ts`  | Returns `splitType` and `extraAmount` per expense                                  |
-| `apps/rakoi-web/src/components/expense-form.tsx`             | Full 3-tab split UI with live calculations, `onAddMember` callback                 |
-| `apps/rakoi-web/src/components/members-drawer.tsx`           | Shared MembersDrawer — add offline/friend, invite link, WhatsApp                   |
-| `apps/rakoi-web/src/routes/.../expenses/new.tsx`             | Wires `splitType` + `extraAmount`, renders MembersDrawer on add                    |
-| `apps/rakoi-web/src/routes/.../expenses/$expenseId/edit.tsx` | Passes `splitType` + `extraAmount` in `initialValues`, renders MembersDrawer       |
+| `apps/rakoi-web/src/components/v2/add/split-section.tsx`     | The three split modes and what each person owes                                    |
+| `apps/rakoi-web/src/components/v2/add/expense-model.ts`      | Turns the form into the payload and computes the shares                            |
+| `apps/rakoi-web/src/components/v2/add/add-person.tsx`        | Adds a person without an account from the form                                     |
+| `apps/rakoi-web/src/routes/.../expenses/new.tsx`             | Redirects to the group with the add sheet open                                     |
+| `apps/rakoi-web/src/routes/.../expenses/$expenseId/edit.tsx` | Redirects to the group with the sheet in edit mode                                 |
 
 ### Domain Model
 

@@ -40,7 +40,7 @@ A comprehensive code review identified 4 critical and 8 important issues across 
 | `apps/rakoi-web/src/server-functions/claim-member.ts`            | Reject claiming removed members (leftAt check)      |
 | `packages/infra-db/src/repositories/share-summary.repository.ts` | `findBySlug` checks `expiresAt`                     |
 | `packages/infra-db/src/repositories/group-invite.repository.ts`  | `findActiveByCode` enforces `expiresAt` + `maxUses` |
-| `apps/rakoi-web/src/components/expense-form.tsx`                 | Auto-include new members in even split              |
+| `apps/rakoi-web/src/components/v2/add/expense-model.ts`          | Auto-include new members in even split              |
 
 ### Domain Model
 

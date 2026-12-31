@@ -54,7 +54,8 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
     signed-in address, or `?edit=<expenseId>` on a group, with the same history rule as the friends
     sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
     `expense-model.ts` turns the form into the payload and computes the shares shown; the form owns
-    its state, and `new-expense.tsx` and `edit-expense.tsx` run the mutations.
+    its state, and `new-expense.tsx` and `edit-expense.tsx` run the mutations. `?add` and `?edit`
+    drop `?friends` and `?panel` from the address, so closing the sheet opens no other one.
 
 ## Decisions
 
@@ -105,6 +106,8 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
 - **One payer by default, "Several people paid" for more.** Editing an expense with several payers
   opens expanded. _Rejected:_ always showing an amount per person. _Reopen when:_ most expenses have
   several payers.
+- **A press outside the sheet does not close a form with unsaved input.** Close, Escape and Back
+  still do. _Rejected:_ a confirmation dialog. _Reopen when:_ people lose input by those three.
 - **A group expense has no date or category in the form.** _Rejected:_ showing fields that are not
   saved. _Reopen when:_ group expenses store them.
 - **An edit that leaves the amount and the split alone sends the stored split.** _Rejected:_
