@@ -96,11 +96,13 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         billId: recurringBillTable.id,
         name: recurringBillTable.name,
         category: recurringBillTable.category,
-        amount: sql<number>`COALESCE(${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount})`,
+        amount: sql<number>`COALESCE(${ledgerEntryTable.amount}, ${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount})`,
         baseAmount: recurringBillTable.amount,
         currency: sql<string>`COALESCE(${ledgerEntryTable.currency}, ${recurringBillTable.currency})`,
         dueDate: recurringBillEntryTable.dueDate,
-        note: recurringBillEntryTable.note,
+        note: sql<
+          string | null
+        >`COALESCE(${ledgerEntryTable.note}, ${recurringBillEntryTable.note})`,
         status: sql<string>`COALESCE(${ledgerEntryTable.status}, 'confirmed')`,
         paidAt: recurringBillEntryTable.paidAt,
       })

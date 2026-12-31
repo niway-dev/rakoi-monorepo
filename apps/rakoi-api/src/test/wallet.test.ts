@@ -11,6 +11,7 @@ type PaidBillCard = {
   name: string;
   amount: number;
   currency: string;
+  note: string | null;
   status: string;
   paidAt: string;
 };
@@ -144,6 +145,51 @@ describe("wallet paid bills and per-currency totals", () => {
     expect(body.data?.pendingBills).toEqual([]);
     expect(body.data?.totalOut).toBe(8990);
     expect(body.data?.totalsByCurrency).toEqual([{ currency: "PEN", totalIn: 0, totalOut: 8990 }]);
+  });
+
+  it("shows the ledger amount and note on a paid bill after confirming with custom values", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("wallet-paid-bill-override"));
+    const create = await api<RecurringBill>(cookie, "/wallet/bills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Internet",
+        amount: 8990,
+        currency: "PEN",
+        category: "services",
+        dueDayOfMonth: 15,
+        paidOn: "2026-03-04",
+      }),
+    });
+    expect(create.status).toBe(201);
+
+    const before = await api<WalletDashboard>(cookie, "/wallet/dashboard?month=2026-03");
+    const paid = before.body.data?.paidBills[0];
+    expect(paid?.entryId).toBeTypeOf("string");
+    expect(paid?.billEntryId).toBeTypeOf("string");
+
+    const unconfirm = await api<{ ok: boolean }>(
+      cookie,
+      `/wallet/bill-entries/${paid!.billEntryId}/unconfirm`,
+      { method: "POST" },
+    );
+    expect(unconfirm.status).toBe(200);
+
+    const confirm = await api<LedgerEntry>(cookie, `/wallet/entries/${paid!.entryId}/confirm`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: 10500, note: "Late fee" }),
+    });
+    expect(confirm.status).toBe(200);
+
+    const after = await api<WalletDashboard>(cookie, "/wallet/dashboard?month=2026-03");
+    expect(after.status).toBe(200);
+    expect(after.body.data?.paidBills[0]).toMatchObject({
+      billId: create.body.data?.id,
+      amount: 10500,
+      note: "Late fee",
+      status: "confirmed",
+    });
   });
 
   it("leaves a bill created without paidOn unpaid", async () => {
