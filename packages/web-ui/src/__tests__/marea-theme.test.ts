@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from "node:fs";
+import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -111,6 +112,25 @@ function contrast(theme: Scope, front: string, back: string, under = "--backgrou
 }
 
 const themeNames = ["light", "dark", "system"] as const;
+
+// A weaker or missing selector here would let the @niway defaults through.
+describe("the theme selectors", () => {
+  it("are the ones tokens.css uses, in the same media block", () => {
+    const colorRules = (css: string) => {
+      const found: { media: string | undefined; selectors: string[] }[] = [];
+      postcss.parse(css).walkDecls("--background", ({ parent }) => {
+        if (parent?.type !== "rule") return;
+        const rule = parent as postcss.Rule;
+        const media = rule.parent?.type === "atrule" ? (rule.parent as postcss.AtRule) : undefined;
+        found.push({ media: media?.params, selectors: rule.selectors });
+      });
+      return found;
+    };
+
+    expect(colorRules(tokens)).toHaveLength(3);
+    expect(colorRules(marea)).toEqual(colorRules(tokens));
+  });
+});
 
 describe("the variables v2 components read", () => {
   // Every `var(--x)` with no fallback has to come from a theme file.

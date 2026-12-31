@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,8 +98,14 @@ describe("legacy styles beside the v2 theme", () => {
   });
 
   // Once the v2 theme is loaded these names hold Marea values.
-  it.each(["components/sonner.tsx"])("%s reads no v2 radius or font", (file) => {
-    const source = readFileSync(join(srcDir, "legacy", file), "utf8");
-    expect(source).not.toMatch(/var\(--(radius|font)-/);
+  it("no legacy component reads a v2 radius or font", () => {
+    const files = readdirSync(join(srcDir, "legacy"), { recursive: true, encoding: "utf8" }).filter(
+      (file) => file.endsWith(".tsx"),
+    );
+    expect(files).toContain(join("components", "sonner.tsx"));
+    const readers = files.filter((file) =>
+      /var\(--(radius|font)-/.test(readFileSync(join(srcDir, "legacy", file), "utf8")),
+    );
+    expect(readers).toEqual([]);
   });
 });

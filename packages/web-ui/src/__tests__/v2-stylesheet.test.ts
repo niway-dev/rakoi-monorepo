@@ -38,5 +38,8 @@ describe("the v2 stylesheet", () => {
   it("leaves the color scheme of legacy screens alone", () => {
     const reset = rules.find((rule) => rule.selector.includes(':not(:has([data-ui="v2"]))'));
     expect(reset?.toString()).toMatch(/color-scheme:\s*normal/);
+    // Unlayered like tokens.css, and above its `:root:not(.light):not([data-theme])`.
+    expect(reset?.parent?.type).toBe("root");
+    expect(reset?.selector.match(/:root/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });

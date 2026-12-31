@@ -15,6 +15,7 @@ describe("Rakoi styles", () => {
       winkText: "var(--wink-text)",
       textAccent: "var(--text-accent)",
       surfaceHover: "var(--surface-hover)",
+      borderStrong: "var(--border-strong)",
     });
   });
 

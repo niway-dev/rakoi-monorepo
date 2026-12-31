@@ -4,7 +4,8 @@
  * The variables are global, because dialogs, menus and toasts render into
  * <body>. The page styles apply only to a document that contains a v2 screen
  * (an element with `data-ui="v2"`), so legacy screens that share the app keep
- * their own.
+ * their own. Only their page background and text color are Marea's, from
+ * rakoi-web's inline critical styles.
  */
 
 @import "@fontsource-variable/geist";

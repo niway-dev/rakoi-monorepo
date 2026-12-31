@@ -21,7 +21,8 @@ import "@rakoi/web-ui/v2/styles.css";
 `v2/styles.css` is the Marea theme: the @niway defaults (`src/lib/tokens.css`)
 with the Rakoi palette and Geist over them (`src/lib/marea.css`). Dark values
 follow the `.dark` class on `<html>`, or the system setting when neither `.dark`
-nor `.light` is set.
+nor `.light` is set. Set the class only there: a few variables refer to others and
+resolve on `<html>`, so a nested `.dark` block would keep their light values.
 
 - The variables are global, so dialogs and menus rendered into `<body>` get them.
 - The page styles (font, background, borders, `color-scheme`) apply only while an
