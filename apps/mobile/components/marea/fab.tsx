@@ -6,14 +6,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
+import { FAB_FADE_HEIGHT, FAB_HEIGHT, fabLayout } from "@/lib/fab-layout";
+
 import { Icon } from "./icon";
 import { useMarea } from "./theme";
 import { Txt } from "./text";
-
-/** Height of the fade behind the button, so the last row does not sit under it. */
-export const FAB_FADE_HEIGHT = 104;
-const FAB_GAP_ABOVE_TABS = 17;
-const FAB_BOTTOM_ALONE = 32;
 
 export interface FabProps {
   label: string;
@@ -29,12 +26,15 @@ export function Fab({ label, icon = Plus, onPress, disabled, accessibilityLabel 
   const insets = useSafeAreaInsets();
   // Inside the tabs the screen ends above the bar, so the gap is all that is left.
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
-  const bottom = inTabs ? FAB_GAP_ABOVE_TABS : insets.bottom + FAB_BOTTOM_ALONE;
+  const { bottom, fadeBottom } = fabLayout(inTabs, insets.bottom);
   const gradientId = `fab-fade-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
     <>
-      <View pointerEvents="none" style={[styles.fade, { height: FAB_FADE_HEIGHT, bottom: 0 }]}>
+      <View
+        pointerEvents="none"
+        style={[styles.fade, { height: FAB_FADE_HEIGHT, bottom: fadeBottom }]}
+      >
         <Svg width="100%" height={FAB_FADE_HEIGHT} viewBox="0 0 100 104" preserveAspectRatio="none">
           <Defs>
             <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   fade: { position: "absolute", left: 0, right: 0, zIndex: 1 },
   position: { position: "absolute", right: 20, zIndex: 2 },
   button: {
-    height: 56,
+    height: FAB_HEIGHT,
     borderRadius: 18,
     paddingLeft: 18,
     paddingRight: 22,

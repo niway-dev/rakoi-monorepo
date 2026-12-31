@@ -114,7 +114,9 @@ export default function HomeScreen() {
           <GroupRow key={group.id} group={group} last={i === groups.data.length - 1} />
         ))}
         {groups.data.length === 0 ? (
-          <Notice>Aquí van tus grupos. Crea uno o únete con un código.</Notice>
+          <Notice action="Ir a Grupos" onAction={() => router.navigate("/groups")}>
+            Aquí van tus grupos. Crea uno o únete con un código.
+          </Notice>
         ) : null}
       </Screen>
 

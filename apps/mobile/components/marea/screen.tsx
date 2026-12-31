@@ -6,8 +6,9 @@ import { useContext, useState } from "react";
 import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { screenContentBottom } from "@/lib/fab-layout";
+
 import { IconButton } from "./buttons";
-import { FAB_FADE_HEIGHT } from "./fab";
 import { useMarea } from "./theme";
 import { Caption, Title, Txt } from "./text";
 
@@ -120,11 +121,16 @@ interface ScreenProps {
 
 export function Screen({ header, footer, fab, onRefresh, children }: ScreenProps) {
   const { colors } = useMarea();
+  const insets = useSafeAreaInsets();
   const bottom = useBottomSpace();
   // The tab bar already clears the gesture bar for the screens above it.
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
-  const baseBottom = footer || inTabs ? 24 : Math.max(bottom, 24);
-  const contentBottom = baseBottom + (fab ? FAB_FADE_HEIGHT : 0);
+  const contentBottom = screenContentBottom({
+    inTabs,
+    insetBottom: insets.bottom,
+    hasFooter: !!footer,
+    hasFab: !!fab,
+  });
   const [refreshing, setRefreshing] = useState(false);
 
   async function refresh() {

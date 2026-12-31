@@ -25,8 +25,8 @@ dark. The copy is Spanish; the code is English.
 3. The tabs are Inicio, Billetera, Grupos and Ajustes. The bell in Inicio opens Actividad as a
    pushed screen; the Inicio tab shows a dot while there are unread notifications. Grupos filters
    its list by name, ignoring accents and case.
-4. The theme follows the phone unless the person picks one in the profile; the choice is stored on
-   the device.
+4. The theme follows the phone unless the person picks one in Ajustes; the choice is stored on the
+   device.
 5. Screens hold layout and calls. Amounts, splits, names, dates and copy are computed in `lib/` and
    `features/*/*.ts`, and that is what the tests cover.
 6. Actividad merges three sources: stored notifications, payments that wait for the person's answer,
