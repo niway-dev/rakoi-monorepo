@@ -11,6 +11,14 @@ function toEntity(row: DbLedgerEntry): LedgerEntry {
   return row as unknown as LedgerEntry;
 }
 
+export function utcMonthBounds(month: string): { start: Date; end: Date } {
+  const [year, mon] = month.split("-").map(Number);
+  return {
+    start: new Date(Date.UTC(year!, mon! - 1, 1)),
+    end: new Date(Date.UTC(year!, mon!, 1)),
+  };
+}
+
 export class LedgerEntryRepository implements ILedgerEntryRepository {
   constructor(private db: DatabaseClient) {}
 
@@ -130,9 +138,7 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
   }
 
   async getMonthlySummaryByCurrency(userId: string, month: string) {
-    const [year, mon] = month.split("-").map(Number);
-    const start = new Date(year!, mon! - 1, 1);
-    const end = new Date(year!, mon!, 1);
+    const { start, end } = utcMonthBounds(month);
 
     const rows = await this.db
       .select({
