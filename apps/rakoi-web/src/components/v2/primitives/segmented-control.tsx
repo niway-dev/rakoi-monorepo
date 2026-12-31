@@ -25,7 +25,7 @@ export type SegmentedControlProps<T extends string> = {
   label: string;
   value: T;
   onValueChange: (value: T) => void;
-  options: ReadonlyArray<{ value: T; label: ReactNode }>;
+  options: ReadonlyArray<{ value: T; label: ReactNode; disabled?: boolean; testId?: string }>;
   /** Stretch across the container instead of the board's 232px. */
   wide?: boolean;
   /** Places the list, e.g. as the action of a section header. */
@@ -46,7 +46,13 @@ export function SegmentedControl<T extends string>({
   const list = (
     <TabsList activateOnFocus aria-label={label} style={[styles.list, wide && styles.listWide]}>
       {options.map((option) => (
-        <TabsTrigger key={option.value} value={option.value} style={styles.option}>
+        <TabsTrigger
+          key={option.value}
+          value={option.value}
+          disabled={option.disabled}
+          data-testid={option.testId}
+          style={styles.option}
+        >
           {option.label}
         </TabsTrigger>
       ))}

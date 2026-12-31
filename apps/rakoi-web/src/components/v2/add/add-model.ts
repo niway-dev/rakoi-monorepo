@@ -1,4 +1,12 @@
 import type { LedgerEntryType } from "@rakoi/domain/constants";
+import type { RecurringPayload } from "./recurring-model";
+import type { BillPayload, EntryPayload } from "./wallet-model";
+
+/** What the sheet creates besides a one-off group expense. */
+export type Creation =
+  | { kind: "entry"; entry: EntryPayload }
+  | { kind: "bill"; bill: BillPayload }
+  | { kind: "recurring"; config: RecurringPayload };
 
 export type Repeat = "none" | "weekly" | "monthly";
 

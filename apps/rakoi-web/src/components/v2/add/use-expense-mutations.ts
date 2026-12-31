@@ -5,12 +5,7 @@ import { useGroupRefresh } from "@/hooks/use-group-refresh";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import type { ExpensePayload } from "./expense-model";
-
-/** The server answers a refusal with a body, not with a failed request. */
-function unwrap<T>(result: { data: T; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
-  return result.data;
-}
+import { unwrap } from "./unwrap";
 
 type Target = { groupId: string };
 

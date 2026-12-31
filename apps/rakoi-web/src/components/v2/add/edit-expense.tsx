@@ -5,16 +5,17 @@ import { useTranslations } from "@rakoi/i18n";
 import type { ExpenseRow } from "@rakoi/api-contract";
 import { groupBalancesQueryOptions } from "@/hooks/use-group-balances";
 import { groupDetailQueryOptions } from "@/hooks/use-group-detail";
-import { ExpenseForm } from "./expense-form";
+import { AddForm } from "./add-form";
 import { formMembers } from "./form-members";
 import { formStyles } from "./form-styles";
 import { Failure, SheetMessage } from "./sheet-states";
+import type { SavedTo } from "./use-add-sheet";
 import { useExpenseMutations } from "./use-expense-mutations";
 
 type EditExpenseProps = {
   groupId: string;
   expenseId: string;
-  onSaved: (groupId: string) => void;
+  onSaved: (savedTo: SavedTo) => void;
   onDirtyChange: (dirty: boolean) => void;
 };
 
@@ -60,7 +61,7 @@ export function EditExpense({ groupId, expenseId, onSaved, onDirtyChange }: Edit
   }
 
   return (
-    <ExpenseForm
+    <AddForm
       members={formMembers(data, t("unnamed"))}
       currentMemberId={data.currentMemberId}
       currency={stored.currencyCode ?? data.group.currencyCode}
@@ -70,10 +71,12 @@ export function EditExpense({ groupId, expenseId, onSaved, onDirtyChange }: Edit
       isPending={update.isPending || remove.isPending}
       isRefreshing={detail.isFetching}
       onSubmit={(expense) =>
-        update.mutate({ groupId, expenseId, expense }, { onSuccess: () => onSaved(groupId) })
+        update.mutate({ groupId, expenseId, expense }, { onSuccess: () => onSaved({ groupId }) })
       }
       onAddPerson={(name) => addPerson(groupId, name)}
-      onDelete={() => remove.mutate({ groupId, expenseId }, { onSuccess: () => onSaved(groupId) })}
+      onDelete={() =>
+        remove.mutate({ groupId, expenseId }, { onSuccess: () => onSaved({ groupId }) })
+      }
       isDeleting={remove.isPending}
       onDirtyChange={onDirtyChange}
     />
