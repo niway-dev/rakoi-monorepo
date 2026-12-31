@@ -24,12 +24,12 @@ description: Monthly wallet view — net summary, pending bills with skip/mark-p
 
 ### Files Changed
 
-| Path                                                                            | Purpose                                                                                                                                     |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`                     | Full rewrite of the dashboard route — month state, oRPC query/mutations, all sub-components, dialogs, and the FAB live inline (~900 lines). |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/helpers.test.ts`     | Unit tests for `currentMonthStr`, `urgency`, `dayLabel`, `formatMoney`, `toDateKey`.                                                        |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/components.test.tsx` | Component tests for `CategoryIcon`, `AmountPill`, `SummaryCard`, `PendingBillRow`, `EntryRow`, `MarkAsPaidDrawer`.                          |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/index.test.tsx`      | Page-level integration tests covering query mocking, the four mutations, filter/pagination, dialogs, and the out-of-sync banner.            |
+| Path                                                                            | Purpose                                                                                                                                                   |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`                     | Dashboard route: month state, oRPC query/mutations, sub-components, edit and pay dialogs and the FAB, inline. Adding is the sheet in `components/v2/add`. |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/helpers.test.ts`     | Unit tests for `currentMonthStr`, `urgency`, `dayLabel`, `formatMoney`, `toDateKey`.                                                                      |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/components.test.tsx` | Component tests for `CategoryIcon`, `AmountPill`, `SummaryCard`, `PendingBillRow`, `EntryRow`, `MarkAsPaidDrawer`.                                        |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/index.test.tsx`      | Page-level integration tests covering query mocking, the four mutations, filter/pagination, dialogs, and the out-of-sync banner.                          |
 
 ### Domain Model
 

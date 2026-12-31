@@ -17,13 +17,11 @@ vi.mock("@/lib/api-client", () => ({
       getDashboard: {
         queryOptions: () => ({ queryKey: ["wallet", "dashboard"], queryFn: vi.fn() }),
       },
-      createEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       confirmEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       syncEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       listBills: {
         queryOptions: () => ({ queryKey: ["wallet", "bills"], queryFn: vi.fn() }),
       },
-      createBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       updateBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       deleteBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       unconfirmBillEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },

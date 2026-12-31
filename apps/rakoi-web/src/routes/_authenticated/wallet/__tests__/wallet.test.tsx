@@ -2,13 +2,11 @@
  * Wallet i18n gap tests — Batch D
  *
  * Covers:
- * - Filter labels ("In" / "Out") rendered via i18n keys
- * - Category labels rendered via i18n keys (wallet.categories.*)
- * - Aria-labels for month navigation rendered via i18n keys
- * - Toast messages via i18n keys (amountUpdated / amountUpdateFailed)
- * - ConfirmDialog delete entry props via i18n keys
- * - BillCard "Due N of every month" via i18n key
- * - BillCard "Edit", "Pause", "Activate" via common / wallet i18n keys
+ * 1. Filter labels ("In" / "Out") rendered via i18n keys
+ * 2. Aria-labels for month navigation rendered via i18n keys
+ * 3. ConfirmDialog delete entry props via i18n keys
+ * 4. BillCard "Due N of every month" via i18n key
+ * 5. BillCard "Edit", "Pause", "Activate" via common / wallet i18n keys
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -22,7 +20,6 @@ vi.mock("@/lib/api-client", () => ({
       getDashboard: {
         queryOptions: () => ({ queryKey: ["wallet", "dashboard"], queryFn: vi.fn() }),
       },
-      createEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       confirmEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       syncEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       skipEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
@@ -35,7 +32,6 @@ vi.mock("@/lib/api-client", () => ({
       listBills: {
         queryOptions: () => ({ queryKey: ["wallet", "bills"], queryFn: vi.fn() }),
       },
-      createBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       updateBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       deleteBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
     },
@@ -140,7 +136,7 @@ describe("WalletPage filter tabs use i18n keys", () => {
   });
 });
 
-// ── 3. Aria-labels for month navigation use i18n keys ────────────
+// ── 2. Aria-labels for month navigation use i18n keys ────────────
 
 describe("WalletPage month navigation aria-labels use i18n keys", () => {
   it("renders prev month button with i18n-translated aria-label", () => {
@@ -156,7 +152,7 @@ describe("WalletPage month navigation aria-labels use i18n keys", () => {
   });
 });
 
-// ── 4. ConfirmDialog delete entry props use i18n keys ────────────
+// ── 3. ConfirmDialog delete entry props use i18n keys ────────────
 
 describe("WalletPage ConfirmDialog uses i18n keys for delete entry", () => {
   it("passes i18n-resolved strings to ConfirmDialog title, description, and confirmLabel", () => {
@@ -176,7 +172,7 @@ describe("WalletPage ConfirmDialog uses i18n keys for delete entry", () => {
   });
 });
 
-// ── 5. BillCard "Due N of every month" uses i18n key ────────────
+// ── 4. BillCard "Due N of every month" uses i18n key ────────────
 
 describe("BillCard due date line uses i18n key", () => {
   it("renders due date line with dueOrdinalEveryMonth i18n key", () => {
@@ -196,7 +192,7 @@ describe("BillCard due date line uses i18n key", () => {
   });
 });
 
-// ── 6. BillCard "Edit" / "Pause" / "Activate" use i18n keys ─────
+// ── 5. BillCard "Edit" / "Pause" / "Activate" use i18n keys ─────
 
 describe("BillCard action buttons use i18n keys", () => {
   it("renders 'Edit' button using common.edit i18n key", () => {
