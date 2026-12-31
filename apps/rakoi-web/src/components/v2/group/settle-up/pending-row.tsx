@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, radius } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button, toast } from "@rakoi/web-ui/v2";
+import { useGroupRefresh } from "@/hooks/use-group-refresh";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { dialogStyles } from "../../shell/dialog-styles";
@@ -12,7 +13,6 @@ import { LocalDay } from "../local-day";
 import { errorKey } from "./error-key";
 import { METHOD_KEYS } from "./method-labels";
 import type { PaymentEntry } from "./settle-model";
-import { usePaymentRefresh } from "./use-payment-refresh";
 
 const styles = stylex.create({
   root: {
@@ -61,7 +61,7 @@ export function PendingRow({
 }) {
   const t = useTranslations("settleUp");
   const { locale } = useLocale();
-  const refresh = usePaymentRefresh();
+  const refresh = useGroupRefresh();
 
   const confirm = useMutation({
     mutationFn: async () => {

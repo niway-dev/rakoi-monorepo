@@ -18,6 +18,7 @@ import {
   Textarea,
   toast,
 } from "@rakoi/web-ui/v2";
+import { useGroupRefresh } from "@/hooks/use-group-refresh";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { dialogStyles } from "../../shell/dialog-styles";
@@ -25,7 +26,6 @@ import { formatShellMoney } from "../../shell/money";
 import { errorKey } from "./error-key";
 import { METHOD_KEYS } from "./method-labels";
 import type { DebtRow } from "./settle-model";
-import { usePaymentRefresh } from "./use-payment-refresh";
 
 const styles = stylex.create({
   hint: {
@@ -103,7 +103,7 @@ function RecordForm({
   onDone,
 }: Omit<RecordSheetProps, "open" | "onOpenChange"> & { onDone: () => void }) {
   const t = useTranslations("settleUp");
-  const refresh = usePaymentRefresh();
+  const refresh = useGroupRefresh();
   const { currency, recordableMinor } = debt;
   const exponent = CURRENCY_EXPONENT[currency as CurrencyCode];
   // Follows the debt until something is typed.

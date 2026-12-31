@@ -13,13 +13,13 @@ import {
   Textarea,
   toast,
 } from "@rakoi/web-ui/v2";
+import { useGroupRefresh } from "@/hooks/use-group-refresh";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { dialogStyles } from "../../shell/dialog-styles";
 import { formatShellMoney } from "../../shell/money";
 import { errorKey } from "./error-key";
 import type { PaymentEntry } from "./settle-model";
-import { usePaymentRefresh } from "./use-payment-refresh";
 
 type DisputeSheetProps = {
   groupId: string;
@@ -48,7 +48,7 @@ function DisputeForm({
   onDone,
 }: Omit<DisputeSheetProps, "open" | "onOpenChange"> & { onDone: () => void }) {
   const t = useTranslations("settleUp");
-  const refresh = usePaymentRefresh();
+  const refresh = useGroupRefresh();
   const [reason, setReason] = useState("");
 
   const dispute = useMutation({
