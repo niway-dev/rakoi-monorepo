@@ -23,12 +23,12 @@ async function setupGroupWithDebt(page: Page, amount = "20") {
   await expect(panel).toHaveCount(0);
 
   await page.getByTestId("add-expense").click();
-  await page.waitForURL(/\/expenses\/new$/);
-  await waitForHydration(page);
+  await page.waitForURL(/\?add=1$/);
   await page.getByTestId("expense-amount").fill(amount);
   await page.getByTestId("expense-description").fill("Cena");
   await page.getByTestId("expense-submit").click();
-  await page.waitForURL(/\/groups\/[^/]+$/);
+  await expect(page.getByTestId("add-sheet")).toHaveCount(0);
+  await page.waitForURL(/\/groups\/[^/?]+$/);
 }
 
 test("recording a settlement clears the outstanding debt", async ({ page }) => {

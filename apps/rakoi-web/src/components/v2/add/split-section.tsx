@@ -88,6 +88,7 @@ export function SplitSection({ draft, context, people, onChange }: SplitSectionP
           style={formStyles.textButton}
           aria-expanded={choosing}
           aria-controls={modesId}
+          data-testid="split-mode"
           onClick={() => setChoosing((open) => !open)}
         >
           {t(LABELS[draft.splitType])}
