@@ -137,6 +137,10 @@ export const formStyles = stylex.create({
     padding: 0,
     resize: "vertical",
   },
+  // A textarea starts its text at the top, so it needs air where an input centres it.
+  multiline: {
+    paddingBlock: 10,
+  },
   input: {
     backgroundColor: "transparent",
     borderBlockEndColor: brand.borderStrong,

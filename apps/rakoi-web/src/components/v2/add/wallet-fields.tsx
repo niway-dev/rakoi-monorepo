@@ -74,7 +74,7 @@ export function WalletFields({ type, category, onCategory, note, onNote }: Walle
               autoFocus={writing}
               placeholder={t("notePlaceholder")}
               value={note}
-              {...stylex.props(formStyles.textInput)}
+              {...stylex.props(formStyles.textInput, formStyles.multiline)}
               onChange={(event) => onNote(event.target.value)}
             />
           </label>
