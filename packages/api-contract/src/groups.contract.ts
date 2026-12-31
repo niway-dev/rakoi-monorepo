@@ -12,11 +12,14 @@ const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
 
 // --- Balances schemas ---
 
-const expenseRowSchema = z.object({
+export const expenseRowSchema = z.object({
   id: z.string(),
   description: z.string(),
   amount: z.number(),
   splitType: z.string(),
+  // The currency the expense was recorded in. Optional so a client keeps
+  // working against an API that predates it; it then means the group's.
+  currencyCode: z.string().optional(),
   createdAt: z.coerce.date(),
   paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
   splits: z.array(
