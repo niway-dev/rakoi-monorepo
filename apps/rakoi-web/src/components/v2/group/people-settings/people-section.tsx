@@ -227,13 +227,14 @@ function RemoveDialog({
   const name = member.displayName;
 
   const remove = useMutation({
-    mutationFn: async (memberId: string) => {
+    // The name travels with the request: the dialog may show someone else by now.
+    mutationFn: async ({ memberId }: { memberId: string; name: string }) => {
       const result = await api.groups.removeGroupMember({ groupId, memberId });
       if (result.error) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: () => {
-      toast.success(t("removed", { name }));
+    onSuccess: (_data, removed) => {
+      toast.success(t("removed", { name: removed.name }));
       return refresh();
     },
     onError: (error) => {
@@ -267,7 +268,7 @@ function RemoveDialog({
             style={dialogStyles.button}
             onClick={() => {
               onOpenChange(false);
-              remove.mutate(member.id);
+              remove.mutate({ memberId: member.id, name });
             }}
           >
             {t("remove")}

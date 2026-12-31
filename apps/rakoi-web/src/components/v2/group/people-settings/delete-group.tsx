@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Trash2 } from "lucide-react";
-import { useTranslations } from "@rakoi/i18n";
+import { useTranslations, type MessageKey } from "@rakoi/i18n";
 import type { BalancesData, GroupDetail } from "@rakoi/api-contract";
 import {
   AlertDialog,
@@ -31,6 +31,17 @@ const styles = stylex.create({
   },
 });
 
+type PeopleSettingsKey<Key = MessageKey> = Key extends `peopleSettings.${infer Name}`
+  ? Name
+  : never;
+
+// `t` accepts any string, so the keys are checked here.
+const COUNT_KEYS = {
+  person: { one: "personCountOne", many: "personCount" },
+  expense: { one: "expenseCountOne", many: "expenseCount" },
+  debt: { one: "debtCountOne", many: "debtCount" },
+} satisfies Record<string, Record<"one" | "many", PeopleSettingsKey>>;
+
 type DeleteGroupProps = {
   group: GroupDetail;
   currentMemberId: string;
@@ -58,6 +69,7 @@ function pendingDebts(data: BalancesData, currentMemberId: string, groupCurrency
 export function DeleteGroup(props: DeleteGroupProps) {
   const t = useTranslations("peopleSettings");
   const [open, setOpen] = useState(false);
+  const remove = useDeleteGroup();
 
   return (
     <>
@@ -65,9 +77,10 @@ export function DeleteGroup(props: DeleteGroupProps) {
         <Trash2 size={18} aria-hidden="true" />
         {t("deleteGroup")}
       </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
+      {/* No backing out, by Escape either, once the request is on its way. */}
+      <AlertDialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
         <AlertDialogContent style={dialogStyles.content}>
-          <DeleteForm {...props} />
+          <DeleteForm {...props} remove={remove} />
         </AlertDialogContent>
       </AlertDialog>
     </>
@@ -75,19 +88,23 @@ export function DeleteGroup(props: DeleteGroupProps) {
 }
 
 /** Mounted with the dialog, so the typed name starts empty every time. */
-function DeleteForm({ group, currentMemberId, data }: DeleteGroupProps) {
+function DeleteForm({
+  group,
+  currentMemberId,
+  data,
+  remove,
+}: DeleteGroupProps & { remove: ReturnType<typeof useDeleteGroup> }) {
   const t = useTranslations("peopleSettings");
   const tCommon = useTranslations("common");
-  const remove = useDeleteGroup();
   const [typed, setTyped] = useState("");
   const confirmed = typed === group.name;
 
-  const count = (one: string, many: string, value: number) =>
-    value === 1 ? t(one as "personCountOne") : t(many as "personCount", { count: value });
+  const count = (of: keyof typeof COUNT_KEYS, value: number) =>
+    value === 1 ? t(COUNT_KEYS[of].one) : t(COUNT_KEYS[of].many, { count: value });
 
   const debts = data ? pendingDebts(data, currentMemberId, group.currencyCode) : 0;
   const totals = data ? totalsByCurrency(data, group.currencyCode) : [];
-  const expenses = count("expenseCountOne", "expenseCount", group.expenseCount);
+  const expenses = count("expense", group.expenseCount);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -101,9 +118,9 @@ function DeleteForm({ group, currentMemberId, data }: DeleteGroupProps) {
         <AlertDialogDescription>{t("deleteDesc")}</AlertDialogDescription>
       </AlertDialogHeader>
       <ul {...stylex.props(styles.lost)}>
-        <li>{count("personCountOne", "personCount", group.memberCount)}</li>
+        <li>{count("person", group.memberCount)}</li>
         <li>{totals.length > 0 ? `${expenses} (${totals.join(" + ")})` : expenses}</li>
-        {debts > 0 && <li>{count("debtCountOne", "debtCount", debts)}</li>}
+        {debts > 0 && <li>{count("debt", debts)}</li>}
         <li>{t("balanceHistory")}</li>
       </ul>
       <div {...stylex.props(dialogStyles.field)}>
@@ -117,7 +134,9 @@ function DeleteForm({ group, currentMemberId, data }: DeleteGroupProps) {
         />
       </div>
       <AlertDialogFooter>
-        <AlertDialogCancel style={dialogStyles.button}>{tCommon("cancel")}</AlertDialogCancel>
+        <AlertDialogCancel style={dialogStyles.button} disabled={remove.isPending}>
+          {tCommon("cancel")}
+        </AlertDialogCancel>
         <Button
           type="submit"
           variant="destructive"

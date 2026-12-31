@@ -306,6 +306,23 @@ describe("PeopleSettingsSheet: people", () => {
     });
   });
 
+  it("announces who was removed, even with another removal started since", async () => {
+    const first = deferred<ReturnType<typeof ok<{ removed: boolean }>>>();
+    vi.mocked(api.groups.removeGroupMember).mockReturnValueOnce(first.promise);
+    const { sheet, user } = await renderSheet();
+    for (const name of ["Diego Rojas", "Nico"]) {
+      await user.click(sheet.getByRole("button", { name: `Remove ${name}` }));
+      await user.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove" }),
+      );
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    }
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Nico removed"));
+
+    first.resolve(ok({ removed: true }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Diego Rojas removed"));
+  });
+
   it("offers an admin to remove anyone but themselves", async () => {
     const { sheet } = await renderSheet();
     expect(sheet.getAllByRole("button", { name: /^Remove / })).toHaveLength(3);
@@ -509,6 +526,20 @@ describe("PeopleSettingsSheet: group", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/groups"));
     expect(track).toHaveBeenCalledWith("group_deleted");
     expect(toast.success).toHaveBeenCalledWith("Group deleted");
+  });
+
+  it("cannot be backed out of while the group is being deleted", async () => {
+    vi.mocked(api.groups.deleteGroup).mockReturnValue(new Promise(() => {}));
+    const { sheet, user } = await renderSheet();
+    await user.click(sheet.getByRole("button", { name: "Delete group" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.type(within(dialog).getByRole("textbox"), "Viaje a Cusco{Enter}");
+
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(cancel).toBeDisabled());
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("reports when deleting fails", async () => {
