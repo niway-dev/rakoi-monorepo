@@ -11,7 +11,7 @@ import { useRender } from "@base-ui/react/use-render";
 import * as stylex from "@stylexjs/stylex";
 import type { StyleXStyles } from "@stylexjs/stylex";
 import { PanelLeftIcon } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
 import type * as React from "react";
 
 import { Button, type ButtonProps } from "@rakoi/web-ui/components/ui/button";
@@ -77,6 +77,11 @@ const s = stylex.create({
     padding: "0.5rem",
     position: "relative",
     width: "100%",
+  },
+  // Centred on the 2rem label, inside the group's 0.5rem padding.
+  groupAction: {
+    insetInlineEnd: "0.75rem",
+    top: "0.875rem",
   },
   groupContent: {
     fontSize: "0.875rem",
@@ -553,7 +558,7 @@ const SidebarGroupAction = ({ style, ...props }: ElementProps<"button">) => (
     type="button"
     data-sidebar="group-action"
     data-slot="sidebar-group-action"
-    {...stylex.props(s.menuAction, style)}
+    {...stylex.props(s.menuAction, s.groupAction, style)}
     {...props}
   />
 );
@@ -641,7 +646,9 @@ const SidebarMenuSkeleton = ({
   showIcon = false,
   ...props
 }: ElementProps<"div"> & { showIcon?: boolean }) => {
-  const width = useMemo(() => `${Math.floor(Math.random() * 40) + 50}%`, []);
+  // Derived from the id, so the server and the browser render the same width.
+  const id = useId();
+  const width = `${50 + ([...id].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 0) % 40)}%`;
   return (
     <div
       data-sidebar="menu-skeleton"

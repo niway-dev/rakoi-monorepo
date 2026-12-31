@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import {
   Button,
   Dialog,
@@ -15,6 +16,7 @@ import {
   SheetContent,
   SheetTitle,
   SheetTrigger,
+  SidebarMenuSkeleton,
   Toaster,
   toast,
 } from "@rakoi/web-ui/v2";
@@ -80,5 +82,12 @@ describe("@rakoi/web-ui/v2 in rakoi-web", () => {
     });
 
     expect(await screen.findByText("Could not save")).toBeInTheDocument();
+  });
+
+  it("renders the sidebar skeleton with the same width on every render", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+
+    expect(renderToString(<SidebarMenuSkeleton />)).toBe(renderToString(<SidebarMenuSkeleton />));
+    random.mockRestore();
   });
 });

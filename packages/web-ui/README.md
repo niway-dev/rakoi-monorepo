@@ -18,6 +18,11 @@ import { Button, Dialog } from "@rakoi/web-ui/v2";
 import "@rakoi/web-ui/v2/styles.css";
 ```
 
+`v2/styles.css` does not load the Inter font; today it comes from the legacy
+stylesheet. Its tokens also share names with the legacy theme (`--font-sans`,
+`--radius-*`), so loading both on one page restyles the legacy components until
+the Web v2 theme separates them.
+
 Override a component's styles with its `style` prop, never with `className`.
 
 The consumer compiles this source with StyleX, so it needs:
@@ -50,9 +55,9 @@ registry; they come from monorepo-template.
 ## Development
 
 ```bash
-bun run build   # builds the legacy library into dist/
-bun run dev     # the same, watching
-bun run test    # Vitest, with the StyleX Babel plugin
+bun run build         # builds the legacy library into dist/
+bun run build:watch   # the same, watching
+bun run test          # Vitest, with the StyleX Babel plugin
 ```
 
 Only the legacy library has a build output: `dist/index.es.js`, its type

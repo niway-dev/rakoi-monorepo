@@ -27,6 +27,11 @@ export default defineConfig({
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9232 }),
     viteReact({ babel: { plugins: [stylexBabel] } }),
   ],
+  resolve: {
+    // web-ui ships source and resolves its own copies of these, but React and
+    // Base UI share state through context, so the app must load only one.
+    dedupe: ["react", "react-dom", "@base-ui/react"],
+  },
   server: {
     port: 3001,
   },
