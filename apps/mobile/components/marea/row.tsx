@@ -8,6 +8,8 @@ interface RowProps {
   left?: ReactNode;
   title: string;
   caption?: string | null;
+  /** Caption colour when the row is in a state of its own, such as paid or skipped. */
+  captionColor?: string;
   /** Figure, button or icon at the end of the row. */
   right?: ReactNode;
   onPress?: () => void;
@@ -21,6 +23,7 @@ export function Row({
   left,
   title,
   caption,
+  captionColor,
   right,
   onPress,
   disabled,
@@ -40,7 +43,11 @@ export function Row({
         <Txt weight={500} numberOfLines={2}>
           {title}
         </Txt>
-        {caption ? <Caption numberOfLines={2}>{caption}</Caption> : null}
+        {caption ? (
+          <Caption numberOfLines={2} {...(captionColor ? { color: captionColor } : {})}>
+            {caption}
+          </Caption>
+        ) : null}
       </View>
       {right}
     </>

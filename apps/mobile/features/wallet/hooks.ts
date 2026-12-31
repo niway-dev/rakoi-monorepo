@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { unwrap } from "@/features/expenses/envelope";
 import type { ApiEnvelope } from "@/features/expenses/types";
@@ -21,6 +21,8 @@ export function useWalletDashboard(month: string) {
           params: { month },
         }),
       ),
+    // While another month loads, the one on screen stays until the new one arrives.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -62,6 +64,21 @@ export function useUnconfirmEntry() {
           `/api/v1/wallet/bill-entries/${entryId}/unconfirm`,
           { method: "POST", body: {} },
         ),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
+  });
+}
+
+/** Bring a skipped bill back to pending. */
+export function useUnskipEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entryId: string) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<LedgerEntry>>(`/api/v1/wallet/entries/${entryId}/unskip`, {
+          method: "PATCH",
+          body: {},
+        }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
   });

@@ -458,7 +458,6 @@ export const es = {
     over: (month: string) => `Te pasaste en ${month}`,
     in: (amount: string) => `Entró ${amount}`,
     out: (amount: string) => `Salió ${amount}`,
-    pending: "Por pagar",
     otherCurrency: (amount: string) => `Otra moneda: ${amount}`,
     previousMonth: "Mes anterior",
     nextMonth: "Mes siguiente",

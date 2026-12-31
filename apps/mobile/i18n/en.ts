@@ -461,7 +461,6 @@ export const en: Catalog = {
     over: (month: string) => `Over in ${month}`,
     in: (amount: string) => `In ${amount}`,
     out: (amount: string) => `Out ${amount}`,
-    pending: "To pay",
     otherCurrency: (amount: string) => `Other currency: ${amount}`,
     previousMonth: "Previous month",
     nextMonth: "Next month",
