@@ -31,6 +31,7 @@ export type {
   RecurringBillEntry,
   PendingBillCard,
   PaidBillCard,
+  IncomeCard,
   GroupRecurringItem,
   ExchangeRate,
 } from "./entities";

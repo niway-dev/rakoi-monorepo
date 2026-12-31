@@ -13,6 +13,7 @@ const makeBill = (overrides = {}) => ({
   category: "entertainment",
   dueDayOfMonth: 15,
   active: true,
+  type: "expense" as const,
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,

@@ -47,6 +47,7 @@ function makeActiveBill(overrides: Partial<RecurringBill> = {}): RecurringBill {
     category: "services",
     dueDayOfMonth: 5,
     active: true,
+    type: "expense",
     createdAt: new Date("2026-01-01"),
     ...overrides,
   };

@@ -1,7 +1,8 @@
 import { eq, and, isNull, isNotNull, asc, sql } from "drizzle-orm";
 import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
 import { recurringBillTable, recurringBillEntryTable, ledgerEntryTable } from "../schema";
-import type { PendingBillCard, PaidBillCard } from "@rakoi/domain/types";
+import type { PendingBillCard, PaidBillCard, IncomeCard } from "@rakoi/domain/types";
+import type { LedgerEntryType } from "@rakoi/domain/constants";
 import type { DatabaseClient } from "../client";
 
 export class RecurringBillRepository implements IRecurringBillRepository {
@@ -16,6 +17,7 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         amount: data.amount,
         currency: data.currency,
         category: data.category,
+        ...(data.type !== undefined && { type: data.type }),
         dueDayOfMonth: data.dueDayOfMonth,
         ...(data.active !== undefined && { active: data.active }),
       })
@@ -33,28 +35,45 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     return bill ?? null;
   }
 
-  async findActiveBillsByUserId(userId: string) {
+  async findActiveBillsByUserId(userId: string, opts?: { type?: LedgerEntryType }) {
+    const conditions = [
+      eq(recurringBillTable.userId, userId),
+      eq(recurringBillTable.active, true),
+      isNull(recurringBillTable.deletedAt),
+    ];
+    if (opts?.type) conditions.push(eq(recurringBillTable.type, opts.type));
     return this.db
       .select()
       .from(recurringBillTable)
-      .where(
-        and(
-          eq(recurringBillTable.userId, userId),
-          eq(recurringBillTable.active, true),
-          isNull(recurringBillTable.deletedAt),
-        ),
-      );
+      .where(and(...conditions));
   }
 
-  async findAllBillsByUserId(userId: string) {
+  async findAllBillsByUserId(userId: string, opts?: { type?: LedgerEntryType }) {
+    const conditions = [
+      eq(recurringBillTable.userId, userId),
+      isNull(recurringBillTable.deletedAt),
+    ];
+    if (opts?.type) conditions.push(eq(recurringBillTable.type, opts.type));
     return this.db
       .select()
       .from(recurringBillTable)
-      .where(and(eq(recurringBillTable.userId, userId), isNull(recurringBillTable.deletedAt)))
+      .where(and(...conditions))
       .orderBy(asc(recurringBillTable.createdAt));
   }
 
-  async findPendingBillCardsForMonth(userId: string, month: string): Promise<PendingBillCard[]> {
+  async findPendingBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: { type?: LedgerEntryType },
+  ): Promise<PendingBillCard[]> {
+    const conditions = [
+      eq(recurringBillEntryTable.userId, userId),
+      eq(recurringBillEntryTable.month, month),
+      isNull(recurringBillEntryTable.paidAt),
+      isNull(recurringBillEntryTable.deletedAt),
+      isNull(recurringBillTable.deletedAt),
+    ];
+    if (opts?.type) conditions.push(eq(recurringBillTable.type, opts.type));
     const rows = await this.db
       .select({
         entryId: ledgerEntryTable.id,
@@ -75,20 +94,24 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         eq(recurringBillEntryTable.recurringBillId, recurringBillTable.id),
       )
       .leftJoin(ledgerEntryTable, eq(ledgerEntryTable.sourceId, recurringBillEntryTable.id))
-      .where(
-        and(
-          eq(recurringBillEntryTable.userId, userId),
-          eq(recurringBillEntryTable.month, month),
-          isNull(recurringBillEntryTable.paidAt),
-          isNull(recurringBillEntryTable.deletedAt),
-          isNull(recurringBillTable.deletedAt),
-        ),
-      )
+      .where(and(...conditions))
       .orderBy(asc(recurringBillEntryTable.dueDate));
     return rows;
   }
 
-  async findPaidBillCardsForMonth(userId: string, month: string): Promise<PaidBillCard[]> {
+  async findPaidBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: { type?: LedgerEntryType },
+  ): Promise<PaidBillCard[]> {
+    const conditions = [
+      eq(recurringBillEntryTable.userId, userId),
+      eq(recurringBillEntryTable.month, month),
+      isNotNull(recurringBillEntryTable.paidAt),
+      isNull(recurringBillEntryTable.deletedAt),
+      isNull(recurringBillTable.deletedAt),
+    ];
+    if (opts?.type) conditions.push(eq(recurringBillTable.type, opts.type));
     const rows = await this.db
       .select({
         entryId: ledgerEntryTable.id,
@@ -112,18 +135,50 @@ export class RecurringBillRepository implements IRecurringBillRepository {
         eq(recurringBillEntryTable.recurringBillId, recurringBillTable.id),
       )
       .leftJoin(ledgerEntryTable, eq(ledgerEntryTable.sourceId, recurringBillEntryTable.id))
-      .where(
-        and(
-          eq(recurringBillEntryTable.userId, userId),
-          eq(recurringBillEntryTable.month, month),
-          isNotNull(recurringBillEntryTable.paidAt),
-          isNull(recurringBillEntryTable.deletedAt),
-          isNull(recurringBillTable.deletedAt),
-        ),
-      )
+      .where(and(...conditions))
       .orderBy(asc(recurringBillEntryTable.paidAt));
 
     return rows.map((row) => ({ ...row, paidAt: row.paidAt! }));
+  }
+
+  async findBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: { type?: LedgerEntryType },
+  ): Promise<IncomeCard[]> {
+    const conditions = [
+      eq(recurringBillEntryTable.userId, userId),
+      eq(recurringBillEntryTable.month, month),
+      isNull(recurringBillEntryTable.deletedAt),
+      isNull(recurringBillTable.deletedAt),
+    ];
+    if (opts?.type) conditions.push(eq(recurringBillTable.type, opts.type));
+
+    return this.db
+      .select({
+        entryId: ledgerEntryTable.id,
+        billEntryId: recurringBillEntryTable.id,
+        billId: recurringBillTable.id,
+        name: recurringBillTable.name,
+        category: recurringBillTable.category,
+        amount: sql<number>`COALESCE(${ledgerEntryTable.amount}, ${recurringBillEntryTable.amountOverride}, ${recurringBillTable.amount})`,
+        baseAmount: recurringBillTable.amount,
+        currency: sql<string>`COALESCE(${ledgerEntryTable.currency}, ${recurringBillTable.currency})`,
+        dueDate: recurringBillEntryTable.dueDate,
+        note: sql<
+          string | null
+        >`COALESCE(${ledgerEntryTable.note}, ${recurringBillEntryTable.note})`,
+        status: sql<string>`COALESCE(${ledgerEntryTable.status}, 'pending')`,
+        paidAt: recurringBillEntryTable.paidAt,
+      })
+      .from(recurringBillEntryTable)
+      .innerJoin(
+        recurringBillTable,
+        eq(recurringBillEntryTable.recurringBillId, recurringBillTable.id),
+      )
+      .leftJoin(ledgerEntryTable, eq(ledgerEntryTable.sourceId, recurringBillEntryTable.id))
+      .where(and(...conditions))
+      .orderBy(asc(recurringBillEntryTable.dueDate));
   }
 
   async deleteBill(id: string, userId: string): Promise<void> {

@@ -192,6 +192,7 @@ export type RecurringBill = {
   amount: number;
   currency: string;
   category: string;
+  type: LedgerEntryType;
   dueDayOfMonth: number;
   active: boolean;
   createdAt: Date;
@@ -241,6 +242,11 @@ export type PendingBillCard = {
 
 export type PaidBillCard = PendingBillCard & {
   paidAt: Date; // recurring_bill_entry.paid_at
+};
+
+/** A recurring income card for a month, whether or not it has been confirmed. */
+export type IncomeCard = PendingBillCard & {
+  paidAt: Date | null; // recurring_bill_entry.paid_at
 };
 
 export type GroupRecurringItem = {
