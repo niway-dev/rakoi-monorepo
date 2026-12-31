@@ -6,6 +6,7 @@ import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { WalletTabBar } from "@/components/wallet-tab-bar";
+import { useAddSheet } from "@/components/v2/add/use-add-sheet";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { RecurringBillRow } from "@rakoi/api-contract";
 import { useTranslations } from "@rakoi/i18n";
@@ -299,7 +300,6 @@ export function BillDialog({
   const t = useTranslations("bills");
   const tCommon = useTranslations("common");
   const tWallet = useTranslations("wallet");
-  const isEdit = !!bill;
 
   const expenseCategoriesBill = [
     { value: "food", label: tWallet("categories.food") },
@@ -358,15 +358,11 @@ export function BillDialog({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="font-display text-lg font-bold text-fg">
-            {isEdit ? t("form.editTitle") : t("form.newTitle")}
-          </p>
+          <p className="font-display text-lg font-bold text-fg">{t("form.editTitle")}</p>
 
-          {isEdit && (
-            <p className="text-xs text-fg-secondary bg-surface border border-border rounded-md px-3 py-2">
-              {t("form.futureOnly")}
-            </p>
-          )}
+          <p className="text-xs text-fg-secondary bg-surface border border-border rounded-md px-3 py-2">
+            {t("form.futureOnly")}
+          </p>
 
           <div className="space-y-1.5">
             <Label htmlFor="bd-name">{t("form.name")}</Label>
@@ -489,11 +485,7 @@ export function BillDialog({
               data-testid="bill-submit"
               disabled={isSubmitting}
             >
-              {isSubmitting
-                ? tCommon("saving")
-                : isEdit
-                  ? t("form.saveButton")
-                  : t("form.createButton")}
+              {isSubmitting ? tCommon("saving") : t("form.saveButton")}
             </Button>
           </div>
         </form>
@@ -513,7 +505,7 @@ export function BillsPage() {
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<RecurringBillRow | null>(null);
-  const [creating, setCreating] = useState(false);
+  const addSheet = useAddSheet();
 
   const filtered = useMemo(() => {
     return bills.filter(
@@ -535,19 +527,6 @@ export function BillsPage() {
     onError: (error) => {
       captureException(error, { source: "wallet:toggleBill" });
       toast.error(t("updateFailed"));
-    },
-  });
-
-  const createBill = useMutation({
-    ...orpc.wallet.createBill.mutationOptions(),
-    onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.listBills.queryOptions({ input: {} }));
-      toast.success(t("created"));
-      setCreating(false);
-    },
-    onError: (error) => {
-      captureException(error, { source: "wallet:createBill" });
-      toast.error(t("createFailed"));
     },
   });
 
@@ -597,7 +576,7 @@ export function BillsPage() {
           </p>
           <h1 className="font-display text-2xl font-bold text-fg">{t("title")}</h1>
         </div>
-        <Button onClick={() => setCreating(true)} data-testid="new-bill-button">
+        <Button onClick={addSheet.showRepeating} data-testid="new-bill-button">
           <Plus size={16} /> {t("newBill")}
         </Button>
       </div>
@@ -666,7 +645,7 @@ export function BillsPage() {
         <div className="text-center py-12 border border-dashed border-border rounded-xl">
           <p className="text-sm font-medium text-fg">{t("empty")}</p>
           <p className="text-xs text-fg-muted mt-1">{t("emptyDesc")}</p>
-          <Button className="mt-4" onClick={() => setCreating(true)}>
+          <Button className="mt-4" onClick={addSheet.showRepeating}>
             <Plus size={15} /> {t("newBill")}
           </Button>
         </div>
@@ -713,20 +692,13 @@ export function BillsPage() {
 
       {/* BillDialog */}
       <BillDialog
-        open={creating || !!editing}
+        open={!!editing}
         bill={editing}
-        onClose={() => {
-          setCreating(false);
-          setEditing(null);
-        }}
+        onClose={() => setEditing(null)}
         onSubmit={(data) => {
-          if (editing) {
-            editBill.mutate({ id: editing.id, ...data });
-          } else {
-            createBill.mutate(data);
-          }
+          if (editing) editBill.mutate({ id: editing.id, ...data });
         }}
-        isSubmitting={createBill.isPending || editBill.isPending}
+        isSubmitting={editBill.isPending}
       />
 
       <WalletTabBar />

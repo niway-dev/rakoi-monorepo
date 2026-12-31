@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type {
@@ -43,7 +43,6 @@ import {
   SummaryCard,
   PendingBillRow,
   EntryRow,
-  AddEntryDialog,
   MarkAsPaidDrawer,
   EditOccurrenceAmountDialog,
 } from "../index";
@@ -334,107 +333,6 @@ describe("<EntryRow />", () => {
     await user.click(screen.getByRole("button", { name: /^sync$/i }));
     expect(onDismissSync).toHaveBeenCalledTimes(1);
     expect(onSync).toHaveBeenCalledTimes(1);
-  });
-});
-
-// ── AddEntryDialog ──────────────────────────────────────────────
-
-describe("<AddEntryDialog />", () => {
-  it("renders nothing when closed", () => {
-    render(
-      <AddEntryDialog open={false} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
-    );
-    expect(screen.queryByText(/add entry/i)).not.toBeInTheDocument();
-  });
-
-  it("renders the form with the Expense type selected by default when opened", () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-    // Title is now "form.addExpenseTitle" (i18n key returned by mock) - use heading element
-    expect(screen.getAllByText(/addExpenseTitle/i).length).toBeGreaterThanOrEqual(1);
-    // The type toggle button resolves wallet.addExpenseAction → "↗ Expense"
-    expect(screen.getByRole("button", { name: /↗ Expense/i })).toBeInTheDocument();
-    // The Expense placeholder is shown initially (i18n key: lunchPlaceholder)
-    expect(screen.getByPlaceholderText(/lunchPlaceholder/i)).toBeInTheDocument();
-  });
-
-  it("changes placeholder and category fallback when switching to Income", async () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /income/i }));
-    expect(screen.getByPlaceholderText(/salaryPlaceholder/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /addIncomeTitle/i })).toBeInTheDocument();
-    // Category select now reflects the income default.
-    const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
-    expect(categorySelect.value).toBe("income_other");
-  });
-
-  it("submits the expected payload (centimos amount, Date date, undefined empty note)", async () => {
-    const onSubmit = vi.fn();
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={onSubmit} isPending={false} />);
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/description/i), "Lunch");
-    await user.type(screen.getByLabelText(/amount/i), "12.34");
-    // jsdom rejects the click-submit path because (12.34 - 0.01) / 0.01 isn't
-    // step-aligned in floating-point. fireEvent.submit bypasses that validation.
-    const form = screen.getByLabelText(/description/i).closest("form")!;
-    fireEvent.submit(form);
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    const payload = onSubmit.mock.calls[0]![0];
-    expect(payload.type).toBe("expense");
-    expect(payload.amount).toBe(1234);
-    expect(payload.currency).toBe("PEN");
-    expect(payload.category).toBe("expense_other");
-    expect(payload.description).toBe("Lunch");
-    expect(payload.date).toBeInstanceOf(Date);
-    expect(payload.note).toBeUndefined();
-  });
-
-  it("forwards a non-empty note to the submit payload", async () => {
-    const onSubmit = vi.fn();
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={onSubmit} isPending={false} />);
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/description/i), "Coffee");
-    await user.type(screen.getByLabelText(/amount/i), "5");
-    await user.type(screen.getByLabelText(/note/i), "with tip");
-    const form = screen.getByLabelText(/description/i).closest("form")!;
-    fireEvent.submit(form);
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0]![0].note).toBe("with tip");
-  });
-
-  it("disables the submit button and shows 'Adding…' when isPending is true", () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={true} />);
-    // Mock maps "loadingEllipsis" → "Loading…" via I18N_KEY_MAP; disabled buttons aren't in role queries
-    const submitText = screen.getByText(/Loading…/);
-    expect(submitText.closest("button")).toBeDisabled();
-  });
-
-  it("invokes onClose when the Cancel button is clicked", async () => {
-    const onClose = vi.fn();
-    render(<AddEntryDialog open={true} onClose={onClose} onSubmit={() => {}} isPending={false} />);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it("resets form state when re-opened after a previous close", async () => {
-    const { rerender } = render(
-      <AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
-    );
-    const descInput = screen.getByLabelText(/description/i) as HTMLInputElement;
-    // Dialog focus management can race with userEvent.type; fireEvent.change
-    // applies the value deterministically and triggers React's onChange.
-    fireEvent.change(descInput, { target: { value: "Dirty" } });
-    expect(descInput).toHaveValue("Dirty");
-
-    rerender(
-      <AddEntryDialog open={false} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
-    );
-    rerender(
-      <AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />,
-    );
-    // Reset runs in a useEffect on the [open] dep — wait for the flush.
-    await waitFor(() => expect(screen.getByLabelText(/description/i)).toHaveValue(""));
   });
 });
 
@@ -877,18 +775,5 @@ describe("BillDialog — edit mode info banner", () => {
     );
     // i18n key fallback: "form.futureOnly"
     expect(getByText(/form\.futureOnly/i)).toBeInTheDocument();
-  });
-
-  it("does not show future-only notice when creating a new bill", () => {
-    const { queryByText } = render(
-      <BillDialog
-        open={true}
-        bill={null}
-        onClose={vi.fn()}
-        onSubmit={vi.fn()}
-        isSubmitting={false}
-      />,
-    );
-    expect(queryByText(/form\.futureOnly/i)).not.toBeInTheDocument();
   });
 });

@@ -13,7 +13,6 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RecurringBillRow } from "@rakoi/api-contract";
 
@@ -46,6 +45,8 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
 vi.mock("@/components/wallet-tab-bar", () => ({ WalletTabBar: () => null }));
+// The page renders without a router here; index.test.tsx covers the sheet.
+vi.mock("@/components/v2/add/use-add-sheet", () => ({ useAddSheet: () => ({ show: vi.fn() }) }));
 vi.mock("@/components/confirm-dialog", () => ({
   ConfirmDialog: ({
     title,
@@ -88,7 +89,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { AddEntryDialog, WalletPage } from "../index";
+import { WalletPage } from "../index";
 import { BillCard } from "../bills";
 
 // ── Fixtures ─────────────────────────────────────────────────────
@@ -136,37 +137,6 @@ describe("WalletPage filter tabs use i18n keys", () => {
     const buttons = screen.getAllByRole("button");
     const outButton = buttons.find((b) => b.textContent === "Out");
     expect(outButton).toBeInTheDocument();
-  });
-});
-
-// ── 2. Category labels from AddEntryDialog use i18n keys ──────────
-
-describe("AddEntryDialog category labels use i18n keys", () => {
-  it("renders expense category options using wallet.categories.* keys", () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-
-    const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
-    const options = Array.from(categorySelect.options).map((o) => o.text);
-
-    // After i18n, labels come from wallet.categories.* keys.
-    // Mock returns the key name, so we look for i18n key patterns or English labels.
-    expect(options.some((o) => /food/i.test(o))).toBe(true);
-    expect(options.some((o) => /transport/i.test(o))).toBe(true);
-    expect(options.some((o) => /entertainment/i.test(o))).toBe(true);
-  });
-
-  it("renders income category options when type is switched to income", async () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /income/i }));
-
-    const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
-    const options = Array.from(categorySelect.options).map((o) => o.text);
-
-    // Income categories: salary, freelance, income_other
-    expect(options.some((o) => /salary/i.test(o))).toBe(true);
-    expect(options.some((o) => /freelance/i.test(o))).toBe(true);
   });
 });
 

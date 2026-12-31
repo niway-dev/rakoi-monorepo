@@ -1,10 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Ellipsis, Plus } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
-import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
 import {
   Button,
@@ -22,6 +20,7 @@ import { groupKeys } from "@/hooks/use-groups";
 import { recurringKeys, recurringQueryOptions } from "@/hooks/use-recurring-configs";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
+import { useAddSheet } from "../add/use-add-sheet";
 import { SectionHeader } from "../primitives/section-header";
 import { formatShellMoney } from "../shell/money";
 import { LoadFailure } from "./load-failure";
@@ -61,15 +60,6 @@ const styles = stylex.create({
     height: 44,
     width: 44,
   },
-  details: {
-    alignItems: "center",
-    color: brand.textAccent,
-    display: "inline-flex",
-    fontSize: 15,
-    fontWeight: 600,
-    minHeight: 44,
-    textDecorationLine: "none",
-  },
   menuItem: {
     minHeight: 44,
   },
@@ -103,26 +93,33 @@ type RecurringProps = {
   isAdmin: boolean;
 };
 
+/** How many members a config is limited to, or null when everyone takes part. */
+function countMembers(memberIds: string | null | undefined): number | null {
+  if (!memberIds) return null;
+  try {
+    const ids: unknown = JSON.parse(memberIds);
+    return Array.isArray(ids) ? ids.length : null;
+  } catch {
+    return null;
+  }
+}
+
 export function RecurringSection(props: RecurringProps) {
   const { groupId, isAdmin } = props;
   const t = useTranslations("groupScreen");
   const query = useQuery(recurringQueryOptions(groupId));
   const configs = query.data?.data;
+  const addSheet = useAddSheet();
 
   const action = isAdmin ? (
     <Button
       variant="default"
-      nativeButton={false}
       style={styles.square}
       aria-label={t("addRecurring")}
-      render={<Link to="/groups/$groupId/recurring" params={{ groupId }} />}
+      onClick={addSheet.showRepeating}
     >
       <Plus size={20} aria-hidden="true" />
     </Button>
-  ) : configs && configs.length > 0 ? (
-    <Link to="/groups/$groupId/recurring" params={{ groupId }} {...stylex.props(styles.details)}>
-      {t("recurringDetails")}
-    </Link>
   ) : null;
 
   return (
@@ -202,14 +199,20 @@ function RecurringRow({
 
   const frequencyKey = FREQUENCY_KEYS[config.frequency];
   const frequency = frequencyKey ? t(`groupScreen.${frequencyKey}`) : config.frequency;
-  const detail = !config.isActive
-    ? t("groupScreen.paused")
-    : config.payerId === currentMemberId
+  const paidBy =
+    config.payerId === currentMemberId
       ? t("groupScreen.youPay", { frequency })
       : t("groupScreen.memberPays", {
           frequency,
           name: names.get(config.payerId) ?? t("groupScreen.unnamed"),
         });
+  // Only a config that leaves someone out stores its member ids.
+  const takingPart = countMembers(config.memberIds);
+  const detail = !config.isActive
+    ? t("groupScreen.paused")
+    : takingPart === null
+      ? paidBy
+      : `${paidBy} · ${t("groupScreen.inSplit", { count: String(takingPart) })}`;
 
   return (
     <li {...stylex.props(styles.row)}>

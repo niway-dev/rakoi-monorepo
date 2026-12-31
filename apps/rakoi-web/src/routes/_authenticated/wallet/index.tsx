@@ -6,6 +6,7 @@ import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
 import { WalletTabBar } from "@/components/wallet-tab-bar";
+import { useAddSheet } from "@/components/v2/add/use-add-sheet";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useTranslations } from "@rakoi/i18n";
 import {
@@ -454,7 +455,7 @@ export function EntryRow({
   );
 }
 
-// ── Add entry dialog ───────────────────────────────────────────────────────
+// ── Entry categories ───────────────────────────────────────────────────────
 
 type TranslateFn = (key: string, params?: Record<string, string>) => string;
 
@@ -477,219 +478,6 @@ function getExpenseCategories(t: TranslateFn) {
     { value: "services", label: t("categories.services") },
     { value: "expense_other", label: t("categories.expenseOther") },
   ];
-}
-
-type AddEntryPayload = {
-  type: LedgerEntryType;
-  amount: number;
-  currency: string;
-  category: string;
-  description: string;
-  date: Date;
-  note?: string;
-};
-
-export function AddEntryDialog({
-  open,
-  onClose,
-  onSubmit,
-  isPending,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSubmit: (data: AddEntryPayload) => void;
-  isPending: boolean;
-}) {
-  const t = useTranslations("wallet");
-  const tCommon = useTranslations("common");
-  const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
-  const [description, setDescription] = useState("");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<string>(CURRENCIES.PEN);
-  const [category, setCategory] = useState("expense_other");
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]!);
-  const [note, setNote] = useState("");
-
-  useEffect(() => {
-    if (open) {
-      setType(LEDGER_ENTRY_TYPE.EXPENSE);
-      setDescription("");
-      setAmount("");
-      setCurrency(CURRENCIES.PEN);
-      setCategory("expense_other");
-      setDate(new Date().toISOString().split("T")[0]!);
-      setNote("");
-    }
-  }, [open]);
-
-  const visibleCats = type === "income" ? getIncomeCategories(t) : getExpenseCategories(t);
-
-  function handleTypeChange(next: LedgerEntryType) {
-    setType(next);
-    setCategory(next === LEDGER_ENTRY_TYPE.INCOME ? "income_other" : "expense_other");
-  }
-
-  const currencySymbol = CURRENCY_INFO[currency as Currency]?.symbol ?? currency;
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    onSubmit({
-      type,
-      amount: Math.round(parseFloat(amount) * 100),
-      currency,
-      category,
-      description,
-      date: new Date(date),
-      note: note || undefined,
-    });
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="font-display text-lg font-bold text-fg">
-            {type === LEDGER_ENTRY_TYPE.INCOME
-              ? t("form.addIncomeTitle")
-              : t("form.addExpenseTitle")}
-          </p>
-
-          {/* Type toggle */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-hover border border-border-subtle rounded-lg">
-            {([LEDGER_ENTRY_TYPE.EXPENSE, LEDGER_ENTRY_TYPE.INCOME] as const).map((entryType) => (
-              <button
-                key={entryType}
-                type="button"
-                data-testid={`entry-type-${entryType}`}
-                onClick={() => handleTypeChange(entryType)}
-                className={`h-9 rounded-md text-sm font-semibold transition-colors ${
-                  type === entryType
-                    ? `bg-surface shadow-sm ${entryType === LEDGER_ENTRY_TYPE.EXPENSE ? "text-negative" : "text-positive"}`
-                    : "text-fg-secondary"
-                }`}
-              >
-                {entryType === LEDGER_ENTRY_TYPE.EXPENSE
-                  ? t("addExpenseAction")
-                  : t("addIncomeAction")}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="ae-desc">{t("form.description")}</Label>
-            <Input
-              id="ae-desc"
-              data-testid="entry-description"
-              placeholder={
-                type === LEDGER_ENTRY_TYPE.INCOME
-                  ? t("form.salaryPlaceholder")
-                  : t("form.lunchPlaceholder")
-              }
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="ae-amount">{t("form.amount")}</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-fg-muted font-display pointer-events-none">
-                  {currencySymbol}
-                </span>
-                <Input
-                  id="ae-amount"
-                  data-testid="entry-amount"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder="0.00"
-                  className="pl-8"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ae-currency">{t("form.currency")}</Label>
-              <select
-                id="ae-currency"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
-              >
-                {(Object.entries(CURRENCY_INFO) as [string, { symbol: string }][]).map(
-                  ([code, info]) => (
-                    <option key={code} value={code}>
-                      {info.symbol} {code}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="ae-category">{t("form.category")}</Label>
-            <select
-              id="ae-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
-            >
-              {visibleCats.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="ae-date">{t("form.date")}</Label>
-            <Input
-              id="ae-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="ae-note">{t("form.note")}</Label>
-            <textarea
-              id="ae-note"
-              placeholder={t("form.notePlaceholder")}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="w-full min-h-[72px] rounded-md border border-border bg-bg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent resize-y"
-            />
-          </div>
-
-          <div className="flex gap-3">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-              {tCommon("cancel")}
-            </Button>
-            <Button
-              type="submit"
-              data-testid="entry-submit"
-              className="flex-1"
-              disabled={isPending}
-            >
-              {isPending
-                ? tCommon("loadingEllipsis")
-                : type === LEDGER_ENTRY_TYPE.INCOME
-                  ? t("form.addIncomeTitle")
-                  : t("form.addExpenseTitle")}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 // ── Edit entry dialog ──────────────────────────────────────────
@@ -1120,7 +908,7 @@ export function WalletPage() {
   const [month, setMonth] = useState(currentMonthStr);
   const [filter, setFilter] = useState<"all" | LedgerEntryType>("all");
   const [page, setPage] = useState(1);
-  const [addOpen, setAddOpen] = useState(false);
+  const addSheet = useAddSheet();
   const [paidEntry, setPaidEntry] = useState<PendingBillCardRow | null>(null);
   const [editingBillEntry, setEditingBillEntry] = useState<PendingBillCardRow | null>(null);
   const [editingEntry, setEditingEntry] = useState<LedgerEntryRow | null>(null);
@@ -1131,19 +919,6 @@ export function WalletPage() {
     orpc.wallet.getDashboard.queryOptions({ input: { month } }),
   );
   const dashboard = response?.data;
-
-  const createEntry = useMutation({
-    ...orpc.wallet.createEntry.mutationOptions(),
-    onSuccess: () => {
-      queryClient.invalidateQueries(orpc.wallet.getDashboard.queryOptions({ input: { month } }));
-      toast.success(t("entryAdded"));
-      setAddOpen(false);
-    },
-    onError: (error) => {
-      captureException(error, { source: "wallet:createEntry" });
-      toast.error(t("entryAddFailed"));
-    },
-  });
 
   const confirmEntry = useMutation({
     ...orpc.wallet.confirmEntry.mutationOptions(),
@@ -1439,7 +1214,7 @@ export function WalletPage() {
 
       {/* FAB */}
       <button
-        onClick={() => setAddOpen(true)}
+        onClick={addSheet.show}
         data-testid="add-entry-fab"
         aria-label={t("addEntry")}
         className="fixed right-5 bottom-20 w-14 h-14 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-hover transition-colors z-20"
@@ -1448,13 +1223,6 @@ export function WalletPage() {
       </button>
 
       {/* Dialogs */}
-      <AddEntryDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onSubmit={(data) => createEntry.mutate(data)}
-        isPending={createEntry.isPending}
-      />
-
       <MarkAsPaidDrawer
         entry={paidEntry}
         onClose={() => setPaidEntry(null)}
