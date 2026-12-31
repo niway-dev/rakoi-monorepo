@@ -73,8 +73,15 @@ dark. The copy is Spanish and English; the code is English.
     bills stay out of the total) with a progress bar; rows put unpaid bills first, then bills
     paid today, then skipped bills, and only paid and skipped rows are undone from there. It hides
     itself when the month has no bills and nothing skipped. Movimientos filters by Todo, Entró and
-    Salió, with its own empty copy for each filter. The "Este mes | Fijos" switcher is not drawn
-    until the Fijos screen exists.
+    Salió, with its own empty copy for each filter.
+15. The "Este mes | Fijos" switcher opens Fijos, which has no month navigator. Its card "Tus fijos
+    al mes" adds active bills and the person's share of group recurrences, normalising each
+    non-monthly share to a month with integer rounding, and puts one currency on the card with a
+    line for each other currency. Bills come from `/wallet/bills` with their switch; a switch
+    moves before the server answers and returns on error, and a caption says that turning a bill
+    off does not remove this month's bill. Group shares come from `/wallet/group-recurring` and
+    link to the group; a non-monthly share shows its frequency. The floating button opens Agregar
+    with `repeat=month`, and closing it returns to Fijos.
 
 ## Decisions
 
@@ -129,6 +136,13 @@ dark. The copy is Spanish and English; the code is English.
   confirmation and ships later; nothing posts group recurrences automatically, so the API has no
   weekly or group repeat. _Rejected:_ controls that save nothing. _Reopen when:_ those API
   features exist.
+- **Fijos rounds each non-monthly share to a month on its own and shows the share as charged,
+  with its frequency.** Weekly shares use ×52/12, biweekly ×26/12 and yearly ÷12. _Rejected:_
+  adding unrounded shares and rounding the total once, which would not match the rows. _Reopen
+  when:_ the API returns monthly equivalents or stores a different recurrence set.
+- **Fijos waits for recurring income before showing "Te queda libre al mes".** Without recurring
+  income the remainder would only be a negative figure. _Rejected:_ showing fixed costs minus
+  zero income. _Reopen when:_ recurring income lands in step 10.
 
 - **A bill created as paid is written in one transaction.** A half-created bill would leave a
   payment without its movement. _Rejected:_ separate create and confirm requests from the app.
@@ -165,6 +179,8 @@ dark. The copy is Spanish and English; the code is English.
 - The wallet dashboard is scoped to one month, so Inicio reads the current and previous month to
   keep an unpaid bill visible after the 1st. Next-month bills have no ledger entry yet because the
   API creates entries only for the current month; they show up once that month begins.
+- Turning a recurring bill off only stops future bills; this month's dashboard still carries its
+  bill, so Fijos explains that with a short caption under the bill rows.
 - "Agregar gasto" stays off while the group is being refetched, and a member who arrives meanwhile
   joins the even split. Without both, an expense saved right after adding someone left them out.
 - A payment to someone without an account stays pending until that person joins the group and claims

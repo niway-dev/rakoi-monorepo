@@ -3,4 +3,6 @@
 export const walletKeys = {
   all: ["wallet"] as const,
   dashboard: (month: string) => ["wallet", "dashboard", month] as const,
+  bills: ["wallet", "bills"] as const,
+  groupRecurring: ["wallet", "group-recurring"] as const,
 };

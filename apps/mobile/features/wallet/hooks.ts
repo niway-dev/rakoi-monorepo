@@ -7,6 +7,7 @@ import { walletKeys } from "./query-keys";
 import type {
   CreateBillInput,
   CreateEntryInput,
+  GroupRecurring,
   LedgerEntry,
   RecurringBill,
   WalletDashboard,
@@ -23,6 +24,55 @@ export function useWalletDashboard(month: string) {
       ),
     // While another month loads, the one on screen stays until the new one arrives.
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useBills() {
+  return useQuery({
+    queryKey: walletKeys.bills,
+    queryFn: async () =>
+      unwrap(await apiFetch<ApiEnvelope<RecurringBill[]>>("/api/v1/wallet/bills")),
+  });
+}
+
+export function useGroupRecurring() {
+  return useQuery({
+    queryKey: walletKeys.groupRecurring,
+    queryFn: async () =>
+      unwrap(await apiFetch<ApiEnvelope<GroupRecurring[]>>("/api/v1/wallet/group-recurring")),
+  });
+}
+
+export interface UpdateBillVariables {
+  id: string;
+  active: boolean;
+}
+
+/** Turn a recurring bill on or off, moving the switch before the server answers. */
+export function useUpdateBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, active }: UpdateBillVariables) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<RecurringBill>>(`/api/v1/wallet/bills/${id}`, {
+          method: "PATCH",
+          body: { active },
+        }),
+      ),
+    onMutate: async ({ id, active }) => {
+      await qc.cancelQueries({ queryKey: walletKeys.bills });
+      const previous = qc.getQueryData<RecurringBill[]>(walletKeys.bills);
+      qc.setQueryData<RecurringBill[]>(walletKeys.bills, (old) =>
+        old?.map((bill) => (bill.id === id ? { ...bill, active } : bill)),
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) {
+        qc.setQueryData(walletKeys.bills, context.previous);
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
   });
 }
 
