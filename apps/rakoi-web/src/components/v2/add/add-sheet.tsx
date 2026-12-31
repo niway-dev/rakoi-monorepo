@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakoi/web-ui/v2";
+import { EditEntry } from "./edit-entry";
 import { EditExpense } from "./edit-expense";
 import { NewEntry } from "./new-entry";
 import { useAddSheet } from "./use-add-sheet";
@@ -52,6 +53,7 @@ export function AddSheet() {
   const current = {
     groupId: sheet.groupId,
     expenseId: sheet.expenseId,
+    entryId: sheet.entryId,
     repeating: sheet.repeating,
   };
   const [shown, setShown] = useState(current);
@@ -59,11 +61,12 @@ export function AddSheet() {
     sheet.open &&
     (shown.groupId !== current.groupId ||
       shown.expenseId !== current.expenseId ||
+      shown.entryId !== current.entryId ||
       shown.repeating !== current.repeating)
   ) {
     setShown(current);
   }
-  const { groupId, expenseId, repeating } = shown;
+  const { groupId, expenseId, entryId, repeating } = shown;
   const [dirty, setDirty] = useState(false);
 
   return (
@@ -81,7 +84,9 @@ export function AddSheet() {
         data-testid="add-sheet"
       >
         <SheetHeader style={styles.header}>
-          <SheetTitle style={styles.title}>{expenseId ? t("editTitle") : t("title")}</SheetTitle>
+          <SheetTitle style={styles.title}>
+            {t(expenseId ? "editTitle" : entryId ? "editEntryTitle" : "title")}
+          </SheetTitle>
           <SheetDescription style={styles.hidden}>{t("description")}</SheetDescription>
         </SheetHeader>
         {expenseId && groupId ? (
@@ -89,6 +94,13 @@ export function AddSheet() {
             key={expenseId}
             groupId={groupId}
             expenseId={expenseId}
+            onSaved={sheet.finish}
+            onDirtyChange={setDirty}
+          />
+        ) : entryId ? (
+          <EditEntry
+            key={entryId}
+            entryId={entryId}
             onSaved={sheet.finish}
             onDirtyChange={setDirty}
           />

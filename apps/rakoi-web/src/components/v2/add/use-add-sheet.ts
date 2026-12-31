@@ -20,8 +20,9 @@ export type SavedTo = { groupId: string } | { screen: "wallet" | "bills" };
 
 /**
  * The add sheet lives in the address: `?add=1` on any signed-in screen,
- * `?add=repeat` to start on a repeating one, or `?edit=<expense>` on a group. Closing never leaves an entry behind, as with
- * the people sheet: it goes back when the sheet was opened from the screen, and
+ * `?add=repeat` to start on a repeating one, or `?edit=<id>` for an expense on
+ * its group and for an entry on the wallet's month. Closing never leaves an
+ * entry behind, as with the people sheet: it goes back when the sheet was opened from the screen, and
  * replaces the URL when a link opened it.
  */
 export function useAddSheet() {
@@ -34,8 +35,13 @@ export function useAddSheet() {
     select: (params) => (params as { groupId?: string }).groupId,
   });
   const openedHere = useRouterState({ select: (s) => Boolean(s.location.state.addSheet) });
-  // An expense can only be edited over its own group.
+  // An expense can only be edited over its own group, and a wallet entry over
+  // the month it is in.
+  const onMonth = useRouterState({
+    select: (s) => s.location.pathname.replace(/\/$/, "") === "/wallet",
+  });
   const expenseId = groupId ? edit : undefined;
+  const entryId = onMonth ? edit : undefined;
 
   const go = (next: AddSearch, replace: boolean) =>
     void navigate({
@@ -60,13 +66,15 @@ export function useAddSheet() {
   const close = () => (openedHere ? router.history.back() : go({}, true));
 
   return {
-    open: Boolean(add) || Boolean(expenseId),
+    open: Boolean(add) || Boolean(expenseId) || Boolean(entryId),
     /** Asked to start on a repeating one, as from the bills. */
     repeating: add === "repeat",
     /** The group on screen, if it is one. */
     groupId,
-    /** Set while editing. */
+    /** Set while editing an expense. */
     expenseId,
+    /** Set while editing a wallet entry. */
+    entryId,
     show: () => go({ add: 1 }, false),
     showRepeating: () => go({ add: "repeat" }, false),
     edit: (id: string) => go({ edit: id }, false),
