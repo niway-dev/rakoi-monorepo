@@ -245,6 +245,8 @@ describe("Sidebar Add", () => {
       "href",
       "/groups/g-owe/expenses/new",
     );
+    // The e2e specs add an expense through this link.
+    expect(screen.getByTestId("add-expense")).toBe(screen.getByRole("link", { name: "Add" }));
   });
 
   it("asks where to add it from anywhere else", async () => {

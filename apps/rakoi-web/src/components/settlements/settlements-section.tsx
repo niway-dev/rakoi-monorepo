@@ -1,13 +1,11 @@
 // apps/rakoi-web/src/components/settlements/settlements-section.tsx
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { queryOptions } from "@tanstack/react-query";
 import { useTranslations } from "@rakoi/i18n";
-import { api } from "@/lib/api-client";
+import { groupBalancesQueryOptions } from "@/hooks/use-group-balances";
 import { useBalancesDerived } from "./use-balances-derived";
 import { PairDebtCard } from "./pair-debt-card";
 import { SimplifiedDebtCard } from "./simplified-debt-card";
-import { CurrencyBalancesPanel } from "./currency-balances-panel";
 import { EmptyState } from "./empty-state";
 import { PendingBanner } from "./pending-banner";
 import { buildChain, simplifiedDebtId } from "@/lib/balances";
@@ -15,12 +13,6 @@ import type { PairDebt } from "@/lib/balances";
 import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import { track } from "@/lib/analytics";
 import { Drawer, DrawerContent, Button } from "@rakoi/web-ui";
-
-export const settlementsBalancesQueryOptions = (groupId: string) =>
-  queryOptions({
-    queryKey: ["group-balances", groupId],
-    queryFn: () => api.groups.getBalances({ groupId }),
-  });
 
 export type SettlementsSectionProps = {
   groupId: string;
@@ -34,14 +26,13 @@ export function SettlementsSection({
   currencyCode,
 }: SettlementsSectionProps) {
   const t = useTranslations("settlements");
-  const { data: response } = useQuery(settlementsBalancesQueryOptions(groupId));
+  const { data: response } = useQuery(groupBalancesQueryOptions(groupId));
   const [detailedOpen, setDetailedOpen] = useState(false);
 
   const data = response?.data;
   const expenses = data?.expenses ?? [];
   const memberBreakdown = data?.memberBreakdown ?? [];
   const simplifiedDebts = data?.simplifiedDebts ?? [];
-  const simplifiedDebtsByCurrency = data?.simplifiedDebtsByCurrency;
   const settlements = data?.settlements ?? [];
 
   const { pairDebts, consolidationMap } = useBalancesDerived({
@@ -102,7 +93,6 @@ export function SettlementsSection({
       <section>
         <h2 className="font-display font-bold text-base text-fg mb-3">{t("whoOwesWho")}</h2>
         <EmptyState />
-        <CurrencyBalancesPanel simplifiedDebtsByCurrency={simplifiedDebtsByCurrency} />
       </section>
     );
   }
@@ -193,8 +183,6 @@ export function SettlementsSection({
           {detailedList}
         </DrawerContent>
       </Drawer>
-
-      <CurrencyBalancesPanel simplifiedDebtsByCurrency={simplifiedDebtsByCurrency} />
     </section>
   );
 }

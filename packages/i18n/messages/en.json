@@ -48,7 +48,6 @@
     }
   },
   "groups": {
-    "groupLabel": "Group",
     "notFound": "Group not found",
     "notFoundDesc": "This group doesn't exist or has been deleted.",
     "loadError": "Couldn't load this group",
@@ -56,17 +55,7 @@
     "private": "This group is private",
     "privateDesc": "You're not a member, so we can't show its expenses. Ask a member to share an invite link with you.",
     "backToGroups": "Back to your groups",
-    "totalSpent": "Total spent",
-    "expense": "expense",
-    "expenses": "expenses",
-    "yourPart": "Your part",
-    "addExpense": "Add something I paid for",
     "settings": "Group settings",
-    "settled": "Settled",
-    "youAreOwed": "You're owed",
-    "youOwe": "You owe",
-    "unpin": "Unpin group",
-    "pin": "Pin group",
     "settingsDrawer": {
       "title": "Group settings",
       "groupName": "Group name",
@@ -103,7 +92,6 @@
       "create": "Create",
       "failed": "Failed to create group"
     },
-    "members": "Members",
     "pinFailed": "Failed to pin group"
   },
   "expenses": {
@@ -123,33 +111,6 @@
     "updateFailed": "Failed to update expense",
     "deleted": "Expense deleted",
     "deleteFailed": "Failed to delete expense",
-    "matrix": {
-      "title": "Expenses",
-      "noExpenses": "No expenses yet. Add your first one!",
-      "expensePersonHeader": "Expense ↓ / Person →",
-      "total": "Total",
-      "columnSum": "Column sum (= share)",
-      "paidBy": "paid by",
-      "splitEven": "even",
-      "splitByAmount": "by amount",
-      "splitSharedExtras": "shared + extras",
-      "viewingHint": "Viewing · click any column to switch",
-      "viewing": "Viewing",
-      "yourBreakdown": "Your breakdown",
-      "memberBreakdown": "{name}'s breakdown",
-      "paid": "Paid",
-      "share": "Share",
-      "net": "Net",
-      "owes": "Owes",
-      "yourBalance": "// Your balance — derived from the column",
-      "memberBalance": "// {name}'s balance — derived from the column",
-      "shareEquals": "share =",
-      "netPaid": "net = paid",
-      "legend": "Legend",
-      "legendInSplit": "in split, owes nothing",
-      "legendNotIn": "not in this expense",
-      "legendPaid": "paid this expense"
-    },
     "form": {
       "amount": "Amount",
       "description": "Description",
@@ -211,9 +172,7 @@
       "whatsappText": "I'm inviting you to *{groupName}* on Rakoi.\n\nJoin here: {link}"
     },
     "actionsTiles": {
-      "shareSummary": "Share summary",
-      "recurring": "Recurring",
-      "members": "Members"
+      "shareSummary": "Share summary"
     },
     "shareSummary": {
       "title": "Share group summary",
@@ -714,5 +673,48 @@
     "pickDescription": "Choose a group on the side to see its expenses and balances.",
     "emptyTitle": "You're not in a group yet",
     "emptyDescription": "Create one, or join with an invite code."
+  },
+  "groupScreen": {
+    "peopleAndSettings": "People & settings",
+    "addExpense": "Add expense",
+    "unnamed": "No name",
+    "groupTotal": "Group total · {total}",
+    "expenseCountOne": "1 expense",
+    "expenseCount": "{count} expenses",
+    "expenses": "Expenses",
+    "viewLabel": "How to show the expenses",
+    "viewMine": "My share",
+    "viewPeople": "By person",
+    "concept": "Concept",
+    "paidBy": "Paid by",
+    "total": "Total",
+    "yourShare": "Your share",
+    "withExtras": "with extras",
+    "paid": "paid",
+    "notInSplit": "Not in this expense",
+    "theirShare": "Their share",
+    "theirShareIn": "Their share ({currency})",
+    "seeAll": "See all {count} expenses",
+    "noExpenses": "No expenses yet.",
+    "expensesFailed": "Couldn't load the expenses.",
+    "youPaid": "You paid {paid} and your share is {share}.",
+    "paidBack": "You've also paid back {amount}.",
+    "gotBack": "You've already got back {amount}.",
+    "soOwed": "So you're owed {amount}.",
+    "soOwe": "So you owe {amount}.",
+    "soSettled": "So you're settled.",
+    "recurring": "Recurring",
+    "addRecurring": "Add recurring expense",
+    "recurringDetails": "Details",
+    "recurringEmpty": "Nothing repeats in this group.",
+    "recurringFailed": "Couldn't load recurring expenses.",
+    "recurringOptions": "Options for {name}",
+    "everyWeek": "Every week",
+    "everyTwoWeeks": "Every 2 weeks",
+    "everyMonth": "Every month",
+    "everyYear": "Every year",
+    "memberPays": "{frequency}, {name} pays",
+    "youPay": "{frequency}, you pay",
+    "paused": "Paused"
   }
 }

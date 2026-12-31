@@ -48,7 +48,6 @@
     }
   },
   "groups": {
-    "groupLabel": "Grupo",
     "notFound": "Grupo no encontrado",
     "notFoundDesc": "Este grupo no existe o fue eliminado.",
     "loadError": "No se pudo cargar este grupo",
@@ -56,17 +55,7 @@
     "private": "Este grupo es privado",
     "privateDesc": "No eres miembro, por lo que no podemos mostrar sus gastos. Pide a un miembro que comparta el enlace de invitación.",
     "backToGroups": "Volver a tus grupos",
-    "totalSpent": "Total gastado",
-    "expense": "gasto",
-    "expenses": "gastos",
-    "yourPart": "Tu parte",
-    "addExpense": "Agregar algo que pagué",
     "settings": "Configuración del grupo",
-    "settled": "Saldado",
-    "youAreOwed": "Te deben",
-    "youOwe": "Debes",
-    "unpin": "Desfijar grupo",
-    "pin": "Fijar grupo",
     "settingsDrawer": {
       "title": "Configuración del grupo",
       "groupName": "Nombre del grupo",
@@ -103,7 +92,6 @@
       "create": "Crear",
       "failed": "No se pudo crear el grupo"
     },
-    "members": "Miembros",
     "pinFailed": "No se pudo fijar el grupo"
   },
   "expenses": {
@@ -123,33 +111,6 @@
     "updateFailed": "No se pudo actualizar el gasto",
     "deleted": "Gasto eliminado",
     "deleteFailed": "No se pudo eliminar el gasto",
-    "matrix": {
-      "title": "Gastos",
-      "noExpenses": "Aún no hay gastos. ¡Agrega el primero!",
-      "expensePersonHeader": "Gasto ↓ / Persona →",
-      "total": "Total",
-      "columnSum": "Suma de columna (= parte)",
-      "paidBy": "pagado por",
-      "splitEven": "equitativo",
-      "splitByAmount": "por monto",
-      "splitSharedExtras": "compartido + extras",
-      "viewingHint": "Viendo · haz clic en cualquier columna para cambiar",
-      "viewing": "Viendo",
-      "yourBreakdown": "Tu resumen",
-      "memberBreakdown": "Resumen de {name}",
-      "paid": "Pagado",
-      "share": "Parte",
-      "net": "Neto",
-      "owes": "Debe",
-      "yourBalance": "// Tu saldo — derivado de la columna",
-      "memberBalance": "// Saldo de {name} — derivado de la columna",
-      "shareEquals": "parte =",
-      "netPaid": "neto = pagado",
-      "legend": "Leyenda",
-      "legendInSplit": "en la división, no debe nada",
-      "legendNotIn": "no está en este gasto",
-      "legendPaid": "pagó este gasto"
-    },
     "form": {
       "amount": "Monto",
       "description": "Descripción",
@@ -211,9 +172,7 @@
       "whatsappText": "Te invito a *{groupName}* en Rakoi.\n\nÚnete aquí: {link}"
     },
     "actionsTiles": {
-      "shareSummary": "Compartir resumen",
-      "recurring": "Recurrente",
-      "members": "Miembros"
+      "shareSummary": "Compartir resumen"
     },
     "shareSummary": {
       "title": "Compartir resumen del grupo",
@@ -714,5 +673,48 @@
     "pickDescription": "Elige un grupo del costado para ver sus gastos y saldos.",
     "emptyTitle": "Todavía no estás en ningún grupo",
     "emptyDescription": "Crea uno o únete con un código de invitación."
+  },
+  "groupScreen": {
+    "peopleAndSettings": "Personas y ajustes",
+    "addExpense": "Agregar gasto",
+    "unnamed": "Sin nombre",
+    "groupTotal": "Total del grupo · {total}",
+    "expenseCountOne": "1 gasto",
+    "expenseCount": "{count} gastos",
+    "expenses": "Gastos",
+    "viewLabel": "Cómo ver los gastos",
+    "viewMine": "Mi parte",
+    "viewPeople": "Por persona",
+    "concept": "Concepto",
+    "paidBy": "Pagó",
+    "total": "Total",
+    "yourShare": "Tu parte",
+    "withExtras": "con extras",
+    "paid": "pagó",
+    "notInSplit": "No participa en este gasto",
+    "theirShare": "Le toca",
+    "theirShareIn": "Le toca ({currency})",
+    "seeAll": "Ver los {count} gastos",
+    "noExpenses": "Todavía no hay gastos.",
+    "expensesFailed": "No se pudieron cargar los gastos.",
+    "youPaid": "Pagaste {paid} y te tocan {share}.",
+    "paidBack": "Además ya devolviste {amount}.",
+    "gotBack": "Ya te devolvieron {amount}.",
+    "soOwed": "Por eso te deben {amount}.",
+    "soOwe": "Por eso debes {amount}.",
+    "soSettled": "Por eso estás a mano.",
+    "recurring": "Fijos",
+    "addRecurring": "Agregar gasto fijo",
+    "recurringDetails": "Detalles",
+    "recurringEmpty": "Nada se repite en este grupo.",
+    "recurringFailed": "No se pudieron cargar los gastos fijos.",
+    "recurringOptions": "Opciones de {name}",
+    "everyWeek": "Cada semana",
+    "everyTwoWeeks": "Cada 2 semanas",
+    "everyMonth": "Cada mes",
+    "everyYear": "Cada año",
+    "memberPays": "{frequency}, paga {name}",
+    "youPay": "{frequency}, pagas tú",
+    "paused": "En pausa"
   }
 }

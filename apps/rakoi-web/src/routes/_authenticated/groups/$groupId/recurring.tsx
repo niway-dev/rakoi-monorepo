@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, Input, Label, Skeleton } from "@rakoi/web-ui";
 import { ArrowLeft, Play, Pause, Zap, Plus, Repeat } from "lucide-react";
-import { useMutation, useQueryClient, useQuery, queryOptions } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 import { groupKeys } from "@/hooks/use-groups";
 import { formatAmount } from "@/lib/format";
@@ -11,17 +11,7 @@ import { useGroupDetail, groupDetailQueryOptions, groupDetailKeys } from "@/hook
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
 import { useTranslations } from "@rakoi/i18n";
-
-const recurringKeys = {
-  all: ["recurring-configs"] as const,
-  byGroup: (groupId: string) => [...recurringKeys.all, groupId] as const,
-};
-
-const recurringQueryOptions = (groupId: string) =>
-  queryOptions({
-    queryKey: recurringKeys.byGroup(groupId),
-    queryFn: () => api.recurring.getRecurringConfigs({ groupId }),
-  });
+import { recurringKeys, recurringQueryOptions } from "@/hooks/use-recurring-configs";
 
 export const Route = createFileRoute("/_authenticated/groups/$groupId/recurring")({
   loader: ({ context, params }) =>
