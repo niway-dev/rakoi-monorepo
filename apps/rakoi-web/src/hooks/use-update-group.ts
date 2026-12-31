@@ -1,21 +1,26 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "@rakoi/i18n";
+import { toast } from "@rakoi/web-ui/v2";
 import { api } from "@/lib/api-client";
-import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
-import { groupKeys } from "@/hooks/use-groups";
+import { useGroupRefresh } from "@/hooks/use-group-refresh";
 
 export function useUpdateGroup(groupId: string) {
-  const queryClient = useQueryClient();
+  const t = useTranslations("peopleSettings");
+  const refresh = useGroupRefresh();
   return useMutation({
-    mutationFn: (data: { name: string; category: string }) =>
-      api.groups.updateGroup({ groupId, ...data }),
+    mutationFn: async (data: { name: string; category: string }) => {
+      const result = await api.groups.updateGroup({ groupId, ...data });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
     onSuccess: () => {
-      toast.success("Group updated");
-      queryClient.invalidateQueries({ queryKey: groupKeys.all });
+      toast.success(t("groupUpdated"));
+      return refresh();
     },
     onError: (error) => {
       captureException(error, { source: "update_group" });
-      toast.error("Failed to update group");
+      toast.error(t("updateFailed"));
     },
   });
 }

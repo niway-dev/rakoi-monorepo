@@ -13,6 +13,8 @@ import { BalanceCard } from "./balance-card";
 import { buildExpenseMatrix, groupCurrencies } from "./expense-matrix";
 import { ExpensesSection, type ExpensesView } from "./expenses-section";
 import { memberNames } from "./member-names";
+import { PeopleSettingsSheet } from "./people-settings-sheet";
+import { usePeoplePanel } from "./people-settings/use-people-panel";
 import { RecurringSection } from "./recurring-section";
 import { SettleUpSection } from "./settle-up/settle-up-section";
 
@@ -85,17 +87,12 @@ const styles = stylex.create({
   },
 });
 
-export function GroupScreen({
-  detail,
-  onOpenPeople,
-}: {
-  detail: GroupDetailResult;
-  onOpenPeople: () => void;
-}) {
+export function GroupScreen({ detail }: { detail: GroupDetailResult }) {
   const { group, members, currentMemberId } = detail;
   const t = useTranslations("groupScreen");
   const { locale } = useLocale();
   const navigate = useNavigate();
+  const people = usePeoplePanel();
   const view: ExpensesView = useSearch({
     strict: false,
     select: (search) => ((search as { view?: string }).view === "person" ? "person" : "mine"),
@@ -171,7 +168,7 @@ export function GroupScreen({
             variant="default"
             style={styles.action}
             data-testid="open-members"
-            onClick={onOpenPeople}
+            onClick={people.show}
           >
             <SlidersHorizontal size={18} aria-hidden="true" />
             {t("peopleAndSettings")}
@@ -235,6 +232,13 @@ export function GroupScreen({
           />
         </div>
       </div>
+
+      <PeopleSettingsSheet
+        detail={detail}
+        data={data ?? undefined}
+        open={people.open}
+        onClose={people.close}
+      />
     </div>
   );
 }
