@@ -91,10 +91,11 @@ test("by-amount split applies custom shares", async ({ page }) => {
 
   // A 5/15 split (not the even 10/10) means a member balance of 15.00 exists.
   await page.getByTestId("open-members").click();
-  // Look inside the drawer: the sidebar shows the group balance too.
+  // Look inside the drawer: the sidebar shows the group balance too. The legacy
+  // drawer has no dialog role, so it is found by its slot.
   await expect(
     page
-      .getByRole("dialog")
+      .locator('[data-slot="drawer-content"]')
       .getByText(/15[.,]00/)
       .first(),
   ).toBeVisible({ timeout: 10_000 });
