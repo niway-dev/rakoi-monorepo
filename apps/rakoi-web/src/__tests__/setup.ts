@@ -146,7 +146,15 @@ function interpolate(template: string, params?: Record<string, string>): string 
 
 // These namespaces read the real English messages, so a missing key fails a
 // test instead of rendering as a made-up label.
-const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp", "peopleSettings", "addSheet"];
+const REAL_NAMESPACES = [
+  "publicPages",
+  "groupScreen",
+  "settleUp",
+  "peopleSettings",
+  "addSheet",
+  "walletMonth",
+  "wallet",
+];
 
 function realMessage(namespace: string, key: string): string {
   // A key may reach into a nested object, such as "categories.travel".
