@@ -40,6 +40,7 @@ function toCents(inputs: Record<string, string>, memberIds: string[]): Record<st
 export function ExpenseForm({
   detail,
   initial,
+  draft,
   refreshing = false,
   submitting,
   submitError,
@@ -49,6 +50,8 @@ export function ExpenseForm({
   detail: GroupDetailResult;
   /** When present, the form edits this expense. */
   initial?: ExpenseRow;
+  /** Values prefilled from Agregar; the form still creates a new expense. */
+  draft?: { amount: string; description: string };
   /** The group is being refetched: saving now could leave someone out of the split. */
   refreshing?: boolean;
   submitting: boolean;
@@ -69,8 +72,10 @@ export function ExpenseForm({
   const names = shortNames(members, currentMemberId, t);
   const initialMode = resolveSplitMode(initial?.splitType);
 
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : "");
+  const [description, setDescription] = useState(initial?.description ?? draft?.description ?? "");
+  const [amount, setAmount] = useState(
+    initial ? centsToInput(initial.amount) : (draft?.amount ?? ""),
+  );
   // Null keeps the original payers of an expense that several people paid.
   const [payerId, setPayerId] = useState<string | null>(() => {
     if (!initial) return currentMemberId;

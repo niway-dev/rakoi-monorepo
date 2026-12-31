@@ -4,6 +4,7 @@ import {
   buildPayers,
   buildSplits,
   evenSplitMembers,
+  expenseDraftFromParams,
   resolveSplitMode,
   validateSplit,
   type SplitInputs,
@@ -163,5 +164,24 @@ describe("buildPayers", () => {
 
   it("asks who paid when the amount of a shared payment changes", () => {
     expect(buildPayers({ cents: 1000, payerId: null, initial: two })).toBeNull();
+  });
+});
+
+describe("expenseDraftFromParams", () => {
+  it("prefills the amount and description sent by Agregar", () => {
+    expect(expenseDraftFromParams({ amount: "24,5", description: "Mercado" })).toEqual({
+      amount: "24.5",
+      description: "Mercado",
+    });
+  });
+
+  it("returns nothing when neither param is present", () => {
+    expect(expenseDraftFromParams({})).toBeUndefined();
+  });
+
+  it("takes the first value of a repeated param", () => {
+    expect(expenseDraftFromParams({ amount: ["10", "20"], description: ["Taxi", "Cena"] })).toEqual(
+      { amount: "10", description: "Taxi" },
+    );
   });
 });

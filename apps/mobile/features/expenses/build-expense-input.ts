@@ -1,4 +1,5 @@
 import type { Catalog } from "@/i18n";
+import { typedAmount } from "@/lib/format";
 import { SPLIT_TYPES, splitEvenly, splitWithExtras, validateExtras } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
 import { assignedHint } from "./expense-view";
@@ -103,4 +104,16 @@ export function buildPayers(i: {
   const payers = (i.initial ?? []).map(({ memberId, amount }) => ({ memberId, amount }));
   const paid = payers.reduce((sum, p) => sum + p.amount, 0);
   return payers.length > 0 && paid === i.cents ? payers : null;
+}
+
+/** Read the prefilled amount and description Agregar sends to a new group expense. */
+export function expenseDraftFromParams(params: {
+  amount?: string | string[];
+  description?: string | string[];
+}): { amount: string; description: string } | undefined {
+  const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
+  const amount = first(params.amount);
+  const description = first(params.description);
+  if (amount === undefined && description === undefined) return undefined;
+  return { amount: typedAmount(amount ?? ""), description: description ?? "" };
 }
