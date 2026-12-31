@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import "react-native-reanimated";
 
+import { MareaCurrencyProvider } from "@/components/marea/currency";
 import { MareaI18nProvider } from "@/components/marea/i18n";
 import { MareaProvider, useMarea } from "@/components/marea/theme";
 import { useSession } from "@/lib/auth-client";
@@ -78,7 +79,9 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <MareaProvider>
         <MareaI18nProvider>
-          <Navigation />
+          <MareaCurrencyProvider>
+            <Navigation />
+          </MareaCurrencyProvider>
         </MareaI18nProvider>
       </MareaProvider>
     </QueryClientProvider>

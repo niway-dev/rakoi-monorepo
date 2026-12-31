@@ -11,13 +11,15 @@ import type { CurrencyCode } from "@rakoi/domain/money";
 import type { CreateExpenseInput } from "@/features/expenses/types";
 import type { CreateBillInput } from "@/features/wallet/types";
 import type { Catalog } from "@/i18n";
+import { MAIN_CURRENCIES, OTHER_CURRENCIES } from "@/lib/currency-preference";
+import type { CurrencyPreference } from "@/lib/currency-preference";
 import { parseAmountToCents } from "@/lib/format";
 
 /** Currencies offered by Agregar, starting with the common ones. */
-export const ADD_CURRENCIES = ["PEN", "USD", "EUR"] as const;
+export const ADD_CURRENCIES = MAIN_CURRENCIES;
 /** Two-decimal currencies under "Otra moneda"; JPY and CLP stay out for now. */
-export const OTHER_ADD_CURRENCIES = ["MXN", "COP", "BRL", "ARS", "GBP"] as const;
-export type AddCurrency = (typeof ADD_CURRENCIES)[number] | (typeof OTHER_ADD_CURRENCIES)[number];
+export const OTHER_ADD_CURRENCIES = OTHER_CURRENCIES;
+export type AddCurrency = CurrencyPreference;
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
