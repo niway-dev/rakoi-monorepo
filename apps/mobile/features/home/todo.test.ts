@@ -79,6 +79,8 @@ const wallet = (pendingBills: PendingBill[] = [], month = "2026-12"): WalletDash
   totalOut: 0,
   netBalance: 0,
   pendingBills,
+  paidBills: [],
+  totalsByCurrency: [],
   recentEntries: [],
 });
 

@@ -1,0 +1,294 @@
+import { CURRENCIES, LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
+
+import type { Catalog } from "@/i18n";
+import {
+  daysFromToday,
+  dueLabel,
+  monthKey,
+  monthNameFor,
+  nextMonthKey,
+  previousMonthKey,
+  relativeDay,
+} from "@/lib/dates";
+import { formatAmount, formatNet } from "@/lib/format";
+import type { Locale } from "@/lib/locale-preference";
+
+import type { CurrencyTotal, LedgerEntry, PaidBill, PendingBill } from "./types";
+
+export type WalletFilter = "all" | "in" | "out";
+
+export const WALLET_FILTERS: readonly WalletFilter[] = ["all", "in", "out"];
+
+export interface MonthNav {
+  previous: string;
+  /** Null on the current month: the view never goes forward past it. */
+  next: string | null;
+}
+
+/** Previous and next month keys of the switcher, clamped at the current month. */
+export function monthNav(month: string, now = new Date()): MonthNav {
+  const current = monthKey(now);
+  return {
+    previous: previousMonthKey(month),
+    next: month < current ? nextMonthKey(month) : null,
+  };
+}
+
+export interface OtherCurrencyView {
+  currency: string;
+  net: number;
+  label: string;
+}
+
+export interface WalletCardView {
+  currency: string;
+  net: number;
+  label: string;
+  inLabel: string;
+  outLabel: string;
+  others: OtherCurrencyView[];
+}
+
+export type BillRowKind = "unpaid" | "paidToday" | "skipped";
+export type BillAction = "confirm" | "unconfirm" | "unskip";
+
+export interface BillRowView {
+  key: string;
+  kind: BillRowKind;
+  entryId: string | null;
+  title: string;
+  caption: string;
+  action: BillAction | null;
+  actionLabel: string | null;
+  actionAccessibilityLabel: string | null;
+}
+
+export interface BillsView {
+  visible: boolean;
+  paid: number;
+  total: number;
+  percent: number;
+  progressLabel: string | null;
+  rows: BillRowView[];
+}
+
+export interface MovementView {
+  id: string;
+  title: string;
+  caption: string;
+  amount: string;
+  income: boolean;
+}
+
+export interface WalletMonthView {
+  card: WalletCardView;
+  bills: BillsView;
+  movements: MovementView[];
+  movementsEmpty: string | null;
+}
+
+export interface WalletMonthInput {
+  month: string;
+  pendingBills: PendingBill[];
+  paidBills: PaidBill[];
+  totalsByCurrency: CurrencyTotal[];
+  recentEntries: LedgerEntry[];
+  filter: WalletFilter;
+  locale: Locale;
+  t: Catalog;
+  now?: Date;
+}
+
+interface RankedTotal extends CurrencyTotal {
+  net: number;
+  activity: number;
+}
+
+/** The currency with the most money moving goes on the card; soles win ties. */
+function rankTotals(totals: CurrencyTotal[]): RankedTotal[] {
+  return totals
+    .map((total) => ({
+      ...total,
+      net: total.totalIn - total.totalOut,
+      activity: total.totalIn + total.totalOut,
+    }))
+    .sort((a, b) => {
+      if (b.activity !== a.activity) return b.activity - a.activity;
+      const soles = Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN);
+      if (soles !== 0) return soles;
+      return a.currency.localeCompare(b.currency);
+    });
+}
+
+function cardView(totals: CurrencyTotal[], monthLong: string, t: Catalog): WalletCardView {
+  const [main, ...others] = rankTotals(totals);
+  if (!main) {
+    return {
+      currency: CURRENCIES.PEN,
+      net: 0,
+      label: t.wallet.left(monthLong),
+      inLabel: t.wallet.in(formatAmount(0, CURRENCIES.PEN)),
+      outLabel: t.wallet.out(formatAmount(0, CURRENCIES.PEN)),
+      others: [],
+    };
+  }
+  return {
+    currency: main.currency,
+    net: main.net,
+    label: main.net < 0 ? t.wallet.over(monthLong) : t.wallet.left(monthLong),
+    inLabel: t.wallet.in(formatAmount(main.totalIn, main.currency)),
+    outLabel: t.wallet.out(formatAmount(main.totalOut, main.currency)),
+    others: others.map((other) => ({
+      currency: other.currency,
+      net: other.net,
+      label: t.wallet.otherCurrency(formatNet(other.net, other.currency)),
+    })),
+  };
+}
+
+function byBillEntry<T extends { billEntryId: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.billEntryId)) return false;
+    seen.add(item.billEntryId);
+    return true;
+  });
+}
+
+function billTitle(name: string, amount: number, currency: string): string {
+  return `${name}, ${formatAmount(amount, currency)}`;
+}
+
+function billsView(input: {
+  pendingBills: PendingBill[];
+  paidBills: PaidBill[];
+  monthLong: string;
+  locale: Locale;
+  t: Catalog;
+  now: Date;
+}): BillsView {
+  const { monthLong, locale, t, now } = input;
+  const pending = byBillEntry(input.pendingBills);
+  const paidBills = byBillEntry(input.paidBills);
+  const unpaid = pending
+    .filter((bill) => bill.status !== "skipped")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+  const skipped = pending
+    .filter((bill) => bill.status === "skipped")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+  const paidToday = paidBills
+    .filter((bill) => daysFromToday(bill.paidAt, now) === 0)
+    .sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.name.localeCompare(b.name));
+
+  const rows: BillRowView[] = [
+    ...unpaid.map((bill): BillRowView => {
+      const hasEntry = bill.entryId !== null;
+      return {
+        key: `unpaid:${bill.billEntryId}`,
+        kind: "unpaid",
+        entryId: bill.entryId,
+        title: billTitle(bill.name, bill.amount, bill.currency),
+        caption: dueLabel(bill.dueDate, locale, now),
+        action: hasEntry ? "confirm" : null,
+        actionLabel: hasEntry ? t.wallet.paid : null,
+        actionAccessibilityLabel: hasEntry ? t.wallet.paidLabel(bill.name) : null,
+      };
+    }),
+    ...paidToday.map((bill): BillRowView => {
+      const hasEntry = bill.entryId !== null;
+      return {
+        key: `paid:${bill.billEntryId}`,
+        kind: "paidToday",
+        entryId: bill.entryId,
+        title: billTitle(bill.name, bill.amount, bill.currency),
+        caption: t.wallet.paidToday,
+        action: hasEntry ? "unconfirm" : null,
+        actionLabel: hasEntry ? t.wallet.undo : null,
+        actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
+      };
+    }),
+    ...skipped.map((bill): BillRowView => {
+      const hasEntry = bill.entryId !== null;
+      return {
+        key: `skipped:${bill.billEntryId}`,
+        kind: "skipped",
+        entryId: bill.entryId,
+        title: billTitle(bill.name, bill.amount, bill.currency),
+        caption: t.wallet.skippedIn(monthLong),
+        action: hasEntry ? "unskip" : null,
+        actionLabel: hasEntry ? t.wallet.undo : null,
+        actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
+      };
+    }),
+  ];
+
+  const paid = paidBills.length;
+  const total = unpaid.length + paid;
+  return {
+    visible: total > 0 || skipped.length > 0,
+    paid,
+    total,
+    percent: total > 0 ? Math.round((paid / total) * 100) : 0,
+    progressLabel: total > 0 ? t.wallet.billsProgress(paid, total) : null,
+    rows,
+  };
+}
+
+function movementsView(input: {
+  entries: LedgerEntry[];
+  filter: WalletFilter;
+  monthLong: string;
+  locale: Locale;
+  t: Catalog;
+  now: Date;
+}): { movements: MovementView[]; movementsEmpty: string | null } {
+  const { entries, filter, monthLong, locale, t, now } = input;
+  const movements = entries
+    .filter((entry) => {
+      const income = entry.type === LEDGER_ENTRY_TYPE.INCOME;
+      return filter === "all" || (filter === "in" ? income : !income);
+    })
+    .map((entry): MovementView => {
+      const income = entry.type === LEDGER_ENTRY_TYPE.INCOME;
+      return {
+        id: entry.id,
+        title: entry.description,
+        caption: relativeDay(entry.date, locale, now),
+        amount: formatNet(income ? entry.amount : -entry.amount, entry.currency),
+        income,
+      };
+    });
+  if (movements.length > 0) return { movements, movementsEmpty: null };
+  const movementsEmpty =
+    filter === "all"
+      ? t.wallet.empty
+      : filter === "in"
+        ? t.wallet.emptyIn(monthLong)
+        : t.wallet.emptyOut(monthLong);
+  return { movements, movementsEmpty };
+}
+
+/** Everything Billetera draws for one month, computed from the live dashboard. */
+export function buildWalletMonth(input: WalletMonthInput): WalletMonthView {
+  const now = input.now ?? new Date();
+  const monthLong = monthNameFor(input.month, input.locale);
+  return {
+    card: cardView(input.totalsByCurrency, monthLong, input.t),
+    bills: billsView({
+      pendingBills: input.pendingBills,
+      paidBills: input.paidBills,
+      monthLong,
+      locale: input.locale,
+      t: input.t,
+      now,
+    }),
+    ...movementsView({
+      entries: input.recentEntries,
+      filter: input.filter,
+      monthLong,
+      locale: input.locale,
+      t: input.t,
+      now,
+    }),
+  };
+}
