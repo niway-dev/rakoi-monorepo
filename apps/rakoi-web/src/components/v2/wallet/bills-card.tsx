@@ -14,7 +14,7 @@ import { formatDay } from "../add/days";
 import { formStyles } from "../add/form-styles";
 import { formatShellMoney } from "../shell/money";
 import { ChangeAmountDialog } from "./change-amount-dialog";
-import { billsOfMonth, comingUp, dueLine, entryName, monthName } from "./month-model";
+import { billsOfMonth, comingUp, dueLine, entryName, monthName, oneStop } from "./month-model";
 import type { WalletActions } from "./use-wallet-actions";
 
 const styles = stylex.create({
@@ -106,8 +106,17 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: "0 20px",
   },
-  paidLine: {
-    flexWrap: "wrap",
+  // The amount with its Undo under it, so a narrow column keeps the row whole.
+  paidEnd: {
+    alignItems: "flex-end",
+    display: "flex",
+    flexDirection: "column",
+    flexShrink: 0,
+  },
+  paidUndo: {
+    alignSelf: "flex-end",
+    // The 44px target laps into the row's own padding.
+    marginBlock: -8,
   },
   note: {
     color: colors.mutedForeground,
@@ -322,7 +331,7 @@ function PaidBill({
 
   return (
     <li {...stylex.props(styles.item)}>
-      <div {...stylex.props(styles.line, styles.paidLine)}>
+      <div {...stylex.props(styles.line)}>
         <Check size={18} aria-hidden="true" {...stylex.props(styles.check)} />
         <span {...stylex.props(styles.name)}>
           <span {...stylex.props(styles.paidName)}>{name}</span>
@@ -330,18 +339,20 @@ function PaidBill({
             {day === today ? t("paidToday") : t("paidOn", { date: formatDay(day, locale) })}
           </span>
         </span>
-        <span {...stylex.props(styles.paidAmount)}>
-          {formatShellMoney(entry.amount, entry.currency)}
+        <span {...stylex.props(styles.paidEnd)}>
+          <span {...stylex.props(styles.paidAmount)}>
+            {formatShellMoney(entry.amount, entry.currency)}
+          </span>
+          <Button
+            variant="link"
+            style={[formStyles.textButton, styles.paidUndo]}
+            aria-label={t("undoFor", { what: name })}
+            disabled={actions.unpay.isPending}
+            onClick={() => actions.unpay.mutate({ id: entry.id })}
+          >
+            {t("undo")}
+          </Button>
         </span>
-        <Button
-          variant="link"
-          style={formStyles.textButton}
-          aria-label={t("undoFor", { what: name })}
-          disabled={actions.unpay.isPending}
-          onClick={() => actions.unpay.mutate({ id: entry.id })}
-        >
-          {t("undo")}
-        </Button>
       </div>
     </li>
   );
@@ -358,7 +369,7 @@ function ComingUp({ month }: { month: string }) {
 
   return (
     <p {...stylex.props(styles.note)}>
-      {second ? t("comingTwo", { first, second }) : t("comingOne", { first })}
+      {oneStop(second ? t("comingTwo", { first, second }) : t("comingOne", { first }))}
     </p>
   );
 }

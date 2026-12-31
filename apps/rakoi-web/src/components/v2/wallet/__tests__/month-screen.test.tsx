@@ -16,6 +16,13 @@ const api = vi.hoisted(() => ({
   updateBillEntryOverride: vi.fn(),
 }));
 
+// The server and the browser's first paint have not hydrated yet.
+const page = vi.hoisted(() => ({ hydrated: true }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useHydrated: () => page.hydrated,
+}));
+
 vi.mock("@/lib/api-client", () => {
   const query = (name: "getDashboard" | "listBills") => ({
     queryOptions: ({ input }: { input: unknown }) => ({
@@ -121,6 +128,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 31, 15, 0));
   vi.clearAllMocks();
+  page.hydrated = true;
   month = dashboard({
     recentEntries: [paidPhone, salary, taxi, share, netflix],
     pendingBills: [pendingRow()],
@@ -254,6 +262,20 @@ describe("month", () => {
     await user.click(screen.getByRole("button", { name: /try again/i }));
 
     expect(await table()).toBeInTheDocument();
+  });
+
+  // The server can fail where the browser then loads: both must paint the same
+  // thing first, or React throws the server's page away.
+  it("still reads as loading when the fetch failed before the page took over", async () => {
+    page.hydrated = false;
+    api.getDashboard.mockRejectedValue(new Error("down"));
+    await open();
+
+    await waitFor(() => expect(api.getDashboard).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByRole("status", { name: "Loading your wallet" })).toBeInTheDocument();
+    expect(screen.queryByText("Your wallet did not load.")).not.toBeInTheDocument();
   });
 
   it("treats an answer with no data as a failure", async () => {

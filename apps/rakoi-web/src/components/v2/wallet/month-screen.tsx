@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHydrated } from "@tanstack/react-router";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { LEDGER_SYNC_STATUS } from "@rakoi/domain/constants";
@@ -78,6 +79,7 @@ export function MonthScreen({
   const dashboard = useQuery({ ...options, meta: { reportsOwnErrors: true } });
   const data = dashboard.data?.data;
   const actions = useWalletActions();
+  const hydrated = useHydrated();
 
   const ignore = (id: string) =>
     queryClient.setQueryData(options.queryKey, (previous) =>
@@ -98,7 +100,9 @@ export function MonthScreen({
     <div {...stylex.props(styles.root)}>
       <WalletHeader tab="month" month={shown} onMonthChange={onMonthChange} />
 
-      {dashboard.isPending ? (
+      {/* The server can fail where the browser then loads, so a failure only
+          shows once the page has hydrated: both paint loading first. */}
+      {dashboard.isPending || (!data && !hydrated) ? (
         <div role="status" aria-label={t("loading")} {...stylex.props(styles.loading)}>
           <Skeleton style={styles.loadingCard} />
           <Skeleton style={styles.loadingRows} />

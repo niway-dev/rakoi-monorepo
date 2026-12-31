@@ -155,3 +155,6 @@ export function comingUp(bills: RecurringBillRow[], month: string) {
     .sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name))
     .slice(0, 2);
 }
+
+/** A sentence that ends in a short month ("2 ene.") already has its dot. */
+export const oneStop = (sentence: string) => sentence.replace(/(?<!\.)\.\.$/, ".");

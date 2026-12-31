@@ -55,9 +55,12 @@ const styles = stylex.create({
     fontWeight: "inherit",
     gap: 8,
     lineHeight: "inherit",
-    marginBlock: -11,
+    // A 44px target that gives its extra height back to the row. Padding, so a
+    // name on several lines stays clear of the line under it.
+    marginBlock: -12,
     minHeight: 44,
-    padding: 0,
+    paddingBlock: 12,
+    paddingInline: 0,
     textAlign: "left",
   },
   more: {

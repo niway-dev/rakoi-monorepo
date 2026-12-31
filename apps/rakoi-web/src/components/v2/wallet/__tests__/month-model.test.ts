@@ -11,6 +11,7 @@ import {
   parseMonth,
   shiftMonth,
   totalsByCurrency,
+  oneStop,
 } from "../month-model";
 import { billRow, entryRow, pendingRow } from "./fixtures";
 
@@ -157,5 +158,13 @@ describe("the month's bills", () => {
       { name: "Gym", day: "2027-02-28" },
       { name: "Phone", day: "2027-02-28" },
     ]);
+  });
+});
+
+describe("oneStop", () => {
+  // Spanish short months end in a dot: "2 ene." followed by the sentence's own.
+  it("ends a sentence on one dot when its last word brought one", () => {
+    expect(oneStop("Lo que viene: Música el 2 ene..")).toBe("Lo que viene: Música el 2 ene.");
+    expect(oneStop("Coming up: Música on Jan 2.")).toBe("Coming up: Música on Jan 2.");
   });
 });
