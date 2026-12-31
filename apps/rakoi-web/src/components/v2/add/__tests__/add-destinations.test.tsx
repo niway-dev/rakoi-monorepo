@@ -632,6 +632,50 @@ describe("<AddSheet /> — a repeating group expense", () => {
   });
 });
 
+describe("<AddSheet /> — when the address changes under it", () => {
+  it("starts over on the repeat the new address asks for", async () => {
+    const { router } = await renderSheet("/groups/g-1?add=1");
+    await loaded();
+
+    await act(() =>
+      router.navigate({
+        to: "/groups/$groupId",
+        params: { groupId: "g-1" },
+        search: { add: "repeat" } as never,
+      }),
+    );
+
+    await waitFor(() => expect(repeat("Every month")).toHaveAttribute("aria-selected", "true"));
+    await act(() =>
+      router.navigate({
+        to: "/groups/$groupId",
+        params: { groupId: "g-1" },
+        search: { add: 1 } as never,
+      }),
+    );
+    await waitFor(() => expect(repeat("No")).toHaveAttribute("aria-selected", "true"));
+  });
+
+  it("starts over on the new group, not on what was chosen over the last one", async () => {
+    const { user, router } = await renderSheet("/groups/g-1?add=1");
+    await loaded();
+    await user.click(await chip("My wallet"));
+
+    await act(() =>
+      router.navigate({
+        to: "/groups/$groupId",
+        params: { groupId: "g-2" },
+        search: { add: 1 } as never,
+      }),
+    );
+
+    await waitFor(async () =>
+      expect(await chip("Depa Jesús María")).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(await chip("My wallet")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
 describe("useAddSheet().finish", () => {
   function Finisher() {
     const sheet = useAddSheet();

@@ -93,7 +93,10 @@ export function AddSheet() {
             onDirtyChange={setDirty}
           />
         ) : (
+          // What was chosen belongs to the address it was chosen under: Back
+          // and Forward can change it with the sheet still open.
           <NewEntry
+            key={`${groupId}:${repeating}`}
             routeGroupId={groupId}
             initialRepeat={repeating ? "monthly" : "none"}
             onSaved={sheet.finish}
