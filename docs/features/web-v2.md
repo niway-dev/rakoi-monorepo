@@ -78,6 +78,10 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
   `people-panel` test id.
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
   the sentences are computed per currency.
+- The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
+  legacy `memberBreakdown` balance adds currencies together.
+- The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
+  hydration fails for people in other time zones.
 - An expense does not say which recurring item created it, so rows cannot be marked as repeating.
 - `vite build` does not report a missing import. Run `tsc` before trusting a green build.
 - Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and

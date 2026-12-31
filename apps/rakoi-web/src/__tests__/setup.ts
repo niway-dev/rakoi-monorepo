@@ -153,13 +153,13 @@ const I18N_KEY_MAP: Record<string, string> = {
   pinFailed: "Failed to pin group",
   // common
   you: "You",
-  // recurring, members and groups keys used by the group screen
-  "recurring.generateNow": "Generate now",
-  "recurring.pausedToast": "Recurring charge paused",
-  "recurring.resumedToast": "Recurring charge resumed",
-  "recurring.updateFailed": "Failed to update",
-  "recurring.generated": "Billing period generated",
-  "recurring.generateFailed": "Failed to generate",
+  // recurring keys the group screen shares with the recurring screen
+  "recurring.generateNow": en.recurring.generateNow,
+  "recurring.pausedToast": en.recurring.pausedToast,
+  "recurring.resumedToast": en.recurring.resumedToast,
+  "recurring.updateFailed": en.recurring.updateFailed,
+  "recurring.generated": en.recurring.generated,
+  "recurring.generateFailed": en.recurring.generateFailed,
 };
 
 function interpolate(template: string, params?: Record<string, string>): string {

@@ -122,16 +122,28 @@ export function GroupScreen({
   );
   const currencies = groupCurrencies(group.currencyCode, expenses, data?.balancesByCurrency);
   const names = memberNames(matrix.columns, t("unnamed"));
+  // Whether a bare figure could be read as the group's currency when it is not.
+  const showCurrency = currencies.length > 1 || currencies[0] !== group.currencyCode;
 
-  const balanceIn = (currency: string) => {
-    if (currencies.length > 1) {
-      const entry = data?.balancesByCurrency?.find(
+  // The card and the sentences read this one function, so they cannot disagree.
+  // `null` means the balance in that currency cannot be told.
+  const balanceIn = (currency: string): number | null => {
+    if (!data) return null;
+    if (data.balancesByCurrency) {
+      // The server leaves zero balances out.
+      const entry = data.balancesByCurrency.find(
         (b) => b.memberId === currentMemberId && b.currency === currency,
       );
-      if (entry) return entry.amountMinor;
+      return entry?.amountMinor ?? 0;
     }
-    return data?.memberBreakdown.find((m) => m.memberId === currentMemberId)?.balance ?? 0;
+    // The legacy balance adds every currency together.
+    if (showCurrency) return null;
+    return data.memberBreakdown.find((m) => m.memberId === currentMemberId)?.balance ?? 0;
   };
+  const ownBalances = currencies.flatMap((currency) => {
+    const balance = balanceIn(currency);
+    return balance === null ? [] : [{ currency, balance }];
+  });
 
   const isAdmin = members.find((member) => member.id === currentMemberId)?.role === "admin";
 
@@ -168,12 +180,16 @@ export function GroupScreen({
         </div>
       </header>
 
-      <BalanceCard
-        detail={detail}
-        currencies={currencies}
-        totals={matrix.totals}
-        balancesByCurrency={data?.balancesByCurrency}
-      />
+      {/* The group's own figures add currencies together, so without the
+          balances there is no card. The expenses section offers the retry. */}
+      {ownBalances.length === currencies.length && (
+        <BalanceCard
+          group={group}
+          balances={ownBalances}
+          showCurrency={showCurrency}
+          totals={matrix.totals}
+        />
+      )}
       <CurrencyBalancesPanel simplifiedDebtsByCurrency={data?.simplifiedDebtsByCurrency} />
 
       <div {...stylex.props(styles.columns)}>
@@ -197,6 +213,7 @@ export function GroupScreen({
             }
             currentMemberId={currentMemberId}
             names={names}
+            showCurrency={showCurrency}
             balanceIn={balanceIn}
           />
         </section>

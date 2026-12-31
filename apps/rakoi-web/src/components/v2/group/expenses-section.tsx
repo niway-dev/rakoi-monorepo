@@ -48,6 +48,7 @@ export function ExpensesSection({
   onViewChange,
   currentMemberId,
   names,
+  showCurrency,
   balanceIn,
 }: {
   groupId: string;
@@ -58,8 +59,10 @@ export function ExpensesSection({
   onViewChange: (view: ExpensesView) => void;
   currentMemberId: string;
   names: ReadonlyMap<string, string>;
-  /** The current member's balance in a currency, payments included. */
-  balanceIn: (currency: string) => number;
+  /** Name the currency beside every figure. */
+  showCurrency: boolean;
+  /** The current member's balance in a currency, payments included; `null` if unknown. */
+  balanceIn: (currency: string) => number | null;
 }) {
   const t = useTranslations("groupScreen");
   const [showAll, setShowAll] = useState(false);
@@ -118,13 +121,20 @@ export function ExpensesSection({
       </SegmentedPanel>
       {/* Every expense, so that the columns add up to the totals under them. */}
       <SegmentedPanel value="person">
-        <ByPersonTable groupId={groupId} matrix={matrix} names={names} />
+        <ByPersonTable
+          groupId={groupId}
+          matrix={matrix}
+          names={names}
+          showCurrency={showCurrency}
+        />
         {me >= 0 &&
           matrix.totals.map(({ currency, paid, shares }) => {
+            const known = balanceIn(currency);
+            if (known === null) return null;
             const { balance, payments, ...spent } = explainBalance({
               paid: paid[me]!,
               share: shares[me]!,
-              balance: balanceIn(currency),
+              balance: known,
             });
             const money = (amountMinor: number) =>
               formatShellMoney(Math.abs(amountMinor), currency);

@@ -23,13 +23,19 @@ export const Route = createFileRoute("/_authenticated/groups/$groupId/")({
   // How the expenses are shown: "My share" unless the URL says otherwise.
   validateSearch: (search: Record<string, unknown>): { view?: "person" } =>
     search.view === "person" ? { view: "person" } : {},
-  loader: ({ context, params }) =>
-    Promise.all([
+  loader: ({ context, params }) => {
+    // Never rejects: its section reports its own failure.
+    const recurring = context.queryClient.prefetchQuery(recurringQueryOptions(params.groupId));
+    return Promise.all([
       context.queryClient.ensureQueryData(groupDetailQueryOptions(params.groupId)),
       context.queryClient.ensureQueryData(groupBalancesQueryOptions(params.groupId)),
-      // Never throws: its section reports its own failure.
-      context.queryClient.prefetchQuery(recurringQueryOptions(params.groupId)),
-    ]),
+      // A navigation in the browser does not wait for it. The server render
+      // does: otherwise it draws the skeleton while the data can reach the
+      // browser before hydration, and React then reports a mismatch (seen in
+      // about one production load in twenty).
+      typeof window === "undefined" ? recurring : undefined,
+    ]);
+  },
   component: GroupDetailPage,
   pendingComponent: LoadingSkeleton,
   pendingMs: 0,

@@ -18,6 +18,7 @@ import {
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { formatShellMoney, splitShellMoney } from "../shell/money";
 import type { ExpenseMatrix, MatrixRow } from "./expense-matrix";
+import { LocalDay } from "./local-day";
 
 const styles = stylex.create({
   concept: {
@@ -93,10 +94,6 @@ export function MyShareTable({
   const tCommon = useTranslations("common");
   const { locale } = useLocale();
   const openExpense = useOpenExpense(groupId);
-  const date = new Intl.DateTimeFormat(locale === "es" ? "es-PE" : locale, {
-    day: "numeric",
-    month: "short",
-  });
   const list = new Intl.ListFormat(locale);
 
   return (
@@ -120,18 +117,14 @@ export function MyShareTable({
             (sum, split) => (split.memberId === currentMemberId ? sum + split.amount : sum),
             0,
           );
-          const note = [
-            date.format(new Date(expense.createdAt)),
-            expense.splitType === SPLIT_TYPES.EXTRAS ? t("withExtras") : null,
-          ]
-            .filter(Boolean)
-            .join(", ");
-
           return (
             <DataTableRow key={expense.id} onClick={openExpense(expense.id)}>
               <DataTableCell header>
                 <ExpenseLink groupId={groupId} expense={expense} />
-                <span {...stylex.props(styles.note)}>{note}</span>
+                <span {...stylex.props(styles.note)}>
+                  <LocalDay iso={expense.createdAt} locale={locale} />
+                  {expense.splitType === SPLIT_TYPES.EXTRAS && `, ${t("withExtras")}`}
+                </span>
               </DataTableCell>
               <DataTableCell>
                 <span {...stylex.props(styles.quiet)}>{list.format(payers)}</span>
@@ -156,16 +149,17 @@ export function ByPersonTable({
   groupId,
   matrix: { columns, rows, totals },
   names,
+  showCurrency,
 }: {
   groupId: string;
   matrix: ExpenseMatrix;
   names: ReadonlyMap<string, string>;
+  /** Otherwise the figures stand alone, as on the board. */
+  showCurrency: boolean;
 }) {
   const t = useTranslations("groupScreen");
   const tCommon = useTranslations("common");
   const openExpense = useOpenExpense(groupId);
-  // With one currency the figures stand alone, as on the board.
-  const mixed = totals.length > 1;
   const figure = (amountMinor: number, currency: string) =>
     splitShellMoney(amountMinor, currency).amount;
 
@@ -197,7 +191,7 @@ export function ByPersonTable({
                     </span>
                     <span {...stylex.props(visuallyHidden.root)}>{t("notInSplit")}</span>
                   </>
-                ) : mixed ? (
+                ) : showCurrency ? (
                   formatShellMoney(cell.share, currency)
                 ) : (
                   figure(cell.share, currency)
@@ -207,7 +201,7 @@ export function ByPersonTable({
             ))}
             <DataTableCell numeric>
               <span {...stylex.props(styles.strong)}>
-                {mixed
+                {showCurrency
                   ? formatShellMoney(expense.amount, currency)
                   : figure(expense.amount, currency)}
               </span>
@@ -219,7 +213,7 @@ export function ByPersonTable({
         {totals.map((entry) => (
           <DataTableRow key={entry.currency}>
             <DataTableCell header footer>
-              {mixed ? t("theirShareIn", { currency: entry.currency }) : t("theirShare")}
+              {showCurrency ? t("theirShareIn", { currency: entry.currency }) : t("theirShare")}
             </DataTableCell>
             {entry.shares.map((share, index) => (
               <DataTableCell key={columns[index]!.memberId} numeric footer>

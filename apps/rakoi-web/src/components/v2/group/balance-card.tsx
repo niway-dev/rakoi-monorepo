@@ -4,39 +4,30 @@ import { AmountCard } from "../primitives/amount-card";
 import { formatShellMoney, splitShellMoney } from "../shell/money";
 import type { MatrixTotals } from "./expense-matrix";
 
-type CurrencyBalance = { memberId: string; currency: string; amountMinor: number };
-
 /** What the current member is owed or owes. One figure per currency. */
 export function BalanceCard({
-  detail: { group, currentMemberId },
-  currencies,
+  group,
+  balances,
+  showCurrency,
   totals,
-  balancesByCurrency,
 }: {
-  detail: GroupDetailResult;
-  currencies: ReadonlyArray<string>;
+  group: GroupDetailResult["group"];
+  /** The member's balance in every currency of the group, the group's own first. */
+  balances: ReadonlyArray<{ currency: string; balance: number }>;
+  /** The group spends in more than its own currency, or in another one. */
+  showCurrency: boolean;
   totals: ReadonlyArray<MatrixTotals>;
-  balancesByCurrency: ReadonlyArray<CurrencyBalance> | undefined;
 }) {
   const t = useTranslations();
-  const mixed = currencies.length > 1 || currencies[0] !== group.currencyCode;
+  const open = balances.filter((entry) => entry.balance !== 0);
+  const shown = open.length > 0 ? open : balances.slice(0, 1);
 
-  const own = mixed
-    ? currencies.flatMap((currency) => {
-        const balance = balancesByCurrency?.find(
-          (entry) => entry.memberId === currentMemberId && entry.currency === currency,
-        )?.amountMinor;
-        return balance ? [{ currency, balance }] : [];
-      })
-    : [{ currency: group.currencyCode, balance: group.userBalance }];
-  const balances = own.length > 0 ? own : [{ currency: group.currencyCode, balance: 0 }];
-
-  const [first, ...more] = balances.map(({ currency, balance }) => ({
+  const [first, ...more] = shown.map(({ currency, balance }) => ({
     label: t(balance > 0 ? "shell.owed" : balance < 0 ? "shell.owe" : "shell.settled"),
     ...splitShellMoney(Math.abs(balance), currency),
   }));
 
-  const total = mixed
+  const total = showCurrency
     ? totals.map((entry) => formatShellMoney(entry.total, entry.currency)).join(" + ")
     : formatShellMoney(group.totalExpenses, group.currencyCode);
 

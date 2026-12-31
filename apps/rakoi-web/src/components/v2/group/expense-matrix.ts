@@ -128,7 +128,8 @@ export function buildExpenseMatrix({
 
 /**
  * The numbers behind "you paid X, your share is Y, so your balance is Z".
- * `payments` is what settlements already moved: positive when the member paid
+ * `payments` is derived: whatever the balance holds beyond paid minus share,
+ * which is what settlements already moved. Positive when the member paid
  * someone back, negative when they were paid.
  */
 export function explainBalance({

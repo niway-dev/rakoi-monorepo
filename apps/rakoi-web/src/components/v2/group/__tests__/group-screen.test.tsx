@@ -180,6 +180,8 @@ const toggle = vi.mocked(api.recurring.toggleRecurringConfig);
 const generate = vi.mocked(api.recurring.generateBillingPeriod);
 
 const onOpenPeople = vi.fn();
+/** The accessible name of the balance card, whichever way the balance goes. */
+const CARD = /^(You're owed|You owe|Settled)$/;
 
 async function renderScreen(data: GroupDetailResult = detail(), path = "/groups/g-1") {
   return renderInRouter(<GroupScreen detail={data} onOpenPeople={onOpenPeople} />, path);
@@ -236,9 +238,10 @@ describe("GroupScreen balance card", () => {
     [-18540, "You owe", "185.40"],
     [0, "Settled", "0.00"],
   ])("shows %i as %s %s", async (balance, label, amount) => {
+    getBalances.mockResolvedValue(balances({ myBalance: balance }) as never);
     await renderScreen(detail({ balance }));
 
-    const card = screen.getByRole("group", { name: label });
+    const card = await screen.findByRole("group", { name: label });
     expect(card).toHaveTextContent(`S/${amount}`);
     expect(card).toHaveTextContent("Group total · S/ 1,522.00");
     expect(card).toHaveTextContent("2 expenses");
@@ -247,7 +250,35 @@ describe("GroupScreen balance card", () => {
   it("counts a single expense in the singular", async () => {
     await renderScreen(detail({ count: 1 }));
 
-    expect(screen.getByRole("group", { name: "You're owed" })).toHaveTextContent("1 expense");
+    expect(await screen.findByRole("group", { name: "You're owed" })).toHaveTextContent(
+      "1 expense",
+    );
+  });
+
+  // Without the balances there is no telling whether the group's own figure adds
+  // two currencies together.
+  it("shows no figure until the balances are known", async () => {
+    getBalances.mockResolvedValueOnce(failed as never);
+    await renderScreen();
+
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("group", { name: CARD })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("group", { name: CARD })).toBeInTheDocument();
+  });
+
+  it("agrees with the sentence when the group summary is out of date", async () => {
+    getBalances.mockResolvedValue(
+      balances({
+        byCurrency: [{ memberId: "diego", currency: "PEN", amountMinor: 3800 }],
+      }) as never,
+    );
+    await renderScreen(detail({ balance: -2100 }), "/groups/g-1?view=person");
+
+    expect(await screen.findByText(/So you're settled\./)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Settled" })).toHaveTextContent("S/0.00");
   });
 });
 
@@ -337,7 +368,7 @@ describe("GroupScreen expenses, by person", () => {
   });
 
   it("marks who paid, totals each person and explains the balance", async () => {
-    await renderScreen(detail({ balance: -2100 }), "/groups/g-1?view=person");
+    await renderScreen(detail({ balance: 300, total: 24500 }), "/groups/g-1?view=person");
 
     const [, first, , footer] = rowsOf(await table());
     expect(cellsOf(first!)).toEqual(["Cena en San Blas", "45.00", "83.00paid", "45.00", "173.00"]);
@@ -442,6 +473,93 @@ describe("GroupScreen with several currencies", () => {
   });
 });
 
+describe("GroupScreen with a currency the member has settled", () => {
+  const dollars = { currencyCode: "USD" };
+  const hotel = expense("e3", "Hotel", 31, "me", { me: 3000, diego: 3000 }, dollars);
+  const cena = expense("e4", "Cena", 29, "diego", { me: 3000, diego: 3000 }, dollars);
+  const menu = expense("e5", "Menú", 27, "diego", { me: 3000, diego: 3000, mateo: 3000 });
+
+  // Settled in dollars, owing in soles. The server leaves the zero out, and its
+  // legacy balance adds both currencies.
+  it("does not show the legacy balance as a debt in that currency", async () => {
+    getBalances.mockResolvedValue(
+      balances({
+        expenses: [hotel, cena, menu],
+        byCurrency: [{ memberId: "me", currency: "PEN", amountMinor: -3000 }],
+      }) as never,
+    );
+    await renderScreen(detail({ balance: -3000 }), "/groups/g-1?view=person");
+
+    expect(
+      await screen.findByText(
+        `You paid ${usd(6000)} and your share is ${usd(6000)}. So you're settled.`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("You paid S/ 0.00 and your share is S/ 30.00. So you owe S/ 30.00."),
+    ).toBeInTheDocument();
+    const card = screen.getByRole("group", { name: "You owe" });
+    expect(card).toHaveTextContent("S/30.00");
+    expect(card).not.toHaveTextContent(splitShellMoney(3000, "USD").currency + "30.00");
+  });
+
+  // Only the legacy balance is known, and it cannot be split by currency.
+  it("claims no balance when the server sends none per currency", async () => {
+    getBalances.mockResolvedValue(balances({ expenses: [hotel, menu] }) as never);
+    await renderScreen(detail(), "/groups/g-1?view=person");
+
+    await table();
+    expect(screen.queryByText(/So you/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: CARD })).not.toBeInTheDocument();
+  });
+});
+
+describe("GroupScreen with only a currency other than the group's", () => {
+  const hotel = expense(
+    "e3",
+    "Hotel",
+    31,
+    "me",
+    { me: 6000, diego: 6000 },
+    { currencyCode: "USD" },
+  );
+
+  beforeEach(() => {
+    getBalances.mockResolvedValue(
+      balances({
+        expenses: [hotel],
+        // Differs from the legacy balance, so the source of each figure shows.
+        byCurrency: [{ memberId: "me", currency: "USD", amountMinor: 4500 }],
+      }) as never,
+    );
+  });
+
+  it("names the currency in the table by person", async () => {
+    await renderScreen(detail(), "/groups/g-1?view=person");
+
+    const [, first, footer] = rowsOf(await table());
+    expect(cellsOf(first!)).toEqual([
+      "Hotel",
+      `${usd(6000)}paid`,
+      usd(6000),
+      "—Not in this expense",
+      usd(12000),
+    ]);
+    expect(cellsOf(footer!)[0]).toBe("Their share (USD)");
+  });
+
+  it("shows the same balance on the card and in the sentence", async () => {
+    await renderScreen(detail(), "/groups/g-1?view=person");
+
+    const figure = splitShellMoney(4500, "USD");
+    const card = await screen.findByRole("group", { name: "You're owed" });
+    expect(card).toHaveTextContent(`${figure.currency}${figure.amount}`);
+    expect(screen.getByText(new RegExp(`So you're owed `))).toHaveTextContent(
+      `So you're owed ${usd(4500)}.`,
+    );
+  });
+});
+
 describe("GroupScreen recurring", () => {
   const configs = [
     config("r1", "Internet", 8990, "diego"),
@@ -475,7 +593,7 @@ describe("GroupScreen recurring", () => {
     await waitFor(() =>
       expect(toggle).toHaveBeenCalledWith({ configId: "r1", groupId: "g-1", active: false }),
     );
-    expect(toast.success).toHaveBeenCalledWith("Recurring charge paused");
+    expect(toast.success).toHaveBeenCalledWith("Paused");
   });
 
   it("reports a failed switch", async () => {
@@ -498,7 +616,7 @@ describe("GroupScreen recurring", () => {
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
     await userEvent.click(await screen.findByRole("button", { name: "Options for Internet" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Generate now" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Generate Now" }));
 
     await waitFor(() => expect(track).toHaveBeenCalledWith("billing_period_generated"));
     expect(generate).toHaveBeenCalledWith({ configId: "r1", groupId: "g-1" });
@@ -517,7 +635,7 @@ describe("GroupScreen recurring", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Options for Agua" }));
 
-    expect(await screen.findByRole("menuitem", { name: "Generate now" })).toHaveAttribute(
+    expect(await screen.findByRole("menuitem", { name: "Generate Now" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

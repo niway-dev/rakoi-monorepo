@@ -119,7 +119,8 @@ export function AmountCard({
       </svg>
       <div {...stylex.props(styles.body)}>
         {[{ label, amount, currency }, ...more].map((figure, index) => (
-          <div key={figure.currency}>
+          // Two currencies can share a symbol, and the figures never reorder.
+          <div key={`${index}-${figure.currency}`}>
             <p id={index === 0 ? labelId : undefined} {...stylex.props(styles.label)}>
               {figure.label}
             </p>
