@@ -3,8 +3,18 @@ import { Effect, Layer } from "effect";
 import { eq } from "drizzle-orm";
 import { walletContract } from "@rakoi/api-contract";
 import { logError } from "../../utils/log";
-import { createDatabaseClient } from "@rakoi/infra-db/client";
-import { LedgerEntryRepoLive, RecurringBillRepoLive } from "@rakoi/infra-db/layers";
+import {
+  createDatabaseClient,
+  createTransactionalClient,
+  type DatabaseClient,
+} from "@rakoi/infra-db/client";
+import {
+  LedgerEntryRepoLive,
+  RecurringBillRepoLive,
+  MemberRepoLive,
+  GroupRepoLive,
+  RecurringConfigRepoLive,
+} from "@rakoi/infra-db/layers";
 import {
   LedgerEntryRepository,
   RecurringBillRepository,
@@ -15,10 +25,12 @@ import { expenseTable } from "@rakoi/infra-db/schemas";
 import {
   createLedgerEntry,
   confirmLedgerEntry,
+  createRecurringBill as createRecurringBillUseCase,
+  createPaidRecurringBill,
+  getGroupRecurring,
   syncLedgerEntry,
   skipBillEntry,
   unskipBillEntry,
-  createRecurringBill,
   updateRecurringBill,
   ensureMonthlyBillEntries,
   getWalletDashboard,
@@ -34,10 +46,17 @@ import {
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
 import type { LedgerCategory } from "@rakoi/domain/constants";
+import { currentMonth, isMonthCurrentInAnyTimezone } from "./month";
 
 const db = createDatabaseClient(env.DATABASE_URL);
 
-const appLayer = Layer.mergeAll(LedgerEntryRepoLive(db), RecurringBillRepoLive(db));
+const appLayer = Layer.mergeAll(
+  LedgerEntryRepoLive(db),
+  RecurringBillRepoLive(db),
+  MemberRepoLive(db),
+  GroupRepoLive(db),
+  RecurringConfigRepoLive(db),
+);
 
 const ledgerRepo = new LedgerEntryRepository(db);
 const billRepo = new RecurringBillRepository(db);
@@ -49,21 +68,27 @@ async function run<T>(effect: Effect.Effect<T, any, never>): Promise<T> {
   return Effect.runPromise(effect);
 }
 
-function currentMonth(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const mon = String(now.getMonth() + 1).padStart(2, "0");
-  return `${year}-${mon}`;
-}
-
 const impl = implement(walletContract).$context<{ headers: Headers }>();
 
 export const walletRouter = impl.router({
+  getGroupRecurring: impl.getGroupRecurring.use(authMiddleware).handler(async ({ context }) => {
+    const userId = context.user.id;
+    try {
+      const items = await run(getGroupRecurring(userId).pipe(Effect.provide(appLayer)));
+      return { data: items, error: null };
+    } catch (e) {
+      logError("api:getGroupRecurring", String(e), { userId });
+      throw new ORPCError("INTERNAL_SERVER_ERROR", {
+        message: "Failed to load group recurring",
+      });
+    }
+  }),
+
   getDashboard: impl.getDashboard.use(authMiddleware).handler(async ({ input, context }) => {
     const userId = context.user.id;
     const month = input.month ?? currentMonth();
     try {
-      if (month === currentMonth()) {
+      if (isMonthCurrentInAnyTimezone(month, new Date())) {
         await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer))).catch(
           (e) => {
             logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
@@ -197,19 +222,39 @@ export const walletRouter = impl.router({
 
   createBill: impl.createBill.use(authMiddleware).handler(async ({ input, context }) => {
     const userId = context.user.id;
+    const billData = {
+      name: input.name,
+      amount: input.amount,
+      currency: input.currency,
+      category: input.category,
+      dueDayOfMonth: input.dueDayOfMonth,
+      active: input.active,
+    };
+    const paidOn = input.paidOn;
     try {
+      if (paidOn) {
+        const { db: txDb, pool } = createTransactionalClient(env.DATABASE_URL);
+        try {
+          const bill = await txDb.transaction(async (tx) => {
+            const txClient = tx as unknown as DatabaseClient;
+            const txLayer = Layer.mergeAll(
+              LedgerEntryRepoLive(txClient),
+              RecurringBillRepoLive(txClient),
+            );
+            return run(
+              createPaidRecurringBill({ ...billData, paidOn }, userId).pipe(
+                Effect.provide(txLayer),
+              ),
+            );
+          });
+          return { data: bill, error: null };
+        } finally {
+          await pool.end();
+        }
+      }
+
       const bill = await run(
-        createRecurringBill(
-          {
-            name: input.name,
-            amount: input.amount,
-            currency: input.currency,
-            category: input.category,
-            dueDayOfMonth: input.dueDayOfMonth,
-            active: input.active,
-          },
-          userId,
-        ).pipe(Effect.provide(appLayer)),
+        createRecurringBillUseCase(billData, userId).pipe(Effect.provide(appLayer)),
       );
       return { data: bill, error: null };
     } catch (e) {

@@ -238,3 +238,18 @@ export type PendingBillCard = {
   note: string | null;
   status: string; // ledger_entry.status: 'pending' | 'skipped'
 };
+
+export type PaidBillCard = PendingBillCard & {
+  paidAt: Date; // recurring_bill_entry.paid_at
+};
+
+export type GroupRecurringItem = {
+  configId: string;
+  groupId: string;
+  groupName: string;
+  name: string;
+  amount: number;
+  currency: string;
+  frequency: string;
+  userShare: number;
+};

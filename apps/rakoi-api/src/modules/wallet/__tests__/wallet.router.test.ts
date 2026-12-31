@@ -22,6 +22,7 @@ import {
   InvalidAmount,
   EntryNotSkipped,
 } from "@rakoi/application/wallet";
+import { createTransactionalClient } from "@rakoi/infra-db/client";
 
 // ── Hoisted mocks ─────────────────────────────────────────────────────────────────
 // These vi.mock calls are hoisted by Vitest to the top of the file before any imports.
@@ -38,15 +39,22 @@ vi.mock("@rakoi/infra-db/client", () => ({
 
 vi.mock("@rakoi/infra-db/layers", async () => {
   const { Layer } = await import("effect");
-  const { LedgerEntryRepo, RecurringBillRepo } = await import("@rakoi/application/services");
+  const { LedgerEntryRepo, RecurringBillRepo, MemberRepo, GroupRepo, RecurringConfigRepo } =
+    await import("@rakoi/application/services");
   // Return real Effect Layers backed by empty stub implementations.
   // Effect.provide succeeds even if the mocked skipBillEntry never actually accesses the layer,
   // because a Layer.succeed with a no-op impl satisfies the type-level requirement.
   const stubLedgerRepo = {} as unknown as InstanceType<typeof LedgerEntryRepo>;
   const stubBillRepo = {} as unknown as InstanceType<typeof RecurringBillRepo>;
+  const stubMemberRepo = {} as unknown as InstanceType<typeof MemberRepo>;
+  const stubGroupRepo = {} as unknown as InstanceType<typeof GroupRepo>;
+  const stubConfigRepo = {} as unknown as InstanceType<typeof RecurringConfigRepo>;
   return {
     LedgerEntryRepoLive: vi.fn(() => Layer.succeed(LedgerEntryRepo, stubLedgerRepo)),
     RecurringBillRepoLive: vi.fn(() => Layer.succeed(RecurringBillRepo, stubBillRepo)),
+    MemberRepoLive: vi.fn(() => Layer.succeed(MemberRepo, stubMemberRepo)),
+    GroupRepoLive: vi.fn(() => Layer.succeed(GroupRepo, stubGroupRepo)),
+    RecurringConfigRepoLive: vi.fn(() => Layer.succeed(RecurringConfigRepo, stubConfigRepo)),
   };
 });
 
@@ -76,6 +84,9 @@ const unconfirmBillEntryMock = vi.fn();
 const updateBillEntryOverrideMock = vi.fn();
 const ensureMonthlyBillEntriesMock = vi.fn();
 const getWalletDashboardMock = vi.fn();
+const createRecurringBillMock = vi.fn();
+const createPaidRecurringBillMock = vi.fn();
+const getGroupRecurringMock = vi.fn();
 
 vi.mock("@rakoi/application/wallet", async () => {
   // Re-export the real error classes so instanceof checks in the router work correctly.
@@ -90,6 +101,9 @@ vi.mock("@rakoi/application/wallet", async () => {
     updateBillEntryOverride: (...args: unknown[]) => updateBillEntryOverrideMock(...args),
     ensureMonthlyBillEntries: (...args: unknown[]) => ensureMonthlyBillEntriesMock(...args),
     getWalletDashboard: (...args: unknown[]) => getWalletDashboardMock(...args),
+    createRecurringBill: (...args: unknown[]) => createRecurringBillMock(...args),
+    createPaidRecurringBill: (...args: unknown[]) => createPaidRecurringBillMock(...args),
+    getGroupRecurring: (...args: unknown[]) => getGroupRecurringMock(...args),
   };
 });
 
@@ -411,7 +425,7 @@ describe("walletRouter handlers", () => {
 
     it("calls ensureMonthlyBillEntries when input month equals current month", async () => {
       const now = new Date();
-      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 
       await callHandler(walletRouter.getDashboard as never, {
         input: { month },
@@ -421,6 +435,21 @@ describe("walletRouter handlers", () => {
       expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", month);
     });
 
+    it("accepts a month that is current in Peru while UTC is already next month", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-04-01T01:00:00.000Z"));
+      try {
+        await callHandler(walletRouter.getDashboard as never, {
+          input: { month: "2026-03" },
+          context: ctx,
+        });
+
+        expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", "2026-03");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("does not call ensureMonthlyBillEntries for a past month", async () => {
       await callHandler(walletRouter.getDashboard as never, {
         input: { month: "2024-01" },
@@ -428,6 +457,137 @@ describe("walletRouter handlers", () => {
       });
 
       expect(ensureMonthlyBillEntriesMock).not.toHaveBeenCalled();
+    });
+
+    it("does not call ensureMonthlyBillEntries for a past month", async () => {
+      await callHandler(walletRouter.getDashboard as never, {
+        input: { month: "2024-01" },
+        context: ctx,
+      });
+
+      expect(ensureMonthlyBillEntriesMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("createBill", () => {
+    const createdBill = { id: "b_1", userId: "u_1", name: "Internet" };
+
+    it("creates a normal bill without opening a transaction when paidOn is absent", async () => {
+      createRecurringBillMock.mockReturnValue(Effect.succeed(createdBill));
+
+      const result = await callHandler(walletRouter.createBill as never, {
+        input: {
+          name: "Internet",
+          amount: 8990,
+          currency: "PEN",
+          category: "services",
+          dueDayOfMonth: 10,
+        },
+        context: ctx,
+      });
+
+      expect(result).toEqual({ data: createdBill, error: null });
+      expect(createRecurringBillMock).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Internet", amount: 8990 }),
+        "u_1",
+      );
+      expect(createTransactionalClient).not.toHaveBeenCalled();
+    });
+
+    it("opens a transaction and closes the pool when paidOn is present", async () => {
+      const poolEnd = vi.fn();
+      const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({}));
+      vi.mocked(createTransactionalClient).mockReturnValueOnce({
+        db: { transaction },
+        pool: { end: poolEnd },
+      } as never);
+      createPaidRecurringBillMock.mockReturnValue(Effect.succeed(createdBill));
+
+      const result = await callHandler(walletRouter.createBill as never, {
+        input: {
+          name: "Internet",
+          amount: 8990,
+          currency: "PEN",
+          category: "services",
+          dueDayOfMonth: 10,
+          paidOn: new Date("2026-05-09T00:00:00.000Z"),
+        },
+        context: ctx,
+      });
+
+      expect(result).toEqual({ data: createdBill, error: null });
+      expect(createTransactionalClient).toHaveBeenCalledWith("postgresql://fake");
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(createPaidRecurringBillMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Internet",
+          amount: 8990,
+          paidOn: new Date("2026-05-09T00:00:00.000Z"),
+        }),
+        "u_1",
+      );
+      expect(createRecurringBillMock).not.toHaveBeenCalled();
+      expect(poolEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the pool when the transaction fails", async () => {
+      const poolEnd = vi.fn();
+      const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({}));
+      vi.mocked(createTransactionalClient).mockReturnValueOnce({
+        db: { transaction },
+        pool: { end: poolEnd },
+      } as never);
+      createPaidRecurringBillMock.mockReturnValue(Effect.die(new Error("db failed")));
+
+      await expect(
+        callHandler(walletRouter.createBill as never, {
+          input: {
+            name: "Internet",
+            amount: 8990,
+            currency: "PEN",
+            category: "services",
+            dueDayOfMonth: 10,
+            paidOn: new Date("2026-05-09T00:00:00.000Z"),
+          },
+          context: ctx,
+        }),
+      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+      expect(poolEnd).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("getGroupRecurring", () => {
+    const items = [
+      {
+        configId: "c_1",
+        groupId: "g_1",
+        groupName: "Depa",
+        name: "Internet",
+        amount: 9000,
+        currency: "PEN",
+        frequency: "monthly",
+        userShare: 4500,
+      },
+    ];
+
+    it("returns the user's recurring shares", async () => {
+      getGroupRecurringMock.mockReturnValue(Effect.succeed(items));
+
+      const result = await callHandler(walletRouter.getGroupRecurring as never, {
+        input: {},
+        context: ctx,
+      });
+
+      expect(result).toEqual({ data: items, error: null });
+      expect(getGroupRecurringMock).toHaveBeenCalledWith("u_1");
+    });
+
+    it("throws INTERNAL_SERVER_ERROR on failure", async () => {
+      getGroupRecurringMock.mockReturnValue(Effect.die(new Error("db error")));
+
+      await expect(
+        callHandler(walletRouter.getGroupRecurring as never, { input: {}, context: ctx }),
+      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     });
   });
 });

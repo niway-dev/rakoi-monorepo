@@ -1,4 +1,9 @@
-import type { RecurringBill, RecurringBillEntry, PendingBillCard } from "../types/entities";
+import type {
+  RecurringBill,
+  RecurringBillEntry,
+  PendingBillCard,
+  PaidBillCard,
+} from "../types/entities";
 
 export interface IRecurringBillRepository {
   createBill(data: {
@@ -16,6 +21,8 @@ export interface IRecurringBillRepository {
   findActiveBillsByUserId(userId: string): Promise<RecurringBill[]>;
 
   findPendingBillCardsForMonth(userId: string, month: string): Promise<PendingBillCard[]>;
+
+  findPaidBillCardsForMonth(userId: string, month: string): Promise<PaidBillCard[]>;
 
   findAllBillsByUserId(userId: string): Promise<RecurringBill[]>;
 
