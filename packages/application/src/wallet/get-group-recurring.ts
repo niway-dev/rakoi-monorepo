@@ -24,11 +24,32 @@ export const getGroupRecurring = (
     if (memberships.length === 0) return [];
 
     const groupIds = memberships.map((m) => m.groupId);
-    const groups = yield* Effect.tryPromise({
-      try: () => groupRepo.findByIds(groupIds),
-      catch: () => new InternalError({ operation: "getGroupRecurring:groups" }),
-    });
+    const [groups, activeMembersByGroup, configsByGroup] = yield* Effect.all(
+      [
+        Effect.tryPromise({
+          try: () => groupRepo.findByIds(groupIds),
+          catch: () => new InternalError({ operation: "getGroupRecurring:groups" }),
+        }),
+        Effect.tryPromise({
+          try: () => memberRepo.getActiveMembersByGroupIds(groupIds),
+          catch: () => new InternalError({ operation: "getGroupRecurring:activeMembers" }),
+        }),
+        Effect.all(
+          groupIds.map((groupId) =>
+            Effect.tryPromise({
+              try: () => configRepo.findActiveByGroupId(groupId),
+              catch: () => new InternalError({ operation: "getGroupRecurring:configs" }),
+            }),
+          ),
+          { concurrency: "unbounded" },
+        ),
+      ],
+      { concurrency: "unbounded" },
+    );
     const groupsById = new Map(groups.map((g) => [g.id, g]));
+    const configsByGroupId = new Map(
+      groupIds.map((groupId, index) => [groupId, configsByGroup[index] ?? []]),
+    );
 
     const items: GroupRecurringItem[] = [];
 
@@ -36,16 +57,8 @@ export const getGroupRecurring = (
       const group = groupsById.get(membership.groupId);
       if (!group) continue;
 
-      const [configs, activeMembers] = yield* Effect.all([
-        Effect.tryPromise({
-          try: () => configRepo.findActiveByGroupId(membership.groupId),
-          catch: () => new InternalError({ operation: "getGroupRecurring:configs" }),
-        }),
-        Effect.tryPromise({
-          try: () => memberRepo.getActiveMembers(membership.groupId),
-          catch: () => new InternalError({ operation: "getGroupRecurring:activeMembers" }),
-        }),
-      ]);
+      const configs = configsByGroupId.get(membership.groupId) ?? [];
+      const activeMembers = activeMembersByGroup[membership.groupId] ?? [];
 
       for (const config of configs) {
         if (!config.isActive) continue;
