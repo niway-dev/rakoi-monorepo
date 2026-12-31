@@ -11,8 +11,10 @@ import { splitShellMoney } from "../shell/money";
 import { AddPerson } from "./add-person";
 import { DeleteExpense } from "./delete-expense";
 import {
+  amountEms,
   buildExpense,
   draftFromExpense,
+  formatAmountInput,
   newDraft,
   payersFor,
   sanitizeAmount,
@@ -308,7 +310,7 @@ export function ExpenseForm({
   };
 
   const symbol = splitShellMoney(0, currency).currency;
-  const ems = 0.55 * Math.max(draft.amount.length, 4) + 0.4 * symbol.length + 0.6;
+  const ems = amountEms(draft.amount, symbol);
 
   return (
     <form {...stylex.props(styles.form)} onSubmit={submit} noValidate>
@@ -344,7 +346,7 @@ export function ExpenseForm({
                 grouped
                 currency={currency}
                 value={draft.amount}
-                placeholder="0.00"
+                placeholder={formatAmountInput(0, currency)}
                 onValueChange={(amount) => change({ amount })}
                 {...stylex.props(text.amount, styles.amount)}
               />

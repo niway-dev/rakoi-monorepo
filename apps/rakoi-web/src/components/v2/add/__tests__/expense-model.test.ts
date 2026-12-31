@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  amountEms,
   buildExpense,
   draftFromExpense,
   formatAmountInput,
@@ -286,5 +287,33 @@ describe("edit", () => {
     expect(built({ ...value, payer: { several: false, memberId: "me" } }).splits).toEqual([
       { memberId: "me", amount: 10000 },
     ]);
+  });
+});
+
+describe("an equal split nobody takes part in", () => {
+  const stored: StoredExpense = {
+    description: "Cena",
+    amount: 10000,
+    splitType: "even",
+    paidBy: [{ memberId: "me", amount: 10000 }],
+    splits: [
+      { memberId: "gone", amount: 5000 },
+      { memberId: "left", amount: 5000 },
+    ],
+  };
+
+  it("is refused when everyone in the stored split has left the group", () => {
+    expect(refusal(draftFromExpense(stored, context))).toBe("noSplit");
+  });
+});
+
+describe("the size of the big amount", () => {
+  // The field shows thousands separators once it is left, and they take room too.
+  it("counts the amount as it is shown, not as it was typed", () => {
+    expect(amountEms("1234567.89", "S/")).toBeCloseTo(0.55 * "1,234,567.89".length + 0.8 + 0.6);
+  });
+
+  it("keeps a short amount large", () => {
+    expect(amountEms("", "S/")).toBeCloseTo(amountEms("12", "S/"));
   });
 });

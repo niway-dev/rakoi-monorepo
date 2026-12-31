@@ -106,6 +106,17 @@ export function formatAmountInput(minor: number, currency: string): string {
   return `${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
 }
 
+export function groupThousands(value: string): string {
+  const [whole = "", decimals] = value.split(/[.,]/);
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`;
+}
+
+/** How wide the big amount and its symbol are, in ems of their own font size. */
+export function amountEms(amount: string, symbol: string): number {
+  return 0.55 * Math.max(groupThousands(amount).length, 4) + 0.4 * symbol.length + 0.6;
+}
+
 export function newDraft(): ExpenseDraft {
   return {
     amount: "",

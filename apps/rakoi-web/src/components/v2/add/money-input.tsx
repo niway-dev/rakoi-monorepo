@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from "react";
-import { sanitizeAmount } from "./expense-model";
+import { exponentOf, groupThousands, sanitizeAmount } from "./expense-model";
 
 /** A text input that only ever holds an amount of its currency. */
 export function MoneyInput({
@@ -8,7 +8,7 @@ export function MoneyInput({
   onValueChange,
   grouped = false,
   ...props
-}: Omit<ComponentProps<"input">, "value" | "onChange"> & {
+}: Omit<ComponentProps<"input">, "value" | "onChange" | "onFocus" | "onBlur"> & {
   value: string;
   currency: string;
   onValueChange: (value: string) => void;
@@ -20,7 +20,7 @@ export function MoneyInput({
   return (
     <input
       type="text"
-      inputMode="decimal"
+      inputMode={exponentOf(currency) === 0 ? "numeric" : "decimal"}
       autoComplete="off"
       {...props}
       value={grouped && !focused ? groupThousands(value) : value}
@@ -32,10 +32,4 @@ export function MoneyInput({
       }}
     />
   );
-}
-
-function groupThousands(value: string): string {
-  const [whole = "", decimals] = value.split(/[.,]/);
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return decimals === undefined ? grouped : `${grouped}.${decimals}`;
 }

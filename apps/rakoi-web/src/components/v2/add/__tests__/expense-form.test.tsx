@@ -258,6 +258,21 @@ describe("<ExpenseForm /> — the fields", () => {
     expect(amount()).toHaveValue("12,345.5");
   });
 
+  it.each([
+    ["PEN", "0.00", "decimal"],
+    ["JPY", "0", "numeric"],
+  ])("asks for an amount the way %s writes it", async (currency, placeholder, keyboard) => {
+    const { user } = await renderForm({ currency });
+    expect(amount()).toHaveAttribute("placeholder", placeholder);
+    expect(amount()).toHaveAttribute("inputmode", keyboard);
+
+    await mode(user, "amounts");
+    expect(screen.getByLabelText("Amount for Bob")).toHaveAttribute("inputmode", keyboard);
+    await user.click(screen.getByRole("button", { name: "You paid" }));
+    await user.click(screen.getByRole("button", { name: "Several people paid" }));
+    expect(screen.getByLabelText("Amount Bob paid")).toHaveAttribute("inputmode", keyboard);
+  });
+
   it("takes no decimals in a currency without them", async () => {
     const { user, onSubmit } = await renderForm({ currency: "JPY" });
     await fill(user, "100.5");
