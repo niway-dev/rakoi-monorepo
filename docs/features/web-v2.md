@@ -42,7 +42,8 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
    `?panel=people` on the group, with the same history rule as the friends sheet. It offers only what
    the server accepts: any member adds a person without an account; an admin removes anyone but
    themselves, renames, changes the category and the invitation limits, and deletes the group; other
-   members can remove only a person without an account and without expenses or payments.
+   members can remove only a person without an account and without expenses or payments. A typed
+   name is saved however the sheet closes, and name and category are saved one at a time.
 9. "Who pays whom" (`settle-up/`) lists the simplified debts, one row per pair and currency.
    `settle-model.ts` decides what can be recorded on each. Recording creates a settlement in the
    debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
@@ -87,6 +88,10 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
   the app shows categories, or stops storing them.
 - **Invitation limits and a new code are folded under "Invite settings", for admins.** _Rejected:_
   leaving the endpoints without a screen. _Reopen when:_ nobody uses limits.
+- **An expired invitation is not saved over without new days.** Saving limits on it asks for a
+  number of days, or a new code. _Rejected:_ sending the empty field, which the server reads as "no
+  expiry" and turns the dead link on for good. _Reopen when:_ the endpoint can change one limit and
+  keep the other.
 - **The summary link is made when someone copies it.** _Rejected:_ making it on opening the sheet,
   which publishes a summary nobody asked for. _Reopen when:_ sharing moves to its own screen.
 
@@ -103,6 +108,12 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
   the "added" toast repeats the name.
 - The server removes a member who still has a balance, so the group's numbers can stop adding up. The
   sheet warns; it does not block.
+- Saving invitation limits replaces both, and the server counts the expiry in whole days from the
+  save. Saving only max uses can push the expiry up to a day later; the form shows the resulting
+  date.
+- The invitation row still offers to copy a link that has expired or run out of uses.
+- `t()` accepts any string: the generated types augment `IntlMessages`, which use-intl 4 ignores.
+  Check keys built in code against `MessageKey` from `@rakoi/i18n`.
 - Updating the summary keeps the same link: `generateShareSummary` reuses the slug.
 - Add and edit expense still use the legacy `members-drawer.tsx`.
 - jsdom throws when it validates a `type="number"` field, so the invitation form validates itself
