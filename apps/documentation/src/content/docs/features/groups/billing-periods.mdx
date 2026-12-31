@@ -43,7 +43,7 @@ When a recurring group's billing date arrives, the system generates a billing pe
 | `apps/rakoi-web/src/server-functions/get-recurring-configs.ts`      | List all recurring configs for a group                                    |
 | `apps/rakoi-web/src/server-functions/generate-billing-period.ts`    | Creates billing period + expense + settlements + notifications per config |
 | `apps/rakoi-web/src/server-functions/pay-all-settlements.ts`        | Pay all/latest outstanding settlements to a creditor                      |
-| `apps/rakoi-web/src/routes/.../recurring.tsx`                       | Config list page with add form, pause/resume, generate now                |
+| `apps/rakoi-web/src/routes/.../recurring.tsx`                       | Now only redirects to the group (the add sheet creates, see below)        |
 | `apps/rakoi-web/src/routes/.../balances.tsx`                        | Accumulated debts section with pay-all/pay-latest per creditor            |
 | `apps/rakoi-web/src/routes/.../index.tsx`                           | "Recurring" button in group detail actions                                |
 
@@ -55,7 +55,7 @@ When a recurring group's billing date arrives, the system generates a billing pe
 
 ### Key Logic
 
-`createRecurringConfig` validates admin role, verifies payer is active member, creates a config row, and marks the group as `type: 'recurring'`. `generateBillingPeriod` reads the config by `configId`, determines participating members (from `memberIds` JSON or all active), creates an auto-expense with payers+splits inline, then individual settlements for each non-payer member. `payAllSettlements` finds all outstanding settlements where the caller is debtor and the target is creditor, creates `payment_submitted` payments for each, and sends a single notification to the creditor. The UI page lists all configs as cards with admin actions (pause/resume, generate now, add new).
+`createRecurringConfig` validates admin role, verifies payer is active member, creates a config row, and marks the group as `type: 'recurring'`. `generateBillingPeriod` reads the config by `configId`, determines participating members (from `memberIds` JSON or all active), creates an auto-expense with payers+splits inline, then individual settlements for each non-payer member. `payAllSettlements` finds all outstanding settlements where the caller is debtor and the target is creditor, creates `payment_submitted` payments for each, and sends a single notification to the creditor. The group screen's "Recurring" section lists the configs with admin actions (pause/resume, generate now); new ones are created in the add sheet (`components/v2/add`), weekly or monthly. Server-function paths in the table above describe the first version.
 
 ## Decisions
 

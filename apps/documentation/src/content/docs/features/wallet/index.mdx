@@ -25,7 +25,7 @@ A per-user financial ledger separate from the Splits module. The wallet tracks p
 | ------------------------------------ | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | [API Layer (Plan A)](plan-a)         | ✅     | 2026-05-10 | SKIPPED status, PendingBillCard, skipEntry + deleteBill endpoints, all-bills listing.                                                        |
 | [Dashboard](dashboard)               | ✅     | 2026-05-10 | Monthly net + in/out, pending bills with skip/mark-paid actions, day-grouped paginated entry list, add-entry FAB.                            |
-| Bills management                     | ✅     | 2026-05-10 | `/wallet/bills` page to create, edit, and toggle recurring bill templates.                                                                   |
+| Bills management                     | ✅     | 2026-05-10 | `/wallet/bills` page to edit and toggle recurring bill templates; the add sheet creates them.                                                |
 | [Bill Corrections](bill-corrections) | ✅     | 2026-05-10 | Undo paid bill to pending, undo skip back to pending, override occurrence amount, skipped bills visible with undo button.                    |
 | [Entry Editing](entry-editing)       | ✅     | 2026-05-11 | Edit and delete manual ledger entries from the dashboard. API-level source guard prevents modifying group expense or recurring-bill entries. |
 | [Billing Email Cron](billing-cron)   | ✅     | 2026-05-11 | Daily Cloudflare cron sends beginning/mid/end-of-month reminder emails for recurring bills. Materializes bill entries on Day 1.              |

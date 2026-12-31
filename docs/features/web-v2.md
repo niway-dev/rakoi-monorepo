@@ -9,6 +9,7 @@ paths:
   - apps/rakoi-web/src/components/app-toasters.tsx
   - apps/rakoi-web/src/routes/__root.tsx
   - apps/rakoi-web/src/routes/_authenticated.tsx
+  - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/recurring.tsx
   - packages/web-ui/src/v2.ts
 ---
 
@@ -20,8 +21,10 @@ group, and manage friends and their account. A group shows what you owe or are o
 be recorded as paid, in full or in part, and the person who receives a payment confirms or disputes
 it. From a group, "People & settings" shows who is in it, adds and removes people, shares the
 invitation and the summary, and lets an admin rename or delete the group. "Add" opens a sheet over
-the current screen to record a group expense: the group, the amount, who paid and how it is split.
-The same sheet edits and deletes an expense. The landing, sign-in, join
+the current screen to record money. A group expense takes the group, the amount, who paid and how it
+is split, and an admin can make it repeat every week or month. "My wallet" takes an expense or an
+income with a category, date, currency and note, and a repeating expense there is a monthly bill.
+The same sheet edits and deletes a group expense. The landing, sign-in, join
 and shared summary screens have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
@@ -53,9 +56,15 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
 10. The add sheet (`components/v2/add`, mounted by `_authenticated.tsx`) opens with `?add=1` on any
     signed-in address, or `?edit=<expenseId>` on a group, with the same history rule as the friends
     sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
-    `expense-model.ts` turns the form into the payload and computes the shares shown; the form owns
-    its state, and `new-expense.tsx` and `edit-expense.tsx` run the mutations. `?add` and `?edit`
-    drop `?friends` and `?panel` from the address, so closing the sheet opens no other one.
+    `?add=repeat` is the same sheet with "Every month" already chosen; the bills tab and the group's
+    recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
+    the form state and is split by destination; `expense-model.ts` and `add-model.ts` turn it into one
+    payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx` and
+    `edit-expense.tsx` run the mutations. `?add` and `?edit` drop `?friends` and `?panel` from the
+    address, so closing the sheet opens no other one.
+11. Creating happens only in the sheet. The wallet month view and the bills tab still view, edit,
+    pay and delete in their old screens. `/groups/$groupId/recurring` redirects to the group, whose
+    "Recurring" section lists, pauses and generates.
 
 ## Decisions
 
@@ -109,7 +118,17 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
 - **A press outside the sheet does not close a form with unsaved input.** Close, Escape and Back
   still do. _Rejected:_ a confirmation dialog. _Reopen when:_ people lose input by those three.
 - **A group expense has no date or category in the form.** _Rejected:_ showing fields that are not
-  saved. _Reopen when:_ group expenses store them.
+  saved. _Reopen when:_ group expenses store them. Wallet entries store both, so they have both.
+- **A group expense repeats weekly or monthly; a wallet expense only monthly.** Every two weeks and
+  every year are no longer offered; items that already have them still display. _Rejected:_ four
+  choices, which the design drops. _Reopen when:_ people ask for them.
+- **A weekly item's billing day is its start date's day, capped at 28, and is not asked.** The API
+  requires the field. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ the
+  server generates weekly items by itself and needs a chosen day.
+- **A new bill is always active.** The old dialog could create it paused. _Rejected:_ an "Active"
+  switch on a form that adds; pause it from the bills tab. _Reopen when:_ people create paused bills.
+- **Income goes only to "My wallet" and cannot repeat.** The API has neither group income nor
+  recurring income. _Reopen when:_ it does.
 - **An edit that leaves the amount and the split alone sends the stored split.** _Rejected:_
   recomputing it, which moves cents or changes shares when people joined since. _Reopen when:_ the
   server computes splits.
@@ -170,6 +189,13 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
   means the group's currency.
 - Payment and reminder notifications written by the server say "S/" whatever the currency.
 - An expense does not say which recurring item created it, so rows cannot be marked as repeating.
+- A group recurring item is not charged by itself. The only cron handles wallet bills; a group
+  expense appears when an admin picks "Generate now". The sheet's hint says so.
+- A recurring item has one payer, and the server accepts it from group admins only. The sheet
+  disables repeating and says why in both cases.
+- An equal split omits `memberIds` when everyone takes part, so people who join later are included.
+- Send a chosen day as `new Date("YYYY-MM-DD")` of the user's local day. `toISOString()` of now is
+  already tomorrow on an evening in Lima.
 - `vite build` does not report a missing import. Run `tsc` before trusting a green build.
 - Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and
   break responsive classes such as `md:static`; `vite dev` does not show it.
