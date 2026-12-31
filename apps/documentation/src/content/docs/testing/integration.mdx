@@ -13,6 +13,7 @@ In-process tests that call the real `rakoi-api` Hono app against a real Neon bra
 - `support.ts` — typed `api()` wrapper plus entity builders (`createGroup`, `getDetail`, `addOfflineMember`, `getBalances`).
 - `*.test.ts` — one file per module (auth, groups, expenses, settlements, friends, wallet, health).
 - `cloudflare-workers-stub.ts` — see below.
+- `slow-network.setup.ts` — repeats connections that never opened; see [Continuous Integration](/testing/ci).
 
 Unit tests for rakoi-api stay in `src/**/__tests__/` and mock their dependencies. Integration tests are a separate Vitest project.
 
