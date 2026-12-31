@@ -11,6 +11,7 @@ const styles = stylex.create({
   content: {
     color: colors.foreground,
     fontFamily: typography.fontSans,
+    fontSize: 16,
     gap: 0,
     lineHeight: 1.4,
     maxWidth: "100%",

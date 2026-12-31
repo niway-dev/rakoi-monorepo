@@ -5,20 +5,6 @@ import { toMinor, type ExpenseContext, type ExpenseDraft, type Payer } from "./e
 import { MoneyInput } from "./money-input";
 import { formatShellMoney } from "../shell/money";
 
-const styles = stylex.create({
-  input: {
-    backgroundColor: "transparent",
-    borderColor: "transparent",
-    borderBlockEndColor: "currentColor",
-    borderStyle: "solid",
-    borderWidth: "0 0 1px",
-    color: "inherit",
-    fontFamily: "inherit",
-    fontSize: 16,
-    fontVariantNumeric: "tabular-nums",
-  },
-});
-
 /** Says how far a set of amounts is from the total. */
 export function Remaining({
   total,
@@ -83,7 +69,7 @@ export function PayerPicker({ id, draft, context, people, onChange, onPicked }: 
                   onValueChange={(value) =>
                     onChange({ ...payer, amounts: { ...payer.amounts, [person.id]: value } })
                   }
-                  {...stylex.props(formStyles.input, styles.input)}
+                  {...stylex.props(formStyles.input)}
                 />
               </li>
             ))}
@@ -117,7 +103,7 @@ export function PayerPicker({ id, draft, context, people, onChange, onPicked }: 
         </div>
       )}
       {(people.length > 1 || payer.several) && (
-        <div {...stylex.props(formStyles.chips)}>
+        <div {...stylex.props(formStyles.chips, formStyles.chipsBelow)}>
           <button
             type="button"
             aria-pressed={payer.several}

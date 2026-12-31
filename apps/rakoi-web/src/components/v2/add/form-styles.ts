@@ -52,6 +52,9 @@ export const formStyles = stylex.create({
     overflowWrap: "anywhere",
     paddingInline: 16,
   },
+  chipsBelow: {
+    paddingBlockStart: 8,
+  },
   list: {
     listStyleType: "none",
     margin: 0,
@@ -74,7 +77,17 @@ export const formStyles = stylex.create({
     color: colors.mutedForeground,
   },
   input: {
+    backgroundColor: "transparent",
+    borderBlockEndColor: brand.borderStrong,
+    borderColor: "transparent",
+    borderStyle: "solid",
+    borderWidth: "0 0 1px",
+    color: "inherit",
     flexShrink: 0,
+    fontFamily: "inherit",
+    // Below 16px a phone zooms the page when the field takes focus.
+    fontSize: 16,
+    fontVariantNumeric: "tabular-nums",
     height: 44,
     textAlign: "end",
     width: 112,
