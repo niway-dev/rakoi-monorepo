@@ -40,6 +40,19 @@ export interface CurrencyTotal {
   totalOut: number;
 }
 
+export interface IncomeCard {
+  /** Ledger entry to confirm or undo; null when the income has none for this month. */
+  entryId: string | null;
+  billEntryId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  dueDate: string;
+  status: string;
+  /** When the income was confirmed; null while it is still waiting. */
+  paidAt: string | null;
+}
+
 export interface WalletDashboard {
   month: string;
   totalIn: number;
@@ -47,6 +60,7 @@ export interface WalletDashboard {
   netBalance: number;
   pendingBills: PendingBill[];
   paidBills: PaidBill[];
+  expectedIncome: IncomeCard[];
   totalsByCurrency: CurrencyTotal[];
   recentEntries: LedgerEntry[];
 }
@@ -76,6 +90,7 @@ export interface CreateBillInput {
   amount: number;
   currency: string;
   category: string;
+  type: LedgerEntryType;
   dueDayOfMonth: number;
   paidOn: string;
 }
@@ -86,6 +101,7 @@ export interface RecurringBill {
   amount: number;
   currency: string;
   category: string;
+  type?: LedgerEntryType;
   dueDayOfMonth: number;
   active: boolean;
 }

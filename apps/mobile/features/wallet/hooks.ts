@@ -37,6 +37,19 @@ export function useBills() {
   });
 }
 
+/** Recurring income bills; the API hides them unless `type` is asked for. */
+export function useIncomeBills() {
+  return useQuery({
+    queryKey: walletKeys.incomeBills,
+    queryFn: async () =>
+      unwrap(
+        await apiFetch<ApiEnvelope<RecurringBill[]>>("/api/v1/wallet/bills", {
+          params: { type: "income" },
+        }),
+      ),
+  });
+}
+
 export function useGroupRecurring() {
   return useQuery({
     queryKey: walletKeys.groupRecurring,
@@ -94,6 +107,7 @@ export function useCreateEntry() {
 export function useUnconfirmEntry() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: walletKeys.unconfirmEntry,
     mutationFn: async (entryId: string) =>
       unwrap(
         await apiFetch<ApiEnvelope<{ ok: boolean }>>(
@@ -109,6 +123,7 @@ export function useUnconfirmEntry() {
 export function useUnskipEntry() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: walletKeys.unskipEntry,
     mutationFn: async (entryId: string) =>
       unwrap(
         await apiFetch<ApiEnvelope<LedgerEntry>>(`/api/v1/wallet/entries/${entryId}/unskip`, {
@@ -124,6 +139,7 @@ export function useUnskipEntry() {
 export function useConfirmEntry() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: walletKeys.confirmEntry,
     mutationFn: async (entryId: string) =>
       unwrap(
         await apiFetch<ApiEnvelope<LedgerEntry>>(`/api/v1/wallet/entries/${entryId}/confirm`, {

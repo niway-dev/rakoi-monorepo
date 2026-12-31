@@ -119,6 +119,50 @@ describe("bill toggle mutation", () => {
     ).toEqual([]);
   });
 
+  it("toggles an income bill in its own cache and rolls back only that bill", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(walletKeys.bills, [bill({ id: "expense" })]);
+    qc.setQueryData(walletKeys.incomeBills, [
+      bill({ id: "income", name: "Sueldo", type: "income" }),
+    ]);
+    const request = deferred<RecurringBill>();
+
+    const toggle = startToggle(qc, { id: "income", active: false }, () => request.promise);
+    await toggle.started;
+    expect(qc.getQueryData<RecurringBill[]>(walletKeys.bills)).toMatchObject([
+      { id: "expense", active: true },
+    ]);
+    expect(qc.getQueryData<RecurringBill[]>(walletKeys.incomeBills)).toMatchObject([
+      { id: "income", active: false },
+    ]);
+
+    const failure = new Error("boom");
+    request.reject(failure);
+    await expect(toggle.settled).rejects.toBe(failure);
+    expect(qc.getQueryData<RecurringBill[]>(walletKeys.bills)).toMatchObject([
+      { id: "expense", active: true },
+    ]);
+    expect(qc.getQueryData<RecurringBill[]>(walletKeys.incomeBills)).toMatchObject([
+      { id: "income", active: true },
+    ]);
+  });
+
+  it("keeps an income toggle off in its cache when the server accepts it", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(walletKeys.incomeBills, [
+      bill({ id: "income", name: "Sueldo", type: "income" }),
+    ]);
+    const request = deferred<RecurringBill>();
+
+    const toggle = startToggle(qc, { id: "income", active: false }, () => request.promise);
+    await toggle.started;
+    request.resolve(bill({ id: "income", name: "Sueldo", type: "income", active: false }));
+    await toggle.settled;
+    expect(qc.getQueryData<RecurringBill[]>(walletKeys.incomeBills)).toMatchObject([
+      { id: "income", active: false },
+    ]);
+  });
+
   it("invalidates the wallet queries when the toggle succeeds", async () => {
     const qc = seededClient([bill({ id: "a" })]);
     const invalidate = vi.spyOn(qc, "invalidateQueries");

@@ -17,7 +17,7 @@ import {
 import { formatAmount, formatNet } from "@/lib/format";
 import type { Locale } from "@/lib/locale-preference";
 
-import type { CurrencyTotal, LedgerEntry, PaidBill, PendingBill } from "./types";
+import type { CurrencyTotal, IncomeCard, LedgerEntry, PaidBill, PendingBill } from "./types";
 
 export type WalletFilter = "all" | "in" | "out";
 
@@ -86,7 +86,7 @@ export interface WalletCardView {
   others: OtherCurrencyView[];
 }
 
-export type BillRowKind = "unpaid" | "paidToday" | "skipped";
+export type BillRowKind = "unpaid" | "paidToday" | "skipped" | "income" | "incomeToday";
 export type BillAction = "confirm" | "unconfirm" | "unskip";
 
 export interface BillRowView {
@@ -128,6 +128,7 @@ export interface WalletMonthInput {
   month: string;
   pendingBills: PendingBill[];
   paidBills: PaidBill[];
+  expectedIncome?: IncomeCard[];
   totalsByCurrency: CurrencyTotal[];
   recentEntries: LedgerEntry[];
   filter: WalletFilter;
@@ -212,9 +213,15 @@ function billTitle(name: string, amount: number, currency: string): string {
   return `${name}, ${formatAmount(amount, currency)}`;
 }
 
+/** Day of the month of a date-only value, read in UTC. */
+function dueDay(iso: string): number {
+  return new Date(iso).getUTCDate();
+}
+
 function billsView(input: {
   pendingBills: PendingBill[];
   paidBills: PaidBill[];
+  expectedIncome: IncomeCard[];
   monthLong: string;
   locale: Locale;
   t: Catalog;
@@ -223,6 +230,13 @@ function billsView(input: {
   const { monthLong, locale, t, now } = input;
   const pending = byBillEntry(input.pendingBills);
   const paidBills = byBillEntry(input.paidBills);
+  const income = byBillEntry(input.expectedIncome);
+  const incomePending = income
+    .filter((card) => card.paidAt === null && card.status !== "skipped")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+  const incomeToday = income
+    .filter((card) => card.paidAt !== null && daysFromToday(card.paidAt, now) === 0)
+    .sort((a, b) => a.paidAt!.localeCompare(b.paidAt!) || a.name.localeCompare(b.name));
   const unpaid = pending
     .filter((bill) => bill.status !== "skipped")
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
@@ -273,12 +287,38 @@ function billsView(input: {
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
       };
     }),
+    ...incomePending.map((card): BillRowView => {
+      const hasEntry = card.entryId !== null;
+      return {
+        key: `income:${card.billEntryId}`,
+        kind: "income",
+        entryId: card.entryId,
+        title: billTitle(card.name, card.amount, card.currency),
+        caption: t.wallet.entersDay(dueDay(card.dueDate)),
+        action: hasEntry ? "confirm" : null,
+        actionLabel: hasEntry ? t.wallet.entered : null,
+        actionAccessibilityLabel: hasEntry ? t.wallet.enteredLabel(card.name) : null,
+      };
+    }),
+    ...incomeToday.map((card): BillRowView => {
+      const hasEntry = card.entryId !== null;
+      return {
+        key: `incomeToday:${card.billEntryId}`,
+        kind: "incomeToday",
+        entryId: card.entryId,
+        title: billTitle(card.name, card.amount, card.currency),
+        caption: t.wallet.enteredToday,
+        action: hasEntry ? "unconfirm" : null,
+        actionLabel: hasEntry ? t.wallet.undo : null,
+        actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(card.name) : null,
+      };
+    }),
   ];
 
   const paid = paidBills.length;
   const total = unpaid.length + paid;
   return {
-    visible: total > 0 || skipped.length > 0,
+    visible: rows.length > 0,
     paid,
     total,
     percent: total > 0 ? Math.round((paid / total) * 100) : 0,
@@ -337,6 +377,7 @@ export function buildWalletMonth(input: WalletMonthInput): WalletMonthView {
     bills: billsView({
       pendingBills: input.pendingBills,
       paidBills: input.paidBills,
+      expectedIncome: input.expectedIncome ?? [],
       monthLong,
       locale: input.locale,
       t: input.t,

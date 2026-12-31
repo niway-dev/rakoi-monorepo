@@ -159,10 +159,11 @@ describe("buildGroupExpenseInput", () => {
 });
 
 describe("buildMonthlyBillInput", () => {
-  it("creates a paid bill on the chosen day", () => {
+  it("creates a paid expense bill on the chosen day", () => {
     expect(
       buildMonthlyBillInput(
         {
+          type: "expense",
           description: " Gimnasio ",
           amount: "129",
           currency: "PEN",
@@ -177,8 +178,35 @@ describe("buildMonthlyBillInput", () => {
         amount: 12900,
         currency: "PEN",
         category: "health",
+        type: "expense",
         dueDayOfMonth: 5,
         paidOn: "2026-12-05T00:00:00.000Z",
+      },
+    });
+  });
+
+  it("creates a paid income bill on the chosen day", () => {
+    expect(
+      buildMonthlyBillInput(
+        {
+          type: "income",
+          description: "Sueldo",
+          amount: "4200",
+          currency: "PEN",
+          category: "salary",
+          date: "2026-12-28T00:00:00.000Z",
+        },
+        es,
+      ),
+    ).toEqual({
+      input: {
+        name: "Sueldo",
+        amount: 420000,
+        currency: "PEN",
+        category: "salary",
+        type: "income",
+        dueDayOfMonth: 28,
+        paidOn: "2026-12-28T00:00:00.000Z",
       },
     });
   });
@@ -187,6 +215,7 @@ describe("buildMonthlyBillInput", () => {
     expect(
       buildMonthlyBillInput(
         {
+          type: "expense",
           description: "Netflix",
           amount: "12.50",
           currency: "EUR",
@@ -200,6 +229,7 @@ describe("buildMonthlyBillInput", () => {
 
   it("asks for amount and description", () => {
     const base = {
+      type: "expense" as const,
       description: "Gimnasio",
       amount: "129",
       currency: "PEN",

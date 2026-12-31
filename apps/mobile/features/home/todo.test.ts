@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BalancesData, PaymentRow, SettlementRow } from "@/features/expenses/types";
 import type { GroupBalances } from "@/features/notifications/feed";
-import type { PendingBill, WalletDashboard } from "@/features/wallet/types";
+import type { IncomeCard, PendingBill, WalletDashboard } from "@/features/wallet/types";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
@@ -73,13 +73,30 @@ const bill = (overrides: Partial<PendingBill> = {}): PendingBill => ({
   ...overrides,
 });
 
-const wallet = (pendingBills: PendingBill[] = [], month = "2026-12"): WalletDashboard => ({
+const incomeCard = (overrides: Partial<IncomeCard> = {}): IncomeCard => ({
+  entryId: "le-income",
+  billEntryId: "be-income",
+  name: "Sueldo",
+  amount: 420000,
+  currency: "PEN",
+  dueDate: "2026-12-30T00:00:00.000Z",
+  status: "pending",
+  paidAt: null,
+  ...overrides,
+});
+
+const wallet = (
+  pendingBills: PendingBill[] = [],
+  month = "2026-12",
+  expectedIncome: IncomeCard[] = [],
+): WalletDashboard => ({
   month,
   totalIn: 0,
   totalOut: 0,
   netBalance: 0,
   pendingBills,
   paidBills: [],
+  expectedIncome,
   totalsByCurrency: [],
   recentEntries: [],
 });
@@ -157,8 +174,83 @@ describe("buildTodo", () => {
     expect(lists.now[0]).toMatchObject({
       kind: "bill",
       undo: true,
-      action: { kind: "confirmBill", entryId: "le-over" },
+      action: { kind: "confirmEntry", entryId: "le-over" },
     });
+  });
+
+  it("lists unconfirmed income from its day on, skips future, paid and entry-less ones", () => {
+    const lists = build({
+      wallet: wallet([], "2026-12", [
+        incomeCard({
+          entryId: "le-past",
+          billEntryId: "be-past",
+          name: "Bono",
+          amount: 50000,
+          dueDate: "2026-12-28T00:00:00.000Z",
+        }),
+        incomeCard({ entryId: "le-due", billEntryId: "be-due", name: "Sueldo" }),
+        incomeCard({
+          entryId: "le-future",
+          billEntryId: "be-future",
+          name: "Renta",
+          dueDate: "2026-12-31T00:00:00.000Z",
+        }),
+        incomeCard({
+          entryId: "le-paid",
+          billEntryId: "be-paid",
+          name: "Pago",
+          status: "confirmed",
+          paidAt: "2026-12-30T10:00:00.000Z",
+        }),
+        incomeCard({
+          entryId: "le-skipped",
+          billEntryId: "be-skipped",
+          name: "Omitido",
+          status: "skipped",
+        }),
+        incomeCard({ entryId: null, billEntryId: "be-none", name: "Sin cuenta" }),
+      ]),
+    });
+
+    expect(lists.now.map((i) => [i.id, i.title, i.detail, i.actionLabel])).toEqual([
+      ["income:be-past", "Bono, S/ 500.00", "Billetera, entra el día 28", "Ya entró"],
+      ["income:be-due", "Sueldo, S/ 4,200.00", "Billetera, entra el día 30", "Ya entró"],
+    ]);
+    expect(lists.now[0]).toMatchObject({
+      kind: "income",
+      who: "Bono",
+      action: { kind: "confirmEntry", entryId: "le-past" },
+      undo: true,
+      groupId: null,
+    });
+  });
+
+  it("keeps unconfirmed income from last month and speaks English", () => {
+    const lists = build({
+      previousWallet: wallet([], "2026-11", [
+        incomeCard({
+          entryId: "le-prev",
+          billEntryId: "be-prev",
+          name: "Salary",
+          dueDate: "2026-11-28T00:00:00.000Z",
+        }),
+      ]),
+      locale: "en",
+      t: en,
+    });
+    expect(lists.now).toEqual([
+      {
+        id: "income:be-prev",
+        kind: "income",
+        who: "Salary",
+        title: "Salary, S/ 4,200.00",
+        detail: "Wallet, comes in on day 28",
+        actionLabel: "It came in",
+        action: { kind: "confirmEntry", entryId: "le-prev" },
+        undo: true,
+        groupId: null,
+      },
+    ]);
   });
 
   it("leaves out bills that are still more than three days away", () => {

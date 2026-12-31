@@ -13,26 +13,42 @@ export interface ToggleBillContext {
   previous: boolean;
 }
 
+/** Lists of recurring bills: expenses and income live in separate caches. */
+const BILL_KEYS = [walletKeys.bills, walletKeys.incomeBills] as const;
+
+function findBill(qc: QueryClient, id: string): RecurringBill | undefined {
+  for (const key of BILL_KEYS) {
+    const bill = qc.getQueryData<RecurringBill[]>(key)?.find((item) => item.id === id);
+    if (bill) return bill;
+  }
+  return undefined;
+}
+
+function setBillActive(qc: QueryClient, id: string, active: boolean): void {
+  for (const key of BILL_KEYS) {
+    const bills = qc.getQueryData<RecurringBill[]>(key);
+    if (!bills?.some((bill) => bill.id === id)) continue;
+    qc.setQueryData<RecurringBill[]>(key, (old) =>
+      old?.map((bill) => (bill.id === id ? { ...bill, active } : bill)),
+    );
+  }
+}
+
 /** Move one switch in the cached list before the server answers. */
 export function applyBillToggle(
   qc: QueryClient,
   { id, active }: UpdateBillVariables,
 ): ToggleBillContext | undefined {
-  const bills = qc.getQueryData<RecurringBill[]>(walletKeys.bills);
-  const current = bills?.find((bill) => bill.id === id);
+  const current = findBill(qc, id);
   if (!current) return undefined;
-  qc.setQueryData<RecurringBill[]>(walletKeys.bills, (old) =>
-    old?.map((bill) => (bill.id === id ? { ...bill, active } : bill)),
-  );
+  setBillActive(qc, id, active);
   return { id, previous: current.active };
 }
 
 /** Restore only the bill this request changed, leaving other toggles alone. */
 export function rollbackBillToggle(qc: QueryClient, context: ToggleBillContext | undefined): void {
   if (!context) return;
-  qc.setQueryData<RecurringBill[]>(walletKeys.bills, (old) =>
-    old?.map((bill) => (bill.id === context.id ? { ...bill, active: context.previous } : bill)),
-  );
+  setBillActive(qc, context.id, context.previous);
 }
 
 /** Whether the bill has a PATCH in flight, read from the client so it survives remounts. */

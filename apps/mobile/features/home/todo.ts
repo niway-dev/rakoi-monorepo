@@ -2,7 +2,7 @@ import { payableForDebt, pendingForDebt, pendingPayments } from "@/features/expe
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { SimplifiedDebt } from "@/features/expenses/types";
 import type { GroupBalances } from "@/features/notifications/feed";
-import type { PendingBill, WalletDashboard } from "@/features/wallet/types";
+import type { IncomeCard, PendingBill, WalletDashboard } from "@/features/wallet/types";
 import type { Catalog } from "@/i18n";
 import { daysFromToday, dueLabel } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
@@ -22,7 +22,7 @@ export type TodoSection = "now" | "later";
 
 export type TodoAction =
   | { kind: "confirmPayment"; paymentId: string; groupId: string }
-  | { kind: "confirmBill"; entryId: string }
+  | { kind: "confirmEntry"; entryId: string }
   | { kind: "acceptFriend"; friendshipId: string }
   | {
       kind: "remind";
@@ -46,7 +46,7 @@ export type TodoAction =
 export interface TodoItem {
   /** Stable key across refreshes. */
   id: string;
-  kind: "payment" | "bill" | "friend" | "owe" | "owed";
+  kind: "payment" | "bill" | "income" | "friend" | "owe" | "owed";
   /** Name behind the row, for the avatar. */
   who: string;
   title: string;
@@ -109,7 +109,34 @@ function billItems(bills: PendingBill[], locale: Locale, t: Catalog, now: Date):
         title: `${bill.name}, ${formatAmount(bill.amount, bill.currency)}`,
         detail: `${t.tabs.wallet}, ${due.charAt(0).toLowerCase()}${due.slice(1)}`,
         actionLabel: t.wallet.paid,
-        action: { kind: "confirmBill", entryId: bill.entryId! },
+        action: { kind: "confirmEntry", entryId: bill.entryId! },
+        undo: true,
+        groupId: null,
+      };
+    });
+}
+
+function incomeItems(cards: IncomeCard[], t: Catalog, now: Date): TodoItem[] {
+  const seen = new Set<string>();
+  return cards
+    .filter((card) => {
+      if (seen.has(card.billEntryId)) return false;
+      seen.add(card.billEntryId);
+      return true;
+    })
+    .filter((card) => card.paidAt === null && card.status !== "skipped")
+    .filter((card) => card.entryId !== null)
+    .filter((card) => daysFromToday(card.dueDate, now) <= 0)
+    .map((card) => {
+      const enters = t.wallet.entersDay(new Date(card.dueDate).getUTCDate());
+      return {
+        id: `income:${card.billEntryId}`,
+        kind: "income",
+        who: card.name,
+        title: `${card.name}, ${formatAmount(card.amount, card.currency)}`,
+        detail: `${t.tabs.wallet}, ${enters.charAt(0).toLowerCase()}${enters.slice(1)}`,
+        actionLabel: t.wallet.entered,
+        action: { kind: "confirmEntry", entryId: card.entryId! },
         undo: true,
         groupId: null,
       };
@@ -222,9 +249,11 @@ export function buildTodo(input: TodoInput): TodoLists {
   const { balances, friends, wallet, previousWallet, locale, t } = input;
   const now = input.now ?? new Date();
   const bills = [...(wallet?.pendingBills ?? []), ...(previousWallet?.pendingBills ?? [])];
+  const income = [...(wallet?.expectedIncome ?? []), ...(previousWallet?.expectedIncome ?? [])];
   const nowItems: TodoItem[] = [
     ...balances.flatMap((b) => paymentItems(b, t)),
     ...billItems(bills, locale, t, now),
+    ...incomeItems(income, t, now),
     ...friendItems(friends, t),
   ];
   const laterItems = balances.flatMap((b) => debtItems(b, t));

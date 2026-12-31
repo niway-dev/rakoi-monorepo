@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
+import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -29,7 +30,9 @@ import { withHandled } from "@/features/home/todo";
 import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
 import { useRatesLatest } from "@/features/rates/hooks";
 import { refreshWithRates } from "@/features/rates/refresh";
+import { isEntryActionPending } from "@/features/wallet/entry-actions";
 import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
+import { walletKeys } from "@/features/wallet/query-keys";
 import { apiErrorStatus, errorMessage } from "@/lib/error-message";
 import { initials } from "@/lib/names";
 import { plural } from "@/lib/plural";
@@ -108,6 +111,7 @@ function TodoRow({
 export default function HomeScreen() {
   const { locale, t } = useI18n();
   const { currency: preferredCurrency } = useCurrencyPreference();
+  const qc = useQueryClient();
   const home = useHomeTodo();
   const rates = useRatesLatest();
   const { data: unread = 0 } = useUnreadCount();
@@ -116,21 +120,52 @@ export default function HomeScreen() {
   const unconfirmEntry = useUnconfirmEntry();
   const acceptFriend = useAnswerFriendRequest();
   const remind = useRemindDebt();
+  const pendingConfirmEntries = useMutationState({
+    filters: { mutationKey: walletKeys.confirmEntry, status: "pending" },
+    select: (mutation) => mutation.state.variables as string | undefined,
+  }).filter((id): id is string => typeof id === "string");
+  const pendingUnconfirmEntries = useMutationState({
+    filters: { mutationKey: walletKeys.unconfirmEntry, status: "pending" },
+    select: (mutation) => mutation.state.variables as string | undefined,
+  }).filter((id): id is string => typeof id === "string");
   const [handled, setHandled] = useState<Record<string, HandledEntry>>({});
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [request, setRequest] = useState<{ who: string; friendshipId: string } | null>(null);
   const inFlight = useRef(false);
+  const pendingRef = useRef({
+    confirmPayment: false,
+    confirmEntry: false,
+    unconfirmEntry: false,
+    acceptFriend: false,
+    remind: false,
+  });
+  useEffect(() => {
+    pendingRef.current = {
+      confirmPayment: confirmPayment.isPending,
+      confirmEntry: confirmEntry.isPending,
+      unconfirmEntry: unconfirmEntry.isPending,
+      acceptFriend: acceptFriend.isPending,
+      remind: remind.isPending,
+    };
+  }, [
+    confirmPayment.isPending,
+    confirmEntry.isPending,
+    unconfirmEntry.isPending,
+    acceptFriend.isPending,
+    remind.isPending,
+  ]);
   const resetConfirmPayment = confirmPayment.reset;
   const resetConfirmEntry = confirmEntry.reset;
   const resetUnconfirmEntry = unconfirmEntry.reset;
   const resetAcceptFriend = acceptFriend.reset;
   const resetRemind = remind.reset;
   const resetErrors = useCallback(() => {
-    resetConfirmPayment();
-    resetConfirmEntry();
-    resetUnconfirmEntry();
-    resetAcceptFriend();
-    resetRemind();
+    // Never reset a mutation in flight: it drops its per-call callbacks.
+    if (!pendingRef.current.confirmPayment) resetConfirmPayment();
+    if (!pendingRef.current.confirmEntry) resetConfirmEntry();
+    if (!pendingRef.current.unconfirmEntry) resetUnconfirmEntry();
+    if (!pendingRef.current.acceptFriend) resetAcceptFriend();
+    if (!pendingRef.current.remind) resetRemind();
   }, [resetConfirmPayment, resetConfirmEntry, resetUnconfirmEntry, resetAcceptFriend, resetRemind]);
   const header = <TabHeader title="Rakoi" action={<ActivityBell unread={unread} />} />;
 
@@ -142,7 +177,7 @@ export default function HomeScreen() {
         setHandled({});
         setSettlingKey(null);
       };
-    }, [resetErrors]),
+    }, [resetErrors, setHandled, setSettlingKey]),
   );
 
   const refresh = () => {
@@ -174,6 +209,8 @@ export default function HomeScreen() {
     confirmPayment.isPending ||
     confirmEntry.isPending ||
     unconfirmEntry.isPending ||
+    pendingConfirmEntries.length > 0 ||
+    pendingUnconfirmEntries.length > 0 ||
     acceptFriend.isPending ||
     remind.isPending;
 
@@ -190,6 +227,9 @@ export default function HomeScreen() {
       return;
     }
     if (inFlight.current) return;
+    if (action.kind === "confirmEntry" && isEntryActionPending(qc, "confirm", action.entryId)) {
+      return;
+    }
     inFlight.current = true;
     resetErrors();
     const done = () => markDone(item, section, index);
@@ -201,7 +241,7 @@ export default function HomeScreen() {
         { paymentId: action.paymentId, groupId: action.groupId, received: true },
         { onSuccess: done, onSettled: settled },
       );
-    } else if (action.kind === "confirmBill") {
+    } else if (action.kind === "confirmEntry") {
       confirmEntry.mutate(action.entryId, { onSuccess: done, onSettled: settled });
     } else if (action.kind === "acceptFriend") {
       acceptFriend.mutate(
@@ -222,11 +262,12 @@ export default function HomeScreen() {
   }
 
   function undo(item: TodoItem) {
-    if (item.action?.kind !== "confirmBill") return;
+    if (item.action?.kind !== "confirmEntry") return;
     if (inFlight.current) return;
+    const entryId = item.action.entryId;
+    if (isEntryActionPending(qc, "unconfirm", entryId)) return;
     inFlight.current = true;
     resetErrors();
-    const entryId = item.action.entryId;
     unconfirmEntry.mutate(entryId, {
       onSuccess: () =>
         setHandled((previous) => {
@@ -246,8 +287,11 @@ export default function HomeScreen() {
     if (action.kind === "confirmPayment") {
       return confirmPayment.isPending && confirmPayment.variables?.paymentId === action.paymentId;
     }
-    if (action.kind === "confirmBill") {
-      return confirmEntry.isPending && confirmEntry.variables === action.entryId;
+    if (action.kind === "confirmEntry") {
+      return (
+        pendingConfirmEntries.includes(action.entryId) ||
+        (confirmEntry.isPending && confirmEntry.variables === action.entryId)
+      );
     }
     if (action.kind === "acceptFriend") {
       return acceptFriend.isPending && acceptFriend.variables?.friendshipId === action.friendshipId;
@@ -263,10 +307,10 @@ export default function HomeScreen() {
   }
 
   function undoPending(item: TodoItem): boolean {
+    if (item.action?.kind !== "confirmEntry") return false;
     return (
-      unconfirmEntry.isPending &&
-      item.action?.kind === "confirmBill" &&
-      unconfirmEntry.variables === item.action.entryId
+      pendingUnconfirmEntries.includes(item.action.entryId) ||
+      (unconfirmEntry.isPending && unconfirmEntry.variables === item.action.entryId)
     );
   }
 
@@ -280,7 +324,7 @@ export default function HomeScreen() {
       router.push("/activity");
       return;
     }
-    if (item.kind === "bill") {
+    if (item.kind === "bill" || item.kind === "income") {
       router.push("/wallet");
       return;
     }
@@ -310,6 +354,11 @@ export default function HomeScreen() {
     );
   }
 
+  const incomeEntryIds = new Set(
+    [...shown.now, ...shown.later]
+      .filter((item) => item.kind === "income")
+      .map((item) => (item.action?.kind === "confirmEntry" ? item.action.entryId : "")),
+  );
   const errors = [
     confirmPayment.isError
       ? {
@@ -320,7 +369,13 @@ export default function HomeScreen() {
     confirmEntry.isError
       ? {
           key: "confirmEntry",
-          message: errorMessage(confirmEntry.error, t.wallet.confirmError, t),
+          message: errorMessage(
+            confirmEntry.error,
+            confirmEntry.variables && incomeEntryIds.has(confirmEntry.variables)
+              ? t.wallet.incomeConfirmError
+              : t.wallet.confirmError,
+            t,
+          ),
         }
       : null,
     unconfirmEntry.isError
