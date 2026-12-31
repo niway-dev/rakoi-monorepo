@@ -79,6 +79,7 @@ export default function GroupInviteScreen() {
       >
         <PageTitle subtitle={group.name}>Invita a tu grupo</PageTitle>
         <NumberCard
+          wide
           label="Código"
           footer={
             <>

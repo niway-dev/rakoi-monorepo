@@ -45,6 +45,7 @@ export default function SignUpScreen() {
     <AuthScreen
       title="Crea tu cuenta"
       gap={16}
+      wavesHeight={300}
       submit="Crear cuenta"
       loading={loading}
       error={error}

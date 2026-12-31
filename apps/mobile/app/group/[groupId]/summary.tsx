@@ -6,18 +6,18 @@ import { Linking, StyleSheet, View } from "react-native";
 
 import { Cta, TextButton } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
-import { CardFact, NumberCard } from "@/components/marea/number-card";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Screen, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
-import { Caption, Figure, Money, Title, Txt } from "@/components/marea/text";
+import { Caption, Figure, Title, Txt } from "@/components/marea/text";
 import { paymentsSentence } from "@/features/expenses/expense-view";
 import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
 import { useShareSummary } from "@/features/sharing/hooks";
 import { buildSummaryMessage, whatsappUrl } from "@/features/sharing/share-message";
 import { dateRange } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
-import { amountFontSize, formatAmount, splitAmount } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { shortNames } from "@/lib/names";
 import { plural } from "@/lib/plural";
 
@@ -101,7 +101,11 @@ export default function SummaryScreen() {
           </Title>
           <Caption style={styles.dates}>{dateRange(expenses.map((e) => e.createdAt))}</Caption>
         </View>
-        <NumberCard
+        <MoneyCard
+          amount={totalExpenses}
+          currency={currency}
+          // The card is narrower here than on the other screens.
+          maxSize={52}
           label="Gastaron"
           footer={
             <>
@@ -109,14 +113,7 @@ export default function SummaryScreen() {
               <CardFact>{plural(expenses.length, "gasto")}</CardFact>
             </>
           }
-        >
-          <Money
-            amount={totalExpenses}
-            currency={currency}
-            // The card is narrower here than on the other screens.
-            size={Math.min(52, amountFontSize(splitAmount(totalExpenses, currency).value))}
-          />
-        </NumberCard>
+        />
         <View style={[styles.inner, styles.debts]}>
           {simplifiedDebts.map((debt, i) => (
             <View

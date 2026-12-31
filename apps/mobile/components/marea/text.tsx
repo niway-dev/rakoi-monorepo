@@ -99,7 +99,7 @@ export function Money({
       tracking={-0.04}
       color={color}
       numberOfLines={1}
-      style={{ fontVariant: ["tabular-nums"] }}
+      style={{ marginTop: -2, fontVariant: ["tabular-nums"] }}
     >
       <Text
         style={{
@@ -108,7 +108,8 @@ export function Money({
           letterSpacing: size * SYMBOL_RATIO * -0.01,
         }}
       >
-        {`${symbol}\u00A0`}
+        {symbol}
+        <Text style={{ letterSpacing: size * 0.035 }}>{"\u00A0"}</Text>
       </Text>
       {value}
     </Txt>

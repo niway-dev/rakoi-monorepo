@@ -48,3 +48,6 @@ export function joinNames(names: string[]): string {
   if (names.length === 2) return `${names[0]} y ${names[1]}`;
   return `${names[0]} y ${names.length - 1} más`;
 }
+
+/** "Lucía Paredes" → "Lucía". A blank name stays as it is. */
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;

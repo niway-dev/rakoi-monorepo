@@ -15,7 +15,7 @@ import { OptionSheet } from "@/components/marea/sheet";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure, Txt } from "@/components/marea/text";
 import { formatDay } from "@/lib/dates";
-import { centsToInput, formatAmount, parseAmountToCents } from "@/lib/format";
+import { centsToInput, formatAmount, isLongFigure, parseAmountToCents } from "@/lib/format";
 import { shortNames } from "@/lib/names";
 import { buildPayers, buildSplits, resolveSplitMode, validateSplit } from "./build-expense-input";
 import { extrasSentence, payerLabel } from "./expense-view";
@@ -173,6 +173,7 @@ export function ExpenseForm({
         }
       >
         <NumberCard
+          wide={isLongFigure(amount)}
           label={initial ? "Costó" : "¿Cuánto fue?"}
           footer={
             initial ? (

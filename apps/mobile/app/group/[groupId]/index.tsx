@@ -1,20 +1,20 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Ellipsis, Plus, Share2, UserPlus, Users } from "lucide-react-native";
+import { Ellipsis, Plus, Share2, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 
 import { Cta, IconButton, TextButton } from "@/components/marea/buttons";
-import { CardFact, CardLink, NumberCard } from "@/components/marea/number-card";
+import { People } from "@/components/marea/icon";
+import { CardFact, CardLink, MoneyCard } from "@/components/marea/number-card";
 import { Row, RowFigure } from "@/components/marea/row";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { OptionSheet } from "@/components/marea/sheet";
 import { Notice, PendingScreen } from "@/components/marea/states";
-import { Money } from "@/components/marea/text";
 import { myShare, payerLabel } from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { balanceLabel, netLabel } from "@/features/groups/net-summary";
 import { formatDay } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
-import { amountFontSize, formatAmount, splitAmount } from "@/lib/format";
+import { formatAmount, splitAmount } from "@/lib/format";
 import { shortNames } from "@/lib/names";
 import { plural } from "@/lib/plural";
 
@@ -72,7 +72,9 @@ export default function GroupScreen() {
         >
           {group.name}
         </PageTitle>
-        <NumberCard
+        <MoneyCard
+          amount={amount}
+          currency={currency}
           label={balance === 0 ? netLabel(0) : balanceLabel(balance)}
           footer={
             <>
@@ -80,13 +82,7 @@ export default function GroupScreen() {
               <CardLink label="Cuentas" onPress={() => router.push(`/group/${groupId}/balances`)} />
             </>
           }
-        >
-          <Money
-            amount={amount}
-            currency={currency}
-            size={amountFontSize(splitAmount(amount, currency).value)}
-          />
-        </NumberCard>
+        />
 
         <SectionHeading
           top={16}
@@ -126,7 +122,7 @@ export default function GroupScreen() {
         {expenses.length === 0 ? (
           members.length === 1 ? (
             <Notice action="Invitar" onAction={() => router.push(`/group/${groupId}/invite`)}>
-              Todavía estás solo en este grupo. Invita a los demás para repartir gastos.
+              Todavía no hay nadie más en este grupo. Invita a los demás para repartir gastos.
             </Notice>
           ) : (
             <Notice>Todavía no hay gastos en este grupo.</Notice>
@@ -138,7 +134,7 @@ export default function GroupScreen() {
         <OptionSheet
           title={group.name}
           options={[
-            { value: "members", label: "Miembros", icon: Users },
+            { value: "members", label: "Miembros", icon: People },
             { value: "invite", label: "Invitar", icon: UserPlus },
           ]}
           onSelect={(screen) => router.push(`/group/${groupId}/${screen}`)}

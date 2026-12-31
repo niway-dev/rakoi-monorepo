@@ -36,7 +36,7 @@ export function AmountInput({
         tracking={-0.01}
         color={ink}
         // The symbol sits on the figure's baseline, not at the bottom of its box.
-        style={{ marginRight: size * SYMBOL_RATIO * 0.3, marginBottom: size * 0.08 }}
+        style={{ marginRight: size * SYMBOL_RATIO * 0.3, marginBottom: size * 0.02 }}
       >
         {CURRENCY_INFO[currency as Currency]?.symbol ?? currency}
       </Txt>
@@ -72,6 +72,7 @@ const styles = StyleSheet.create({
     padding: 0,
     fontVariant: ["tabular-nums"],
     includeFontPadding: false,
+    outlineStyle: "solid",
     outlineWidth: 0,
   },
 });

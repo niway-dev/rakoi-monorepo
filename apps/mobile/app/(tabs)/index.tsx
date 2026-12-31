@@ -1,21 +1,22 @@
 import { router } from "expo-router";
-import { KeyRound, Plus, Users } from "lucide-react-native";
+import { KeyRound, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
 import { SmallButton } from "@/components/marea/buttons";
-import { CardFact, NumberCard } from "@/components/marea/number-card";
+import { People } from "@/components/marea/icon";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row, RowFigure } from "@/components/marea/row";
 import { Screen, SectionHeading, TabHeader } from "@/components/marea/screen";
 import { OptionSheet } from "@/components/marea/sheet";
 import { Notice, PendingScreen } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
-import { Caption, Money } from "@/components/marea/text";
+import { Caption } from "@/components/marea/text";
 import { useGroups } from "@/features/expenses/hooks";
 import type { GroupSummary } from "@/features/expenses/types";
 import { balanceLabel, netByCurrency, netLabel } from "@/features/groups/net-summary";
-import { amountFontSize, formatAmount, splitAmount } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { groupInitials } from "@/lib/names";
 
 function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
@@ -64,7 +65,9 @@ export default function GroupsScreen() {
   return (
     <>
       <Screen header={header} onRefresh={groups.refetch}>
-        <NumberCard
+        <MoneyCard
+          amount={amount}
+          currency={currency}
           label={netLabel(net)}
           footer={
             <>
@@ -72,13 +75,7 @@ export default function GroupsScreen() {
               <CardFact>{`Debes ${formatAmount(owes, currency)}`}</CardFact>
             </>
           }
-        >
-          <Money
-            amount={amount}
-            currency={currency}
-            size={amountFontSize(splitAmount(amount, currency).value)}
-          />
-        </NumberCard>
+        />
         {others
           .filter((other) => other.net !== 0)
           .map((other) => (
@@ -113,7 +110,7 @@ export default function GroupsScreen() {
         <OptionSheet
           title="Agregar un grupo"
           options={[
-            { value: "/group/new", label: "Crear grupo", icon: Users },
+            { value: "/group/new", label: "Crear grupo", icon: People },
             { value: "/join", label: "Unirme con un código", icon: KeyRound },
           ]}
           onSelect={(path) => router.push(path)}

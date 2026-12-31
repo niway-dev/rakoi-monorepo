@@ -3,9 +3,10 @@ import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { amountFontSize, isLongFigure, splitAmount } from "@/lib/format";
 import { Icon } from "./icon";
 import { useMarea } from "./theme";
-import { Txt } from "./text";
+import { Money, Txt } from "./text";
 import { CardWaves } from "./waves";
 
 interface NumberCardProps {
@@ -14,14 +15,16 @@ interface NumberCardProps {
   children: ReactNode;
   /** One or two short facts, or a fact and a `CardLink`. */
   footer: ReactNode;
+  /** The number runs long, so the tide steps aside. */
+  wide?: boolean;
 }
 
 /** The one cyan surface of a screen. It always holds the number that matters. */
-export function NumberCard({ label, children, footer }: NumberCardProps) {
+export function NumberCard({ label, children, footer, wide }: NumberCardProps) {
   const { colors } = useMarea();
   return (
     <View style={[styles.card, { backgroundColor: colors.cyan }]}>
-      <CardWaves />
+      <CardWaves narrow={wide} />
       <View style={styles.top}>
         <Txt weight={500} leading={1.3} color={colors.ink} style={styles.label}>
           {label}
@@ -30,6 +33,31 @@ export function NumberCard({ label, children, footer }: NumberCardProps) {
       </View>
       <View style={[styles.footer, { borderTopColor: colors.cyanDeep }]}>{footer}</View>
     </View>
+  );
+}
+
+/** The card with an amount of money, sized to fit. */
+export function MoneyCard({
+  amount,
+  currency,
+  maxSize = Infinity,
+  ...props
+}: Pick<NumberCardProps, "label" | "footer"> & {
+  amount: number;
+  currency: string;
+  maxSize?: number;
+}) {
+  const { colors } = useMarea();
+  const { value } = splitAmount(amount, currency);
+  return (
+    <NumberCard wide={isLongFigure(value)} {...props}>
+      <Money
+        amount={amount}
+        currency={currency}
+        size={Math.min(maxSize, amountFontSize(value))}
+        color={colors.ink}
+      />
+    </NumberCard>
   );
 }
 
@@ -75,7 +103,7 @@ const styles = StyleSheet.create({
   label: { paddingBottom: 10 },
   footer: {
     marginHorizontal: 20,
-    height: 45,
+    height: 44,
     borderTopWidth: 1,
     flexDirection: "row",
     alignItems: "center",

@@ -101,13 +101,11 @@ export function SectionHeading({
   bottom?: number;
 }) {
   return (
-    <View style={{ paddingTop: top, paddingBottom: bottom }}>
-      <View style={styles.heading}>
-        <Title size={20} style={styles.headingText}>
-          {children}
-        </Title>
-        {action}
-      </View>
+    <View style={[styles.heading, { paddingTop: top, marginBottom: bottom }]}>
+      <Title size={20} style={styles.headingText}>
+        {children}
+      </Title>
+      {action}
     </View>
   );
 }
@@ -116,6 +114,12 @@ export function SectionHeading({
 export function useBottomSpace() {
   const { bottom } = useSafeAreaInsets();
   return Math.max(bottom + 8, 20);
+}
+
+/** The same when it ends on a text button, which carries air of its own. */
+export function useTightBottomSpace() {
+  const { bottom } = useSafeAreaInsets();
+  return Math.max(bottom, 20);
 }
 
 interface ScreenProps {

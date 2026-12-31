@@ -19,14 +19,16 @@ describe("notificationCopy", () => {
       ),
     ).toEqual({
       who: "Carla Vega",
-      title: "Carla Vega te envió una solicitud de amistad",
+      title: "Carla Vega quiere agregarte",
       detail: "Toca para responder",
     });
     expect(
       notificationCopy(
-        n("member_joined", "Lucía joined Viaje a Cusco", null, { group_name: "Viaje a Cusco" }),
+        n("member_joined", "Lucía Paredes joined Viaje a Cusco", null, {
+          group_name: "Viaje a Cusco",
+        }),
       ),
-    ).toEqual({ who: "Lucía", title: "Lucía se unió a Viaje a Cusco", detail: null });
+    ).toEqual({ who: "Lucía Paredes", title: "Lucía se unió a Viaje a Cusco", detail: null });
     expect(notificationCopy(n("friend_accepted", "Diego accepted your friend request")).title).toBe(
       "Diego aceptó tu solicitud",
     );

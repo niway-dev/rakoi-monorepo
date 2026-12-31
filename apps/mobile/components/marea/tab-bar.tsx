@@ -1,16 +1,16 @@
-import { Clock, Users, Wallet } from "lucide-react-native";
+import { Clock, Wallet } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 
 import { useUnreadCount } from "@/features/notifications/hooks";
-import { Icon } from "./icon";
+import { Icon, People } from "./icon";
 import { useMarea } from "./theme";
 import { Txt } from "./text";
 
 const TABS: Record<string, { label: string; icon: LucideIcon }> = {
-  index: { label: "Grupos", icon: Users },
+  index: { label: "Grupos", icon: People },
   wallet: { label: "Billetera", icon: Wallet },
   activity: { label: "Actividad", icon: Clock },
 };
@@ -34,7 +34,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           if (!tab) return null;
           const active = state.index === index;
           const color = active ? colors.accentText : colors.text2;
-          const hasNews = route.name === "activity" && unread > 0;
+          const hasNews = route.name === "activity" && unread > 0 && !active;
           return (
             <Pressable
               key={route.key}
@@ -77,9 +77,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -2,
     right: -4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     borderWidth: 2,
   },
 });

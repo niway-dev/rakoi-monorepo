@@ -7,7 +7,7 @@ import { Cta, TextButton } from "./buttons";
 import { FormError } from "./field";
 import { Icon } from "./icon";
 import { ValueRow } from "./row";
-import { useBottomSpace } from "./screen";
+import { useTightBottomSpace } from "./screen";
 import { useMarea } from "./theme";
 import { Title, Txt } from "./text";
 
@@ -22,7 +22,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const { colors } = useMarea();
-  const bottom = useBottomSpace();
+  const bottom = useTightBottomSpace();
   return (
     <Modal
       visible

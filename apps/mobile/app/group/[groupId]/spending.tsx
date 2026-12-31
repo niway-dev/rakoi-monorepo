@@ -2,14 +2,13 @@ import { useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { BarRow } from "@/components/marea/bar-row";
-import { CardFact, NumberCard } from "@/components/marea/number-card";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
-import { Money } from "@/components/marea/text";
 import { spendingByExpense } from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { errorMessage } from "@/lib/error-message";
-import { amountFontSize, formatAmount, splitAmount } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 
 /** What your share of the group went to. Expenses have no category to group by. */
 export default function SpendingScreen() {
@@ -37,16 +36,12 @@ export default function SpendingScreen() {
   return (
     <Screen header={<StackHeader />} onRefresh={refresh}>
       <PageTitle subtitle={group.name}>En qué se fue</PageTitle>
-      <NumberCard
+      <MoneyCard
+        amount={total}
+        currency={currency}
         label="Tu parte"
         footer={<CardFact>{`Total del grupo · ${formatAmount(totalExpenses, currency)}`}</CardFact>}
-      >
-        <Money
-          amount={total}
-          currency={currency}
-          size={amountFontSize(splitAmount(total, currency).value)}
-        />
-      </NumberCard>
+      />
       <View style={styles.list}>
         {items.map((item, i) => (
           <BarRow

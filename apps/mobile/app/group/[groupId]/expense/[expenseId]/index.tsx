@@ -4,16 +4,15 @@ import { useState } from "react";
 
 import { BarRow } from "@/components/marea/bar-row";
 import { IconButton } from "@/components/marea/buttons";
-import { CardFact, NumberCard } from "@/components/marea/number-card";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
-import { Money } from "@/components/marea/text";
 import { DeleteExpenseSheet } from "@/features/expenses/delete-expense-sheet";
 import { expenseShares, myShare, payerLabel } from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { formatDay } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
-import { amountFontSize, formatAmount, splitAmount } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { shortNames } from "@/lib/names";
 
 export default function ExpenseScreen() {
@@ -61,7 +60,9 @@ export default function ExpenseScreen() {
         <PageTitle subtitle={`${group.name} · ${formatDay(expense.createdAt)}`}>
           {expense.description}
         </PageTitle>
-        <NumberCard
+        <MoneyCard
+          amount={expense.amount}
+          currency={currency}
           label="Costó"
           footer={
             <>
@@ -71,13 +72,7 @@ export default function ExpenseScreen() {
               </CardFact>
             </>
           }
-        >
-          <Money
-            amount={expense.amount}
-            currency={currency}
-            size={amountFontSize(splitAmount(expense.amount, currency).value)}
-          />
-        </NumberCard>
+        />
 
         <SectionHeading>Quién pone qué</SectionHeading>
         {expenseShares(expense, currentMemberId).map((share) => (

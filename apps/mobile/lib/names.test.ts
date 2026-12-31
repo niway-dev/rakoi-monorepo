@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupInitials, initials, joinNames, shortNames } from "./names";
+import { firstName, groupInitials, initials, joinNames, shortNames } from "./names";
 
 describe("initials", () => {
   it("takes the first letter of the first two words", () => {
@@ -48,5 +48,12 @@ describe("joinNames", () => {
     expect(joinNames(["Lucía"])).toBe("Lucía");
     expect(joinNames(["Lucía", "Diego"])).toBe("Lucía y Diego");
     expect(joinNames(["Lucía", "Diego", "Tú"])).toBe("Lucía y 2 más");
+  });
+});
+
+describe("firstName", () => {
+  it("keeps what people call someone by", () => {
+    expect(firstName(" Lucía  Paredes ")).toBe("Lucía");
+    expect(firstName("Diego")).toBe("Diego");
   });
 });

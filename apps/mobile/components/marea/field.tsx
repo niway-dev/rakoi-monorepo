@@ -91,7 +91,7 @@ export function FormError({ children }: { children?: string | null }) {
 
 const styles = StyleSheet.create({
   field: { gap: 2, borderBottomWidth: 1 },
-  input: { minHeight: 44, padding: 0, outlineWidth: 0 },
+  input: { minHeight: 44, padding: 0, outlineStyle: "solid", outlineWidth: 0 },
   amount: {
     flexDirection: "row",
     alignItems: "center",
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     textAlign: "right",
-    fontFamily: fonts[600],
+    fontFamily: fonts[400],
     fontSize: 16,
     fontVariant: ["tabular-nums"],
   },

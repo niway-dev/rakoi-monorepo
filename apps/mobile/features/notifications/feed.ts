@@ -2,7 +2,7 @@ import { myShare, pendingPayments } from "@/features/expenses/expense-view";
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { BalancesData } from "@/features/expenses/types";
 import { formatAmount, splitAmount } from "@/lib/format";
-import { joinNames } from "@/lib/names";
+import { firstName, joinNames } from "@/lib/names";
 import { notificationCopy, notificationTarget } from "./copy";
 import type { NotificationTarget } from "./copy";
 import type { NotificationRow } from "./types";
@@ -29,8 +29,6 @@ export interface GroupBalances {
   group: { id: string; name: string };
   balances: BalancesData;
 }
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 function paymentItems({ group, balances }: GroupBalances): FeedItem[] {
   return pendingPayments(balances, group).map((p) => ({

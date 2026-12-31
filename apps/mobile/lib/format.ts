@@ -23,6 +23,11 @@ export function formatAmount(amount: number, currencyCode: string): string {
   return symbol ? `${symbol} ${value}` : value;
 }
 
+/** Whether a figure reaches the waves of the number card. */
+export function isLongFigure(value: string): boolean {
+  return value.length > 6;
+}
+
 /** Font size that keeps a figure on one line of the number card. */
 export function amountFontSize(value: string): number {
   if (value.length <= 6) return 58;

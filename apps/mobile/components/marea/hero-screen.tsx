@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useBottomSpace } from "./screen";
+import { useTightBottomSpace } from "./screen";
 import { useMarea } from "./theme";
 import { PageWaves } from "./waves";
 
@@ -21,7 +21,7 @@ export function HeroScreen({
 }) {
   const { colors } = useMarea();
   const { top } = useSafeAreaInsets();
-  const bottom = useBottomSpace();
+  const bottom = useTightBottomSpace();
   return (
     <KeyboardAvoidingView
       behavior="padding"

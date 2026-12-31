@@ -4,16 +4,16 @@ import { useState } from "react";
 
 import { SmallButton } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
-import { CardFact, NumberCard } from "@/components/marea/number-card";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row } from "@/components/marea/row";
 import { Screen, SectionHeading, TabHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
-import { Figure, Money } from "@/components/marea/text";
+import { Figure } from "@/components/marea/text";
 import { EntrySheet } from "@/features/wallet/entry-sheet";
 import { useConfirmEntry, useWalletDashboard } from "@/features/wallet/hooks";
 import { dueLabel, monthKey, monthName, relativeDay } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
-import { amountFontSize, formatAmount, formatNet, splitAmount } from "@/lib/format";
+import { formatAmount, formatNet } from "@/lib/format";
 
 export default function WalletScreen() {
   const dashboard = useWalletDashboard(monthKey());
@@ -39,7 +39,9 @@ export default function WalletScreen() {
   return (
     <>
       <Screen header={header} onRefresh={dashboard.refetch}>
-        <NumberCard
+        <MoneyCard
+          amount={left}
+          currency={CURRENCIES.PEN}
           label={`${netBalance < 0 ? "Te pasaste" : "Te queda"} en ${monthName()}`}
           footer={
             <>
@@ -47,13 +49,7 @@ export default function WalletScreen() {
               <CardFact>{`Salió ${formatAmount(totalOut, CURRENCIES.PEN)}`}</CardFact>
             </>
           }
-        >
-          <Money
-            amount={left}
-            currency={CURRENCIES.PEN}
-            size={amountFontSize(splitAmount(left, CURRENCIES.PEN).value)}
-          />
-        </NumberCard>
+        />
 
         {pendingBills.length > 0 ? (
           <>

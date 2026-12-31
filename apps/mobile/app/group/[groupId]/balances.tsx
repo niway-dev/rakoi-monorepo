@@ -4,19 +4,19 @@ import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
 import { SmallButton } from "@/components/marea/buttons";
-import { CardFact, NumberCard } from "@/components/marea/number-card";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row } from "@/components/marea/row";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
-import { Figure, Money, Txt } from "@/components/marea/text";
+import { Figure, Txt } from "@/components/marea/text";
 import { debtLabel, paymentsSentence, pendingForDebt } from "@/features/expenses/expense-view";
 import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
 import { SettleSheet } from "@/features/expenses/settle-sheet";
 import type { SimplifiedDebt } from "@/features/expenses/types";
 import { balanceLabel, netLabel } from "@/features/groups/net-summary";
 import { errorMessage } from "@/lib/error-message";
-import { amountFontSize, formatAmount, formatNet, splitAmount } from "@/lib/format";
+import { formatAmount, formatNet } from "@/lib/format";
 import { initials, shortNames } from "@/lib/names";
 
 export default function BalancesScreen() {
@@ -54,7 +54,9 @@ export default function BalancesScreen() {
     <>
       <Screen header={<StackHeader />} onRefresh={refresh}>
         <PageTitle subtitle={group.name}>Cuentas</PageTitle>
-        <NumberCard
+        <MoneyCard
+          amount={amount}
+          currency={currency}
           label={balance === 0 ? netLabel(0) : balanceLabel(balance)}
           footer={
             <>
@@ -62,13 +64,7 @@ export default function BalancesScreen() {
               <CardFact>{`Tu parte ${formatAmount(me?.totalOwed ?? 0, currency)}`}</CardFact>
             </>
           }
-        >
-          <Money
-            amount={amount}
-            currency={currency}
-            size={amountFontSize(splitAmount(amount, currency).value)}
-          />
-        </NumberCard>
+        />
 
         <SectionHeading>Quién le paga a quién</SectionHeading>
         {simplifiedDebts.map((debt, i) => {

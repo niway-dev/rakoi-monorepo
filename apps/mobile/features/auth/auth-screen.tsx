@@ -12,6 +12,7 @@ import { Title, Txt } from "@/components/marea/text";
 export function AuthScreen({
   title,
   gap,
+  wavesHeight,
   submit,
   loading,
   error,
@@ -24,6 +25,7 @@ export function AuthScreen({
   title: string;
   /** Space between fields. */
   gap: number;
+  wavesHeight?: number;
   submit: string;
   loading: boolean;
   error: string | null;
@@ -37,6 +39,7 @@ export function AuthScreen({
   const { colors } = useMarea();
   return (
     <HeroScreen
+      wavesHeight={wavesHeight}
       header={
         <View style={styles.logo}>
           <Logo height={56} />

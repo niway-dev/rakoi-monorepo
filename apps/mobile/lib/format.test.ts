@@ -4,6 +4,7 @@ import {
   centsToInput,
   formatAmount,
   formatNet,
+  isLongFigure,
   parseAmountToCents,
   splitAmount,
 } from "./format";
@@ -63,5 +64,12 @@ describe("amountFontSize", () => {
     expect(amountFontSize("1,522.00")).toBe(52);
     expect(amountFontSize("12,345.67")).toBe(44);
     expect(amountFontSize("1,234,567.89")).toBe(36);
+  });
+});
+
+describe("isLongFigure", () => {
+  it("tells apart the figures that would run into the waves of the card", () => {
+    expect(isLongFigure("365.00")).toBe(false);
+    expect(isLongFigure("1,522.00")).toBe(true);
   });
 });

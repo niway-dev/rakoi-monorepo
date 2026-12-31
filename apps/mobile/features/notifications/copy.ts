@@ -1,5 +1,6 @@
 import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 
+import { firstName } from "@/lib/names";
 import type { NotificationRow } from "./types";
 
 type Source = Pick<NotificationRow, "type" | "title" | "body" | "data">;
@@ -42,7 +43,7 @@ export function notificationCopy(n: Source): NotificationCopy {
       if (!who) break;
       return {
         who,
-        title: `${who} te envió una solicitud de amistad`,
+        title: `${who} quiere agregarte`,
         detail: "Toca para responder",
       };
     }
@@ -56,7 +57,7 @@ export function notificationCopy(n: Source): NotificationCopy {
       const suffix = ` joined ${group}`;
       if (!group || !n.title.endsWith(suffix)) break;
       const who = n.title.slice(0, -suffix.length);
-      return { who, title: `${who} se unió a ${group}`, detail: null };
+      return { who, title: `${firstName(who)} se unió a ${group}`, detail: null };
     }
     case NOTIFICATION_TYPES.PAYMENT_CONFIRMED: {
       const m = match(/^(.+) confirmed your (\S+) payment$/);
