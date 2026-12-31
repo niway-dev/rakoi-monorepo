@@ -1,8 +1,8 @@
 import { CURRENCIES, LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
-import { Plus } from "lucide-react-native";
 import { useState } from "react";
 
 import { SmallButton } from "@/components/marea/buttons";
+import { Fab } from "@/components/marea/fab";
 import { FormError } from "@/components/marea/field";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row } from "@/components/marea/row";
@@ -38,7 +38,11 @@ export default function WalletScreen() {
 
   return (
     <>
-      <Screen header={header} onRefresh={dashboard.refetch}>
+      <Screen
+        header={header}
+        onRefresh={dashboard.refetch}
+        fab={<Fab label="Agregar gasto" onPress={() => setAdding(true)} />}
+      >
         <MoneyCard
           amount={left}
           currency={CURRENCIES.PEN}
@@ -84,17 +88,7 @@ export default function WalletScreen() {
           </>
         ) : null}
 
-        <SectionHeading
-          action={
-            <SmallButton
-              icon={Plus}
-              accessibilityLabel="Agregar movimiento"
-              onPress={() => setAdding(true)}
-            />
-          }
-        >
-          Movimientos
-        </SectionHeading>
+        <SectionHeading>Movimientos</SectionHeading>
         {recentEntries.map((entry, i) => (
           <Row
             key={entry.id}

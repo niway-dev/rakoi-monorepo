@@ -20,9 +20,11 @@ dark. The copy is Spanish; the code is English.
 
 1. `constants/marea.ts` holds the colours of both themes and the Geist weights. Screens read them
    with `useMarea()`; no screen writes a colour of its own.
-2. `components/marea/` holds the building blocks: `Screen` with a fixed footer action, the cyan
-   `NumberCard`, `Row`, `BarRow`, `Field`, `Sheet` and the tab bar.
-3. The tabs are Grupos, Billetera and Actividad. The profile opens from the avatar in the header.
+2. `components/marea/` holds the building blocks: `Screen` with a fixed footer or a floating `Fab`,
+   the cyan `NumberCard`, `Row`, `BarRow`, `Field`, `Sheet` and the tab bar.
+3. The tabs are Inicio, Billetera, Grupos and Ajustes. The bell in Inicio opens Actividad as a
+   pushed screen; the Inicio tab shows a dot while there are unread notifications. Grupos filters
+   its list by name, ignoring accents and case.
 4. The theme follows the phone unless the person picks one in the profile; the choice is stored on
    the device.
 5. Screens hold layout and calls. Amounts, splits, names, dates and copy are computed in `lib/` and
@@ -42,9 +44,10 @@ dark. The copy is Spanish; the code is English.
 
 ## Decisions
 
-- **One cyan surface per screen, for the number that matters.** Its text is always `ink`, in both
-  themes, because the card does not change colour. _Rejected:_ a dark variant of the card.
-  _Reopen when:_ the canvas adds one.
+- **Cyan is the number card and the floating main action.** The card's text is always `ink`, in both
+  themes, because the card does not change colour; form screens keep the quiet bottom button.
+  _Rejected:_ only the card in cyan, which left the main action harder to find. _Reopen when:_ the
+  canvas gives the floating button another colour.
 - **Styles are plain `StyleSheet` with tokens.** _Rejected:_ sharing the web components, which are
   DOM only, and adding a styling library for one app. _Reopen when:_ a second native app appears.
 - **"En qué se fue" shows one bar per expense.** The canvas groups by category and the API has no
