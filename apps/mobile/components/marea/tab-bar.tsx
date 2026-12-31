@@ -6,18 +6,23 @@ import type { BottomTabBarProps } from "expo-router/js-tabs";
 
 import { useUnreadCount } from "@/features/notifications/hooks";
 import { Icon, People } from "./icon";
+import { useI18n } from "./i18n";
 import { useMarea } from "./theme";
 import { Txt } from "./text";
 
-export const TABS: Record<string, { label: string; icon: LucideIcon }> = {
-  index: { label: "Inicio", icon: House },
-  wallet: { label: "Billetera", icon: Wallet },
-  groups: { label: "Grupos", icon: People },
-  settings: { label: "Ajustes", icon: Settings },
+const TABS: Record<
+  string,
+  { labelKey: "home" | "wallet" | "groups" | "settings"; icon: LucideIcon }
+> = {
+  index: { labelKey: "home", icon: House },
+  wallet: { labelKey: "wallet", icon: Wallet },
+  groups: { labelKey: "groups", icon: People },
+  settings: { labelKey: "settings", icon: Settings },
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const { bottom } = useSafeAreaInsets();
   const { data: unread = 0 } = useUnreadCount();
 
@@ -33,6 +38,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
         {state.routes.map((route, index) => {
           const tab = TABS[route.name];
           if (!tab) return null;
+          const label = t.tabs[tab.labelKey];
           const active = state.index === index;
           const color = active ? colors.accentText : colors.text2;
           const hasNews = route.name === "index" && unread > 0 && !active;
@@ -41,7 +47,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={hasNews ? `${tab.label}, ${unread} sin leer` : tab.label}
+              accessibilityLabel={hasNews ? `${label}, ${t.tabs.unread(unread)}` : label}
               onPress={() => {
                 const event = navigation.emit({
                   type: "tabPress",
@@ -61,7 +67,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
                 ) : null}
               </View>
               <Txt size={13} leading={1.3} weight={active ? 600 : 500} color={color}>
-                {tab.label}
+                {label}
               </Txt>
             </Pressable>
           );
