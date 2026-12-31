@@ -43,6 +43,12 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  group: { flexDirection: "row", height: 48, padding: 2, gap: 2, borderRadius: 8 },
-  option: { flex: 1, borderRadius: 6, alignItems: "center", justifyContent: "center" },
+  group: { flexDirection: "row", minHeight: 48, padding: 2, gap: 2, borderRadius: 8 },
+  option: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

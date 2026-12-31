@@ -34,9 +34,11 @@ export async function addOfflineMember(groupId: string, displayName: string): Pr
 }
 
 export async function removeGroupMember(groupId: string, memberId: string): Promise<void> {
-  await apiFetch<ApiEnvelope<{ removed: boolean }>>(
-    `/api/v1/groups/${groupId}/members/${memberId}`,
-    { method: "DELETE" },
+  unwrap(
+    await apiFetch<ApiEnvelope<{ removed: boolean }>>(
+      `/api/v1/groups/${groupId}/members/${memberId}`,
+      { method: "DELETE" },
+    ),
   );
 }
 
@@ -101,8 +103,10 @@ export async function updateExpense(input: UpdateExpenseInput): Promise<ExpenseR
 }
 
 export async function deleteExpense(groupId: string, expenseId: string): Promise<void> {
-  await apiFetch<ApiEnvelope<{ deleted: boolean }>>(
-    `/api/v1/groups/${groupId}/expenses/${expenseId}`,
-    { method: "DELETE" },
+  unwrap(
+    await apiFetch<ApiEnvelope<{ deleted: boolean }>>(
+      `/api/v1/groups/${groupId}/expenses/${expenseId}`,
+      { method: "DELETE" },
+    ),
   );
 }

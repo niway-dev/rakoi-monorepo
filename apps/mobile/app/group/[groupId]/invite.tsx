@@ -5,32 +5,22 @@ import { useState } from "react";
 import { Share, StyleSheet } from "react-native";
 
 import { Cta, TextButton } from "@/components/marea/buttons";
-import { CardFact, CardLink, NumberCard } from "@/components/marea/number-card";
+import { CardFact, CardLink, NumberCard, useIsNarrowPhone } from "@/components/marea/number-card";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { ConfirmSheet } from "@/components/marea/sheet";
 import { PendingScreen } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { useGroupDetail } from "@/features/expenses/hooks";
-import type { GroupDetail } from "@/features/expenses/types";
+import { isGroupAdmin } from "@/features/groups/permissions";
 import { useRegenerateInvite } from "@/features/invites/hooks";
-import { buildInviteMessage } from "@/features/invites/invite-code";
-import { formatDay } from "@/lib/dates";
+import { buildInviteMessage, inviteLimits } from "@/features/invites/invite-code";
 import { errorMessage } from "@/lib/error-message";
-
-/** Limits the group set on its code, when it has any. */
-function inviteLimits({ inviteMaxUses, inviteUseCount, inviteExpiresAt }: GroupDetail): string {
-  return [
-    inviteMaxUses === null ? null : `Usado ${inviteUseCount} de ${inviteMaxUses} veces`,
-    inviteExpiresAt ? `Vence el ${formatDay(inviteExpiresAt)}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 export default function GroupInviteScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const { colors } = useMarea();
+  const narrowPhone = useIsNarrowPhone();
   const detail = useGroupDetail(groupId);
   const regenerate = useRegenerateInvite(groupId);
   const [copied, setCopied] = useState<string | null>(null);
@@ -46,7 +36,7 @@ export default function GroupInviteScreen() {
     );
   }
 
-  const { group } = detail.data;
+  const { group, members, currentMemberId } = detail.data;
   const code = group.inviteCode;
   const limits = inviteLimits(group);
   const isCopied = code !== null && copied === code;
@@ -94,13 +84,12 @@ export default function GroupInviteScreen() {
           }
         >
           <Txt
-            size={46}
+            size={narrowPhone ? 36 : 46}
             weight={700}
             leading={1}
             tracking={0.01}
             color={colors.ink}
-            numberOfLines={1}
-            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1}
             selectable
             style={styles.code}
           >
@@ -111,14 +100,16 @@ export default function GroupInviteScreen() {
           Tus amigos entran con el enlace o escribiendo este código.
         </Txt>
         {limits ? <Caption>{limits}</Caption> : null}
-        <TextButton
-          icon={RefreshCw}
-          label="Generar otro código"
-          onPress={() => {
-            regenerate.reset();
-            setConfirming(true);
-          }}
-        />
+        {isGroupAdmin(members, currentMemberId) ? (
+          <TextButton
+            icon={RefreshCw}
+            label="Generar otro código"
+            onPress={() => {
+              regenerate.reset();
+              setConfirming(true);
+            }}
+          />
+        ) : null}
       </Screen>
 
       {confirming ? (

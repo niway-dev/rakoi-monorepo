@@ -55,6 +55,7 @@ export default function JoinByCodeScreen() {
           selectionColor={colors.borderAccent}
           autoCapitalize="characters"
           autoCorrect={false}
+          maxFontSizeMultiplier={1}
           returnKeyType="go"
           onSubmitEditing={handleContinue}
           style={[styles.input, { color: colors.text }]}
@@ -68,11 +69,12 @@ const styles = StyleSheet.create({
   intro: { paddingBottom: 40 },
   code: { borderBottomWidth: 2 },
   input: {
-    height: 72,
+    minHeight: 72,
     padding: 0,
     fontFamily: fonts[700],
     fontSize: 46,
     letterSpacing: 46 * 0.02,
+    outlineStyle: "solid",
     outlineWidth: 0,
   },
 });

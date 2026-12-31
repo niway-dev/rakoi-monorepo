@@ -1,4 +1,4 @@
-import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
+import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 
 import { formatAmount } from "@/lib/format";
 import { joinNames } from "@/lib/names";
@@ -45,6 +45,16 @@ export function payerLabel(expense: ExpenseRow, names: Names): string {
   return joinNames(expense.paidBy.map((p) => names[p.memberId] ?? p.displayName));
 }
 
+/** "Pagaste tú", "Pagó Lucía", "Pagaron tú y Diego". */
+export function paidBySentence(paidBy: ExpenseRow["paidBy"], names: Names): string {
+  const payers = paidBy.map((p) => names[p.memberId] ?? p.displayName);
+  const others = payers.filter((name) => name !== YOU);
+  if (others.length === payers.length) {
+    return `${payers.length > 1 ? "Pagaron" : "Pagó"} ${joinNames(payers)}`;
+  }
+  return others.length === 0 ? "Pagaste tú" : `Pagaron ${joinNames(["tú", ...others])}`;
+}
+
 /** Your part of each expense, largest first, with its weight in your total. */
 export function spendingByExpense(expenses: ExpenseRow[], currentMemberId: string) {
   const mine = expenses
@@ -85,7 +95,15 @@ export function extrasSentence(i: {
   if (entries.length === 1) {
     intro = name === YOU ? `Pediste ${amount} más.` : `${name} pidió ${amount} más.`;
   }
+  if (i.total <= extra) return `${intro} Falta el total del gasto.`;
   return `${intro} Los otros ${formatAmount(i.total - extra, i.currency)} van entre ${i.count}.`;
+}
+
+/** How far the amounts typed for each person are from the total. */
+export function assignedHint(difference: number, total: number, currency: string): string {
+  if (difference < 0) return `Te pasaste por ${formatAmount(-difference, currency)}.`;
+  if (difference > 0) return `Faltan ${formatAmount(difference, currency)} por asignar.`;
+  return total > 0 ? "Cuadra exacto." : "Escribe cuánto le toca a cada uno.";
 }
 
 /** "Mateo a ti", "Tú a Diego". */
@@ -100,6 +118,26 @@ export function settleTitle(debt: SimplifiedDebt, names: Names): string {
   const from = names[debt.fromMemberId] ?? debt.fromName;
   const to = names[debt.toMemberId] ?? debt.toName;
   return from === YOU ? `Le pagas a ${to}` : `${from} te paga`;
+}
+
+/** What the payment sheet has to warn about, if anything. */
+export function settleHint(i: {
+  debt: SimplifiedDebt;
+  pending: number;
+  /** The most that can be registered now, from `payableForDebt`. */
+  payable: number;
+  creditorIsOffline: boolean;
+  names: Names;
+  currency: string;
+}): string | null {
+  if (i.creditorIsOffline) {
+    const creditor = i.names[i.debt.toMemberId] ?? i.debt.toName;
+    return `${creditor} todavía no tiene cuenta. El pago quedará por confirmar hasta que entre al grupo.`;
+  }
+  if (i.payable < i.debt.amount - i.pending) {
+    return `La deuda creció después del último pago. Registra primero hasta ${formatAmount(i.payable, i.currency)} y luego el resto.`;
+  }
+  return i.pending > 0 ? `${formatAmount(i.pending, i.currency)} ya esperan confirmación.` : null;
 }
 
 const COUNTS = ["Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"];
@@ -144,11 +182,44 @@ export function pendingPayments(
     );
 }
 
-/** How much of a debt was already paid but still waits for the other person. */
-export function pendingForDebt(debt: SimplifiedDebt, settlements: SettlementRow[]): number {
+/** Settlements of a debt in the currency it is shown in (`currency`, the group's). */
+function settlementsOf(debt: SimplifiedDebt, settlements: SettlementRow[], currency: string) {
+  return settlements.filter(
+    (s) =>
+      s.debtorId === debt.fromMemberId &&
+      s.creditorId === debt.toMemberId &&
+      (s.fromCurrency ?? currency) === currency,
+  );
+}
+
+function submittedAmount(settlements: SettlementRow[]): number {
   return settlements
-    .filter((s) => s.debtorId === debt.fromMemberId && s.creditorId === debt.toMemberId)
     .flatMap((s) => s.payments)
     .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
     .reduce((sum, p) => sum + p.amount, 0);
+}
+
+/** How much of a debt was already paid but still waits for the other person. */
+export function pendingForDebt(
+  debt: SimplifiedDebt,
+  settlements: SettlementRow[],
+  currency: string,
+): number {
+  return submittedAmount(settlementsOf(debt, settlements, currency));
+}
+
+/**
+ * The most that can be registered now. The API books payments against the open
+ * settlement of the pair, which keeps its amount when new expenses raise the
+ * debt; the rest can be paid once that settlement is settled.
+ */
+export function payableForDebt(
+  debt: SimplifiedDebt,
+  settlements: SettlementRow[],
+  currency: string,
+): number {
+  const own = settlementsOf(debt, settlements, currency);
+  const open = own.find((s) => s.status !== SETTLEMENT_STATUSES.SETTLED);
+  const left = debt.amount - submittedAmount(own);
+  return Math.max(0, open ? Math.min(left, open.remainingAmount - submittedAmount([open])) : left);
 }

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -10,7 +10,12 @@ import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/mar
 import { PendingScreen } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
 import { Figure, Txt } from "@/components/marea/text";
-import { debtLabel, paymentsSentence, pendingForDebt } from "@/features/expenses/expense-view";
+import {
+  debtLabel,
+  payableForDebt,
+  paymentsSentence,
+  pendingForDebt,
+} from "@/features/expenses/expense-view";
 import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
 import { SettleSheet } from "@/features/expenses/settle-sheet";
 import type { SimplifiedDebt } from "@/features/expenses/types";
@@ -68,9 +73,12 @@ export default function BalancesScreen() {
 
         <SectionHeading>Quién le paga a quién</SectionHeading>
         {simplifiedDebts.map((debt, i) => {
-          const pending = pendingForDebt(debt, settlements);
+          const pending = pendingForDebt(debt, settlements, currency);
+          const payable = payableForDebt(debt, settlements, currency);
           const isMine =
             debt.fromMemberId === currentMemberId || debt.toMemberId === currentMemberId;
+          // Payments are confirmed in Actividad, by whoever receives them.
+          const toConfirm = pending > 0 && debt.toMemberId === currentMemberId;
           return (
             <Row
               key={`${debt.fromMemberId}-${debt.toMemberId}`}
@@ -80,7 +88,14 @@ export default function BalancesScreen() {
               right={
                 <>
                   <Figure>{formatAmount(debt.amount, currency)}</Figure>
-                  {isMine && pending < debt.amount ? (
+                  {toConfirm ? (
+                    <SmallButton
+                      label="Revisar"
+                      accessibilityLabel={`Revisar pago: ${debtLabel(debt, names)}`}
+                      onPress={() => router.push("/(tabs)/activity")}
+                    />
+                  ) : null}
+                  {isMine && !toConfirm && payable > 0 ? (
                     <SmallButton
                       label="Registrar"
                       accessibilityLabel={`Registrar pago: ${debtLabel(debt, names)}`}
@@ -114,7 +129,9 @@ export default function BalancesScreen() {
         <SettleSheet
           groupId={groupId}
           debt={settling}
-          pending={pendingForDebt(settling, settlements)}
+          pending={pendingForDebt(settling, settlements, currency)}
+          payable={payableForDebt(settling, settlements, currency)}
+          creditorIsOffline={members.some((m) => m.id === settling.toMemberId && m.isOffline)}
           names={names}
           currency={currency}
           onClose={() => setSettling(null)}

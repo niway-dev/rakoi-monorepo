@@ -26,6 +26,8 @@ export default function SignUpScreen() {
   }
 
   async function handleSignUp() {
+    // The keyboard can submit again while the first try is on its way.
+    if (loading) return;
     const problem = validate();
     setError(problem);
     if (problem) return;

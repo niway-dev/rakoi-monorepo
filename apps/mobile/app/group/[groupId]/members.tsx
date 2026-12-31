@@ -12,6 +12,7 @@ import { ConfirmSheet } from "@/components/marea/sheet";
 import { PendingScreen } from "@/components/marea/states";
 import { useAddOfflineMember, useGroupDetail, useRemoveMember } from "@/features/expenses/hooks";
 import type { GroupMember } from "@/features/expenses/types";
+import { canRemoveMember } from "@/features/groups/permissions";
 import { errorMessage } from "@/lib/error-message";
 import { initials } from "@/lib/names";
 
@@ -75,7 +76,12 @@ export default function GroupMembersScreen() {
               onSubmitEditing={handleAdd}
             />
           </View>
-          <SmallButton label="Agregar" loading={addMember.isPending} onPress={handleAdd} />
+          <SmallButton
+            label="Agregar"
+            disabled={!name.trim()}
+            loading={addMember.isPending}
+            onPress={handleAdd}
+          />
         </View>
         {addMember.isError ? (
           <FormError>
@@ -89,13 +95,13 @@ export default function GroupMembersScreen() {
             title={member.displayName}
             caption={memberCaption(member, currentMemberId)}
             right={
-              member.id === currentMemberId ? null : (
+              canRemoveMember(members, currentMemberId, member) ? (
                 <IconButton
                   icon={X}
                   label={`Quitar a ${member.displayName}`}
                   onPress={() => askToRemove(member)}
                 />
-              )
+              ) : null
             }
             last={i === members.length - 1}
           />

@@ -7,6 +7,7 @@ import {
   isLongFigure,
   parseAmountToCents,
   splitAmount,
+  typedAmount,
 } from "./format";
 
 describe("formatAmount", () => {
@@ -28,6 +29,14 @@ describe("parseAmountToCents", () => {
     expect(parseAmountToCents("5")).toBe(500);
   });
 
+  it("reads a decimal comma, the key of Spanish keyboards", () => {
+    expect(parseAmountToCents("12,50")).toBe(1250);
+    expect(parseAmountToCents("50,5")).toBe(5050);
+    expect(parseAmountToCents("1.000,25")).toBe(100025);
+    expect(parseAmountToCents("1,000")).toBe(100000);
+    expect(parseAmountToCents("1,2,3")).toBeNull();
+  });
+
   it("rejects invalid or negative input", () => {
     expect(parseAmountToCents("")).toBeNull();
     expect(parseAmountToCents("abc")).toBeNull();
@@ -37,6 +46,25 @@ describe("parseAmountToCents", () => {
 
   it("round-trips with centsToInput", () => {
     expect(parseAmountToCents(centsToInput(1250))).toBe(1250);
+  });
+});
+
+describe("typedAmount", () => {
+  it("turns the decimal comma into a dot as it is typed", () => {
+    expect(typedAmount("12,")).toBe("12.");
+    expect(typedAmount("12,5")).toBe("12.5");
+  });
+
+  it("keeps one decimal separator and two decimals", () => {
+    expect(typedAmount("38..50")).toBe("38.50");
+    expect(typedAmount("10.5.5")).toBe("10.55");
+    expect(typedAmount("1.000")).toBe("1.00");
+  });
+
+  it("drops the thousands separators and symbols of a pasted amount", () => {
+    expect(typedAmount("S/ 1,000.25")).toBe("1000.25");
+    expect(typedAmount("1.000,25")).toBe("1000.25");
+    expect(typedAmount("")).toBe("");
   });
 });
 

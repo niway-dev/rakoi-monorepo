@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  assignedHint,
   debtLabel,
   expenseShares,
   extrasSentence,
   myShare,
+  paidBySentence,
   paymentsSentence,
+  payableForDebt,
   payerLabel,
   pendingForDebt,
   pendingPayments,
+  settleHint,
   settleTitle,
   spendingByExpense,
 } from "./expense-view";
@@ -55,6 +59,16 @@ describe("expense shares", () => {
     expect(payerLabel(dinner, names)).toBe("Lucía");
   });
 
+  it("says who paid as a sentence, with you first", () => {
+    const paidBy = (...ids: string[]) =>
+      ids.map((memberId) => ({ memberId, displayName: memberId, amount: 1 }));
+    expect(paidBySentence(dinner.paidBy, names)).toBe("Pagó Lucía");
+    expect(paidBySentence(paidBy("a"), names)).toBe("Pagaste tú");
+    expect(paidBySentence(paidBy("l", "d"), names)).toBe("Pagaron Lucía y Diego");
+    expect(paidBySentence(paidBy("l", "a"), names)).toBe("Pagaron tú y Lucía");
+    expect(paidBySentence(paidBy("l", "a", "d"), names)).toBe("Pagaron tú y 2 más");
+  });
+
   it("falls back to the stored name for a member who left", () => {
     expect(payerLabel(dinner, {})).toBe("Lucía Torres");
   });
@@ -90,10 +104,25 @@ describe("extrasSentence", () => {
     ).toBe("Hay S/ 40.00 en extras. Los otros S/ 160.00 van entre 4.");
   });
 
+  it("asks for the total instead of showing a negative rest", () => {
+    expect(
+      extrasSentence({ total: 0, extras: { d: 3800 }, count: 4, names, currency: "PEN" }),
+    ).toBe("Diego pidió S/ 38.00 más. Falta el total del gasto.");
+  });
+
   it("invites to add one when there are none", () => {
     expect(extrasSentence({ total: 1000, extras: {}, count: 4, names, currency: "PEN" })).toBe(
       "Suma lo que alguien pidió de más. El resto se divide entre 4.",
     );
+  });
+});
+
+describe("assignedHint", () => {
+  it("says how far the typed amounts are from the total", () => {
+    expect(assignedHint(0, 0, "PEN")).toBe("Escribe cuánto le toca a cada uno.");
+    expect(assignedHint(1, 10000, "PEN")).toBe("Faltan S/ 0.01 por asignar.");
+    expect(assignedHint(-1000, 10000, "PEN")).toBe("Te pasaste por S/ 10.00.");
+    expect(assignedHint(0, 10000, "PEN")).toBe("Cuadra exacto.");
   });
 });
 
@@ -105,6 +134,32 @@ describe("debts", () => {
     expect(settleTitle(debt, names)).toBe("Mateo te paga");
     expect(settleTitle({ ...debt, fromMemberId: "a", toMemberId: "d" }, names)).toBe(
       "Le pagas a Diego",
+    );
+  });
+
+  it("explains why less than the debt can be registered", () => {
+    const base = { debt, pending: 0, payable: 32300, creditorIsOffline: false, names };
+    const hint = (over: Partial<typeof base>) => settleHint({ ...base, ...over, currency: "PEN" });
+    expect(hint({})).toBeNull();
+    expect(hint({ pending: 5000, payable: 27300 })).toBe("S/ 50.00 ya esperan confirmación.");
+    expect(hint({ payable: 10000 })).toBe(
+      "La deuda creció después del último pago. Registra primero hasta S/ 100.00 y luego el resto.",
+    );
+  });
+
+  it("warns that someone without an account cannot confirm your payment", () => {
+    const toDiego = { ...debt, fromMemberId: "a", toMemberId: "d" };
+    expect(
+      settleHint({
+        debt: toDiego,
+        pending: 0,
+        payable: 32300,
+        creditorIsOffline: true,
+        names,
+        currency: "PEN",
+      }),
+    ).toBe(
+      "Diego todavía no tiene cuenta. El pago quedará por confirmar hasta que entre al grupo.",
     );
   });
 
@@ -173,8 +228,29 @@ describe("payments waiting for confirmation", () => {
     ]);
   });
 
+  const lucia = { ...debt, fromMemberId: "l" };
+
   it("adds up what a debt already has in transit", () => {
-    expect(pendingForDebt({ ...debt, fromMemberId: "l" }, [settlement])).toBe(5000);
-    expect(pendingForDebt(debt, [settlement])).toBe(0);
+    expect(pendingForDebt(lucia, [settlement], "PEN")).toBe(5000);
+    expect(pendingForDebt(debt, [settlement], "PEN")).toBe(0);
+  });
+
+  it("leaves out payments in another currency", () => {
+    const dollars = { ...settlement, id: "s3", fromCurrency: "USD" };
+    expect(pendingForDebt(lucia, [settlement, dollars], "PEN")).toBe(5000);
+    expect(payableForDebt({ ...lucia, amount: 9200 }, [dollars], "PEN")).toBe(9200);
+  });
+
+  it("lets you pay a debt minus what waits for confirmation", () => {
+    expect(payableForDebt({ ...lucia, amount: 9200 }, [settlement], "PEN")).toBe(4200);
+    expect(payableForDebt({ ...lucia, amount: 5000 }, [settlement], "PEN")).toBe(0);
+    expect(payableForDebt({ ...lucia, amount: 9200 }, [], "PEN")).toBe(9200);
+  });
+
+  it("stops at the open settlement when the debt grew after it", () => {
+    // The API takes payments against the open settlement until it is settled.
+    expect(payableForDebt({ ...lucia, amount: 15000 }, [settlement], "PEN")).toBe(4200);
+    const settled = { ...settlement, status: "settled", remainingAmount: 0, payments: [] };
+    expect(payableForDebt({ ...lucia, amount: 15000 }, [settled], "PEN")).toBe(15000);
   });
 });

@@ -164,7 +164,9 @@ export function TextButton({
 
 const styles = StyleSheet.create({
   cta: {
-    height: 56,
+    minHeight: 56,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
@@ -172,14 +174,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   small: {
-    height: 44,
+    minHeight: 44,
     borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
   },
-  smallWide: { paddingHorizontal: 14 },
+  smallWide: { paddingHorizontal: 14, paddingVertical: 8 },
   square: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   text: {
     minHeight: 44,

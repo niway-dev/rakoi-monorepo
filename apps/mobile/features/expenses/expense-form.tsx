@@ -18,7 +18,7 @@ import { formatDay } from "@/lib/dates";
 import { centsToInput, formatAmount, isLongFigure, parseAmountToCents } from "@/lib/format";
 import { shortNames } from "@/lib/names";
 import { buildPayers, buildSplits, resolveSplitMode, validateSplit } from "./build-expense-input";
-import { extrasSentence, payerLabel } from "./expense-view";
+import { assignedHint, extrasSentence, paidBySentence, payerLabel } from "./expense-view";
 import type { CreateExpenseInput, ExpenseRow, GroupDetailResult } from "./types";
 
 const SPLIT_OPTIONS: { value: SplitType; label: string }[] = [
@@ -105,6 +105,7 @@ export function ExpenseForm({
     selectedIds: memberIds.filter((id) => selected.includes(id)),
     amountsCents,
     extrasMap: new Map(Object.entries(extrasCents).filter(([, extra]) => extra > 0)),
+    currency,
   };
   const check = validateSplit(splitInputs);
   const parts: Record<string, number> = check.valid
@@ -120,6 +121,11 @@ export function ExpenseForm({
   const payer = payerId
     ? (names[payerId] ?? initial?.paidBy[0]?.displayName ?? "")
     : payerLabel(initial!, names);
+
+  const payerSentence = paidBySentence(
+    payerId ? [{ memberId: payerId, displayName: payer, amount: cents }] : initial!.paidBy,
+    names,
+  );
 
   function handleSubmit() {
     const trimmed = description.trim();
@@ -178,7 +184,7 @@ export function ExpenseForm({
           footer={
             initial ? (
               <>
-                <CardLink label={`Pagó ${payer}`} onPress={() => setChoosing("payer")} />
+                <CardLink label={payerSentence} onPress={() => setChoosing("payer")} />
                 <CardFact>{formatDay(initial.createdAt)}</CardFact>
               </>
             ) : (
@@ -242,11 +248,13 @@ export function ExpenseForm({
           : null}
         {splitMode === SPLIT_TYPES.AMOUNTS ? (
           <>
-            <AssignedHint
-              difference={cents - Object.values(amountsCents).reduce((sum, part) => sum + part, 0)}
-              total={cents}
-              currency={currency}
-            />
+            <Caption style={styles.hint}>
+              {assignedHint(
+                cents - Object.values(amountsCents).reduce((sum, part) => sum + part, 0),
+                cents,
+                currency,
+              )}
+            </Caption>
             {members.map((member) => (
               <View key={member.id} style={styles.amountRow}>
                 <Txt weight={500} style={styles.fill}>
@@ -352,23 +360,6 @@ function SelectableMember({
       <Figure color={selected ? colors.text : colors.text2}>{selected ? part : "no va"}</Figure>
     </Pressable>
   );
-}
-
-/** How far the typed amounts are from the total. */
-function AssignedHint({
-  difference,
-  total,
-  currency,
-}: {
-  difference: number;
-  total: number;
-  currency: string;
-}) {
-  let text = "Escribe cuánto le toca a cada uno.";
-  if (difference < 0) text = `Te pasaste por ${formatAmount(-difference, currency)}.`;
-  else if (difference > 0) text = `Faltan ${formatAmount(difference, currency)} por asignar.`;
-  else if (total > 0) text = "Cuadra exacto.";
-  return <Caption style={styles.hint}>{text}</Caption>;
 }
 
 const styles = StyleSheet.create({

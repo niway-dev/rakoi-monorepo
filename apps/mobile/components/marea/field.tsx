@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from "react-native";
 import type { TextInputProps } from "react-native";
 
 import { fonts } from "@/constants/marea";
+import { typedAmount } from "@/lib/format";
 import { useMarea } from "./theme";
 import { Caption, Txt } from "./text";
 
@@ -60,7 +61,7 @@ export function RowAmountInput({
       {prefix ? <Txt color={colors.text2}>{prefix}</Txt> : null}
       <TextInput
         value={value}
-        onChangeText={(text) => onChange(text.replace(/[^0-9.,]/g, ""))}
+        onChangeText={(text) => onChange(typedAmount(text))}
         accessibilityLabel={label}
         placeholder="0.00"
         placeholderTextColor={colors.text2}

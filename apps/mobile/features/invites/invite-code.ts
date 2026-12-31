@@ -1,10 +1,12 @@
 import { INVITE_CODE_CHARS, INVITE_CODE_LENGTH } from "@rakoi/domain/constants";
 
+import { formatDay } from "@/lib/dates";
+
 /** App deep-link scheme (see app.json `expo.scheme`). */
 export const APP_SCHEME = "mobile";
 
 const CODE_RE = new RegExp(`^[${INVITE_CODE_CHARS}]{${INVITE_CODE_LENGTH}}$`);
-const LINK_RE = /\/join\/([^/?#]+)/i;
+const LINK_RE = /\/join\/([^/?#\s]+)/i;
 
 /**
  * Normalize whatever the user pasted — a bare code, a web link
@@ -28,4 +30,19 @@ export function buildInviteMessage(groupName: string, code: string): string {
     `Código: ${code}`,
     `Abrir en la app: ${APP_SCHEME}://join/${code}`,
   ].join("\n");
+}
+
+/** Limits the group set on its code, when it has any. */
+export function inviteLimits(i: {
+  inviteMaxUses: number | null;
+  inviteUseCount: number;
+  inviteExpiresAt: string | null;
+}): string {
+  const times = i.inviteMaxUses === 1 ? "vez" : "veces";
+  return [
+    i.inviteMaxUses === null ? null : `Usado ${i.inviteUseCount} de ${i.inviteMaxUses} ${times}`,
+    i.inviteExpiresAt ? `Vence el ${formatDay(i.inviteExpiresAt)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

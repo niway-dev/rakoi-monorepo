@@ -36,13 +36,29 @@ export function amountFontSize(value: string): number {
   return 36;
 }
 
+/** Drops thousands separators and leaves a dot as the decimal separator. */
+function plainAmount(input: string): string {
+  if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(input)) return input.replace(/,/g, "");
+  if (/^\d{1,3}(\.\d{3})+,\d*$/.test(input)) return input.replace(/\./g, "").replace(",", ".");
+  return input.replace(/,/g, ".");
+}
+
 /**
- * Parse a user-typed decimal string ("12.5", "1,000.25") into integer céntimos.
+ * What an amount field keeps of the typed text. Spanish keyboards have a comma
+ * as their decimal key, so it becomes the dot the app shows.
+ */
+export function typedAmount(text: string): string {
+  const [whole, ...decimals] = plainAmount(text.replace(/[^0-9.,]/g, "")).split(".");
+  return decimals.length === 0 ? whole! : `${whole}.${decimals.join("").slice(0, 2)}`;
+}
+
+/**
+ * Parse a user-typed decimal string ("12.5", "12,5", "1,000.25") into integer céntimos.
  * Returns null when the input isn't a valid non-negative amount, so callers can
  * show a validation error instead of persisting garbage.
  */
 export function parseAmountToCents(input: string, decimalPlaces = 2): number | null {
-  const cleaned = input.replace(/,/g, "").trim();
+  const cleaned = plainAmount(input.trim());
   if (cleaned === "" || !/^\d*\.?\d*$/.test(cleaned)) return null;
   const value = Number(cleaned);
   if (!Number.isFinite(value) || value < 0) return null;

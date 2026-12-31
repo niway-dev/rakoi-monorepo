@@ -31,6 +31,10 @@ dark. The copy is Spanish; the code is English.
    and expenses taken from the balances of each group.
 7. A payment the debtor registers stays pending until the creditor answers "Sí, me llegó" or
    "No me llegó". The payment sheet starts from the debt minus what is pending.
+8. Only admins see "Generar otro código" and can remove people who have an account; the rest of the
+   group can remove people without one (`features/groups/permissions.ts`).
+9. Amount fields take a comma or a dot as the decimal separator and show a dot (`typedAmount` in
+   `lib/format.ts`), because Spanish keyboards only have the comma.
 
 ## Decisions
 
@@ -48,12 +52,21 @@ dark. The copy is Spanish; the code is English.
   _Rejected:_ adding amounts of different currencies. _Reopen when:_ the API converts currencies.
 - **Actividad says who paid, not who added an expense.** The API returns the payer only.
   _Reopen when:_ expenses expose their author.
+- **A payment stops at the open settlement of the pair.** When new expenses raise a debt, the API
+  keeps booking payments against the settlement opened for the old amount and rejects more. The
+  sheet offers that amount and says the rest comes after (`payableForDebt`). _Rejected:_ offering
+  the whole debt, which always fails. _Reopen when:_ the API raises the open settlement.
+- **Exact amounts must match the total to the céntimo.** _Rejected:_ the ±1 tolerance of the shared
+  engine, which would save an expense the screen says is incomplete. _Reopen when:_ people report
+  splits like 33.33 × 3 that they cannot close.
 - **Anything that cannot be undone asks first in a sheet:** deleting an expense, removing a member,
   replacing the invite code and disputing a payment. _Rejected:_ the native alert, which ignores the
   theme. _Reopen when:_ the app gets an undo.
 
 ## Gotchas
 
+- A payment to someone without an account stays pending until that person joins the group and claims
+  their place; the payment sheet says so.
 - Lucide draws `Users` differently from the canvas since its 1.x versions; use `People` from
   `components/marea/icon.tsx`.
 - Colours of the web export can stay light in dark mode until something changes the theme: the HTML

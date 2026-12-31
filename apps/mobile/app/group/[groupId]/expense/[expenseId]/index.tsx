@@ -8,7 +8,7 @@ import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
 import { DeleteExpenseSheet } from "@/features/expenses/delete-expense-sheet";
-import { expenseShares, myShare, payerLabel } from "@/features/expenses/expense-view";
+import { expenseShares, myShare, paidBySentence } from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { formatDay } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
@@ -66,7 +66,7 @@ export default function ExpenseScreen() {
           label="Costó"
           footer={
             <>
-              <CardFact>{`Pagó ${payerLabel(expense, names)}`}</CardFact>
+              <CardFact>{paidBySentence(expense.paidBy, names)}</CardFact>
               <CardFact>
                 {mine > 0 ? `Tu parte · ${formatAmount(mine, currency)}` : "No te toca"}
               </CardFact>

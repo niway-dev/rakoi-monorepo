@@ -7,10 +7,10 @@ import { Cta } from "@/components/marea/buttons";
 import { Field, FormError } from "@/components/marea/field";
 import { Sheet, SheetCancel } from "@/components/marea/sheet";
 import { useMarea } from "@/components/marea/theme";
-import { Txt } from "@/components/marea/text";
+import { Caption, Txt } from "@/components/marea/text";
 import { errorMessage } from "@/lib/error-message";
 import { centsToInput, formatAmount, parseAmountToCents } from "@/lib/format";
-import { settleTitle } from "./expense-view";
+import { settleHint, settleTitle } from "./expense-view";
 import { useSettleDebt } from "./hooks";
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS } from "./payment-methods";
 import type { SimplifiedDebt } from "./types";
@@ -20,6 +20,8 @@ export function SettleSheet({
   groupId,
   debt,
   pending,
+  payable,
+  creditorIsOffline,
   names,
   currency,
   onClose,
@@ -28,17 +30,21 @@ export function SettleSheet({
   debt: SimplifiedDebt;
   /** Already sent and not confirmed yet, so it cannot be paid again. */
   pending: number;
+  /** The most that can be registered now. */
+  payable: number;
+  /** Nobody can confirm the payment until that person has an account. */
+  creditorIsOffline: boolean;
   names: Record<string, string>;
   currency: string;
   onClose: () => void;
 }) {
   const { colors } = useMarea();
-  const remaining = debt.amount - pending;
-  const [amount, setAmount] = useState(centsToInput(remaining));
+  const [amount, setAmount] = useState(centsToInput(payable));
   const [method, setMethod] = useState<PaymentMethod>(PAYMENT_METHOD_OPTIONS[0]!);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const settle = useSettleDebt(groupId);
+  const hint = settleHint({ debt, pending, payable, creditorIsOffline, names, currency });
 
   function handleConfirm() {
     const payAmount = parseAmountToCents(amount);
@@ -46,8 +52,8 @@ export function SettleSheet({
       setError("Ingresa un monto válido.");
       return;
     }
-    if (payAmount > remaining) {
-      setError(`No puede superar la deuda (${formatAmount(remaining, currency)}).`);
+    if (payAmount > payable) {
+      setError(`Por ahora puedes registrar hasta ${formatAmount(payable, currency)}.`);
       return;
     }
     setError(null);
@@ -75,6 +81,7 @@ export function SettleSheet({
         {settleTitle(debt, names)}
       </Txt>
       <AmountInput label="Monto a pagar" value={amount} onChange={setAmount} currency={currency} />
+      {hint ? <Caption style={styles.hint}>{hint}</Caption> : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="Método" style={styles.methods}>
         {PAYMENT_METHOD_OPTIONS.map((option) => {
           const selected = option === method;
@@ -112,6 +119,7 @@ export function SettleSheet({
 
 const styles = StyleSheet.create({
   title: { paddingBottom: 8 },
+  hint: { paddingTop: 12 },
   methods: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 20 },
   method: { minHeight: 44, paddingHorizontal: 16, borderRadius: 12, justifyContent: "center" },
   space: { height: 24 },

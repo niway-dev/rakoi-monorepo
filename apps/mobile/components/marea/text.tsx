@@ -99,6 +99,8 @@ export function Money({
       tracking={-0.04}
       color={color}
       numberOfLines={1}
+      // Already as large as the card allows; it does not grow with the system font.
+      maxFontSizeMultiplier={1}
       style={{ marginTop: -2, fontVariant: ["tabular-nums"] }}
     >
       <Text

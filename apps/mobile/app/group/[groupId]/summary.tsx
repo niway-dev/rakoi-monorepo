@@ -92,14 +92,16 @@ export default function SummaryScreen() {
       <View
         style={[styles.card, { backgroundColor: colors.card, borderColor: colors.borderSubtle }]}
       >
-        <View style={styles.inner}>
+        <View style={[styles.inner, styles.heading]}>
           <Title size={18} color={colors.accentText} accessibilityRole="text">
             Rakoi
           </Title>
           <Title size={34} style={styles.name}>
             {group.name}
           </Title>
-          <Caption style={styles.dates}>{dateRange(expenses.map((e) => e.createdAt))}</Caption>
+          {expenses.length > 0 ? (
+            <Caption>{dateRange(expenses.map((e) => e.createdAt))}</Caption>
+          ) : null}
         </View>
         <MoneyCard
           amount={totalExpenses}
@@ -152,7 +154,7 @@ const styles = StyleSheet.create({
   },
   inner: { paddingHorizontal: 4 },
   name: { paddingTop: 20, paddingBottom: 4 },
-  dates: { paddingBottom: 20 },
+  heading: { paddingBottom: 20 },
   debts: { paddingTop: 16 },
   debt: {
     flexDirection: "row",

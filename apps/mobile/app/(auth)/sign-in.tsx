@@ -13,6 +13,8 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
 
   async function handleSignIn() {
+    // The keyboard can submit again while the first try is on its way.
+    if (loading) return;
     if (!email.trim() || !password) {
       setError("Escribe tu correo y tu contraseña.");
       return;
