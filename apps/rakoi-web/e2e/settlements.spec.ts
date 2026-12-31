@@ -15,9 +15,12 @@ async function setupGroupWithDebt(page: Page, amount = "20") {
   await page.getByTestId("open-members").click();
   await page.getByTestId("add-member-name").fill("Offline Bob");
   await page.getByTestId("add-member-submit").click();
-  // Only inside the drawer: the "Offline Bob added" toast has the name too.
-  await expect(page.locator('[data-slot="drawer-content"]').getByText("Offline Bob")).toBeVisible();
+  // Only inside the sheet's list: the "Offline Bob added" toast has the name too.
+  const panel = page.getByTestId("people-panel");
+  await expect(panel.getByRole("listitem").filter({ hasText: "Offline Bob" })).toBeVisible();
   await page.keyboard.press("Escape");
+  // Closing goes back in history; wait for it before the next navigation.
+  await expect(panel).toHaveCount(0);
 
   await page.getByTestId("add-expense").click();
   await page.waitForURL(/\/expenses\/new$/);

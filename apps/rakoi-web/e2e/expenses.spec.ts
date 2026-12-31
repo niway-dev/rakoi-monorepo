@@ -14,11 +14,12 @@ async function setupGroupWithMember(page: Page, label = "Expenses") {
   await page.getByTestId("open-members").click();
   await page.getByTestId("add-member-name").fill("Offline Alice");
   await page.getByTestId("add-member-submit").click();
-  // Only inside the drawer: the "Offline Alice added" toast has the name too.
-  await expect(
-    page.locator('[data-slot="drawer-content"]').getByText("Offline Alice"),
-  ).toBeVisible();
+  // Only inside the sheet's list: the "Offline Alice added" toast has the name too.
+  const panel = page.getByTestId("people-panel");
+  await expect(panel.getByRole("listitem").filter({ hasText: "Offline Alice" })).toBeVisible();
   await page.keyboard.press("Escape");
+  // Closing goes back in history; wait for it before the next navigation.
+  await expect(panel).toHaveCount(0);
 }
 
 // The split row of one member. The API returns members in no fixed order, so a
@@ -103,12 +104,5 @@ test("by-amount split applies custom shares", async ({ page }) => {
   await page.waitForURL(/\/groups\/[^/]+$/);
 
   // A 5/15 split (not the even 10/10) means Alice owes 15.00.
-  await page.getByTestId("open-members").click();
-  // Look inside the drawer: the screen shows the group balance too.
-  await expect(
-    page
-      .getByTestId("people-panel")
-      .getByText(/15[.,]00/)
-      .first(),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("debt-row")).toContainText(/15[.,]00/, { timeout: 10_000 });
 });
