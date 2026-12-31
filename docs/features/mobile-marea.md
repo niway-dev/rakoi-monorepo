@@ -36,6 +36,9 @@ dark. The copy is Spanish; the code is English.
    expenses, so it explains the rule when the API refuses (`features/groups/permissions.ts`).
 9. Amount fields take a comma or a dot as the decimal separator and show a dot (`typedAmount` in
    `lib/format.ts`), because Spanish keyboards only have the comma.
+10. The wallet API serves the app's month view: paid bills with their ledger entry (so a payment can
+    be undone), totals per currency, a bill that is created already paid in one request
+    (`createBill.paidOn`) and the person's share of group recurrences (`/wallet/group-recurring`).
 
 ## Decisions
 
@@ -63,6 +66,13 @@ dark. The copy is Spanish; the code is English.
 - **Anything that cannot be undone asks first in a sheet:** deleting an expense, removing a member,
   replacing the invite code and disputing a payment. _Rejected:_ the native alert, which ignores the
   theme. _Reopen when:_ the app gets an undo.
+
+- **A bill created as paid is written in one transaction.** A half-created bill would leave a
+  payment without its movement. _Rejected:_ separate create and confirm requests from the app.
+  _Reopen when:_ the database driver changes.
+- **The current month is accepted for any timezone.** In Peru the last evening of a month is already
+  the next month in UTC, and the month's bills would not be created. _Rejected:_ sending the
+  device's timezone. _Reopen when:_ the API stores a timezone per person.
 
 ## Gotchas
 
