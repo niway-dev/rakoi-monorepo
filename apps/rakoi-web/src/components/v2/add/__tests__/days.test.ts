@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dayBefore, dayOfMonth, formatDay, today } from "../days";
 
-const zone = process.env.TZ;
-
 beforeEach(() => {
-  process.env.TZ = "America/Lima";
+  vi.stubEnv("TZ", "America/Lima");
   // 9 pm on New Year's Eve in Lima, already next year in UTC.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2027-01-01T02:00:00.000Z"));
@@ -12,7 +10,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  process.env.TZ = zone;
+  vi.unstubAllEnvs();
 });
 
 describe("days", () => {

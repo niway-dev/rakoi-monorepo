@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GroupDetailResult } from "@rakoi/api-contract";
@@ -27,6 +27,7 @@ import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { groupSummary, renderInRouter } from "../../shell/__tests__/render-in-router";
 import { AddSheet } from "../add-sheet";
+import { useAddSheet } from "../use-add-sheet";
 
 const NAMES: Record<string, string> = {
   me: "Andrea Paredes",
@@ -70,10 +71,8 @@ const cusco = groupSummary({ id: "g-1", name: "Viaje a Cusco" });
 const flat = groupSummary({ id: "g-2", name: "Depa Jesús María" });
 const ok = <T,>(data: T) => ({ data, error: null });
 
-const zone = process.env.TZ;
-
 beforeEach(() => {
-  process.env.TZ = "America/Lima";
+  vi.stubEnv("TZ", "America/Lima");
   // 9 pm on December 31 in Lima, already January 1 in UTC.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2027-01-01T02:00:00.000Z"));
@@ -96,7 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  process.env.TZ = zone;
+  vi.unstubAllEnvs();
 });
 
 async function renderSheet(path: string) {
@@ -600,6 +599,33 @@ describe("<AddSheet /> — a repeating group expense", () => {
   });
 });
 
+describe("useAddSheet().finish", () => {
+  function Finisher() {
+    const sheet = useAddSheet();
+    return (
+      <button type="button" onClick={() => sheet.finish({ screen: "wallet" })}>
+        finish
+      </button>
+    );
+  }
+
+  it.each([
+    {
+      path: "/groups?add=1",
+      ends: "/wallet",
+      does: "shows what was saved while the sheet is open",
+    },
+    { path: "/groups", ends: "/groups", does: "leaves the screen alone once the sheet is closed" },
+  ])("$does", async ({ path, ends }) => {
+    const { router } = await renderInRouter(<Finisher />, path);
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "finish" })));
+
+    await waitFor(() => expect(at(router)).toBe(ends));
+    expect(router.state.location.search).toEqual({});
+  });
+});
+
 describe("<AddSheet /> — when saving fails", () => {
   it.each([
     {
@@ -654,6 +680,10 @@ describe("<AddSheet /> — when saving fails", () => {
 
     const saving = await screen.findByRole("button", { name: "Saving..." });
     expect(saving).toBeDisabled();
+    // A form can be submitted while its button is off, as by a script or an extension.
+    await act(async () => {
+      fireEvent.submit(saving.closest("form")!);
+    });
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await act(async () => answer(ok({ id: "l1" })));

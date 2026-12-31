@@ -97,9 +97,17 @@ describe("buildRecurring", () => {
   it("bills a weekly one on the start date's day, whatever day was chosen for monthly", () => {
     const config = buildRecurring(
       expense(),
-      options({ frequency: "weekly", startDate: "2026-12-30", monthDay: 3 }),
+      options({ frequency: "weekly", startDate: "2026-12-16", monthDay: 3 }),
     );
     expect(config.frequency).toBe("weekly");
+    expect(config.billingDay).toBe(16);
+  });
+
+  it("caps the billing day of a weekly one at 28", () => {
+    const config = buildRecurring(
+      expense(),
+      options({ frequency: "weekly", startDate: "2026-12-30" }),
+    );
     expect(config.billingDay).toBe(28);
   });
 });
