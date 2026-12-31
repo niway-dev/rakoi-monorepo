@@ -127,6 +127,48 @@ describe("createPaidRecurringBill", () => {
     });
   });
 
+  it("writes an income ledger entry when the bill is recurring income", async () => {
+    const billRepo = mockRecurringBillRepo();
+    const ledgerRepo = mockLedgerEntryRepo();
+    vi.mocked(billRepo.createBill).mockResolvedValue(
+      makeBill({
+        type: "income",
+        name: "Sueldo",
+        amount: 300000,
+        category: "salary",
+        dueDayOfMonth: 1,
+      }),
+    );
+    vi.mocked(billRepo.createEntry).mockResolvedValue(makeBillEntry());
+    vi.mocked(ledgerRepo.create).mockResolvedValue(makeLedgerEntry({ type: "income" }));
+    vi.mocked(ledgerRepo.update).mockResolvedValue(
+      makeLedgerEntry({ type: "income", status: "confirmed" }),
+    );
+    vi.mocked(billRepo.markEntryPaid).mockResolvedValue(makeBillEntry() as never);
+
+    await Effect.runPromise(
+      createPaidRecurringBill(
+        {
+          name: "Sueldo",
+          amount: 300000,
+          currency: "PEN",
+          category: "salary",
+          dueDayOfMonth: 1,
+          type: "income",
+          paidOn: new Date("2026-03-04T00:00:00.000Z"),
+        },
+        "user-1",
+      ).pipe(
+        Effect.provide(Layer.succeed(LedgerEntryRepo, ledgerRepo)),
+        Effect.provide(Layer.succeed(RecurringBillRepo, billRepo)),
+      ),
+    );
+
+    expect(ledgerRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "income", amount: 300000, category: "salary" }),
+    );
+  });
+
   it("normalizes a paidOn with a time component to UTC midnight", async () => {
     const billRepo = mockRecurringBillRepo();
     const ledgerRepo = mockLedgerEntryRepo();

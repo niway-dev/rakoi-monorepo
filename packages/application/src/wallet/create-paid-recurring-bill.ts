@@ -71,7 +71,7 @@ export const createPaidRecurringBill = (
       try: () =>
         ledgerRepo.create({
           userId,
-          type: "expense",
+          type: bill.type,
           amount: bill.amount,
           currency: bill.currency,
           category: bill.category,
