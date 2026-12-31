@@ -46,7 +46,7 @@ RelayRunner sends the jobs to a Mac mini on Wi-Fi first. Opening a connection to
 - Integration tests repeat a request whose connection never opened (`src/test/retry-connect.ts`), three attempts in total. A request that did reach the database is never repeated.
 - Playwright waits longer in CI: 15 seconds per assertion and 60 per test.
 
-If `Connection attempt … timed out` shows up often in the logs, look at the network of the runner, not at the tests.
+If `Request attempt … failed` shows up often in the logs, look at the network of the runner, not at the tests.
 
 ## Debugging a failing run
 
