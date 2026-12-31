@@ -36,6 +36,13 @@ const setTheme = vi.hoisted(() => vi.fn());
 vi.mock("@/server-functions/set-theme", () => ({ setTheme }));
 
 const signOut = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+  toast: { error: toastError },
+}));
+const captureException = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics", () => ({ captureException }));
 vi.mock("@/hooks/use-session", () => ({ useSignOut: () => ({ mutate: signOut }) }));
 
 import { PublicHeader } from "../public-header";
@@ -63,6 +70,8 @@ beforeEach(() => {
   setLocale.mockReset();
   setTheme.mockReset();
   signOut.mockReset();
+  toastError.mockReset();
+  captureException.mockReset();
   router.invalidate.mockReset();
   getUnreadCount.mockReset().mockResolvedValue({ data: { count: 3 }, error: null });
 });
@@ -122,6 +131,18 @@ describe("<PublicHeader /> — signed in", () => {
     await user.click(screen.getByRole("menuitem", { name: "Light mode" }));
     await waitFor(() => expect(setTheme).toHaveBeenCalledWith({ data: "light" }));
     expect(router.invalidate).toHaveBeenCalled();
+  });
+
+  it("reports a theme change that fails", async () => {
+    setTheme.mockRejectedValueOnce(new Error("nope"));
+    const user = userEvent.setup();
+    renderHeader(signedIn);
+
+    await user.click(screen.getByRole("button", { name: /account menu/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Light mode" }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Could not change the theme"));
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "toggle_theme" });
   });
 
   it("signs out from the account menu", async () => {

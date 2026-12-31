@@ -11,6 +11,11 @@ export const groupsQueryOptions = () =>
   queryOptions({
     queryKey: groupKeys.list(),
     queryFn: () => api.groups.listGroups({}),
+    // The loader, the sidebar and the groups screen ask moments apart. Changes
+    // made here invalidate the list, so this only delays what others change.
+    staleTime: 30_000,
+    // The screens that show the list say when it fails, so no toast on top.
+    meta: { reportsOwnErrors: true },
   });
 
 export function useGroups() {

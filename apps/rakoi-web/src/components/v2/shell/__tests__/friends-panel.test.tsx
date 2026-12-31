@@ -190,6 +190,50 @@ describe("FriendsPanel", () => {
     expect(await screen.findByText("loadFailed")).toBeInTheDocument();
   });
 
+  // The API's usual failure is a resolved response, not a rejected request.
+  const failure = { data: null, error: { message: "nope" } };
+
+  it("says the friends list failed when the response carries an error", async () => {
+    vi.mocked(api.friends.listFriends).mockResolvedValue(failure);
+    renderPanel();
+
+    expect(await screen.findByText("loadFailed")).toBeInTheDocument();
+    expect(screen.queryByText("empty")).not.toBeInTheDocument();
+  });
+
+  it("says the search failed when the response carries an error", async () => {
+    vi.mocked(api.friends.searchUsers).mockResolvedValue(failure);
+    renderPanel();
+
+    await search("mateo@example.com");
+
+    expect(await screen.findByText("searchFailed")).toBeInTheDocument();
+    expect(screen.queryByText("noResults")).not.toBeInTheDocument();
+  });
+
+  it("says the requests failed when the response carries an error", async () => {
+    vi.mocked(api.friends.listPendingRequests).mockResolvedValue(failure);
+    renderPanel("requests");
+
+    expect(await screen.findByText("loadRequestsFailed")).toBeInTheDocument();
+    expect(screen.queryByText("noRequests")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["by their email", "ana@example.com", ["accept ana@example.com", "reject ana@example.com"]],
+    ["by the action alone", null, ["accept", "reject"]],
+  ])("names the buttons of a requester without a name %s", async (_case, email, names) => {
+    vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
+      data: { received: [{ ...request, name: null, email }], sent: [] },
+      error: null,
+    });
+    renderPanel("requests");
+
+    for (const name of names) {
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+    }
+  });
+
   it("says when there are no requests", async () => {
     vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
       data: { received: [], sent: [] },

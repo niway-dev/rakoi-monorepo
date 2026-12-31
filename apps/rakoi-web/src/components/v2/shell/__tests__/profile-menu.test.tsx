@@ -3,10 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server-functions/set-theme", () => ({ setTheme: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
+vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 const signOut = vi.fn();
 vi.mock("@/hooks/use-session", () => ({ useSignOut: () => ({ mutate: signOut }) }));
 
 import { useLocale } from "@rakoi/i18n";
+import { toast } from "@rakoi/web-ui/v2";
+import { captureException } from "@/lib/analytics";
 import { setTheme } from "@/server-functions/set-theme";
 import { ProfileMenu } from "../profile-menu";
 import { renderInRouter } from "./render-in-router";
@@ -56,6 +63,16 @@ describe("ProfileMenu", () => {
 
     expect(setTheme).toHaveBeenCalledWith({ data: next });
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
+  });
+
+  it("reports a theme change that fails", async () => {
+    vi.mocked(setTheme).mockRejectedValueOnce(new Error("nope"));
+    const { user } = await openMenu();
+
+    await user.click(screen.getByRole("menuitem", { name: "Dark mode" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not change the theme"));
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "toggle_theme" });
   });
 
   it("changes the language", async () => {

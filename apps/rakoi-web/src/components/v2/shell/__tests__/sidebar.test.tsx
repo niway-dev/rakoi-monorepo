@@ -182,7 +182,20 @@ describe("Sidebar navigation", () => {
     expect(inbox).toHaveAttribute("href", "/notifications");
   });
 
-  it("drops the badge when nothing is unread and caps it at 99+", async () => {
+  it("drops the badge when nothing is unread", async () => {
+    vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
+      data: { count: 0 },
+      error: null,
+    });
+    const { queryClient } = await renderSidebar();
+
+    await waitFor(() => expect(queryClient.getQueryData(["unread-count"])).toBeDefined());
+    const inbox = screen.getByRole("link", { name: /Inbox/ });
+    expect(inbox).not.toHaveTextContent("unread");
+    expect(inbox).not.toHaveTextContent("0");
+  });
+
+  it("caps the badge at 99+", async () => {
     vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
       data: { count: 120 },
       error: null,
@@ -290,9 +303,8 @@ describe("Sidebar new and join group", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Too many groups"));
     expect(track).toHaveBeenCalledWith("group_create_failed");
-    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
-      source: "create_group_dialog",
-    });
+    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "create_group" });
   });
 
   it("joins with an invite code and keeps the analytics event", async () => {

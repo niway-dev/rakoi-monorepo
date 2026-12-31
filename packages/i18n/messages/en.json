@@ -25,7 +25,8 @@
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
     "signOut": "Sign Out",
-    "signIn": "Sign In"
+    "signIn": "Sign In",
+    "themeFailed": "Could not change the theme"
   },
   "auth": {
     "welcomeBack": "Welcome Back",

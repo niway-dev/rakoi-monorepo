@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 
 vi.mock("@/lib/api-client", () => ({
   api: {
@@ -27,6 +28,7 @@ import { toast } from "@rakoi/web-ui/v2";
 import { AppToasters } from "@/components/app-toasters";
 import { api } from "@/lib/api-client";
 import { AppShell } from "../app-shell";
+import type { FriendsTab } from "../types";
 import { groupSummary, renderInRouter } from "./render-in-router";
 
 const onFriendsChange = vi.fn();
@@ -44,6 +46,27 @@ function renderShell(path: string, friends?: "list" | "requests") {
     path,
   );
 }
+
+/** The shell with the Friends tab held in state, as the layout route holds it. */
+function StatefulShell() {
+  const [friends, setFriends] = useState<FriendsTab | undefined>();
+  return (
+    <AppShell
+      user={{ name: "Andrea Salas", email: "andrea@example.com" }}
+      theme="light"
+      friends={friends}
+      onFriendsChange={setFriends}
+    >
+      <p>legacy screen</p>
+    </AppShell>
+  );
+}
+
+// Here, so a failing assertion cannot leak a stubbed global into the next test.
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(Element.prototype, "getAnimations");
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -74,13 +97,100 @@ describe("AppShell", () => {
   // data-ui="v2", which would restyle the Tailwind screens inside the shell.
   it("never turns on the document-wide v2 page styles", async () => {
     const user = userEvent.setup();
-    await renderShell("/groups/g-1", "list");
+    await renderInRouter(<StatefulShell />, "/groups/g-1");
 
-    await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
     expect(document.querySelector('[data-ui="v2"]')).toBeNull();
+
+    await user.click(within(menu).getByRole("button", { name: "Account menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Friends" }));
+    await screen.findByRole("dialog", { name: "Friends" });
+    expect(document.querySelector('[data-ui="v2"]')).toBeNull();
+
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Open menu", hidden: true }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(document.querySelector('[data-ui="v2"]')).toBeNull();
+  });
+
+  it("returns to the account button when Friends, opened from the sidebar, closes", async () => {
+    const user = userEvent.setup();
+    await renderInRouter(<StatefulShell />, "/groups/g-1");
+    const account = screen.getByRole("button", { name: "Account menu" });
+
+    await user.click(account);
+    await user.click(await screen.findByRole("menuitem", { name: "Friends" }));
+    await screen.findByRole("dialog", { name: "Friends" });
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(account).toHaveFocus());
+  });
+
+  it("keeps the open tab while the Friends sheet slides out", async () => {
+    // An animation that never ends keeps the closing sheet on screen.
+    Element.prototype.getAnimations = () =>
+      [{ finished: new Promise(() => {}), pending: true, playState: "running" }] as never;
+    const user = userEvent.setup();
+    function Closing() {
+      const [friends, setFriends] = useState<FriendsTab | undefined>("requests");
+      return (
+        <AppShell
+          user={{ name: "Andrea Salas", email: "andrea@example.com" }}
+          theme="light"
+          friends={friends}
+          onFriendsChange={setFriends}
+        >
+          <p>legacy screen</p>
+        </AppShell>
+      );
+    }
+    await renderInRouter(<Closing />, "/groups/g-1");
+    await screen.findByRole("dialog", { name: "Friends" });
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(document.querySelector("[data-ending-style]")).not.toBeNull());
+    expect(screen.getByRole("tab", { name: /requests/, hidden: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it.each([
+    ["the open group", "/groups/g-1", /Viaje a Cusco/],
+    ["Inbox on the inbox", "/notifications", /Inbox/],
+    ["My wallet on the wallet", "/wallet", /My wallet/],
+  ])("closes the menu when picking %s", async (_case, path, name) => {
+    const user = userEvent.setup();
+    await renderShell(path);
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(await within(menu).findByRole("link", { name }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes the menu when adding a wallet entry from the wallet", async () => {
+    const user = userEvent.setup();
+    await renderShell("/wallet");
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(within(menu).getByRole("button", { name: "Add" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Entry in my wallet" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps the menu open for actions that do not navigate", async () => {
+    const user = userEvent.setup();
+    await renderShell("/wallet");
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(within(menu).getByRole("button", { name: "Search groups" }));
+
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
   });
 
   it("opens the sidebar from the menu button and closes it on navigation", async () => {
@@ -120,7 +230,6 @@ describe("AppShell", () => {
     });
 
     expect(await screen.findAllByText("Group created")).toHaveLength(1);
-    vi.unstubAllGlobals();
   });
 
   it("closes the menu with its close button", async () => {

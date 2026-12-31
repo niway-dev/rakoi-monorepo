@@ -38,7 +38,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   "shell.loadingGroups": "Loading groups...",
   "shell.groupsFailed": "Failed to load groups.",
   "shell.retry": "Try again",
-  "shell.friendRequests": "Requests",
   "shell.language": "Language",
   "shell.languageName.en": "English",
   "shell.languageName.es": "Español",
@@ -64,6 +63,7 @@ const I18N_KEY_MAP: Record<string, string> = {
   lightMode: "Light mode",
   darkMode: "Dark mode",
   signOut: "Sign Out",
+  themeFailed: "Could not change the theme",
   signIn: "Sign In",
   // auth
   signUp: "Sign Up",
@@ -100,11 +100,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
   "createDialog.failed": "Failed to create group",
-  // notifications
-  unreadCount: "{count} unread",
-  noUnread: "No unread notifications",
-  markRead: "Mark as read",
-  seeAll: "See all notifications",
   // groups
   groupLabel: "Group",
   // expenses.matrix

@@ -5,6 +5,7 @@ import { Button, Card, CardContent, Input, Label, Skeleton } from "@rakoi/web-ui
 import { ArrowLeft, Play, Pause, Zap, Plus, Repeat } from "lucide-react";
 import { useMutation, useQueryClient, useQuery, queryOptions } from "@tanstack/react-query";
 import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
+import { groupKeys } from "@/hooks/use-groups";
 import { formatAmount } from "@/lib/format";
 import { useGroupDetail, groupDetailQueryOptions, groupDetailKeys } from "@/hooks/use-group-detail";
 import { api } from "@/lib/api-client";
@@ -183,6 +184,7 @@ function ConfigCard({
       track("billing_period_generated");
       queryClient.invalidateQueries({ queryKey: recurringKeys.all });
       queryClient.invalidateQueries({ queryKey: groupDetailKeys.all });
+      queryClient.invalidateQueries({ queryKey: groupKeys.all });
       toast.success(t("generated"));
     },
     onError: (err: Error) => {

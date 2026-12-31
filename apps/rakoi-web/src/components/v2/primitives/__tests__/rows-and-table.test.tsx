@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DataTable,
   DataTableBody,
@@ -10,6 +10,11 @@ import {
 } from "../data-table";
 import { PersonRow } from "../person-row";
 import { SectionHeader } from "../section-header";
+
+// Here, so a failing assertion cannot leak a stubbed global into the next test.
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("SectionHeader", () => {
   it("renders a second-level heading and its action", () => {
@@ -60,7 +65,6 @@ describe("PersonRow picture", () => {
     await waitFor(() =>
       expect(container.querySelector("img")).toHaveAttribute("src", "/mateo.png"),
     );
-    vi.unstubAllGlobals();
   });
 });
 

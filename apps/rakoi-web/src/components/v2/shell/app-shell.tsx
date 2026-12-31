@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
@@ -144,15 +144,29 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
   const tCommon = useTranslations("common");
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [friendsFromMenu, setFriendsFromMenu] = useState(false);
+  const [shownFriends, setShownFriends] = useState(friends);
   const onHome = pathname.replace(/\/$/, "") === "/groups";
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
-  const openFriends = () => {
+  // Closing clears `friends` while the sheet still slides out, so the panel
+  // keeps the tab it had.
+  if (friends && friends !== shownFriends) setShownFriends(friends);
+  const friendsTab = friends ?? shownFriends;
+
+  const openFriends = (fromMenu: boolean) => {
+    setFriendsFromMenu(fromMenu);
     setMenuOpen(false);
     onFriendsChange("list");
+  };
+
+  // Also closes it for the address already open, where the path does not change.
+  const closeMenuOnNavigation = (event: MouseEvent<HTMLElement>) => {
+    if ((event.target as Element).closest("a[href]")) setMenuOpen(false);
   };
 
   return (
@@ -164,6 +178,7 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
             Rakoi
           </Link>
           <Button
+            ref={menuButton}
             variant="ghost"
             size="icon"
             aria-label={t("shell.openMenu")}
@@ -178,13 +193,18 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
       )}
 
       <aside {...stylex.props(styles.aside, !onHome && styles.asideBehindMenu)}>
-        <Sidebar user={user} theme={theme} onOpenFriends={openFriends} />
+        <Sidebar user={user} theme={theme} onOpenFriends={() => openFriends(false)} />
       </aside>
 
       <main {...stylex.props(styles.main, onHome && styles.mainBesideList)}>{children}</main>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" showCloseButton={false} style={styles.menu}>
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          style={styles.menu}
+          onClick={closeMenuOnNavigation}
+        >
           <SheetTitle style={visuallyHidden.root}>{t("shell.menuTitle")}</SheetTitle>
           <SheetClose
             render={
@@ -198,7 +218,7 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
               </Button>
             }
           />
-          <Sidebar user={user} theme={theme} onOpenFriends={openFriends} />
+          <Sidebar user={user} theme={theme} onOpenFriends={() => openFriends(true)} />
         </SheetContent>
       </Sheet>
 
@@ -208,12 +228,19 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
           if (!open) onFriendsChange(undefined);
         }}
       >
-        <SheetContent side="right" closeLabel={tCommon("close")} style={styles.friends}>
+        <SheetContent
+          side="right"
+          closeLabel={tCommon("close")}
+          style={styles.friends}
+          // The menu row that opened it is gone by now, and Safari never focused
+          // the menu button. Passed only then: it replaces the dialog's default.
+          {...(friendsFromMenu && { finalFocus: menuButton })}
+        >
           <SheetHeader>
             <SheetTitle>{tNav("friends")}</SheetTitle>
             <SheetDescription>{t("shell.friendsDescription")}</SheetDescription>
           </SheetHeader>
-          <FriendsPanel key={friends} initialTab={friends} />
+          <FriendsPanel key={friendsTab} initialTab={friendsTab} />
         </SheetContent>
       </Sheet>
     </div>

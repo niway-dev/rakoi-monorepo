@@ -19,6 +19,11 @@ describe("getInitials", () => {
     expect(getInitials("🏖 Playa · 2026")).toBe("P2");
   });
 
+  it("keeps letters outside the basic plane whole", () => {
+    expect(getInitials("𝓙𝓸𝓱𝓷 𝓓𝓸𝓮")).toBe("𝓙𝓓");
+    expect(getInitials("𝓙𝓸𝓱𝓷")).toBe("𝓙𝓸");
+  });
+
   it("falls back to a mark for an empty name", () => {
     expect(getInitials("   ")).toBe("?");
   });

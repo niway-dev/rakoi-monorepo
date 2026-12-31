@@ -13,8 +13,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  toast,
 } from "@rakoi/web-ui/v2";
 import { useSignOut } from "@/hooks/use-session";
+import { captureException } from "@/lib/analytics";
 import { setTheme } from "@/server-functions/set-theme";
 import type { Theme } from "@/server-functions/get-theme";
 import { InitialsAvatar } from "../primitives/initials-avatar";
@@ -74,8 +76,13 @@ export function ProfileMenu({ user, theme, onOpenFriends }: ProfileMenuProps) {
   const nextTheme = theme === "dark" ? "light" : "dark";
 
   const toggleTheme = async () => {
-    await setTheme({ data: nextTheme });
-    await router.invalidate();
+    try {
+      await setTheme({ data: nextTheme });
+      await router.invalidate();
+    } catch (error) {
+      captureException(error, { source: "toggle_theme" });
+      toast.error(tNav("themeFailed"));
+    }
   };
 
   return (

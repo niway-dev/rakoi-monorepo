@@ -47,6 +47,14 @@ describe("/groups", () => {
     expect(await screen.findByTestId("group-name-input")).toBeInTheDocument();
   });
 
+  it("says so when the response carries an error", async () => {
+    vi.mocked(api.groups.listGroups).mockResolvedValue({ data: null, error: { message: "x" } });
+    await renderInRouter(<GroupsIndex />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load groups.");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  });
+
   it("says when the groups cannot be loaded", async () => {
     vi.mocked(api.groups.listGroups).mockRejectedValue(new Error("down"));
     await renderInRouter(<GroupsIndex />);

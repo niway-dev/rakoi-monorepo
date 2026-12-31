@@ -25,7 +25,8 @@
     "lightMode": "Modo claro",
     "darkMode": "Modo oscuro",
     "signOut": "Cerrar sesión",
-    "signIn": "Iniciar sesión"
+    "signIn": "Iniciar sesión",
+    "themeFailed": "No se pudo cambiar el tema"
   },
   "auth": {
     "welcomeBack": "Bienvenido de vuelta",

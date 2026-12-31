@@ -106,7 +106,7 @@ function FriendsList() {
   const friends = data?.data ?? [];
 
   if (isPending) return <Loading />;
-  if (error) return <Message>{t("loadFailed")}</Message>;
+  if (error || data?.error) return <Message>{t("loadFailed")}</Message>;
   if (friends.length === 0) return <Message title={t("empty")}>{t("emptyDesc")}</Message>;
 
   return (
@@ -192,7 +192,7 @@ function UserSearch() {
 
       {!searchTerm ? null : isSearching ? (
         <Loading />
-      ) : searchError ? (
+      ) : searchError || searchResult?.error ? (
         <Message>{t("searchFailed")}</Message>
       ) : users.length === 0 ? (
         <Message>{t("noResults", { term: searchTerm })}</Message>
@@ -263,7 +263,7 @@ function FriendRequests() {
   });
 
   if (isPending) return <Loading />;
-  if (error) return <Message>{t("loadRequestsFailed")}</Message>;
+  if (error || data?.error) return <Message>{t("loadRequestsFailed")}</Message>;
 
   const received = data?.data?.received ?? [];
   const sent = data?.data?.sent ?? [];
@@ -278,40 +278,45 @@ function FriendRequests() {
       {received.length > 0 && (
         <div>
           <SectionHeader title={t("received")} />
-          {received.map((request) => (
-            <PersonRow
-              key={request.friendshipId}
-              name={request.name}
-              avatarName={request.name ?? ""}
-              avatarImage={request.image}
-              secondary={request.email}
-              action={
-                <div {...stylex.props(styles.actions)}>
-                  <Button
-                    size="icon"
-                    style={styles.iconButton}
-                    aria-label={`${t("accept")} ${request.name}`}
-                    title={t("accept")}
-                    disabled={busy}
-                    onClick={() => accept.mutate(request.friendshipId)}
-                  >
-                    <Check size={18} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    style={styles.iconButton}
-                    aria-label={`${t("reject")} ${request.name}`}
-                    title={t("reject")}
-                    disabled={busy}
-                    onClick={() => reject.mutate(request.friendshipId)}
-                  >
-                    <X size={18} aria-hidden="true" />
-                  </Button>
-                </div>
-              }
-            />
-          ))}
+          {received.map((request) => {
+            // A requester may have no name, and then possibly no email either.
+            const who = request.name ?? request.email;
+            const labelFor = (action: string) => (who ? `${action} ${who}` : action);
+            return (
+              <PersonRow
+                key={request.friendshipId}
+                name={request.name}
+                avatarName={request.name ?? ""}
+                avatarImage={request.image}
+                secondary={request.email}
+                action={
+                  <div {...stylex.props(styles.actions)}>
+                    <Button
+                      size="icon"
+                      style={styles.iconButton}
+                      aria-label={labelFor(t("accept"))}
+                      title={t("accept")}
+                      disabled={busy}
+                      onClick={() => accept.mutate(request.friendshipId)}
+                    >
+                      <Check size={18} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      style={styles.iconButton}
+                      aria-label={labelFor(t("reject"))}
+                      title={t("reject")}
+                      disabled={busy}
+                      onClick={() => reject.mutate(request.friendshipId)}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </Button>
+                  </div>
+                }
+              />
+            );
+          })}
         </div>
       )}
       {sent.length > 0 && (

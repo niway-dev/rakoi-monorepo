@@ -16,9 +16,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  toast,
 } from "@rakoi/web-ui/v2";
 import { colors, layout, radius, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { useSignOut } from "@/hooks/use-session";
+import { captureException } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { setTheme } from "@/server-functions/set-theme";
 import type { Theme } from "@/server-functions/get-theme";
@@ -149,8 +151,13 @@ function AccountMenu({ userName, userEmail, theme }: Omit<PublicHeaderProps, "is
   const ThemeIcon = theme === "dark" ? Sun : Moon;
 
   const toggleTheme = async () => {
-    await setTheme({ data: theme === "dark" ? "light" : "dark" });
-    router.invalidate();
+    try {
+      await setTheme({ data: theme === "dark" ? "light" : "dark" });
+      await router.invalidate();
+    } catch (error) {
+      captureException(error, { source: "toggle_theme" });
+      toast.error(t("themeFailed"));
+    }
   };
 
   return (

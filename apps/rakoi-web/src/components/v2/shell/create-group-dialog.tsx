@@ -16,7 +16,6 @@ import {
   toast,
 } from "@rakoi/web-ui/v2";
 import { useCreateGroup } from "@/hooks/use-groups";
-import { captureException } from "@/lib/analytics";
 import { dialogStyles } from "./dialog-styles";
 
 export type CreateGroupDialogProps = {
@@ -45,8 +44,8 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
           setDescription("");
           navigate({ to: "/groups/$groupId", params: { groupId: group!.id } });
         },
+        // `useCreateGroup` already reports it.
         onError: (error) => {
-          captureException(error, { source: "create_group_dialog" });
           toast.error(error.message || t("createDialog.failed"));
         },
       },

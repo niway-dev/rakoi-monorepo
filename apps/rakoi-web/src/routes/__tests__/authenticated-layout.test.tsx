@@ -8,7 +8,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,11 +37,15 @@ import { api } from "@/lib/api-client";
 import { usesShell } from "@/components/v2/shell/uses-shell";
 import { Route as LayoutRoute } from "../_authenticated";
 import { Route as FriendsRoute } from "../_authenticated/friends/index";
+import { GroupsIndex } from "../_authenticated/groups/index";
 
-async function renderAt(url: string) {
+async function renderAt(url: string, beforeEveryLoad?: () => Promise<void>) {
   window.scrollTo = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const root = createRootRouteWithContext<Record<string, unknown>>()({ component: Outlet });
+  const root = createRootRouteWithContext<Record<string, unknown>>()({
+    beforeLoad: () => beforeEveryLoad?.(),
+    component: Outlet,
+  });
   const layout = createRoute({
     getParentRoute: () => root,
     id: "_authenticated",
@@ -60,7 +64,7 @@ async function renderAt(url: string) {
   const router = createRouter({
     routeTree: root.addChildren([
       layout.addChildren([
-        page("/groups", "group list screen"),
+        createRoute({ getParentRoute: () => layout, path: "/groups", component: GroupsIndex }),
         page("/groups/$groupId", "group screen"),
         page("/join/$inviteCode", "join screen"),
         friends,
@@ -135,6 +139,107 @@ describe("the signed-in layout", () => {
     expect(router.state.location.pathname).toBe("/groups/g-1");
   });
 
+  it("opens Friends from the sidebar, keeping the other search params and the scroll", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderAt("/groups/g-1?tab=activity");
+    const navigate = vi.spyOn(router, "navigate");
+    const entries = router.history.length;
+
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Friends" }));
+
+    expect(await screen.findByRole("dialog", { name: "Friends" })).toBeInTheDocument();
+    expect(router.history.length).toBe(entries + 1);
+    expect(router.state.location.search).toEqual({ tab: "activity", friends: "list" });
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ resetScroll: false }));
+  });
+
+  it("leaves no extra Back step after closing Friends", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderAt("/groups");
+    await act(() => router.navigate({ to: "/groups/$groupId", params: { groupId: "g-1" } }));
+
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Friends" }));
+    await screen.findByRole("dialog", { name: "Friends" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe("/groups/g-1");
+
+    act(() => router.history.back());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/groups"));
+  });
+
+  it("goes back only once when Escape is pressed twice on a slow connection", async () => {
+    const user = userEvent.setup();
+    let held: Promise<void> | undefined;
+    const { router } = await renderAt("/groups", () => held ?? Promise.resolve());
+    await act(() => router.navigate({ to: "/groups/$groupId", params: { groupId: "g-1" } }));
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Friends" }));
+    await screen.findByRole("dialog", { name: "Friends" });
+
+    let release!: () => void;
+    held = new Promise((resolve) => (release = resolve));
+    await user.keyboard("{Escape}");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await user.keyboard("{Escape}");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    release();
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe("/groups/g-1");
+  });
+
+  // Safari does not focus a button that is clicked, so nothing remembers where
+  // the person was. `fireEvent.click` behaves the same way.
+  it("returns to the menu button when Friends, opened from the menu, closes", async () => {
+    const user = userEvent.setup();
+    await renderAt("/groups/g-1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Account menu" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Friends" }));
+    await screen.findByRole("dialog", { name: "Friends" });
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus());
+  });
+
+  // The loader fetches them; the sidebar and the groups screen mount right after.
+  it("asks for the groups once, not again on the way to the groups screen", async () => {
+    const { router } = await renderAt("/groups/g-1");
+    await screen.findByRole("main");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    await act(() => router.navigate({ to: "/groups" }));
+    await screen.findByRole("heading", { name: /pick a group|not in a group/i });
+
+    expect(api.groups.listGroups).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again on the next screen after something changed them", async () => {
+    const { router, queryClient } = await renderAt("/join/ABC123");
+    await screen.findByText("join screen");
+    const calls = vi.mocked(api.groups.listGroups).mock.calls.length;
+
+    await act(() => queryClient.invalidateQueries({ queryKey: ["groups"] }));
+    await act(() => router.navigate({ to: "/groups/$groupId", params: { groupId: "g-1" } }));
+
+    await waitFor(() =>
+      expect(vi.mocked(api.groups.listGroups).mock.calls.length).toBeGreaterThan(calls),
+    );
+  });
+
+  it("shows the screen when the groups cannot be prefetched", async () => {
+    vi.mocked(api.groups.listGroups).mockRejectedValue(new Error("down"));
+    await renderAt("/groups/g-1");
+
+    expect(await screen.findByRole("main")).toHaveTextContent("group screen");
+  });
+
   it("ignores an unknown value", async () => {
     await renderAt("/groups/g-1?friends=nope");
 
@@ -156,6 +261,8 @@ describe("the signed-in layout", () => {
         context: { isAuthenticated: false },
         location: { href: "/groups/g-1" },
       }),
-    ).rejects.toMatchObject({ options: { to: "/auth/login" } });
+    ).rejects.toMatchObject({
+      options: { to: "/auth/login", search: { redirect: "/groups/g-1" } },
+    });
   });
 });
