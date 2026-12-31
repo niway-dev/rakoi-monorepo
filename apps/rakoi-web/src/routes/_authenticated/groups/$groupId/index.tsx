@@ -136,7 +136,7 @@ function GroupDetailPage() {
 
 /** One per debt and currency. */
 function pendingCount(
-  balances: BalancesData | undefined,
+  balances: BalancesData | null | undefined,
   currentMemberId: string,
   group: { currencyCode: string },
 ) {
