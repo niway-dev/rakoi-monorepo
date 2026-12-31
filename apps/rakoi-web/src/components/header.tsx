@@ -4,6 +4,7 @@ import { useTranslations } from "@rakoi/i18n";
 import UserMenu from "./user-menu";
 import { NotificationBell } from "./notification-bell";
 import { LocaleSwitcherCompact } from "./locale-switcher";
+import { PublicHeader } from "./public/public-header";
 import type { AuthSession } from "@/lib/auth/types";
 import type { Theme } from "@/server-functions/get-theme";
 
@@ -14,9 +15,29 @@ interface HeaderProps {
   theme: Theme;
 }
 
-export default function Header({ isAuthenticated, userName, userEmail, theme }: HeaderProps) {
+/** The screens built on the v2 components, which bring their own header. */
+function isPublicScreen(pathname: string) {
+  return pathname === "/" || /^\/(auth|join|s)\//.test(pathname);
+}
+
+export default function Header(props: HeaderProps) {
+  // The screen on display, which is still the previous one while the next loads.
+  const pathname = useRouterState({
+    select: (s) => (s.resolvedLocation ?? s.location).pathname,
+  });
+
+  if (isPublicScreen(pathname)) return <PublicHeader {...props} />;
+  return <AppHeader {...props} pathname={pathname} />;
+}
+
+function AppHeader({
+  isAuthenticated,
+  userName,
+  userEmail,
+  theme,
+  pathname,
+}: HeaderProps & { pathname: string }) {
   const t = useTranslations("nav");
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isWallet = pathname.startsWith("/wallet");
 
   return (
