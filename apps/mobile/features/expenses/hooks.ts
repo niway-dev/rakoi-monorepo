@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { walletKeys } from "@/features/wallet/query-keys";
 import {
   addOfflineMember,
   createExpense,
@@ -84,7 +86,7 @@ function useInvalidateGroup(groupId: string) {
     qc.invalidateQueries({ queryKey: groupKeys.expenses(groupId) });
     qc.invalidateQueries({ queryKey: groupKeys.detail(groupId) });
     qc.invalidateQueries({ queryKey: groupKeys.all });
-    qc.invalidateQueries({ queryKey: ["wallet"] });
+    qc.invalidateQueries({ queryKey: walletKeys.all });
   };
 }
 

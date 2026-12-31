@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "@/features/expenses/envelope";
 import type { ApiEnvelope } from "@/features/expenses/types";
 import { apiFetch } from "@/lib/api-client";
+import { walletKeys } from "./query-keys";
 import type {
   CreateBillInput,
   CreateEntryInput,
@@ -10,11 +11,6 @@ import type {
   RecurringBill,
   WalletDashboard,
 } from "./types";
-
-const walletKeys = {
-  all: ["wallet"] as const,
-  dashboard: (month: string) => ["wallet", "dashboard", month] as const,
-};
 
 export function useWalletDashboard(month: string) {
   return useQuery({

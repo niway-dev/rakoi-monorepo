@@ -45,7 +45,8 @@ dark. The copy is Spanish and English; the code is English.
     fails when a `.tsx` under `app/`, `components/` or `features/` holds a string with Spanish
     accents or `¿¡` (`i18n/source-copy.test.ts`). Pure helpers take the catalog (`t`) as an argument.
 12. Agregar is a full screen opened from the floating button of Inicio and Billetera; its route
-    accepts `type`, `groupId` and `repeat=month` so Fijos can open it repeating. For a wallet entry
+    accepts `type`, `groupId` and `repeat=month` so the Fijos screen, which comes in a later step,
+    can open it repeating. For a wallet entry
     or income it asks for currency (PEN, USD, EUR and, under "Otra moneda", MXN, COP, BRL, ARS and
     GBP), a date (today, yesterday or a day of this or last month in a JS-only sheet) and a category
     from the ledger constants (`EXPENSE_CATEGORIES` without `group_expense`, or `INCOME_CATEGORIES`).

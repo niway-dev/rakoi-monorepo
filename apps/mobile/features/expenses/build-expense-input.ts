@@ -1,5 +1,5 @@
 import type { Catalog } from "@/i18n";
-import { typedAmount } from "@/lib/format";
+import { parseAmountToCents, typedAmount } from "@/lib/format";
 import { SPLIT_TYPES, splitEvenly, splitWithExtras, validateExtras } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
 import { assignedHint } from "./expense-view";
@@ -106,14 +106,28 @@ export function buildPayers(i: {
   return payers.length > 0 && paid === i.cents ? payers : null;
 }
 
+/** Typed per-member amounts (custom splits or extras) in minor units. */
+export function parseMemberAmounts(
+  inputs: Record<string, string>,
+  memberIds: string[],
+  decimalPlaces = 2,
+): Record<string, number> {
+  return Object.fromEntries(
+    memberIds.map((id) => [id, parseAmountToCents(inputs[id] ?? "", decimalPlaces) ?? 0]),
+  );
+}
+
 /** Read the prefilled amount and description Agregar sends to a new group expense. */
-export function expenseDraftFromParams(params: {
-  amount?: string | string[];
-  description?: string | string[];
-}): { amount: string; description: string } | undefined {
+export function expenseDraftFromParams(
+  params: {
+    amount?: string | string[];
+    description?: string | string[];
+  },
+  decimalPlaces = 2,
+): { amount: string; description: string } | undefined {
   const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
   const amount = first(params.amount);
   const description = first(params.description);
   if (amount === undefined && description === undefined) return undefined;
-  return { amount: typedAmount(amount ?? ""), description: description ?? "" };
+  return { amount: typedAmount(amount ?? "", decimalPlaces), description: description ?? "" };
 }

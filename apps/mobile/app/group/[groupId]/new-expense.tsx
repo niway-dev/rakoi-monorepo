@@ -7,6 +7,7 @@ import { expenseDraftFromParams } from "@/features/expenses/build-expense-input"
 import { ExpenseForm } from "@/features/expenses/expense-form";
 import { useCreateExpense, useGroupDetail } from "@/features/expenses/hooks";
 import { errorMessage } from "@/lib/error-message";
+import { currencyExponent } from "@/lib/format";
 
 export default function NewExpenseScreen() {
   const params = useLocalSearchParams<{
@@ -16,7 +17,6 @@ export default function NewExpenseScreen() {
     fromAdd?: string;
   }>();
   const { groupId } = params;
-  const draft = expenseDraftFromParams(params);
   const fromAdd = params.fromAdd === "1";
   const { t } = useI18n();
   const detail = useGroupDetail(groupId);
@@ -31,9 +31,10 @@ export default function NewExpenseScreen() {
       />
     );
   }
+  const draft = expenseDraftFromParams(params, currencyExponent(detail.data.group.currencyCode));
   function saved() {
     // Coming from Agregar, close it too and return to where the person started.
-    if (fromAdd) router.dismiss(2);
+    if (fromAdd && router.canDismiss()) router.dismiss(2);
     else goBack();
   }
 

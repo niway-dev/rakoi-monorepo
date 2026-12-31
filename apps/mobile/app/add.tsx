@@ -83,20 +83,12 @@ export default function AddScreen() {
   const showRepeat = isExpense && !groupSelected;
   const showCategory = !groupSelected;
 
-  const pending = groupSelected
-    ? createExpense.isPending
-    : showRepeat && monthly
-      ? createBill.isPending
-      : createEntry.isPending;
+  const pending = createEntry.isPending || createBill.isPending || createExpense.isPending;
 
-  const mutationError = groupSelected
-    ? createExpense.isError
-      ? errorMessage(createExpense.error, t.add.saveError, t)
-      : null
-    : showRepeat && monthly
-      ? createBill.isError
-        ? errorMessage(createBill.error, t.add.saveError, t)
-        : null
+  const mutationError = createExpense.isError
+    ? errorMessage(createExpense.error, t.add.saveError, t)
+    : createBill.isError
+      ? errorMessage(createBill.error, t.add.saveError, t)
       : createEntry.isError
         ? errorMessage(createEntry.error, t.add.saveError, t)
         : null;
@@ -107,9 +99,11 @@ export default function AddScreen() {
   const displayedError = error ?? mutationError ?? detailError;
 
   function resetErrors() {
-    createEntry.reset();
-    createBill.reset();
-    createExpense.reset();
+    // Never reset a mutation in flight: it drops its per-call callbacks and
+    // leaves the screen stuck even though the save already went through.
+    if (!createEntry.isPending) createEntry.reset();
+    if (!createBill.isPending) createBill.reset();
+    if (!createExpense.isPending) createExpense.reset();
   }
 
   function clearErrors() {
@@ -124,7 +118,7 @@ export default function AddScreen() {
   }
 
   function openNewExpense() {
-    if (!selectedGroupId) return;
+    if (!selectedGroupId || pending) return;
     router.push({
       pathname: "/group/[groupId]/new-expense",
       params: {
@@ -215,21 +209,32 @@ export default function AddScreen() {
           </>
         }
       >
-        <Segmented label={t.add.type} options={typeOptions} value={type} onChange={changeType} />
+        <Segmented
+          label={t.add.type}
+          options={typeOptions}
+          value={type}
+          onChange={changeType}
+          disabled={pending}
+        />
         <View style={styles.gap} />
         <NumberCard
           wide={isLongFigure(amount)}
           label={isExpense ? t.add.howMuchExpense : t.add.howMuchIncome}
           footer={
             groupSelected ? (
-              <CardLink label={t.expenses.paidByYou} onPress={openNewExpense} />
+              <CardLink label={t.expenses.paidByYou} onPress={openNewExpense} disabled={pending} />
             ) : (
               <>
                 <CardLink
                   label={t.add.payIn(t.add.currencies[currency])}
                   onPress={() => setSheet("currency")}
+                  disabled={pending}
                 />
-                <CardLink label={relativeDay(date, locale)} onPress={() => setSheet("date")} />
+                <CardLink
+                  label={relativeDay(date, locale)}
+                  onPress={() => setSheet("date")}
+                  disabled={pending}
+                />
               </>
             )
           }
@@ -244,6 +249,7 @@ export default function AddScreen() {
             currency={activeCurrency}
             color={colors.ink}
             autoFocus
+            disabled={pending}
           />
         </NumberCard>
 
@@ -253,6 +259,7 @@ export default function AddScreen() {
             placeholder={t.add.whatForPlaceholder}
             size={20}
             value={description}
+            editable={!pending}
             onChangeText={(value) => {
               setDescription(value);
               clearErrors();
@@ -267,6 +274,7 @@ export default function AddScreen() {
               <DestinationChip
                 label={t.add.myWallet}
                 selected={selectedGroupId === null}
+                disabled={pending}
                 onPress={() => {
                   setDestinationChoice(null);
                   clearErrors();
@@ -277,6 +285,7 @@ export default function AddScreen() {
                   key={group.id}
                   label={group.name}
                   selected={selectedGroupId === group.id}
+                  disabled={pending}
                   onPress={() => {
                     setDestinationChoice(group.id);
                     clearErrors();
@@ -287,6 +296,7 @@ export default function AddScreen() {
                 <DestinationChip
                   label={groupDetail.group.name}
                   selected
+                  disabled={pending}
                   onPress={() => setDestinationChoice(selectedGroupId)}
                 />
               ) : null}
@@ -302,6 +312,7 @@ export default function AddScreen() {
               label={t.add.repeats}
               options={repeatOptions}
               value={monthly ? "month" : "none"}
+              disabled={pending}
               onChange={(value) => {
                 setMonthlyChoice(value === "month");
                 clearErrors();
@@ -317,6 +328,7 @@ export default function AddScreen() {
             strong="value"
             after={<Icon icon={ChevronRight} color={colors.text2} />}
             onPress={() => setSheet("category")}
+            disabled={pending}
             last
           />
         ) : (
@@ -326,13 +338,21 @@ export default function AddScreen() {
             strong="value"
             after={<Icon icon={ChevronRight} color={colors.text2} />}
             onPress={openNewExpense}
+            disabled={pending}
             last
           />
         )}
       </Screen>
 
       {sheet === "currency" ? (
-        <CurrencySheet selected={currency} onSelect={setCurrency} onClose={() => setSheet(null)} />
+        <CurrencySheet
+          selected={currency}
+          onSelect={(next) => {
+            setCurrency(next);
+            clearErrors();
+          }}
+          onClose={() => setSheet(null)}
+        />
       ) : null}
       {sheet === "date" ? (
         <DateSheet
@@ -366,23 +386,26 @@ export default function AddScreen() {
 function DestinationChip({
   label,
   selected,
+  disabled,
   onPress,
 }: {
   label: string;
   selected: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useMarea();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
         {
           backgroundColor: selected ? colors.text : colors.secondary,
-          opacity: pressed ? 0.7 : 1,
+          opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
         },
       ]}
     >

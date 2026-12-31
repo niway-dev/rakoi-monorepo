@@ -5,6 +5,7 @@ import {
   buildSplits,
   evenSplitMembers,
   expenseDraftFromParams,
+  parseMemberAmounts,
   resolveSplitMode,
   validateSplit,
   type SplitInputs,
@@ -167,11 +168,37 @@ describe("buildPayers", () => {
   });
 });
 
+describe("parseMemberAmounts", () => {
+  it("parses custom amounts and extras with the currency exponent", () => {
+    expect(parseMemberAmounts({ a: "1200", b: "500.5" }, ["a", "b", "c"], 2)).toEqual({
+      a: 120000,
+      b: 50050,
+      c: 0,
+    });
+    expect(parseMemberAmounts({ a: "1200", b: "500" }, ["a", "b"], 0)).toEqual({
+      a: 1200,
+      b: 500,
+    });
+    expect(parseMemberAmounts({ a: "1500" }, ["a", "b"], 0)).toEqual({ a: 1500, b: 0 });
+  });
+});
+
 describe("expenseDraftFromParams", () => {
   it("prefills the amount and description sent by Agregar", () => {
     expect(expenseDraftFromParams({ amount: "24,5", description: "Mercado" })).toEqual({
       amount: "24.5",
       description: "Mercado",
+    });
+  });
+
+  it("prefills exponent-0 currencies without inventing decimals", () => {
+    expect(expenseDraftFromParams({ amount: "1.200", description: "Mercado" }, 0)).toEqual({
+      amount: "1200",
+      description: "Mercado",
+    });
+    expect(expenseDraftFromParams({ amount: "1500", description: "Almuerzo" }, 0)).toEqual({
+      amount: "1500",
+      description: "Almuerzo",
     });
   });
 

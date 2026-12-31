@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   amountFontSize,
+  amountPlaceholder,
   centsToInput,
+  currencyExponent,
   currencySymbol,
   formatAmount,
   formatNet,
@@ -43,6 +45,22 @@ describe("currencySymbol", () => {
   });
 });
 
+describe("currencyExponent", () => {
+  it("reads the currency exponent and defaults unknown currencies to two", () => {
+    expect(currencyExponent("JPY")).toBe(0);
+    expect(currencyExponent("CLP")).toBe(0);
+    expect(currencyExponent("PEN")).toBe(2);
+    expect(currencyExponent("XYZ")).toBe(2);
+  });
+});
+
+describe("amountPlaceholder", () => {
+  it("shows no decimals for exponent-0 currencies", () => {
+    expect(amountPlaceholder(0)).toBe("0");
+    expect(amountPlaceholder(2)).toBe("0.00");
+  });
+});
+
 describe("parseAmountToCents", () => {
   it("parses decimal strings into integer céntimos", () => {
     expect(parseAmountToCents("12.50")).toBe(1250);
@@ -71,6 +89,7 @@ describe("parseAmountToCents", () => {
 
   it("round-trips with centsToInput", () => {
     expect(parseAmountToCents(centsToInput(1250))).toBe(1250);
+    expect(parseAmountToCents(centsToInput(1200, 0), 0)).toBe(1200);
   });
 });
 
@@ -90,6 +109,12 @@ describe("typedAmount", () => {
     expect(typedAmount("S/ 1,000.25")).toBe("1000.25");
     expect(typedAmount("1.000,25")).toBe("1000.25");
     expect(typedAmount("")).toBe("");
+  });
+
+  it("keeps exponent-0 currencies whole, reading grouped dots as thousands", () => {
+    expect(typedAmount("1.200", 0)).toBe("1200");
+    expect(typedAmount("12,5", 0)).toBe("125");
+    expect(typedAmount("1500", 0)).toBe("1500");
   });
 });
 

@@ -76,6 +76,7 @@ export function ValueRow({
   strong,
   after,
   onPress,
+  disabled,
   last,
   minHeight = 56,
 }: {
@@ -86,6 +87,7 @@ export function ValueRow({
   strong: "label" | "value";
   after?: ReactNode;
   onPress?: () => void;
+  disabled?: boolean;
   last?: boolean;
   minHeight?: number;
 }) {
@@ -95,7 +97,8 @@ export function ValueRow({
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={value ? `${label}: ${value}` : label}
-      disabled={!onPress}
+      accessibilityState={{ disabled: !onPress || !!disabled }}
+      disabled={!onPress || disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
