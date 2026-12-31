@@ -62,6 +62,7 @@ function Navigation() {
       value={{ ...base, colors: { ...base.colors, background: colors.page, card: colors.page } }}
     >
       <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="add" options={TASK} />
         <Stack.Screen name="group/new" options={TASK} />
         <Stack.Screen name="group/[groupId]/new-expense" options={TASK} />
         <Stack.Screen name="group/[groupId]/expense/[expenseId]/edit" options={TASK} />

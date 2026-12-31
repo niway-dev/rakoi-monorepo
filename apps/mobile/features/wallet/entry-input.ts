@@ -1,39 +1,37 @@
-import { CURRENCIES, LEDGER_CATEGORY, LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
 import type { LedgerEntryType } from "@rakoi/domain/constants";
+import { CURRENCY_EXPONENT } from "@rakoi/domain/money";
+import type { CurrencyCode } from "@rakoi/domain/money";
 
 import type { Catalog } from "@/i18n";
-import { isoDay } from "@/lib/dates";
 import { parseAmountToCents } from "@/lib/format";
 import type { CreateEntryInput } from "./types";
 
-/**
- * Build the payload of a new wallet entry. The mobile sheet asks only for the
- * type, the amount and a description, so the category is the generic one.
- */
+/** Build the payload of a new wallet entry, validated for its currency. */
 export function buildEntryInput(
   i: {
     type: LedgerEntryType;
     amount: string;
+    currency: string;
+    category: string;
     description: string;
-    today?: Date;
+    /** Date-only value of the chosen day (UTC midnight). */
+    date: string;
   },
   t: Catalog,
 ): { input: CreateEntryInput; error?: never } | { input?: never; error: string } {
-  const amount = parseAmountToCents(i.amount) ?? 0;
-  if (amount <= 0) return { error: t.wallet.amountInvalid };
+  const exponent = CURRENCY_EXPONENT[i.currency as CurrencyCode] ?? 2;
+  const amount = parseAmountToCents(i.amount, exponent) ?? 0;
+  if (amount <= 0) return { error: t.add.amountInvalid };
   const description = i.description.trim();
-  if (!description) return { error: t.wallet.descriptionRequired };
+  if (!description) return { error: t.add.descriptionRequired };
   return {
     input: {
       type: i.type,
       amount,
-      currency: CURRENCIES.PEN,
-      category:
-        i.type === LEDGER_ENTRY_TYPE.INCOME
-          ? LEDGER_CATEGORY.INCOME_OTHER
-          : LEDGER_CATEGORY.EXPENSE_OTHER,
+      currency: i.currency,
+      category: i.category,
       description,
-      date: isoDay(i.today),
+      date: i.date,
     },
   };
 }

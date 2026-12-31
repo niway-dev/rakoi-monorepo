@@ -76,13 +76,15 @@ export function useGroupExpenses(groupId: string) {
 }
 
 /** Invalidate everything a new/edited/deleted expense affects: the list, the
- * balances, and the group summaries (totals/expenseCount). */
+ * balances, the group summaries (totals/expenseCount) and the wallet, which
+ * copies group expenses. */
 function useInvalidateGroup(groupId: string) {
   const qc = useQueryClient();
   return () => {
     qc.invalidateQueries({ queryKey: groupKeys.expenses(groupId) });
     qc.invalidateQueries({ queryKey: groupKeys.detail(groupId) });
     qc.invalidateQueries({ queryKey: groupKeys.all });
+    qc.invalidateQueries({ queryKey: ["wallet"] });
   };
 }
 
