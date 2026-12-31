@@ -16,8 +16,8 @@ export default function NewExpenseScreen() {
   if (!detail.data) {
     return (
       <PendingScreen
-        header={<StackHeader close title="Nuevo gasto" />}
-        error={detail.isError ? errorMessage(detail.error, "No pudimos abrir el grupo.", t) : null}
+        header={<StackHeader close title={t.common.newExpense} />}
+        error={detail.isError ? errorMessage(detail.error, t.group.openError, t) : null}
         onRetry={detail.refetch}
       />
     );
@@ -28,9 +28,7 @@ export default function NewExpenseScreen() {
       refreshing={detail.isFetching}
       submitting={createExpense.isPending}
       submitError={
-        createExpense.isError
-          ? errorMessage(createExpense.error, "No pudimos guardar el gasto. Inténtalo otra vez.", t)
-          : null
+        createExpense.isError ? errorMessage(createExpense.error, t.expense.saveError, t) : null
       }
       onSubmit={(input) => createExpense.mutate(input, { onSuccess: goBack })}
     />

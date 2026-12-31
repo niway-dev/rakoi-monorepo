@@ -34,10 +34,10 @@ function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
       right={
         balance === 0 ? (
           <Caption weight={600} color={colors.winkText}>
-            {balanceLabel(0)}
+            {balanceLabel(0, t)}
           </Caption>
         ) : (
-          <RowFigure caption={balanceLabel(balance)}>
+          <RowFigure caption={balanceLabel(balance, t)}>
             {formatAmount(Math.abs(balance), group.currencyCode)}
           </RowFigure>
         )
@@ -50,16 +50,17 @@ function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
 
 export default function GroupsScreen() {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const groups = useGroups();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const header = (
     <TabHeader
-      title="Grupos"
+      title={t.groups.title}
       action={
         <IconButton
           icon={Search}
-          label={searching ? "Cerrar búsqueda" : "Buscar grupo"}
+          label={searching ? t.groups.closeSearch : t.groups.search}
           onPress={() => {
             setSearching((open) => !open);
             setQuery("");
@@ -73,7 +74,7 @@ export default function GroupsScreen() {
     return (
       <PendingScreen
         header={header}
-        error={groups.isError ? "No pudimos traer tus grupos." : null}
+        error={groups.isError ? t.common.loadGroupsError : null}
         onRetry={groups.refetch}
       />
     );
@@ -86,13 +87,13 @@ export default function GroupsScreen() {
     <Screen
       header={header}
       onRefresh={groups.refetch}
-      fab={<Fab label="Crear grupo" onPress={() => router.push("/group/new")} />}
+      fab={<Fab label={t.groups.create} onPress={() => router.push("/group/new")} />}
     >
       {searching ? (
         <View style={styles.search}>
           <Field
-            label="Buscar grupo"
-            placeholder="Nombre del grupo"
+            label={t.groups.search}
+            placeholder={t.groups.searchPlaceholder}
             value={query}
             onChangeText={setQuery}
             autoFocus
@@ -104,24 +105,24 @@ export default function GroupsScreen() {
       <View style={styles.totals}>
         {nets.map((net) => (
           <View key={net.currency} style={styles.totalsLine}>
-            <Txt color={colors.text2}>{`Te deben ${formatAmount(net.owed, net.currency)}`}</Txt>
-            <Txt color={colors.text2}>{`Debes ${formatAmount(net.owes, net.currency)}`}</Txt>
+            <Txt color={colors.text2}>
+              {t.common.youAreOwed(formatAmount(net.owed, net.currency))}
+            </Txt>
+            <Txt color={colors.text2}>{t.common.youOwe(formatAmount(net.owes, net.currency))}</Txt>
           </View>
         ))}
       </View>
       {visible.map((group, i) => (
         <GroupRow key={group.id} group={group} last={i === visible.length - 1} />
       ))}
-      {groups.data.length === 0 ? (
-        <Notice>Aquí van tus grupos. Crea uno o únete con un código.</Notice>
-      ) : null}
+      {groups.data.length === 0 ? <Notice>{t.common.emptyGroups}</Notice> : null}
       {groups.data.length > 0 && visible.length === 0 ? (
-        <Notice>No encontramos un grupo que se llame así.</Notice>
+        <Notice>{t.groups.noResults}</Notice>
       ) : null}
       <View style={styles.join}>
         <TextButton
           icon={UserPlus}
-          label="Unirme con código"
+          label={t.groups.joinWithCode}
           onPress={() => router.push("/join")}
         />
       </View>

@@ -31,14 +31,14 @@ export interface GroupBalances {
   balances: BalancesData;
 }
 
-function paymentItems({ group, balances }: GroupBalances): FeedItem[] {
+function paymentItems({ group, balances }: GroupBalances, t: Catalog): FeedItem[] {
   return pendingPayments(balances, group).map((p) => ({
     kind: "payment",
     id: p.id,
     groupId: p.groupId,
     who: p.from,
-    title: `${firstName(p.from)} te pagó ${formatAmount(p.amount, p.currency)}`,
-    detail: `${p.groupName}${withMethod(p.method)}`,
+    title: t.activity.paymentTitle(firstName(p.from), formatAmount(p.amount, p.currency)),
+    detail: `${p.groupName}${withMethod(p.method, t)}`,
     createdAt: p.createdAt,
     unread: true,
   }));
@@ -52,16 +52,21 @@ function expenseItems({ group, balances }: GroupBalances, now: Date, t: Catalog)
     .map((e) => {
       const share = myShare(e, currentMemberId);
       const part =
-        share > 0 ? `tu parte ${splitAmount(share, currencyCode).value}` : "no te toca nada";
+        share > 0
+          ? t.activity.yourShare(splitAmount(share, currencyCode).value)
+          : t.activity.noShare;
       return {
         kind: "expense",
         id: e.id,
         groupId: group.id,
         who: e.paidBy[0]?.displayName ?? group.name,
-        title: `${joinNames(
-          e.paidBy.map((p) => firstName(p.displayName)),
-          t,
-        )} pagó ${e.description}`,
+        title: t.activity.expenseTitle(
+          joinNames(
+            e.paidBy.map((p) => firstName(p.displayName)),
+            t,
+          ),
+          e.description,
+        ),
         detail: `${formatAmount(e.amount, currencyCode)}, ${part}`,
         createdAt: e.createdAt,
         unread: false,
@@ -104,7 +109,7 @@ export function buildFeed(
   now = new Date(),
 ): FeedItem[] {
   const items: FeedItem[] = [
-    ...groups.flatMap(paymentItems),
+    ...groups.flatMap((g) => paymentItems(g, t)),
     ...groups.flatMap((g) => expenseItems(g, now, t)),
     ...notifications.map((n) => notificationItem(n, pendingRequests, t)),
   ];

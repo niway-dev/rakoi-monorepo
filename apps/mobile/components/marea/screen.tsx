@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { screenContentBottom } from "@/lib/fab-layout";
 
 import { IconButton } from "./buttons";
+import { useI18n } from "./i18n";
 import { useMarea } from "./theme";
 import { Caption, Title, Txt } from "./text";
 
@@ -30,11 +31,12 @@ export function StackHeader({
   children?: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
+  const { t } = useI18n();
   return (
     <View style={[styles.header, styles.stackHeader, { paddingTop: top, minHeight: top + 44 }]}>
       <IconButton
         icon={close ? X : ArrowLeft}
-        label={close ? "Cerrar" : "Volver"}
+        label={close ? t.common.close : t.common.back}
         onPress={goBack}
       />
       <Txt accessibilityRole="header" weight={600} numberOfLines={1} style={styles.headerTitle}>

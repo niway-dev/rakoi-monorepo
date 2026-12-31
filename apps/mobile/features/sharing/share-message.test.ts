@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { en } from "@/i18n/en";
+import { es } from "@/i18n/es";
+
 import { buildSummaryMessage, shareUrl, whatsappUrl } from "./share-message";
 
 describe("shareUrl", () => {
@@ -11,8 +14,11 @@ describe("shareUrl", () => {
 
 describe("buildSummaryMessage", () => {
   it("names the group and carries the link", () => {
-    expect(buildSummaryMessage("Viaje a Cusco", "https://rakoi.app/s/abc")).toBe(
+    expect(buildSummaryMessage("Viaje a Cusco", "https://rakoi.app/s/abc", es)).toBe(
       "Cuentas de Viaje a Cusco: https://rakoi.app/s/abc",
+    );
+    expect(buildSummaryMessage("Trip", "https://rakoi.app/s/abc", en)).toBe(
+      "Balances for Trip: https://rakoi.app/s/abc",
     );
   });
 });

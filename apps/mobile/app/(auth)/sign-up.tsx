@@ -20,11 +20,11 @@ export default function SignUpScreen() {
 
   function validate(): string | null {
     if (!name.trim() || !email.trim() || !password || !confirmation) {
-      return "Completa todos los campos.";
+      return t.auth.incompleteForm;
     }
     if (password.length < MIN_PASSWORD_LENGTH)
       return authErrorMessage({ code: "PASSWORD_TOO_SHORT" }, t);
-    if (password !== confirmation) return "Las contraseñas no coinciden.";
+    if (password !== confirmation) return t.auth.passwordMismatch;
     return null;
   }
 
@@ -48,27 +48,27 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreen
-      title="Crea tu cuenta"
+      title={t.auth.signUpTitle}
       gap={16}
       wavesHeight={300}
-      submit="Crear cuenta"
+      submit={t.auth.signUp}
       loading={loading}
       error={error}
       onSubmit={handleSignUp}
-      question="¿Ya tienes cuenta?"
-      other="Entrar"
+      question={t.auth.signUpQuestion}
+      other={t.auth.signIn}
       onOther={() => router.replace("/(auth)/sign-in")}
     >
       <Field
-        label="Nombre"
-        placeholder="Cómo te dicen tus amigos"
+        label={t.auth.name}
+        placeholder={t.auth.namePlaceholder}
         value={name}
         onChangeText={setName}
         autoComplete="name"
       />
       <Field
-        label="Correo"
-        placeholder="andrea@example.com"
+        label={t.auth.email}
+        placeholder={t.auth.emailPlaceholder}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -77,16 +77,16 @@ export default function SignUpScreen() {
         autoComplete="email"
       />
       <Field
-        label="Contraseña"
-        placeholder="Mínimo 8 caracteres"
+        label={t.auth.password}
+        placeholder={t.auth.passwordMinPlaceholder}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="new-password"
       />
       <Field
-        label="Repite la contraseña"
-        placeholder="La misma de arriba"
+        label={t.auth.repeatPassword}
+        placeholder={t.auth.repeatPlaceholder}
         value={confirmation}
         onChangeText={setConfirmation}
         secureTextEntry

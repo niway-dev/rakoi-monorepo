@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+
+import { en } from "@/i18n/en";
+import { es } from "@/i18n/es";
 import { balanceLabel, netByCurrency, netLabel } from "./net-summary";
 
 const g = (currencyCode: string, userBalance: number) => ({ currencyCode, userBalance });
@@ -25,15 +28,25 @@ describe("netByCurrency", () => {
 
 describe("labels", () => {
   it("names the side of the balance", () => {
-    expect([netLabel(1), netLabel(-1), netLabel(0)]).toEqual([
+    expect([netLabel(1, es), netLabel(-1, es), netLabel(0, es)]).toEqual([
       "A tu favor",
       "En contra",
       "Estás a mano",
     ]);
-    expect([balanceLabel(1), balanceLabel(-1), balanceLabel(0)]).toEqual([
+    expect([balanceLabel(1, es), balanceLabel(-1, es), balanceLabel(0, es)]).toEqual([
       "Te deben",
       "Debes",
       "A mano",
+    ]);
+    expect([netLabel(1, en), netLabel(-1, en), netLabel(0, en)]).toEqual([
+      "In your favor",
+      "Against you",
+      "All settled",
+    ]);
+    expect([balanceLabel(1, en), balanceLabel(-1, en), balanceLabel(0, en)]).toEqual([
+      "Owed",
+      "You owe",
+      "Settled",
     ]);
   });
 });

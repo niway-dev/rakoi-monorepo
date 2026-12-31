@@ -13,13 +13,12 @@ import { Caption } from "@/components/marea/text";
 import { useCreateGroup } from "@/features/expenses/hooks";
 import { errorMessage } from "@/lib/error-message";
 
-const CURRENCY_OPTIONS: { value: Currency; label: string }[] = [
-  { value: CURRENCIES.PEN, label: "Soles" },
-  { value: CURRENCIES.USD, label: "Dólares" },
-];
-
 export default function NewGroupScreen() {
   const { t } = useI18n();
+  const currencyOptions: { value: Currency; label: string }[] = [
+    { value: CURRENCIES.PEN, label: t.newGroup.currencies.PEN },
+    { value: CURRENCIES.USD, label: t.newGroup.currencies.USD },
+  ];
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [currencyCode, setCurrencyCode] = useState<Currency>(CURRENCIES.PEN);
@@ -29,7 +28,7 @@ export default function NewGroupScreen() {
   function handleSubmit() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Ponle un nombre al grupo.");
+      setError(t.newGroup.nameError);
       return;
     }
     setError(null);
@@ -37,8 +36,7 @@ export default function NewGroupScreen() {
       { name: trimmed, description: description.trim() || undefined, currencyCode },
       {
         onSuccess: (group) => router.replace(`/group/${group.id}`),
-        onError: (e) =>
-          setError(errorMessage(e, "No pudimos crear el grupo. Inténtalo otra vez.", t)),
+        onError: (e) => setError(errorMessage(e, t.newGroup.createError, t)),
       },
     );
   }
@@ -49,30 +47,30 @@ export default function NewGroupScreen() {
       footer={
         <>
           <FormError>{error}</FormError>
-          <Cta label="Crear grupo" loading={createGroup.isPending} onPress={handleSubmit} />
+          <Cta label={t.newGroup.submit} loading={createGroup.isPending} onPress={handleSubmit} />
         </>
       }
     >
-      <PageTitle gap={28}>Nuevo grupo</PageTitle>
+      <PageTitle gap={28}>{t.newGroup.title}</PageTitle>
       <View style={styles.fields}>
         <Field
-          label="Nombre"
-          placeholder="Viaje a Japón"
+          label={t.newGroup.name}
+          placeholder={t.newGroup.namePlaceholder}
           size={20}
           value={name}
           onChangeText={setName}
         />
         <Field
-          label="Para qué es (opcional)"
-          placeholder="Una línea basta"
+          label={t.newGroup.description}
+          placeholder={t.newGroup.descriptionPlaceholder}
           value={description}
           onChangeText={setDescription}
         />
         <View>
-          <Caption style={styles.currency}>Moneda</Caption>
+          <Caption style={styles.currency}>{t.newGroup.currency}</Caption>
           <Segmented
-            label="Moneda"
-            options={CURRENCY_OPTIONS}
+            label={t.newGroup.currency}
+            options={currencyOptions}
             value={currencyCode}
             onChange={setCurrencyCode}
           />

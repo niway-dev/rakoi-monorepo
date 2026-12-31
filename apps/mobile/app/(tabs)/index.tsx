@@ -10,6 +10,7 @@ import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row, RowFigure } from "@/components/marea/row";
 import { Screen, SectionHeading, TabHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption } from "@/components/marea/text";
 import { useGroups } from "@/features/expenses/hooks";
@@ -22,11 +23,12 @@ import { groupInitials } from "@/lib/names";
 
 function ActivityBell({ unread }: { unread: number }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   return (
     <View>
       <IconButton
         icon={Bell}
-        label={unread > 0 ? `Actividad, ${unread} sin leer` : "Actividad"}
+        label={unread > 0 ? t.home.activityUnread(unread) : t.home.activity}
         onPress={() => router.push("/activity")}
       />
       {unread > 0 ? (
@@ -41,6 +43,7 @@ function ActivityBell({ unread }: { unread: number }) {
 
 function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const { userBalance: balance } = group;
   return (
     <Row
@@ -49,10 +52,10 @@ function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
       right={
         balance === 0 ? (
           <Caption weight={600} color={colors.winkText}>
-            {balanceLabel(0)}
+            {balanceLabel(0, t)}
           </Caption>
         ) : (
-          <RowFigure caption={balanceLabel(balance)}>
+          <RowFigure caption={balanceLabel(balance, t)}>
             {formatAmount(Math.abs(balance), group.currencyCode)}
           </RowFigure>
         )
@@ -64,6 +67,7 @@ function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
 }
 
 export default function HomeScreen() {
+  const { t } = useI18n();
   const groups = useGroups();
   const { data: unread = 0 } = useUnreadCount();
   const [adding, setAdding] = useState(false);
@@ -73,7 +77,7 @@ export default function HomeScreen() {
     return (
       <PendingScreen
         header={header}
-        error={groups.isError ? "No pudimos traer tus grupos." : null}
+        error={groups.isError ? t.common.loadGroupsError : null}
         onRetry={groups.refetch}
       />
     );
@@ -88,16 +92,16 @@ export default function HomeScreen() {
       <Screen
         header={header}
         onRefresh={groups.refetch}
-        fab={<Fab label="Agregar" onPress={() => setAdding(true)} />}
+        fab={<Fab label={t.home.fab} onPress={() => setAdding(true)} />}
       >
         <MoneyCard
           amount={amount}
           currency={currency}
-          label={netLabel(net)}
+          label={netLabel(net, t)}
           footer={
             <>
-              <CardFact>{`Te deben ${formatAmount(owed, currency)}`}</CardFact>
-              <CardFact>{`Debes ${formatAmount(owes, currency)}`}</CardFact>
+              <CardFact>{t.common.youAreOwed(formatAmount(owed, currency))}</CardFact>
+              <CardFact>{t.common.youOwe(formatAmount(owes, currency))}</CardFact>
             </>
           }
         />
@@ -105,17 +109,20 @@ export default function HomeScreen() {
           .filter((other) => other.net !== 0)
           .map((other) => (
             <Caption key={other.currency} style={styles.other}>
-              {`${netLabel(other.net)} en otra moneda: ${formatAmount(Math.abs(other.net), other.currency)}`}
+              {t.home.otherCurrency(
+                netLabel(other.net, t),
+                formatAmount(Math.abs(other.net), other.currency),
+              )}
             </Caption>
           ))}
 
-        <SectionHeading bottom={4}>Mis grupos</SectionHeading>
+        <SectionHeading bottom={4}>{t.home.myGroups}</SectionHeading>
         {groups.data.map((group, i) => (
           <GroupRow key={group.id} group={group} last={i === groups.data.length - 1} />
         ))}
         {groups.data.length === 0 ? (
-          <Notice action="Ir a Grupos" onAction={() => router.navigate("/groups")}>
-            Aquí van tus grupos. Crea uno o únete con un código.
+          <Notice action={t.home.goToGroups} onAction={() => router.navigate("/groups")}>
+            {t.common.emptyGroups}
           </Notice>
         ) : null}
       </Screen>

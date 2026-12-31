@@ -36,7 +36,7 @@ export default function GroupScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos abrir el grupo.", t) : null}
+        error={error ? errorMessage(error, t.group.openError, t) : null}
         onRetry={refresh}
       />
     );
@@ -56,15 +56,19 @@ export default function GroupScreen() {
           <StackHeader>
             <IconButton
               icon={Share2}
-              label="Compartir resumen"
+              label={t.group.shareSummary}
               onPress={() => router.push(`/group/${groupId}/summary`)}
             />
-            <IconButton icon={Ellipsis} label="Más opciones" onPress={() => setShowingMore(true)} />
+            <IconButton
+              icon={Ellipsis}
+              label={t.group.moreOptions}
+              onPress={() => setShowingMore(true)}
+            />
           </StackHeader>
         }
         fab={
           <Fab
-            label="Agregar gasto"
+            label={t.common.addExpense}
             disabled={refetching}
             onPress={() => router.push(`/group/${groupId}/new-expense`)}
           />
@@ -79,11 +83,14 @@ export default function GroupScreen() {
         <MoneyCard
           amount={amount}
           currency={currency}
-          label={balance === 0 ? netLabel(0) : balanceLabel(balance)}
+          label={balance === 0 ? netLabel(0, t) : balanceLabel(balance, t)}
           footer={
             <>
-              <CardFact>{`Total del grupo · ${formatAmount(totalExpenses, currency)}`}</CardFact>
-              <CardLink label="Cuentas" onPress={() => router.push(`/group/${groupId}/balances`)} />
+              <CardFact>{t.group.total(formatAmount(totalExpenses, currency))}</CardFact>
+              <CardLink
+                label={t.group.accounts}
+                onPress={() => router.push(`/group/${groupId}/balances`)}
+              />
             </>
           }
         />
@@ -93,13 +100,13 @@ export default function GroupScreen() {
           action={
             expenses.length > 0 ? (
               <TextButton
-                label="En qué se fue"
+                label={t.group.whereItWent}
                 onPress={() => router.push(`/group/${groupId}/spending`)}
               />
             ) : null
           }
         >
-          Gastos
+          {t.group.expenses}
         </SectionHeading>
         {expenses.map((expense, i) => {
           const share = myShare(expense, currentMemberId);
@@ -112,7 +119,9 @@ export default function GroupScreen() {
               right={
                 <RowFigure
                   caption={
-                    share > 0 ? `Tu parte ${splitAmount(share, currency).value}` : "No te toca"
+                    share > 0
+                      ? t.group.yourShare(splitAmount(share, currency).value)
+                      : t.group.notYourShare
                   }
                 >
                   {formatAmount(expense.amount, currency)}
@@ -125,11 +134,14 @@ export default function GroupScreen() {
         })}
         {expenses.length === 0 ? (
           members.length === 1 ? (
-            <Notice action="Invitar" onAction={() => router.push(`/group/${groupId}/invite`)}>
-              Todavía no hay nadie más en este grupo. Invita a los demás para repartir gastos.
+            <Notice
+              action={t.group.invite}
+              onAction={() => router.push(`/group/${groupId}/invite`)}
+            >
+              {t.group.noMembers}
             </Notice>
           ) : (
-            <Notice>Todavía no hay gastos en este grupo.</Notice>
+            <Notice>{t.group.noExpenses}</Notice>
           )
         ) : null}
       </Screen>
@@ -138,8 +150,8 @@ export default function GroupScreen() {
         <OptionSheet
           title={group.name}
           options={[
-            { value: "members", label: "Miembros", icon: People },
-            { value: "invite", label: "Invitar", icon: UserPlus },
+            { value: "members", label: t.group.members, icon: People },
+            { value: "invite", label: t.group.invite, icon: UserPlus },
           ]}
           onSelect={(screen) => router.push(`/group/${groupId}/${screen}`)}
           onClose={() => setShowingMore(false)}

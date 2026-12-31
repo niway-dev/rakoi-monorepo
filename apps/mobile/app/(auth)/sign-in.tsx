@@ -18,7 +18,7 @@ export default function SignInScreen() {
     // The keyboard can submit again while the first try is on its way.
     if (loading) return;
     if (!email.trim() || !password) {
-      setError("Escribe tu correo y tu contraseña.");
+      setError(t.auth.missingCredentials);
       return;
     }
     setError(null);
@@ -35,19 +35,19 @@ export default function SignInScreen() {
 
   return (
     <AuthScreen
-      title={"Cuentas claras,\namistades largas."}
+      title={t.auth.tagline}
       gap={18}
-      submit="Entrar"
+      submit={t.auth.signIn}
       loading={loading}
       error={error}
       onSubmit={handleSignIn}
-      question="¿Primera vez?"
-      other="Crear cuenta"
+      question={t.auth.signInQuestion}
+      other={t.auth.signUp}
       onOther={() => router.replace("/(auth)/sign-up")}
     >
       <Field
-        label="Correo"
-        placeholder="andrea@example.com"
+        label={t.auth.email}
+        placeholder={t.auth.emailPlaceholder}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -56,8 +56,8 @@ export default function SignInScreen() {
         autoComplete="email"
       />
       <Field
-        label="Contraseña"
-        placeholder="Tu contraseña"
+        label={t.auth.password}
+        placeholder={t.auth.passwordPlaceholder}
         value={password}
         onChangeText={setPassword}
         secureTextEntry

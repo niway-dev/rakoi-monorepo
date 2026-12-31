@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { es } from "@/i18n/es";
+
 import { canRemoveMember, isGroupAdmin, removeMemberFailure } from "./permissions";
 
 const members = [
@@ -32,13 +34,13 @@ describe("canRemoveMember", () => {
 
 describe("removeMemberFailure", () => {
   it("tells a non-admin why the API may refuse", () => {
-    expect(removeMemberFailure(members, "l")).toBe(
+    expect(removeMemberFailure(members, "l", es)).toBe(
       "No pudimos quitar a esa persona. Si ya tiene gastos, solo un admin puede hacerlo.",
     );
   });
 
   it("does not blame permissions when you are the admin", () => {
-    expect(removeMemberFailure(members, "a")).toBe(
+    expect(removeMemberFailure(members, "a", es)).toBe(
       "No pudimos quitar a esa persona. Inténtalo otra vez.",
     );
   });

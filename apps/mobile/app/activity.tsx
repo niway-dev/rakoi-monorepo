@@ -42,7 +42,7 @@ export default function ActivityScreen() {
     return (
       <PendingScreen
         header={header}
-        error={feed.isPending ? null : "No pudimos traer tu actividad."}
+        error={feed.isPending ? null : t.activity.loadError}
         onRetry={feed.refetch}
       />
     );
@@ -65,25 +65,17 @@ export default function ActivityScreen() {
   return (
     <>
       <Screen header={header} onRefresh={feed.refetch}>
-        <PageTitle gap={8}>Actividad</PageTitle>
+        <PageTitle gap={8}>{t.activity.title}</PageTitle>
         {feed.isError ? (
-          <Notice action="Reintentar" onAction={feed.refetch}>
-            No pudimos traer toda tu actividad.
+          <Notice action={t.common.retry} onAction={feed.refetch}>
+            {t.activity.partialError}
           </Notice>
         ) : null}
         {confirmPayment.isError ? (
-          <FormError>
-            {errorMessage(
-              confirmPayment.error,
-              "No pudimos confirmar el pago. Inténtalo otra vez.",
-              t,
-            )}
-          </FormError>
+          <FormError>{errorMessage(confirmPayment.error, t.activity.confirmError, t)}</FormError>
         ) : null}
         {markAllRead.isError ? (
-          <FormError>
-            {errorMessage(markAllRead.error, "No pudimos marcar todo como leído.", t)}
-          </FormError>
+          <FormError>{errorMessage(markAllRead.error, t.activity.markAllError, t)}</FormError>
         ) : null}
         {feed.items.map((item, i) => (
           <FeedRow
@@ -95,7 +87,7 @@ export default function ActivityScreen() {
               item.kind === "payment" ? (
                 <>
                   <SmallButton
-                    label="Sí, me llegó"
+                    label={t.activity.received}
                     loading={
                       confirmPayment.isPending && confirmPayment.variables.paymentId === item.id
                     }
@@ -109,7 +101,7 @@ export default function ActivityScreen() {
                     }
                   />
                   <TextButton
-                    label="No me llegó"
+                    label={t.activity.notReceived}
                     disabled={confirmPayment.isPending}
                     style={styles.dispute}
                     onPress={() => {
@@ -122,13 +114,11 @@ export default function ActivityScreen() {
             }
           />
         ))}
-        {feed.items.length === 0 ? (
-          <Notice>Aquí verás los gastos y los pagos de tus grupos.</Notice>
-        ) : null}
+        {feed.items.length === 0 ? <Notice>{t.activity.empty}</Notice> : null}
         {hasUnread ? (
           <View style={styles.markAll}>
             <TextButton
-              label="Marcar todo como leído"
+              label={t.activity.markAllRead}
               loading={markAllRead.isPending}
               onPress={() => markAllRead.mutate()}
             />
@@ -138,13 +128,13 @@ export default function ActivityScreen() {
 
       {disputing ? (
         <ConfirmSheet
-          title="¿No te llegó este pago?"
-          body={`${disputing.title}. Le avisaremos que no te llegó y la deuda seguirá pendiente.`}
-          confirm="No me llegó"
+          title={t.activity.disputeTitle}
+          body={t.activity.disputeBody(disputing.title)}
+          confirm={t.activity.notReceived}
           loading={disputePayment.isPending}
           error={
             disputePayment.isError
-              ? errorMessage(disputePayment.error, "No pudimos enviar tu respuesta.", t)
+              ? errorMessage(disputePayment.error, t.activity.disputeError, t)
               : null
           }
           onConfirm={() =>

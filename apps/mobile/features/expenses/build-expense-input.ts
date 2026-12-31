@@ -68,11 +68,11 @@ export interface SplitValidation {
 
 /** Validate the split for the chosen mode, returning a user-facing message. */
 export function validateSplit(i: SplitInputs, t: Catalog): SplitValidation {
-  if (i.cents <= 0) return { valid: false, message: "Ingresa un monto válido mayor a 0." };
+  if (i.cents <= 0) return { valid: false, message: t.expenseForm.errors.invalidAmount };
 
   if (i.splitMode === SPLIT_TYPES.EVEN) {
     if (i.selectedIds.length === 0) {
-      return { valid: false, message: "Selecciona al menos un miembro para dividir." };
+      return { valid: false, message: t.expenseForm.errors.selectMember };
     }
     return { valid: true };
   }
@@ -86,7 +86,7 @@ export function validateSplit(i: SplitInputs, t: Catalog): SplitValidation {
   // EXTRAS
   const totalExtras = Array.from(i.extrasMap.values()).reduce((a, b) => a + b, 0);
   if (validateExtras(i.cents, totalExtras).valid) return { valid: true };
-  return { valid: false, message: "Los extras no pueden igualar o superar el total." };
+  return { valid: false, message: t.expenseForm.errors.extrasTooBig };
 }
 
 /**

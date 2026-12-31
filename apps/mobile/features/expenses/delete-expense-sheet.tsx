@@ -20,18 +20,12 @@ export function DeleteExpenseSheet({
   const deleteExpense = useDeleteExpense(groupId);
   return (
     <ConfirmSheet
-      title={`¿Eliminar ${expense.description}?`}
-      body="Las cuentas del grupo se calcularán otra vez sin este gasto. No se puede deshacer."
-      confirm="Eliminar gasto"
+      title={t.deleteExpense.title(expense.description)}
+      body={t.deleteExpense.body}
+      confirm={t.common.deleteExpense}
       loading={deleteExpense.isPending}
       error={
-        deleteExpense.isError
-          ? errorMessage(
-              deleteExpense.error,
-              "No pudimos eliminar el gasto. Inténtalo otra vez.",
-              t,
-            )
-          : null
+        deleteExpense.isError ? errorMessage(deleteExpense.error, t.deleteExpense.error, t) : null
       }
       onConfirm={() =>
         deleteExpense.mutate(expense.id, {
