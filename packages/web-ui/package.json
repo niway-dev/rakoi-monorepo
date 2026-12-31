@@ -24,6 +24,8 @@
     "./v2": "./src/v2.ts",
     "./v2/styles.css": "./src/styles.css",
     "./lib/tokens.stylex": "./src/lib/tokens.stylex.ts",
+    "./lib/rakoi.stylex": "./src/lib/rakoi.stylex.ts",
+    "./lib/rakoi-text.stylex": "./src/lib/rakoi-text.stylex.ts",
     "./lib/popup": "./src/lib/popup.tsx",
     "./lib/field-control": "./src/lib/field-control.tsx",
     "./lib/utils": "./src/lib/utils.ts",
@@ -39,6 +41,8 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
+    "@fontsource-variable/geist": "catalog:",
+    "@fontsource-variable/geist-mono": "catalog:",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource-variable/space-grotesk": "^5.2.10",
     "@stylexjs/stylex": "catalog:",

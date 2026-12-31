@@ -1,37 +1,56 @@
-/* Token values: the @niway defaults. */
+/*
+ * `@rakoi/web-ui/v2/styles.css`: the Marea theme for the v2 components.
+ *
+ * The variables are global, because dialogs, menus and toasts render into
+ * <body>. The page styles apply only to a document that contains a v2 screen
+ * (an element with `data-ui="v2"`), so legacy screens that share the app keep
+ * their own. Only their page background and text color are Marea's, from
+ * rakoi-web's inline critical styles.
+ */
+
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 @import "./lib/tokens.css";
+@import "./lib/marea.css";
 
-/* The base rules sit in a layer declared before StyleX's priority layers, so any component style
-   wins over them. Unlayered CSS would beat every layer and override component colors. */
-@layer reset {
-  *,
-  *::before,
-  *::after {
+/*
+ * tokens.css sets `color-scheme`, which restyles native controls and
+ * scrollbars. Legacy screens never had it.
+ */
+:root:root:root:not(:has([data-ui="v2"])) {
+  color-scheme: normal;
+}
+
+/*
+ * The app orders the `v2` layer above Tailwind's `base`, where the legacy body
+ * styles live, and below the StyleX layers.
+ */
+@layer v2 {
+  :root:has([data-ui="v2"]) *,
+  :root:has([data-ui="v2"]) *::before,
+  :root:has([data-ui="v2"]) *::after {
     box-sizing: border-box;
-  }
-
-  * {
     border-color: var(--border);
     outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
 
-  /* Links take their color and decoration from context, as Tailwind's preflight did; a component
-     that wants a visible link (the button "link" variant, inline text links) styles it. */
-  a {
+  :root:has([data-ui="v2"]) a {
     color: inherit;
     text-decoration: inherit;
   }
 
-  html {
+  :root:has([data-ui="v2"]) {
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  body {
+  :root:has([data-ui="v2"]) body {
     margin: 0;
     font-family: var(--font-sans);
+    line-height: 1.4;
     background-color: var(--background);
     color: var(--foreground);
-    /* Unset in the default theme; some themes paint the page with it. */
     background-image: var(--background-image, none);
     background-size: var(--background-size, auto);
     background-attachment: fixed;

@@ -60,6 +60,10 @@ describe("compiled StyleX CSS", () => {
       expect(css).toContain("var(--primary)");
       expect(css).toContain("var(--popover)");
       expect(css).toContain("var(--sidebar-width)");
+
+      // A theme can mark the active item apart from the hover color.
+      expect(css).toMatch(/var\(--sidebar-background,\s*var\(--muted\)\)/);
+      expect(css).toMatch(/var\(--sidebar-active-background,\s*var\(--accent\)\)/);
     },
     60_000,
   );
