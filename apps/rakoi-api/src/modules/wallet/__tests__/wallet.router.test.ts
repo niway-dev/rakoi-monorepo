@@ -1,5 +1,5 @@
 /**
- * Tests for wallet router handlers: skipEntry, deleteBill, listBills.
+ * Tests for wallet router handlers: skipEntry, unskipEntry, deleteBill, listBills.
  *
  * Strategy:
  * - Mock `../../env` to avoid `cloudflare:workers` at module load.
@@ -20,6 +20,7 @@ import {
   EntryAlreadyConfirmed,
   BillEntryNotFound,
   InvalidAmount,
+  EntryNotSkipped,
 } from "@rakoi/application/wallet";
 
 // ── Hoisted mocks ─────────────────────────────────────────────────────────────────
@@ -70,6 +71,7 @@ vi.mock("@rakoi/infra-db/repositories", () => ({
 
 // skipBillEntry mock — returns a resolved Effect by default; tests override as needed.
 const skipBillEntryMock = vi.fn();
+const unskipBillEntryMock = vi.fn();
 const unconfirmBillEntryMock = vi.fn();
 const updateBillEntryOverrideMock = vi.fn();
 const ensureMonthlyBillEntriesMock = vi.fn();
@@ -83,6 +85,7 @@ vi.mock("@rakoi/application/wallet", async () => {
   return {
     ...actual,
     skipBillEntry: (...args: unknown[]) => skipBillEntryMock(...args),
+    unskipBillEntry: (...args: unknown[]) => unskipBillEntryMock(...args),
     unconfirmBillEntry: (...args: unknown[]) => unconfirmBillEntryMock(...args),
     updateBillEntryOverride: (...args: unknown[]) => updateBillEntryOverrideMock(...args),
     ensureMonthlyBillEntries: (...args: unknown[]) => ensureMonthlyBillEntriesMock(...args),
@@ -162,6 +165,41 @@ describe("walletRouter handlers", () => {
       await expect(
         callHandler(walletRouter.skipEntry as never, { input: { id: "e_1" }, context: ctx }),
       ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  describe("unskipEntry", () => {
+    const pendingEntry = { id: "e_1", status: "pending", userId: "u_1" };
+
+    const unskip = () =>
+      callHandler(walletRouter.unskipEntry as never, { input: { id: "e_1" }, context: ctx });
+
+    it("returns the restored entry on success", async () => {
+      unskipBillEntryMock.mockReturnValue(Effect.succeed(pendingEntry));
+
+      const result = await unskip();
+
+      expect(result).toEqual({ data: pendingEntry, error: null });
+      expect(unskipBillEntryMock).toHaveBeenCalledWith("e_1", "u_1");
+    });
+
+    it("throws NOT_FOUND when EntryNotFound is thrown", async () => {
+      unskipBillEntryMock.mockReturnValue(Effect.fail(new EntryNotFound()));
+
+      await expect(unskip()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("throws BAD_REQUEST when EntryNotSkipped is thrown", async () => {
+      unskipBillEntryMock.mockReturnValue(Effect.fail(new EntryNotSkipped()));
+
+      await expect(unskip()).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("throws INTERNAL_SERVER_ERROR on unknown error", async () => {
+      unskipBillEntryMock.mockReturnValue(Effect.die(new Error("unexpected db error")));
+
+      await expect(unskip()).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     });
   });
 
