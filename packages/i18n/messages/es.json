@@ -500,11 +500,7 @@
     "minutesAgo": "hace {n}m",
     "hoursAgo": "hace {n}h",
     "yesterday": "ayer",
-    "daysAgo": "hace {n}d",
-    "unreadCount": "{count} no leídas",
-    "noUnread": "Sin notificaciones no leídas",
-    "markRead": "Marcar como leída",
-    "seeAll": "Ver todas las notificaciones"
+    "daysAgo": "hace {n}d"
   },
   "join": {
     "invalidLink": "Enlace inválido o expirado",
@@ -670,7 +666,6 @@
     "loading": "Cargando"
   },
   "shell": {
-    "toasts": "Notificaciones",
     "account": "Menú de tu cuenta",
     "navigation": "Principal",
     "openMenu": "Abrir menú",

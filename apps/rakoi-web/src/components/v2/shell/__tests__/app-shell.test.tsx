@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,9 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn(), reset: vi.fn() }));
 vi.mock("@/server-functions/set-theme", () => ({ setTheme: vi.fn() }));
 
+import { toast } from "@rakoi/web-ui/v2";
+
+import { AppToasters } from "@/components/app-toasters";
 import { api } from "@/lib/api-client";
 import { AppShell } from "../app-shell";
 import { groupSummary, renderInRouter } from "./render-in-router";
@@ -90,6 +93,34 @@ describe("AppShell", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/notifications"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  // The root layout mounts the toasters for every screen, in the shell or not.
+  it("shows each toast once next to the app toasters", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    await renderInRouter(
+      <>
+        <AppShell
+          user={{ name: "Andrea Salas", email: "andrea@example.com" }}
+          theme="light"
+          onFriendsChange={onFriendsChange}
+        >
+          <p>legacy screen</p>
+        </AppShell>
+        <AppToasters />
+      </>,
+      "/groups/g-1",
+    );
+    act(() => {
+      toast.success("Group created");
+    });
+
+    expect(await screen.findAllByText("Group created")).toHaveLength(1);
+    vi.unstubAllGlobals();
   });
 
   it("closes the menu with its close button", async () => {

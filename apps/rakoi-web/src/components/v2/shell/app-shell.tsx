@@ -12,7 +12,6 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  Toaster,
 } from "@rakoi/web-ui/v2";
 import type { Theme } from "@/server-functions/get-theme";
 import { visuallyHidden } from "../primitives/visually-hidden";
@@ -217,8 +216,6 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
           <FriendsPanel key={friends} initialTab={friends} />
         </SheetContent>
       </Sheet>
-
-      <Toaster richColors label={t("shell.toasts")} closeLabel={tCommon("close")} />
     </div>
   );
 }

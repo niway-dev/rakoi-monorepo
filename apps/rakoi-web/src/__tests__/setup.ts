@@ -11,7 +11,6 @@ import en from "../../../../packages/i18n/messages/en.json";
 const I18N_KEY_MAP: Record<string, string> = {
   // shell (app shell sidebar)
   "shell.account": "Account menu",
-  "shell.toasts": "Notifications",
   "shell.navigation": "Main",
   "shell.openMenu": "Open menu",
   "shell.closeMenu": "Close menu",

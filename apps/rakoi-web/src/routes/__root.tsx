@@ -8,11 +8,12 @@ import {
   Scripts,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
-import Header from "../components/header";
+import { PublicHeader } from "@/components/public/public-header";
 import appCss from "../index.css?url";
 import stylexCss from "../stylex.css?url";
 import { AppToasters } from "@/components/app-toasters";
@@ -138,7 +139,7 @@ function RootDocument() {
                   <Outlet />
                 ) : (
                   <>
-                    <Header
+                    <PublicHeader
                       isAuthenticated={isAuthenticated}
                       userName={session?.user?.name ?? ""}
                       userEmail={session?.user?.email ?? ""}

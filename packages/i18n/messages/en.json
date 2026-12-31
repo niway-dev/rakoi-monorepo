@@ -500,11 +500,7 @@
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
     "yesterday": "yesterday",
-    "daysAgo": "{n}d ago",
-    "unreadCount": "{count} unread",
-    "noUnread": "No unread notifications",
-    "markRead": "Mark as read",
-    "seeAll": "See all notifications"
+    "daysAgo": "{n}d ago"
   },
   "join": {
     "invalidLink": "Invalid or expired link",
@@ -670,7 +666,6 @@
     "loading": "Loading"
   },
   "shell": {
-    "toasts": "Notifications",
     "account": "Account menu",
     "navigation": "Main",
     "openMenu": "Open menu",
