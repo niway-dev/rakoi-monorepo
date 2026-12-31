@@ -45,8 +45,9 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: { message: "Request failed" } }));
-    throw new Error(error.error?.message || `HTTP ${response.status}`);
+    // The routes answer `{ message }` (oRPC); the middleware before them, `{ error: { message } }`.
+    const problem = await response.json().catch(() => null);
+    throw new Error(problem?.message || problem?.error?.message || `HTTP ${response.status}`);
   }
 
   return response.json();

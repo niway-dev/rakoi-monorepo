@@ -53,6 +53,9 @@ export interface ExpenseRow {
   splits: { memberId: string; displayName: string; amount: number; extraAmount: number }[];
 }
 
+/** What the API returns after saving an expense: its row, without who paid or the split. */
+export type SavedExpense = Omit<ExpenseRow, "paidBy" | "splits">;
+
 export interface MemberBreakdown {
   memberId: string;
   displayName: string;

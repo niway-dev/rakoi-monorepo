@@ -32,7 +32,8 @@ dark. The copy is Spanish; the code is English.
 7. A payment the debtor registers stays pending until the creditor answers "Sí, me llegó" or
    "No me llegó". The payment sheet starts from the debt minus what is pending.
 8. Only admins see "Generar otro código" and can remove people who have an account; the rest of the
-   group can remove people without one (`features/groups/permissions.ts`).
+   group can remove people without one who have no expenses yet. The app does not know who has
+   expenses, so it explains the rule when the API refuses (`features/groups/permissions.ts`).
 9. Amount fields take a comma or a dot as the decimal separator and show a dot (`typedAmount` in
    `lib/format.ts`), because Spanish keyboards only have the comma.
 

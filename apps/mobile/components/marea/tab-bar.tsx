@@ -72,7 +72,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", marginHorizontal: 20, paddingTop: 8, borderTopWidth: 1 },
-  tab: { flex: 1, height: 56, alignItems: "center", justifyContent: "center", gap: 4 },
+  tab: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 4 },
   dot: {
     position: "absolute",
     top: -2,

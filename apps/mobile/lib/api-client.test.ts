@@ -69,4 +69,26 @@ describe("apiFetch", () => {
     expect(new Headers(write!.headers).get("content-type")).toBe("application/json");
     expect(read!.body).toBeUndefined();
   });
+
+  it("fails with the message of the API, whose routes send it at the top level", async () => {
+    const answer = (body: unknown, status: number) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify(body), { status })),
+      );
+
+    answer({ defined: false, code: "NOT_FOUND", status: 404, message: "Invite not found" }, 404);
+    await expect(apiFetch("/api/v1/groups/join")).rejects.toThrow("Invite not found");
+
+    answer({ data: null, error: { message: "Forbidden" } }, 403);
+    await expect(apiFetch("/api/v1/groups")).rejects.toThrow("Forbidden");
+  });
+
+  it("fails with the status when the answer explains nothing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })),
+    );
+    await expect(apiFetch("/api/v1/groups")).rejects.toThrow("HTTP 502");
+  });
 });

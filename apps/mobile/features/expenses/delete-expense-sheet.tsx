@@ -31,6 +31,9 @@ export function DeleteExpenseSheet({
         deleteExpense.mutate(expense.id, {
           onSuccess: () => {
             onClose();
+            // Opened from Actividad there is no group screen to go back to, and
+            // the first call keeps the deleted expense from staying under it.
+            router.dismissTo(`/group/${groupId}/expense/${expense.id}`);
             router.dismissTo(`/group/${groupId}`);
           },
         })

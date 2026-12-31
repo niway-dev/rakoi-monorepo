@@ -12,6 +12,21 @@ describe("errorMessage", () => {
     );
   });
 
+  it("explains why someone cannot take a name in the group", () => {
+    expect(errorMessage(new Error("Member already claimed"), "x")).toBe(
+      "Ese nombre ya no está disponible. Elige otro o únete sin elegir.",
+    );
+    expect(errorMessage(new Error("Already a member"), "x")).toBe("Ya eres parte de este grupo.");
+  });
+
+  it("lets a screen say what a generic error means there", () => {
+    const own = { "Not found": "Ese código no existe o ya venció." };
+    expect(errorMessage(new Error("Not found"), "x", own)).toBe(own["Not found"]);
+    expect(errorMessage(new Error("Not found"), "x")).toBe(
+      "Esto ya no existe o ya no tienes acceso.",
+    );
+  });
+
   it("falls back to the screen's own message for anything else", () => {
     expect(errorMessage(new Error("Failed to load groups"), "No pudimos cargar tus grupos.")).toBe(
       "No pudimos cargar tus grupos.",

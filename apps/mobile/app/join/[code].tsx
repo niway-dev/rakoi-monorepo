@@ -35,7 +35,9 @@ export default function InvitationScreen() {
     let error: string | null = null;
     if (!code) error = "El enlace de invitación no es válido.";
     else if (preview.isError) {
-      error = errorMessage(preview.error, "No pudimos abrir la invitación.");
+      error = errorMessage(preview.error, "No pudimos abrir la invitación.", {
+        "Not found": "Ese código no existe o ya venció.",
+      });
     }
     return (
       <PendingScreen

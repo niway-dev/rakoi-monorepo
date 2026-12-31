@@ -1,7 +1,8 @@
 import { router } from "expo-router";
+import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { ArrowLeft, X } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -133,6 +134,9 @@ interface ScreenProps {
 export function Screen({ header, footer, onRefresh, children }: ScreenProps) {
   const { colors } = useMarea();
   const bottom = useBottomSpace();
+  // The tab bar already clears the gesture bar for the screens above it.
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const contentBottom = footer || inTabs ? 24 : Math.max(bottom, 24);
   const [refreshing, setRefreshing] = useState(false);
 
   async function refresh() {
@@ -152,7 +156,7 @@ export function Screen({ header, footer, onRefresh, children }: ScreenProps) {
       {header}
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: contentBottom }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           onRefresh ? (
@@ -190,6 +194,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   headingText: { flexShrink: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8 },
   footer: { paddingHorizontal: 20, paddingTop: 12 },
 });

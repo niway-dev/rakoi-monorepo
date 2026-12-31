@@ -1,6 +1,14 @@
+const NAME_TAKEN = "Ese nombre ya no está disponible. Elige otro o únete sin elegir.";
+
 /** API errors a person can act on. The API answers in English; the app speaks Spanish. */
 const API_MESSAGES: Record<string, string> = {
   "Invite not found": "Ese código no existe o ya venció.",
+  "Already a member": "Ya eres parte de este grupo.",
+  "You are already a member of this group": "Ya eres parte de este grupo.",
+  "Member already claimed": NAME_TAKEN,
+  "Member already left the group": NAME_TAKEN,
+  "Member not found": NAME_TAKEN,
+  "Not found": "Esto ya no existe o ya no tienes acceso.",
   "Payment exceeds remaining amount":
     "Ese monto supera lo que falta pagar, contando los pagos por confirmar.",
   "Payment is not in submitted status": "Ese pago ya fue respondido.",
@@ -14,9 +22,17 @@ const API_MESSAGES: Record<string, string> = {
   "Group not found": "Este grupo ya no existe.",
 };
 
-/** Spanish text for a failed request, or the screen's own fallback. */
-export function errorMessage(error: unknown, fallback: string): string {
-  return (error instanceof Error && API_MESSAGES[error.message]) || fallback;
+/**
+ * Spanish text for a failed request, or the screen's own fallback. `own` says
+ * what a generic API message, such as "Not found", means on that screen.
+ */
+export function errorMessage(
+  error: unknown,
+  fallback: string,
+  own: Record<string, string> = {},
+): string {
+  if (!(error instanceof Error)) return fallback;
+  return own[error.message] ?? API_MESSAGES[error.message] ?? fallback;
 }
 
 /** Better Auth error codes shown on the sign-in and sign-up screens. */

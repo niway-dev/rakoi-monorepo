@@ -4,10 +4,10 @@ import type {
   BalancesData,
   CreateExpenseInput,
   CreateGroupInput,
-  ExpenseRow,
   Group,
   GroupDetailResult,
   GroupSummary,
+  SavedExpense,
   UpdateExpenseInput,
 } from "./types";
 
@@ -82,20 +82,20 @@ export async function getGroupExpenses(groupId: string): Promise<BalancesData> {
   return unwrap(await apiFetch<ApiEnvelope<BalancesData>>(`/api/v1/groups/${groupId}/balances`));
 }
 
-export async function createExpense(input: CreateExpenseInput): Promise<ExpenseRow> {
+export async function createExpense(input: CreateExpenseInput): Promise<SavedExpense> {
   const { groupId, ...body } = input;
   return unwrap(
-    await apiFetch<ApiEnvelope<ExpenseRow>>(`/api/v1/groups/${groupId}/expenses`, {
+    await apiFetch<ApiEnvelope<SavedExpense>>(`/api/v1/groups/${groupId}/expenses`, {
       method: "POST",
       body,
     }),
   );
 }
 
-export async function updateExpense(input: UpdateExpenseInput): Promise<ExpenseRow> {
+export async function updateExpense(input: UpdateExpenseInput): Promise<SavedExpense> {
   const { groupId, expenseId, ...body } = input;
   return unwrap(
-    await apiFetch<ApiEnvelope<ExpenseRow>>(`/api/v1/groups/${groupId}/expenses/${expenseId}`, {
+    await apiFetch<ApiEnvelope<SavedExpense>>(`/api/v1/groups/${groupId}/expenses/${expenseId}`, {
       method: "PUT",
       body,
     }),
