@@ -100,34 +100,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
   "createDialog.failed": "Failed to create group",
-  // groups
-  groupLabel: "Group",
-  // expenses.matrix
-  "matrix.title": "Expenses",
-  "matrix.noExpenses": "No expenses yet. Add your first one!",
-  "matrix.expensePersonHeader": "Expense ↓ / Person →",
-  "matrix.total": "Total",
-  "matrix.columnSum": "Column sum (= share)",
-  "matrix.paidBy": "paid by",
-  "matrix.splitEven": "even",
-  "matrix.splitByAmount": "by amount",
-  "matrix.splitSharedExtras": "shared + extras",
-  "matrix.viewingHint": "Viewing · click any column to switch",
-  "matrix.viewing": "Viewing",
-  "matrix.yourBreakdown": "Your breakdown",
-  "matrix.memberBreakdown": "{name}'s breakdown",
-  "matrix.paid": "Paid",
-  "matrix.share": "Share",
-  "matrix.net": "Net",
-  "matrix.owes": "Owes",
-  "matrix.yourBalance": "// Your balance — derived from the column",
-  "matrix.memberBalance": "// {name}'s balance — derived from the column",
-  "matrix.shareEquals": "share =",
-  "matrix.netPaid": "net = paid",
-  "matrix.legend": "Legend",
-  "matrix.legendInSplit": "in split, owes nothing",
-  "matrix.legendNotIn": "not in this expense",
-  "matrix.legendPaid": "paid this expense",
   // settlements
   whoOwesWho: "Who owes who?",
   detailedButton: "Detailed ({count})",
@@ -181,6 +153,13 @@ const I18N_KEY_MAP: Record<string, string> = {
   pinFailed: "Failed to pin group",
   // common
   you: "You",
+  // recurring keys the group screen shares with the recurring screen
+  "recurring.generateNow": en.recurring.generateNow,
+  "recurring.pausedToast": en.recurring.pausedToast,
+  "recurring.resumedToast": en.recurring.resumedToast,
+  "recurring.updateFailed": en.recurring.updateFailed,
+  "recurring.generated": en.recurring.generated,
+  "recurring.generateFailed": en.recurring.generateFailed,
 };
 
 function interpolate(template: string, params?: Record<string, string>): string {
@@ -188,15 +167,14 @@ function interpolate(template: string, params?: Record<string, string>): string 
   return template.replace(/\{(\w+)\}/g, (_, key) => params[key] ?? `{${key}}`);
 }
 
-// The public screens' namespace reads the real English messages, so a missing
-// key fails a test instead of rendering as a made-up label.
-const publicPages = (en as Record<string, unknown>).publicPages as
-  | Record<string, string>
-  | undefined;
+// These namespaces read the real English messages, so a missing key fails a
+// test instead of rendering as a made-up label.
+const REAL_NAMESPACES = ["publicPages", "groupScreen"];
 
-function publicPagesMessage(key: string): string {
-  const message = publicPages?.[key];
-  if (message === undefined) throw new Error(`publicPages.${key} is not in en.json`);
+function realMessage(namespace: string, key: string): string {
+  const messages = (en as Record<string, unknown>)[namespace] as Record<string, string> | undefined;
+  const message = messages?.[key];
+  if (message === undefined) throw new Error(`${namespace}.${key} is not in en.json`);
   return message;
 }
 
@@ -204,11 +182,15 @@ function publicPagesMessage(key: string): string {
 const setLocale = vi.fn();
 
 vi.mock("@rakoi/i18n", () => ({
-  useTranslations: (ns: string) => (key: string, params?: Record<string, string>) =>
-    interpolate(
-      ns === "publicPages" ? publicPagesMessage(key) : (I18N_KEY_MAP[key] ?? key),
+  useTranslations: (ns?: string) => (key: string, params?: Record<string, string>) => {
+    const [namespace = "", ...rest] = (ns ? `${ns}.${key}` : key).split(".");
+    return interpolate(
+      REAL_NAMESPACES.includes(namespace)
+        ? realMessage(namespace, rest.join("."))
+        : (I18N_KEY_MAP[key] ?? key),
       params,
-    ),
+    );
+  },
   useLocale: () => ({ locale: "en", setLocale }),
   AVAILABLE_LOCALES: ["en", "es"],
   I18nProvider: ({ children }: { children: unknown }) => children,

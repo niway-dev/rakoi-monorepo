@@ -14,7 +14,6 @@ import {
   toast,
 } from "@rakoi/web-ui/v2";
 import { useJoinGroup } from "@/hooks/use-groups";
-import { captureException } from "@/lib/analytics";
 import { dialogStyles } from "./dialog-styles";
 
 export type JoinGroupDialogProps = {
@@ -40,8 +39,8 @@ export function JoinGroupDialog({ open, onOpenChange }: JoinGroupDialogProps) {
           setInviteCode("");
           toast.success(t("shell.joined", { name: result!.groupName }));
         },
+        // The hook already tracks and reports the failure; only tell the user here.
         onError: (error) => {
-          captureException(error, { source: "join_group_dialog" });
           toast.error(error.message || t("shell.joinFailed"));
         },
       },

@@ -53,7 +53,7 @@ test("edit an expense updates its amount", async ({ page }) => {
   await addExpense(page, "EditMe", "20");
   await expect(page.getByText("EditMe").first()).toBeVisible({ timeout: 10_000 });
 
-  // Open the expense's edit page from the matrix.
+  // Open the expense's edit page from the table.
   await page.getByTestId("expense-edit-link").first().click();
   await page.waitForURL(/\/expenses\/[^/]+\/edit$/);
   await waitForHydration(page);
@@ -104,11 +104,10 @@ test("by-amount split applies custom shares", async ({ page }) => {
 
   // A 5/15 split (not the even 10/10) means Alice owes 15.00.
   await page.getByTestId("open-members").click();
-  // Look inside the drawer: the sidebar shows the group balance too. The legacy
-  // drawer has no dialog role, so it is found by its slot.
+  // Look inside the drawer: the screen shows the group balance too.
   await expect(
     page
-      .locator('[data-slot="drawer-content"]')
+      .getByTestId("people-panel")
       .getByText(/15[.,]00/)
       .first(),
   ).toBeVisible({ timeout: 10_000 });

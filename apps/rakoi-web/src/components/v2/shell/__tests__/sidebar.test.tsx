@@ -245,6 +245,8 @@ describe("Sidebar Add", () => {
       "href",
       "/groups/g-owe/expenses/new",
     );
+    // The e2e specs add an expense through this link.
+    expect(screen.getByTestId("add-expense")).toBe(screen.getByRole("link", { name: "Add" }));
   });
 
   it("asks where to add it from anywhere else", async () => {
@@ -324,7 +326,7 @@ describe("Sidebar new and join group", () => {
     expect(track).toHaveBeenCalledWith("group_joined");
   });
 
-  it("reports a failed join", async () => {
+  it("reports a failed join once", async () => {
     const user = userEvent.setup();
     vi.mocked(api.groups.joinGroup).mockResolvedValue({
       data: null,
@@ -338,8 +340,7 @@ describe("Sidebar new and join group", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Invalid code"));
     expect(track).toHaveBeenCalledWith("group_join_failed");
-    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
-      source: "join_group_dialog",
-    });
+    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "join_group" });
   });
 });

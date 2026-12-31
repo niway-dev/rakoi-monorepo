@@ -16,6 +16,8 @@ const PATHS = [
   "/groups",
   "/groups/$groupId",
   "/groups/$groupId/expenses/new",
+  "/groups/$groupId/expenses/$expenseId/edit",
+  "/groups/$groupId/recurring",
   "/wallet",
   "/wallet/bills",
   "/notifications",

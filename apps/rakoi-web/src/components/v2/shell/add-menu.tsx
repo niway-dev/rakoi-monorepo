@@ -56,6 +56,7 @@ export function AddMenu({ groups }: { groups: ReadonlyArray<{ id: string; name: 
         variant="outline"
         nativeButton={false}
         style={styles.button}
+        data-testid="add-expense"
         render={<Link to="/groups/$groupId/expenses/new" params={{ groupId }} />}
       >
         {label}
