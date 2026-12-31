@@ -72,7 +72,7 @@ export default function GroupScreen() {
         onRefresh={refresh}
       >
         <PageTitle
-          subtitle={`${plural(locale, members.length, t.nouns.people)} · ${plural(locale, expenses.length, t.nouns.expenses)}`}
+          subtitle={`${plural(members.length, t.nouns.people)} · ${plural(expenses.length, t.nouns.expenses)}`}
         >
           {group.name}
         </PageTitle>

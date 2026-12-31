@@ -118,8 +118,8 @@ export default function SummaryScreen() {
           label="Gastaron"
           footer={
             <>
-              <CardFact>{plural(locale, members.length, t.nouns.people)}</CardFact>
-              <CardFact>{plural(locale, expenses.length, t.nouns.expenses)}</CardFact>
+              <CardFact>{plural(members.length, t.nouns.people)}</CardFact>
+              <CardFact>{plural(expenses.length, t.nouns.expenses)}</CardFact>
             </>
           }
         />
