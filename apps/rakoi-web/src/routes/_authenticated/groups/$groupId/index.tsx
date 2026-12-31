@@ -11,7 +11,7 @@ import { GroupScreen } from "@/components/v2/group/group-screen";
 import { ShareSummaryModal } from "@/components/share-summary-modal";
 import { GroupSettingsDrawer } from "@/components/groups/group-settings-drawer";
 import { GroupDeleteModal, type GroupDeleteStats } from "@/components/groups/group-delete-modal";
-import { SettlementsSection } from "@/components/settlements/settlements-section";
+import { buildSettleUp } from "@/components/v2/group/settle-up/settle-model";
 
 const GroupPeoplePanel = lazy(() =>
   import("@/components/group-people-panel").then((m) => ({
@@ -63,20 +63,19 @@ function GroupDetailPage() {
     expenseCount: group.expenseCount,
     totalExpenses: group.totalExpenses,
     currencyCode: group.currencyCode,
-    pendingSettlementCount:
-      balancesResponse?.data?.simplifiedDebts?.filter((d) => d.amount > 0).length ?? 0,
+    // One per debt and currency; the legacy list adds currencies together.
+    pendingSettlementCount: balancesResponse?.data
+      ? (buildSettleUp(balancesResponse.data, {
+          currentMemberId,
+          groupCurrency: group.currencyCode,
+        }).debts?.length ?? 0)
+      : 0,
   };
 
   return (
     <>
       {/* The key resets what the screen remembers when moving to another group. */}
-      <GroupScreen key={groupId} detail={response.data} onOpenPeople={() => setShowMembers(true)}>
-        <SettlementsSection
-          groupId={groupId}
-          currentMemberId={currentMemberId}
-          currencyCode={group.currencyCode}
-        />
-      </GroupScreen>
+      <GroupScreen key={groupId} detail={response.data} onOpenPeople={() => setShowMembers(true)} />
 
       {/* Members Drawer */}
       <Drawer open={showMembers} onOpenChange={setShowMembers} direction="right">

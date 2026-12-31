@@ -18,6 +18,9 @@ const styles = stylex.create({
     minHeight: 68,
     paddingBlock: 8,
   },
+  divided: {
+    borderBottomWidth: 1,
+  },
   text: {
     display: "flex",
     flex: 1,
@@ -44,6 +47,8 @@ export type PersonRowProps = {
   figure?: ReactNode;
   secondary?: ReactNode;
   action?: ReactNode;
+  /** Keeps the line under the last row, when the list is closed by one. */
+  keepDivider?: boolean;
 };
 
 export function PersonRow({
@@ -53,9 +58,10 @@ export function PersonRow({
   figure,
   secondary,
   action,
+  keepDivider,
 }: PersonRowProps) {
   return (
-    <div {...stylex.props(styles.root)}>
+    <div {...stylex.props(styles.root, keepDivider && styles.divided)}>
       <InitialsAvatar name={avatarName} image={avatarImage} />
       <div {...stylex.props(styles.text)}>
         <span {...stylex.props(styles.name)}>{name}</span>

@@ -100,27 +100,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
   "createDialog.failed": "Failed to create group",
-  // settlements
-  whoOwesWho: "Who owes who?",
-  detailedButton: "Detailed ({count})",
-  detailedBreakdown: "Detailed breakdown",
-  pays: "pays",
-  ofAmount: "of {amount}",
-  awaitingConfirmation: "⏳ Awaiting confirmation from {name}",
-  coversDebt: "Covers your debt with:",
-  coversDebts: "Covers your debts with:",
-  consolidationHint:
-    "💡 Instead of paying {creditor} directly, paying {consolidated} settles the same debt — fewer transfers for the group.",
-  consolidationHintMultiple:
-    "💡 Instead of {count} separate payments, paying {name} {amount} covers all of this in one transfer.",
-  "chain.consumedInExpense": "{name} consumed shares in {count} expense",
-  "chain.consumedInExpenses": "{name} consumed shares in {count} expenses",
-  "chain.andPaidForShare": "and paid for {count} share that {creditor} consumed",
-  "chain.andPaidForShares": "and paid for {count} shares that {creditor} consumed",
-  "chain.sum": "Sum",
-  "chain.rowSubtitle": "total {total} · paid by {payer}",
-  "chain.memberShare": "{name}'s share",
-  "chain.memberConsumed": "{name} consumed",
   // wallet — i18n gap batch D
   filterIn: "In",
   filterOut: "Out",
@@ -169,7 +148,7 @@ function interpolate(template: string, params?: Record<string, string>): string 
 
 // These namespaces read the real English messages, so a missing key fails a
 // test instead of rendering as a made-up label.
-const REAL_NAMESPACES = ["publicPages", "groupScreen"];
+const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp"];
 
 function realMessage(namespace: string, key: string): string {
   const messages = (en as Record<string, unknown>)[namespace] as Record<string, string> | undefined;

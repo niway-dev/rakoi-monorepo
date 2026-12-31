@@ -261,10 +261,10 @@ describe("GroupScreen balance card", () => {
     getBalances.mockResolvedValueOnce(failed as never);
     await renderScreen();
 
-    await screen.findByRole("alert");
+    await screen.findAllByRole("alert");
     expect(screen.queryByRole("group", { name: CARD })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
 
     expect(await screen.findByRole("group", { name: CARD })).toBeInTheDocument();
   });
@@ -338,10 +338,12 @@ describe("GroupScreen expenses, my share", () => {
     getBalances.mockResolvedValueOnce(failed as never);
     await renderScreen();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the expenses.");
+    const alert = (await screen.findByText("Couldn't load the expenses.")).closest(
+      "[role=alert]",
+    ) as HTMLElement;
     expect(screen.queryByText("No expenses yet.")).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
 
     expect(await table()).toBeInTheDocument();
   });
@@ -557,6 +559,35 @@ describe("GroupScreen with only a currency other than the group's", () => {
     expect(screen.getByText(new RegExp(`So you're owed `))).toHaveTextContent(
       `So you're owed ${usd(4500)}.`,
     );
+  });
+});
+
+describe("GroupScreen who pays whom", () => {
+  const owesMe = {
+    fromMemberId: "mateo",
+    fromName: "Mateo Huamán",
+    toMemberId: "me",
+    toName: "Andrea Paredes",
+    currency: "PEN",
+    amountMinor: 32300,
+  };
+
+  it("lists the debts by first name, above what repeats", async () => {
+    getBalances.mockResolvedValue(balances({ debtsByCurrency: [owesMe] }) as never);
+    await renderScreen();
+
+    expect(await screen.findByTestId("debt-row")).toHaveTextContent("Mateo to you");
+    expect(screen.getByTestId("settle-trigger")).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Expenses", "Who pays whom", "Recurring"]);
+  });
+
+  it("never claims everyone is settled when the balances did not load", async () => {
+    getBalances.mockResolvedValue(failed as never);
+    await renderScreen();
+
+    expect(await screen.findByText("Couldn't load who pays whom.")).toBeInTheDocument();
+    expect(screen.queryByText("Everyone is settled up.")).not.toBeInTheDocument();
   });
 });
 
