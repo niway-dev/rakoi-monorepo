@@ -14,8 +14,22 @@ async function setupGroupWithMember(page: Page, label = "Expenses") {
   await page.getByTestId("open-members").click();
   await page.getByTestId("add-member-name").fill("Offline Alice");
   await page.getByTestId("add-member-submit").click();
-  await expect(page.getByText("Offline Alice")).toBeVisible();
+  // Only inside the drawer: the "Offline Alice added" toast has the name too.
+  await expect(
+    page.locator('[data-slot="drawer-content"]').getByText("Offline Alice"),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
+}
+
+// The split row of one member. The API returns members in no fixed order, so a
+// row is found by name, never by position. The last match is the innermost div.
+function splitAmount(page: Page, member: string) {
+  const input = page.getByTestId("split-amount");
+  return page
+    .locator("div")
+    .filter({ hasText: member, has: input })
+    .last()
+    .getByTestId("split-amount");
 }
 
 async function addExpense(page: Page, description: string, amount: string) {
@@ -47,7 +61,12 @@ test("edit an expense updates its amount", async ({ page }) => {
   await page.getByTestId("expense-submit").click();
 
   await page.waitForURL(/\/groups\/[^/]+$/);
-  await expect(page.getByText(/30[.,]00/).first()).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page
+      .getByRole("main")
+      .getByText(/30[.,]00/)
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
 });
 
 test("delete an expense removes it from the group", async ({ page }) => {
@@ -76,15 +95,21 @@ test("by-amount split applies custom shares", async ({ page }) => {
 
   // Switch to "by amount" and give an uneven 5 / 15 split.
   await page.getByTestId("split-mode-amounts").click();
-  // The new member's row arrives with a refetch and can land above the first one,
-  // so filling by position before both exist writes twice into the same field.
+  // The new member's row arrives with a refetch, so wait for both.
   await expect(page.getByTestId("split-amount")).toHaveCount(2);
-  await page.getByTestId("split-amount").nth(0).fill("5");
-  await page.getByTestId("split-amount").nth(1).fill("15");
+  await splitAmount(page, "You").fill("5");
+  await splitAmount(page, "Offline Alice").fill("15");
   await page.getByTestId("expense-submit").click();
   await page.waitForURL(/\/groups\/[^/]+$/);
 
-  // A 5/15 split (not the even 10/10) means a member balance of 15.00 exists.
+  // A 5/15 split (not the even 10/10) means Alice owes 15.00.
   await page.getByTestId("open-members").click();
-  await expect(page.getByText(/15[.,]00/).first()).toBeVisible({ timeout: 10_000 });
+  // Look inside the drawer: the sidebar shows the group balance too. The legacy
+  // drawer has no dialog role, so it is found by its slot.
+  await expect(
+    page
+      .locator('[data-slot="drawer-content"]')
+      .getByText(/15[.,]00/)
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
 });

@@ -1,0 +1,345 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/api-client", () => ({
+  api: {
+    groups: {
+      listGroups: vi.fn(),
+      createGroup: vi.fn(),
+      joinGroup: vi.fn(),
+      toggleGroupPin: vi.fn(),
+    },
+    notifications: { getUnreadCount: vi.fn() },
+  },
+  orpc: {
+    wallet: {
+      getDashboard: {
+        queryOptions: () => ({
+          queryKey: ["wallet-dashboard"],
+          queryFn: async () => ({ data: { netBalance: 208086 }, error: null }),
+        }),
+      },
+    },
+  },
+}));
+vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn(), reset: vi.fn() }));
+vi.mock("@/server-functions/set-theme", () => ({ setTheme: vi.fn() }));
+vi.mock("@rakoi/web-ui/v2", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@rakoi/web-ui/v2")>();
+  return { ...actual, toast: { success: vi.fn(), error: vi.fn() } };
+});
+
+import { toast } from "@rakoi/web-ui/v2";
+import { api } from "@/lib/api-client";
+import { captureException, track } from "@/lib/analytics";
+import { Sidebar } from "../sidebar";
+import { groupSummary, renderInRouter } from "./render-in-router";
+
+const GROUPS = [
+  groupSummary({ id: "g-owed", name: "Viaje a Cusco", userBalance: 36500 }),
+  groupSummary({ id: "g-owe", name: "Depa en Miraflores", userBalance: -18540 }),
+  groupSummary({ id: "g-even", name: "Casa en Máncora", userBalance: 0 }),
+  groupSummary({ id: "g-pin", name: "Fútbol", pinnedAt: "2026-12-01T00:00:00.000Z" }),
+  groupSummary({ id: "g-old", name: "Archived trip", archivedAt: "2026-12-01T00:00:00.000Z" }),
+];
+
+function renderSidebar(path = "/groups") {
+  return renderInRouter(
+    <Sidebar
+      user={{ name: "Andrea Salas", email: "andrea@example.com" }}
+      theme="light"
+      onOpenFriends={vi.fn()}
+    />,
+    path,
+  );
+}
+
+const groupLink = (name: RegExp) => screen.findByRole("link", { name });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.groups.listGroups).mockResolvedValue({ data: GROUPS, error: null });
+  vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
+    data: { count: 3 },
+    error: null,
+  });
+});
+
+describe("Sidebar groups", () => {
+  it("labels each balance by its sign", async () => {
+    await renderSidebar();
+
+    expect(await groupLink(/Viaje a Cusco/)).toHaveTextContent(/S\/\s365\.00.*You're owed/);
+    expect(await groupLink(/Depa en Miraflores/)).toHaveTextContent(/S\/\s185\.40.*You owe/);
+    expect(await groupLink(/Casa en Máncora/)).toHaveTextContent("Settled");
+    expect(await groupLink(/Casa en Máncora/)).not.toHaveTextContent("0.00");
+  });
+
+  it("keeps the full name on hand where a row cuts it short", async () => {
+    await renderSidebar();
+    await groupLink(/Depa en Miraflores/);
+
+    expect(screen.getByTitle("Depa en Miraflores")).toHaveTextContent("Depa en Miraflores");
+  });
+
+  it("lists pinned groups first and leaves archived ones out", async () => {
+    await renderSidebar();
+    await groupLink(/Fútbol/);
+
+    const list = screen.getByRole("list", { name: "Groups" });
+    const links = within(list).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/groups/g-pin",
+      "/groups/g-owed",
+      "/groups/g-owe",
+      "/groups/g-even",
+    ]);
+    expect(within(links[0]!).getByRole("img", { name: "Pinned" })).toBeInTheDocument();
+  });
+
+  it("marks the open group as the current page", async () => {
+    await renderSidebar("/groups/g-owe");
+
+    expect(await groupLink(/Depa en Miraflores/)).toHaveAttribute("aria-current", "page");
+    expect(await groupLink(/Viaje a Cusco/)).not.toHaveAttribute("aria-current");
+  });
+
+  it("filters by name and closes the search with Escape", async () => {
+    const user = userEvent.setup();
+    await renderSidebar();
+    await groupLink(/Viaje a Cusco/);
+
+    await user.click(screen.getByRole("button", { name: "Search groups" }));
+    const input = screen.getByRole("searchbox", { name: "Search groups" });
+    expect(input).toHaveFocus();
+    await user.type(input, "depa");
+
+    expect(screen.getByRole("link", { name: /Depa en Miraflores/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Viaje a Cusco/ })).not.toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, "zzz");
+    expect(screen.getByText("No group matches")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Viaje a Cusco/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search groups" })).toHaveFocus();
+  });
+
+  it("pins a group from its options menu", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.toggleGroupPin).mockResolvedValue({
+      data: { pinned: true },
+      error: null,
+    });
+    await renderSidebar();
+    await groupLink(/Viaje a Cusco/);
+
+    await user.click(screen.getByRole("button", { name: "Options for Viaje a Cusco" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin group" }));
+
+    await waitFor(() =>
+      expect(api.groups.toggleGroupPin).toHaveBeenCalledWith({ groupId: "g-owed" }),
+    );
+  });
+
+  it("offers to unpin a pinned group", async () => {
+    const user = userEvent.setup();
+    await renderSidebar();
+    await groupLink(/Fútbol/);
+
+    await user.click(screen.getByRole("button", { name: "Options for Fútbol" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Unpin group" })).toBeInTheDocument();
+  });
+
+  it("says when there is no group yet", async () => {
+    vi.mocked(api.groups.listGroups).mockResolvedValue({ data: [], error: null });
+    await renderSidebar();
+
+    expect(await screen.findByText("No groups yet")).toBeInTheDocument();
+  });
+
+  it("offers a retry when the list fails to load", async () => {
+    vi.mocked(api.groups.listGroups).mockRejectedValueOnce(new Error("down"));
+    const user = userEvent.setup();
+    await renderSidebar();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load groups.");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await groupLink(/Viaje a Cusco/)).toBeInTheDocument();
+  });
+});
+
+describe("Sidebar navigation", () => {
+  it("shows the unread count on Inbox", async () => {
+    await renderSidebar();
+
+    const inbox = await screen.findByRole("link", { name: /Inbox.*3 unread/ });
+    expect(inbox).toHaveAttribute("href", "/notifications");
+  });
+
+  it("drops the badge when nothing is unread", async () => {
+    vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
+      data: { count: 0 },
+      error: null,
+    });
+    const { queryClient } = await renderSidebar();
+
+    await waitFor(() => expect(queryClient.getQueryData(["unread-count"])).toBeDefined());
+    const inbox = screen.getByRole("link", { name: /Inbox/ });
+    expect(inbox).not.toHaveTextContent("unread");
+    expect(inbox).not.toHaveTextContent("0");
+  });
+
+  it("caps the badge at 99+", async () => {
+    vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
+      data: { count: 120 },
+      error: null,
+    });
+    await renderSidebar();
+
+    expect(await screen.findByRole("link", { name: /Inbox.*120 unread/ })).toHaveTextContent("99+");
+  });
+
+  it("shows the wallet net amount and marks it current on wallet pages", async () => {
+    await renderSidebar("/wallet/bills");
+
+    const wallet = await screen.findByRole("link", { name: /My wallet.*S\/\s2,080\.86/ });
+    expect(wallet).toHaveAttribute("href", "/wallet");
+    expect(wallet).toHaveAttribute("aria-current", "page");
+  });
+
+  it("reaches every control with the keyboard", async () => {
+    const user = userEvent.setup();
+    await renderSidebar();
+    await groupLink(/Viaje a Cusco/);
+
+    const reached: string[] = [];
+    for (let i = 0; i < 11; i += 1) {
+      await user.tab();
+      reached.push(document.activeElement?.getAttribute("aria-label") ?? "");
+      reached[i] ||= document.activeElement?.textContent ?? "";
+    }
+
+    expect(reached[0]).toBe("Rakoi");
+    expect(reached[1]).toBe("Account menu");
+    expect(reached[2]).toBe("Add");
+    expect(reached[3]).toMatch(/Inbox/);
+    expect(reached[4]).toMatch(/My wallet/);
+    expect(reached.slice(5, 8)).toEqual(["Search groups", "Join with a code", "New group"]);
+    expect(reached[8]).toMatch(/Fútbol/);
+    expect(reached[9]).toBe("Options for Fútbol");
+    expect(reached[10]).toMatch(/Viaje a Cusco/);
+  });
+});
+
+describe("Sidebar Add", () => {
+  it("goes straight to a new expense while a group is open", async () => {
+    await renderSidebar("/groups/g-owe");
+
+    expect(screen.getByRole("link", { name: "Add" })).toHaveAttribute(
+      "href",
+      "/groups/g-owe/expenses/new",
+    );
+  });
+
+  it("asks where to add it from anywhere else", async () => {
+    const user = userEvent.setup();
+    await renderSidebar("/groups");
+    await groupLink(/Viaje a Cusco/);
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Entry in my wallet" })).toHaveAttribute(
+      "href",
+      "/wallet",
+    );
+    expect(screen.getByRole("menuitem", { name: "Expense in Viaje a Cusco" })).toHaveAttribute(
+      "href",
+      "/groups/g-owed/expenses/new",
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Expense in Archived trip" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Sidebar new and join group", () => {
+  it("creates a group, keeps the analytics event and opens it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.createGroup).mockResolvedValue({
+      data: { id: "g-new" } as never,
+      error: null,
+    });
+    const { router } = await renderSidebar();
+
+    await user.click(screen.getByTestId("create-group-trigger"));
+    await user.type(await screen.findByTestId("group-name-input"), "  Asado  ");
+    await user.click(screen.getByTestId("create-group-submit"));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/groups/g-new"));
+    expect(api.groups.createGroup).toHaveBeenCalledWith({
+      name: "Asado",
+      description: undefined,
+    });
+    expect(track).toHaveBeenCalledWith("group_created");
+  });
+
+  it("reports a failed create", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.createGroup).mockResolvedValue({
+      data: null,
+      error: { message: "Too many groups" },
+    });
+    await renderSidebar();
+
+    await user.click(screen.getByTestId("create-group-trigger"));
+    await user.type(await screen.findByTestId("group-name-input"), "Asado");
+    await user.click(screen.getByTestId("create-group-submit"));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Too many groups"));
+    expect(track).toHaveBeenCalledWith("group_create_failed");
+    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "create_group" });
+  });
+
+  it("joins with an invite code and keeps the analytics event", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.joinGroup).mockResolvedValue({
+      data: { groupId: "g-2", groupName: "Asado" },
+      error: null,
+    });
+    await renderSidebar();
+
+    await user.click(screen.getByRole("button", { name: "Join with a code" }));
+    await user.type(await screen.findByLabelText("Invite code"), "abc12345");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Joined "Asado"'));
+    expect(api.groups.joinGroup).toHaveBeenCalledWith({ inviteCode: "ABC12345" });
+    expect(track).toHaveBeenCalledWith("group_joined");
+  });
+
+  it("reports a failed join", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.joinGroup).mockResolvedValue({
+      data: null,
+      error: { message: "Invalid code" },
+    });
+    await renderSidebar();
+
+    await user.click(screen.getByRole("button", { name: "Join with a code" }));
+    await user.type(await screen.findByLabelText("Invite code"), "nope");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Invalid code"));
+    expect(track).toHaveBeenCalledWith("group_join_failed");
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+      source: "join_group_dialog",
+    });
+  });
+});

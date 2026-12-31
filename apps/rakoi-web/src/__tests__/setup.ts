@@ -9,6 +9,52 @@ import en from "../../../../packages/i18n/messages/en.json";
 // Values may contain {param} placeholders — the mock substitutes them from the
 // params argument so interpolated strings render correctly in test assertions.
 const I18N_KEY_MAP: Record<string, string> = {
+  // shell (app shell sidebar)
+  "shell.account": "Account menu",
+  "shell.navigation": "Main",
+  "shell.openMenu": "Open menu",
+  "shell.closeMenu": "Close menu",
+  "shell.menuTitle": "Menu",
+  "shell.add": "Add",
+  "shell.addWalletEntry": "Entry in my wallet",
+  "shell.addGroupExpense": "Expense in {name}",
+  "shell.inbox": "Inbox",
+  "shell.unread": "{count} unread",
+  "shell.myWallet": "My wallet",
+  "shell.groups": "Groups",
+  "shell.searchGroups": "Search groups",
+  "shell.searchPlaceholder": "Group name",
+  "shell.newGroup": "New group",
+  "shell.joinGroup": "Join with a code",
+  "shell.owed": "You're owed",
+  "shell.owe": "You owe",
+  "shell.settled": "Settled",
+  "shell.pinned": "Pinned",
+  "shell.groupOptions": "Options for {name}",
+  "shell.pin": "Pin group",
+  "shell.unpin": "Unpin group",
+  "shell.noGroups": "No groups yet",
+  "shell.noMatches": "No group matches",
+  "shell.loadingGroups": "Loading groups...",
+  "shell.groupsFailed": "Failed to load groups.",
+  "shell.retry": "Try again",
+  "shell.language": "Language",
+  "shell.languageName.en": "English",
+  "shell.languageName.es": "Español",
+  "shell.friendsDescription": "Find people and answer their requests.",
+  "shell.friendsViews": "Friends views",
+  "shell.joinTitle": "Join a group",
+  "shell.joinDescription": "Enter the invite code shared by a group member.",
+  "shell.joinCode": "Invite code",
+  "shell.joinPlaceholder": "e.g., ABC12345",
+  "shell.joinSubmit": "Join",
+  "shell.joining": "Joining...",
+  "shell.joined": 'Joined "{name}"',
+  "shell.joinFailed": "Failed to join group",
+  "shell.pickTitle": "Pick a group",
+  "shell.pickDescription": "Choose a group on the side to see its expenses and balances.",
+  "shell.emptyTitle": "You're not in a group yet",
+  "shell.emptyDescription": "Create one, or join with an invite code.",
   // nav
   wallet: "Wallet",
   splits: "Splits",
@@ -17,6 +63,7 @@ const I18N_KEY_MAP: Record<string, string> = {
   lightMode: "Light mode",
   darkMode: "Dark mode",
   signOut: "Sign Out",
+  themeFailed: "Could not change the theme",
   signIn: "Sign In",
   // auth
   signUp: "Sign Up",
@@ -52,42 +99,7 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.descPlaceholder": "What's this group for?",
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
-  "createDialog.createTrigger": "Create group",
   "createDialog.failed": "Failed to create group",
-  // groups.search
-  "search.placeholder": "Search groups...",
-  // groups.sidebarHeader
-  "sidebarHeader.myGroups": "My groups",
-  "sidebarHeader.active": "{count} active",
-  "sidebarHeader.startNew": "Start a new group",
-  "sidebarHeader.startSubtitle": "Split a trip, dinner, or rent",
-  "sidebarHeader.join": "Join",
-  "sidebarHeader.joinTitle": "Join with invite code",
-  // groups.previewHeader
-  "previewHeader.backToGroups": "Back to groups",
-  "previewHeader.pinGroup": "Pin group",
-  "previewHeader.unpinGroup": "Unpin group",
-  "previewHeader.groupSettings": "Group settings",
-  "previewHeader.openGroup": "Open group",
-  "previewHeader.stats": "{members} members · {expenses} expenses · {total} total",
-  // groups.previewEmpty
-  "previewEmpty.title": "Select a group to see balance",
-  "previewEmpty.desc":
-    "Pick any group from the list on the left to preview its balance, members, and recent activity.",
-  // groups.activity
-  "activity.title": "Recent Activity",
-  "activity.noActivity": "No activity yet",
-  "activity.expenseYouAdded": "You added ''{description}''",
-  "activity.expensePaid": "{payer} paid ''{description}''",
-  "activity.expenseMultiple": "Multiple paid ''{description}''",
-  "activity.settlementYouSettled": "You settled with {creditor}",
-  "activity.settlementSettledWithYou": "{debtor} settled with you",
-  "activity.settlementThirdParty": "{debtor} settled with {creditor}",
-  // notifications
-  unreadCount: "{count} unread",
-  noUnread: "No unread notifications",
-  markRead: "Mark as read",
-  seeAll: "See all notifications",
   // groups
   groupLabel: "Group",
   // expenses.matrix
@@ -164,14 +176,9 @@ const I18N_KEY_MAP: Record<string, string> = {
   "categories.services": "Services",
   "categories.expenseOther": "Other expense",
   "categories.groupExpense": "Group expense",
-  // groups (sidebar + preview members)
-  noSearchResults: "No groups match your search.",
+  // groups
   members: "Members",
   pinFailed: "Failed to pin group",
-  filterAll: "All",
-  filterPinned: "📌 Pinned",
-  filterYouOwe: "You Owe",
-  filterOwedToYou: "Owed to You",
   // common
   you: "You",
 };
@@ -193,13 +200,16 @@ function publicPagesMessage(key: string): string {
   return message;
 }
 
+// One spy for the whole file, so a test can assert on a language change.
+const setLocale = vi.fn();
+
 vi.mock("@rakoi/i18n", () => ({
   useTranslations: (ns: string) => (key: string, params?: Record<string, string>) =>
     interpolate(
       ns === "publicPages" ? publicPagesMessage(key) : (I18N_KEY_MAP[key] ?? key),
       params,
     ),
-  useLocale: () => ({ locale: "en", setLocale: vi.fn() }),
+  useLocale: () => ({ locale: "en", setLocale }),
   AVAILABLE_LOCALES: ["en", "es"],
   I18nProvider: ({ children }: { children: unknown }) => children,
 }));

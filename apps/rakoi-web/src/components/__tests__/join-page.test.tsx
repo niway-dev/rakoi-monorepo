@@ -160,6 +160,31 @@ describe("JoinPage", () => {
     );
   });
 
+  // The sidebar on the next screen has to list the new group.
+  it("refreshes the group list after joining", async () => {
+    getGroupByInviteCode.mockResolvedValue({
+      data: {
+        group: { id: "g1", name: "Trip", description: null, memberCount: 5, currencyCode: "PEN" },
+        userMembershipStatus: "none",
+        offlineMembers: [],
+      },
+      error: null,
+    });
+    joinGroup.mockResolvedValue({ data: { groupId: "g1" }, error: null });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(["groups", "list"], { data: [], error: null });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={qc}>
+        <JoinPage />
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: /^join$/i }));
+
+    await waitFor(() => expect(qc.getQueryState(["groups", "list"])?.isInvalidated).toBe(true));
+  });
+
   it("requires a confirmation step before claiming", async () => {
     getGroupByInviteCode.mockResolvedValue({
       data: {

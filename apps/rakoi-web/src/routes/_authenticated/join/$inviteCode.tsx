@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { queryOptions, useQuery, useMutation } from "@tanstack/react-query";
+import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
 import {
   Avatar,
@@ -15,6 +15,7 @@ import { colors, layout, radius, typography } from "@rakoi/web-ui/lib/tokens.sty
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { Users, ArrowRight } from "lucide-react";
+import { groupKeys } from "@/hooks/use-groups";
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
 import { useTranslations } from "@rakoi/i18n";
@@ -42,6 +43,7 @@ export function JoinPage() {
   const { inviteCode } = Route.useParams();
   const { data: response, isPending } = useQuery(joinPreviewQueryOptions(inviteCode));
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState<ConfirmTarget>(null);
 
   const joinMutation = useMutation({
@@ -49,6 +51,9 @@ export function JoinPage() {
       const result = await api.groups.joinGroup(input);
       if (result.error) throw new Error(result.error.message);
       return result.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: groupKeys.all });
     },
     onError: (error) => {
       captureException(error, { source: "join_group" });

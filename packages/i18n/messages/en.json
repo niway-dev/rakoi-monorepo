@@ -25,7 +25,8 @@
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
     "signOut": "Sign Out",
-    "signIn": "Sign In"
+    "signIn": "Sign In",
+    "themeFailed": "Could not change the theme"
   },
   "auth": {
     "welcomeBack": "Welcome Back",
@@ -48,8 +49,6 @@
   },
   "groups": {
     "groupLabel": "Group",
-    "loadingGroups": "Loading groups...",
-    "failedToLoad": "Failed to load groups.",
     "notFound": "Group not found",
     "notFoundDesc": "This group doesn't exist or has been deleted.",
     "loadError": "Couldn't load this group",
@@ -102,49 +101,10 @@
       "descPlaceholder": "What's this group for?",
       "creating": "Creating...",
       "create": "Create",
-      "createTrigger": "Create group",
       "failed": "Failed to create group"
     },
-    "search": {
-      "placeholder": "Search groups..."
-    },
-    "sidebarHeader": {
-      "myGroups": "My groups",
-      "active": "{count} active",
-      "startNew": "Start a new group",
-      "startSubtitle": "Split a trip, dinner, or rent",
-      "join": "Join",
-      "joinTitle": "Join with invite code"
-    },
-    "previewHeader": {
-      "backToGroups": "Back to groups",
-      "pinGroup": "Pin group",
-      "unpinGroup": "Unpin group",
-      "groupSettings": "Group settings",
-      "openGroup": "Open group",
-      "stats": "{members} members · {expenses} expenses · {total} total"
-    },
-    "previewEmpty": {
-      "title": "Select a group to see balance",
-      "desc": "Pick any group from the list on the left to preview its balance, members, and recent activity."
-    },
-    "activity": {
-      "title": "Recent Activity",
-      "noActivity": "No activity yet",
-      "expenseYouAdded": "You added ''{description}''",
-      "expensePaid": "{payer} paid ''{description}''",
-      "expenseMultiple": "Multiple paid ''{description}''",
-      "settlementYouSettled": "You settled with {creditor}",
-      "settlementSettledWithYou": "{debtor} settled with you",
-      "settlementThirdParty": "{debtor} settled with {creditor}"
-    },
-    "noSearchResults": "No groups match your search.",
     "members": "Members",
-    "pinFailed": "Failed to pin group",
-    "filterAll": "All",
-    "filterPinned": "📌 Pinned",
-    "filterYouOwe": "You Owe",
-    "filterOwedToYou": "Owed to You"
+    "pinFailed": "Failed to pin group"
   },
   "expenses": {
     "addTitle": "Add Expense",
@@ -541,11 +501,7 @@
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
     "yesterday": "yesterday",
-    "daysAgo": "{n}d ago",
-    "unreadCount": "{count} unread",
-    "noUnread": "No unread notifications",
-    "markRead": "Mark as read",
-    "seeAll": "See all notifications"
+    "daysAgo": "{n}d ago"
   },
   "join": {
     "invalidLink": "Invalid or expired link",
@@ -709,5 +665,54 @@
     "errorHome": "Go to home",
     "pageNotFound": "Not Found",
     "loading": "Loading"
+  },
+  "shell": {
+    "account": "Account menu",
+    "navigation": "Main",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "menuTitle": "Menu",
+    "add": "Add",
+    "addWalletEntry": "Entry in my wallet",
+    "addGroupExpense": "Expense in {name}",
+    "inbox": "Inbox",
+    "unread": "{count} unread",
+    "myWallet": "My wallet",
+    "groups": "Groups",
+    "searchGroups": "Search groups",
+    "searchPlaceholder": "Group name",
+    "newGroup": "New group",
+    "joinGroup": "Join with a code",
+    "owed": "You're owed",
+    "owe": "You owe",
+    "settled": "Settled",
+    "pinned": "Pinned",
+    "groupOptions": "Options for {name}",
+    "pin": "Pin group",
+    "unpin": "Unpin group",
+    "noGroups": "No groups yet",
+    "noMatches": "No group matches",
+    "loadingGroups": "Loading groups...",
+    "groupsFailed": "Failed to load groups.",
+    "retry": "Try again",
+    "language": "Language",
+    "languageName": {
+      "en": "English",
+      "es": "Español"
+    },
+    "friendsDescription": "Find people and answer their requests.",
+    "friendsViews": "Friends views",
+    "joinTitle": "Join a group",
+    "joinDescription": "Enter the invite code shared by a group member.",
+    "joinCode": "Invite code",
+    "joinPlaceholder": "e.g., ABC12345",
+    "joinSubmit": "Join",
+    "joining": "Joining...",
+    "joined": "Joined \"{name}\"",
+    "joinFailed": "Failed to join group",
+    "pickTitle": "Pick a group",
+    "pickDescription": "Choose a group on the side to see its expenses and balances.",
+    "emptyTitle": "You're not in a group yet",
+    "emptyDescription": "Create one, or join with an invite code."
   }
 }
