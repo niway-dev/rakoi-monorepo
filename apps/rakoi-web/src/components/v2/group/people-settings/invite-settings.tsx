@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useReducer, useState, type FormEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
@@ -30,6 +30,10 @@ const styles = stylex.create({
   hint: {
     margin: 0,
   },
+  expired: {
+    fontSize: 14,
+    fontWeight: 600,
+  },
   actions: {
     display: "flex",
     flexWrap: "wrap",
@@ -38,6 +42,9 @@ const styles = stylex.create({
 });
 
 const DAY = 86_400_000;
+
+const isExpired = (expiresAt: string | null | undefined) =>
+  Boolean(expiresAt) && Date.parse(expiresAt!) <= Date.now();
 
 /** Days left until `expiresAt`, rounded up, or "" when there is nothing left. */
 function daysLeft(expiresAt: string | null | undefined): string {
@@ -66,7 +73,8 @@ export function InviteSettings({ group }: { group: GroupDetail }) {
         {t("inviteSettings")}
         <ChevronDown size={18} aria-hidden="true" />
       </Button>
-      {open && <InviteForm group={group} />}
+      {/* Limits belong to one code: a new one starts from its own. */}
+      {open && <InviteForm key={group.inviteCode} group={group} />}
     </>
   );
 }
@@ -76,16 +84,15 @@ function InviteForm({ group }: { group: GroupDetail }) {
   const { locale } = useLocale();
   const refresh = useGroupRefresh();
   const [maxUses, setMaxUses] = useState(group.inviteMaxUses?.toString() ?? "");
-  // The server replaces both limits, so the current expiry is carried along.
-  const [days, setDays] = useState(() => daysLeft(group.inviteExpiresAt));
+  // Null until typed. The server replaces both limits, so an untouched field
+  // carries the current expiry along, and an expired link has none to carry.
+  const [typedDays, setTypedDays] = useState<string | null>(null);
+  const days = typedDays ?? daysLeft(group.inviteExpiresAt);
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
 
   const save = useMutation({
-    mutationFn: async () => {
-      const result = await api.groups.updateInviteSettings({
-        groupId: group.id,
-        maxUses: limit(maxUses),
-        expiresInDays: limit(days),
-      });
+    mutationFn: async (limits: { maxUses: number | null; expiresInDays: number | null }) => {
+      const result = await api.groups.updateInviteSettings({ groupId: group.id, ...limits });
       if (result.error) throw new Error(result.error.message);
     },
     onSuccess: () => {
@@ -113,21 +120,52 @@ function InviteForm({ group }: { group: GroupDetail }) {
     },
   });
 
-  const valid = isLimit(maxUses) && isLimit(days);
+  // These limits are the current code's: once it is being replaced, saving them
+  // would write them onto the new one.
+  const replaced = regenerate.isPending || regenerate.isSuccess;
+  // Saving an expired link with no number of days would turn it on for good.
+  const expired = isExpired(group.inviteExpiresAt);
+  const valid = isLimit(maxUses) && isLimit(days) && !(expired && days === "");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (valid) save.mutate();
+    if (!valid || replaced) return;
+    // The link may have expired since the form was last drawn.
+    const current = typedDays ?? daysLeft(group.inviteExpiresAt);
+    if (isExpired(group.inviteExpiresAt) && current === "") return rerender();
+    save.mutate({ maxUses: limit(maxUses), expiresInDays: limit(current) });
   };
+
+  const newCode = (
+    <Button
+      type="button"
+      variant="outline"
+      style={sheetStyles.button}
+      disabled={regenerate.isPending || save.isPending}
+      onClick={() => regenerate.mutate()}
+    >
+      {t("newCode")}
+    </Button>
+  );
+
+  if (!group.inviteCode) {
+    return (
+      <div {...stylex.props(styles.panel)}>
+        <p {...stylex.props(sheetStyles.secondary, styles.hint)}>{t("noLink")}</p>
+        <div {...stylex.props(styles.actions)}>{newCode}</div>
+      </div>
+    );
+  }
 
   const uses = group.inviteMaxUses
     ? t("usedOf", { count: group.inviteUseCount ?? 0, max: group.inviteMaxUses })
     : t("usedCount", { count: group.inviteUseCount ?? 0 });
-  const expiresAt = group.inviteExpiresAt ? new Date(group.inviteExpiresAt) : null;
+  const formatDate = (time: number) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(time);
   const expiry =
-    expiresAt &&
-    t(expiresAt.getTime() > Date.now() ? "expiresOn" : "expiredOn", {
-      date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(expiresAt),
+    group.inviteExpiresAt &&
+    t(expired ? "expiredOn" : "expiresOn", {
+      date: formatDate(Date.parse(group.inviteExpiresAt)),
     });
 
   return (
@@ -165,30 +203,34 @@ function InviteForm({ group }: { group: GroupDetail }) {
             inputMode="numeric"
             value={days}
             aria-invalid={!isLimit(days)}
+            aria-describedby={expired ? "invite-expired" : undefined}
             style={sheetStyles.input}
-            onChange={(event) => setDays(event.target.value)}
+            onChange={(event) => setTypedDays(event.target.value)}
           />
         </div>
       </div>
       <p {...stylex.props(sheetStyles.secondary, styles.hint)}>{t("emptyNoLimit")}</p>
+      {expired && (
+        <p id="invite-expired" {...stylex.props(styles.hint, styles.expired)}>
+          {t("expiredHint")}
+        </p>
+      )}
+      {/* The server counts whole days from the save, so the date can move. */}
+      {days !== "" && isLimit(days) && (
+        <p {...stylex.props(sheetStyles.secondary, styles.hint)}>
+          {t("expiryPreview", { date: formatDate(Date.now() + Number(days) * DAY) })}
+        </p>
+      )}
       <div {...stylex.props(styles.actions)}>
         <Button
           type="submit"
           variant="default"
           style={sheetStyles.button}
-          disabled={!valid || save.isPending}
+          disabled={!valid || replaced || save.isPending}
         >
           {t("saveLimits")}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          style={sheetStyles.button}
-          disabled={regenerate.isPending}
-          onClick={() => regenerate.mutate()}
-        >
-          {t("newCode")}
-        </Button>
+        {newCode}
       </div>
       <p {...stylex.props(sheetStyles.secondary, styles.hint)}>{t("newCodeHint")}</p>
     </form>

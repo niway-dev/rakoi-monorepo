@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BalancesData, GroupDetailResult } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({
@@ -43,11 +44,15 @@ const PEOPLE: Person[] = [
 ];
 
 function detail({
+  name = "Viaje a Cusco",
+  category = "travel",
   role = "admin",
   inviteCode = "CUSC2K7P",
   inviteMaxUses = null,
   inviteExpiresAt = null,
 }: {
+  name?: string;
+  category?: string;
   role?: string;
   inviteCode?: string | null;
   inviteMaxUses?: number | null;
@@ -56,7 +61,7 @@ function detail({
   return {
     group: {
       id: "g-1",
-      name: "Viaje a Cusco",
+      name,
       description: null,
       currencyCode: "PEN",
       inviteCode,
@@ -68,7 +73,7 @@ function detail({
       memberCount: PEOPLE.length,
       userBalance: 0,
       type: "group",
-      category: "travel",
+      category,
       userPinnedAt: null,
     },
     members: PEOPLE.map((person) => ({
@@ -147,16 +152,49 @@ const failed = { data: null, error: { message: "Nope" } };
 
 const onClose = vi.fn();
 
-async function renderSheet(props: Parameters<typeof detail>[0] = {}, data = balances) {
+type DetailProps = NonNullable<Parameters<typeof detail>[0]>;
+
+async function renderSheet(props: DetailProps = {}, data = balances) {
   const user = userEvent.setup();
   const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-  const view = await renderInRouter(
-    <PeopleSettingsSheet detail={detail(props)} data={data} open onClose={onClose} />,
-    "/groups/g-1",
-  );
+  let current = props;
+  let setDetail: (next: GroupDetailResult) => void;
+  // Stands in for the group screen: it refetches, and it closes the sheet.
+  function Screen() {
+    const [shown, setShown] = useState(() => detail(props));
+    const [open, setOpen] = useState(true);
+    setDetail = setShown;
+    return (
+      <PeopleSettingsSheet
+        detail={shown}
+        data={data}
+        open={open}
+        onClose={() => {
+          onClose();
+          setOpen(false);
+        }}
+      />
+    );
+  }
+  const view = await renderInRouter(<Screen />, "/groups/g-1");
   const invalidate = vi.spyOn(view.queryClient, "invalidateQueries");
   const sheet = within(await screen.findByTestId("people-panel"));
-  return { ...view, user, sheet, writeText, invalidate };
+  /** What a refetch brings: only the given values change. */
+  const refetch = (changes: DetailProps) =>
+    act(() => {
+      current = { ...current, ...changes };
+      setDetail(detail(current));
+    });
+  return { ...view, user, sheet, writeText, invalidate, refetch };
+}
+
+/** A request that answers when the test says so. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 /** Group detail, balances and the list of groups all change together. */
@@ -486,6 +524,106 @@ describe("PeopleSettingsSheet: sharing", () => {
 });
 
 describe("PeopleSettingsSheet: invite settings", () => {
+  const DAY = 86_400_000;
+  const fromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
+  const inDays = (days: number) =>
+    new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(Date.now() + days * DAY);
+
+  async function openSettings(props: DetailProps = {}) {
+    const view = await renderSheet(props);
+    await view.user.click(view.sheet.getByRole("button", { name: "Invite settings" }));
+    return {
+      ...view,
+      maxUses: () => view.sheet.getByRole("spinbutton", { name: "Max uses" }),
+      days: () => view.sheet.getByRole("spinbutton", { name: "Expires in (days)" }),
+      save: () => view.sheet.getByRole("button", { name: "Save limits" }),
+    };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("says when a saved expiry would fall, as it counts again from now", async () => {
+    const { user, sheet, days } = await openSettings({
+      inviteExpiresAt: fromNow(9 * DAY + 60_000),
+    });
+    expect(days()).toHaveValue(10);
+    expect(sheet.getByText(/the days count from now/)).toHaveTextContent(inDays(10));
+    await user.clear(days());
+    await user.type(days(), "3");
+    expect(sheet.getByText(/the days count from now/)).toHaveTextContent(inDays(3));
+    await user.clear(days());
+    expect(sheet.queryByText(/the days count from now/)).not.toBeInTheDocument();
+  });
+
+  it("never revives an expired link unless a new number of days is given", async () => {
+    const { user, sheet, maxUses, days, save } = await openSettings({
+      inviteMaxUses: 5,
+      inviteExpiresAt: fromNow(-DAY),
+    });
+    expect(sheet.getByText(/This link has expired/)).toBeInTheDocument();
+    expect(days()).toHaveValue(null);
+    expect(save()).toBeDisabled();
+    await user.clear(maxUses());
+    await user.type(maxUses(), "8{Enter}");
+    expect(save()).toBeDisabled();
+    expect(api.groups.updateInviteSettings).not.toHaveBeenCalled();
+
+    await user.type(days(), "7");
+    await user.click(save());
+    await waitFor(() =>
+      expect(api.groups.updateInviteSettings).toHaveBeenCalledWith({
+        groupId: "g-1",
+        maxUses: 8,
+        expiresInDays: 7,
+      }),
+    );
+  });
+
+  it("does not revive a link that expires while the form is open", async () => {
+    const now = Date.now();
+    const { user, sheet, days, save } = await openSettings({
+      inviteExpiresAt: fromNow(3_600_000),
+    });
+    expect(days()).toHaveValue(1);
+    vi.spyOn(Date, "now").mockReturnValue(now + 2 * 3_600_000);
+    await user.click(save());
+
+    expect(await sheet.findByText(/This link has expired/)).toBeInTheDocument();
+    expect(api.groups.updateInviteSettings).not.toHaveBeenCalled();
+    expect(save()).toBeDisabled();
+  });
+
+  it("offers only a new code when there is no link", async () => {
+    const { sheet } = await renderSheet({ inviteCode: null }).then(async (view) => {
+      await view.user.click(view.sheet.getByRole("button", { name: "Invite settings" }));
+      return view;
+    });
+    expect(sheet.getByRole("button", { name: "New code" })).toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Save limits" })).not.toBeInTheDocument();
+    expect(sheet.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(sheet.getByText(/no invitation link/)).toBeInTheDocument();
+  });
+
+  it("never carries the old limits over to a new code", async () => {
+    const { user, sheet, maxUses, days, save, refetch } = await openSettings({
+      inviteMaxUses: 5,
+      inviteExpiresAt: fromNow(10 * DAY),
+    });
+    await user.clear(maxUses());
+    await user.type(maxUses(), "8");
+    await user.click(sheet.getByRole("button", { name: "New code" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("New invite code created"));
+    // Until the new code arrives, these limits are the old one's.
+    expect(save()).toBeDisabled();
+
+    refetch({ inviteCode: "NEWCODE1", inviteMaxUses: null, inviteExpiresAt: null });
+    expect(maxUses()).toHaveValue(null);
+    expect(days()).toHaveValue(null);
+    expect(save()).toBeEnabled();
+  });
+
   it("saves the limits without dropping the current ones", async () => {
     const inTenDays = new Date(Date.now() + 10 * 86_400_000 - 60_000).toISOString();
     const { sheet, user, invalidate } = await renderSheet({
