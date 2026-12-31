@@ -91,12 +91,19 @@ have their own header. Screens not yet rebuilt keep their old look inside the si
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
   the sentences are computed per currency.
 - The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
-  legacy `memberBreakdown` balance adds currencies together.
+  legacy `memberBreakdown` balance adds currencies together, and so does the `userBalance` the
+  group list and the sidebar show, which can disagree with the card in a group with two currencies.
 - The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
   hydration fails for people in other time zones.
 - The server books a payment on the newest open settlement of the pair in that currency and refuses
   more than what is left on it, even when the pair now owes more. The record sheet caps the amount
   and says so.
+- The record sheet reads its debt from the latest data, so a refused payment can be retried with the
+  new limit. It never replaces an amount the person typed.
+- The server refuses with English messages and no stable codes. `settle-up/error-key.ts` matches
+  their text to show a translated one; rewording a server message falls back to the generic toast.
+- A payment to someone without an account waits until that person joins and claims their place:
+  only the creditor can confirm it.
 - A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
   means the group's currency.
 - Payment and reminder notifications written by the server say "S/" whatever the currency.

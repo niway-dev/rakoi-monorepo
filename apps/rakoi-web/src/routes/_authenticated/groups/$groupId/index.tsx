@@ -4,6 +4,7 @@ import { ArrowLeft, Lock, SearchX } from "lucide-react";
 import { useState, lazy, Suspense } from "react";
 import { useTranslations } from "@rakoi/i18n";
 import { useQuery } from "@tanstack/react-query";
+import type { BalancesData } from "@rakoi/api-contract";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
 import { groupBalancesQueryOptions } from "@/hooks/use-group-balances";
 import { recurringQueryOptions } from "@/hooks/use-recurring-configs";
@@ -63,13 +64,7 @@ function GroupDetailPage() {
     expenseCount: group.expenseCount,
     totalExpenses: group.totalExpenses,
     currencyCode: group.currencyCode,
-    // One per debt and currency; the legacy list adds currencies together.
-    pendingSettlementCount: balancesResponse?.data
-      ? (buildSettleUp(balancesResponse.data, {
-          currentMemberId,
-          groupCurrency: group.currencyCode,
-        }).debts?.length ?? 0)
-      : 0,
+    pendingSettlementCount: pendingCount(balancesResponse?.data, currentMemberId, group),
   };
 
   return (
@@ -137,6 +132,21 @@ function GroupDetailPage() {
       )}
     </>
   );
+}
+
+/** One per debt and currency. */
+function pendingCount(
+  balances: BalancesData | undefined,
+  currentMemberId: string,
+  group: { currencyCode: string },
+) {
+  if (!balances) return 0;
+  const { debts } = buildSettleUp(balances, {
+    currentMemberId,
+    groupCurrency: group.currencyCode,
+  });
+  // Unable to tell currencies apart, the legacy list still says something is owed.
+  return (debts ?? balances.simplifiedDebts).length;
 }
 
 // --- Drawer Skeletons ---

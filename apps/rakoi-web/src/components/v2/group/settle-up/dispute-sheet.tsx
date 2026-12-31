@@ -17,6 +17,7 @@ import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { dialogStyles } from "../../shell/dialog-styles";
 import { formatShellMoney } from "../../shell/money";
+import { errorKey } from "./error-key";
 import type { PaymentEntry } from "./settle-model";
 import { usePaymentRefresh } from "./use-payment-refresh";
 
@@ -33,7 +34,8 @@ export function DisputeSheet({ open, onOpenChange, ...props }: DisputeSheetProps
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent closeLabel={tCommon("close")} style={dialogStyles.content}>
-        <DisputeForm {...props} onDone={() => onOpenChange(false)} />
+        {/* Keyed, because a closing sheet is still mounted for the next payment. */}
+        <DisputeForm key={props.payment.id} {...props} onDone={() => onOpenChange(false)} />
       </SheetContent>
     </Sheet>
   );
@@ -64,7 +66,7 @@ function DisputeForm({
     },
     onError: (error: Error) => {
       captureException(error, { source: "dispute_payment", groupId });
-      toast.error(error.message || t("disputeFailed"));
+      toast.error(t(errorKey(error, "disputeFailed")));
     },
     onSettled: refresh,
   });

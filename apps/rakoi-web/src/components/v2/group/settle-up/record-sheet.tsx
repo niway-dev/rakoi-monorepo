@@ -22,6 +22,7 @@ import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { dialogStyles } from "../../shell/dialog-styles";
 import { formatShellMoney } from "../../shell/money";
+import { errorKey } from "./error-key";
 import { METHOD_KEYS } from "./method-labels";
 import type { DebtRow } from "./settle-model";
 import { usePaymentRefresh } from "./use-payment-refresh";
@@ -72,6 +73,10 @@ type RecordSheetProps = {
   name: string;
   /** Whether the server can notify the debtor. */
   canRemindInApp: boolean;
+  /** The creditor has no account, so nobody can confirm a payment to them. */
+  noAccount: boolean;
+  /** The balances no longer hold this debt. */
+  gone: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -81,8 +86,8 @@ export function RecordSheet({ open, onOpenChange, ...props }: RecordSheetProps) 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent closeLabel={tCommon("close")} style={dialogStyles.content}>
-        {/* Mounted with the sheet, so every opening starts from a clean form. */}
-        <RecordForm {...props} onDone={() => onOpenChange(false)} />
+        {/* Keyed, because a closing sheet is still mounted for the next debt. */}
+        <RecordForm key={props.debt.key} {...props} onDone={() => onOpenChange(false)} />
       </SheetContent>
     </Sheet>
   );
@@ -93,18 +98,24 @@ function RecordForm({
   debt,
   name,
   canRemindInApp,
+  noAccount,
+  gone,
   onDone,
 }: Omit<RecordSheetProps, "open" | "onOpenChange"> & { onDone: () => void }) {
   const t = useTranslations("settleUp");
   const refresh = usePaymentRefresh();
   const { currency, recordableMinor } = debt;
   const exponent = CURRENCY_EXPONENT[currency as CurrencyCode];
-  const [amount, setAmount] = useState(() => (recordableMinor / 10 ** exponent).toFixed(exponent));
+  // Follows the debt until something is typed.
+  const [typed, setTyped] = useState<string | null>(null);
+  const amount = typed ?? (recordableMinor / 10 ** exponent).toFixed(exponent);
   const [method, setMethod] = useState("");
   const [note, setNote] = useState("");
 
   const isCreditor = debt.role === "creditor";
   const money = (minor: number) => formatShellMoney(minor, currency);
+  const nothingLeft = gone || recordableMinor === 0;
+  const outstandingMinor = debt.amountMinor - debt.pendingMinor;
 
   let amountMinor = 0;
   try {
@@ -112,8 +123,9 @@ function RecordForm({
   } catch {
     // Stays 0, which reads as not a valid amount.
   }
-  const amountError =
-    amountMinor <= 0
+  const amountError = nothingLeft
+    ? null
+    : amountMinor <= 0
       ? t("invalidAmount")
       : amountMinor > recordableMinor
         ? t("overAmount", { amount: money(recordableMinor) })
@@ -143,12 +155,14 @@ function RecordForm({
       track(isCreditor ? "creditor_marked_paid" : "payment_submitted");
       // Recorded from the simplified list, the fewest payments that settle all.
       track("settlements_pay_optimized");
-      toast.success(isCreditor ? t("markedPaid") : t("submitted", { name }));
+      toast.success(
+        isCreditor ? t("markedPaid") : t(noAccount ? "submittedNoAccount" : "submitted", { name }),
+      );
       onDone();
     },
     onError: (error: Error) => {
       captureException(error, { source: "create_payment", groupId });
-      toast.error(error.message || t("recordFailed"));
+      toast.error(t(errorKey(error, "recordFailed")));
     },
     // Also after a refusal: it may mean the figures on screen are stale.
     onSettled: refresh,
@@ -159,26 +173,26 @@ function RecordForm({
       const result = await api.payments.sendReminder({
         groupId,
         debtorMemberId: debt.fromId,
-        amount: debt.amountMinor - debt.pendingMinor,
+        amount: outstandingMinor,
       });
       if (result.error) throw new Error(result.error.message);
     },
     onSuccess: () => toast.success(t("reminderSent")),
     onError: (error: Error) => {
       captureException(error, { source: "send_reminder", groupId });
-      toast.error(error.message || t("reminderFailed"));
+      toast.error(t(errorKey(error, "reminderFailed")));
     },
   });
 
   const openWhatsApp = () => {
     const message = t("whatsappText", {
       name,
-      amount: money(debt.amountMinor - debt.pendingMinor),
+      amount: money(outstandingMinor),
     });
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
   };
 
-  const ready = method !== "" && amountError === null && !record.isPending;
+  const ready = !nothingLeft && method !== "" && amountError === null && !record.isPending;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (ready) record.mutate();
@@ -192,7 +206,9 @@ function RecordForm({
             {t(isCreditor ? "sheetTitleCreditor" : "sheetTitleDebtor", { name })}
           </SheetTitle>
           <SheetDescription>
-            {isCreditor ? t("sheetDescCreditor") : t("sheetDescDebtor", { name })}
+            {isCreditor
+              ? t("sheetDescCreditor")
+              : t(noAccount ? "sheetDescDebtorNoAccount" : "sheetDescDebtor", { name })}
           </SheetDescription>
         </SheetHeader>
 
@@ -204,7 +220,7 @@ function RecordForm({
             inputMode={exponent > 0 ? "decimal" : "numeric"}
             autoComplete="off"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => setTyped(event.target.value)}
             aria-invalid={amountError !== null}
             aria-describedby={amountError ? "settle-amount-error" : "settle-amount-hint"}
             style={dialogStyles.control}
@@ -215,10 +231,10 @@ function RecordForm({
             </p>
           ) : (
             <p id="settle-amount-hint" {...stylex.props(styles.hint)}>
-              {t("upTo", { amount: money(recordableMinor) })}
+              {nothingLeft ? t("nothingLeft") : t("upTo", { amount: money(recordableMinor) })}
             </p>
           )}
-          {debt.limited && (
+          {debt.limited && !nothingLeft && (
             <p {...stylex.props(styles.hint)}>
               {t("limitedNote", { amount: money(recordableMinor) })}
             </p>
@@ -265,7 +281,7 @@ function RecordForm({
         </Button>
       </form>
 
-      {isCreditor && (
+      {isCreditor && !gone && outstandingMinor > 0 && (
         <div {...stylex.props(styles.reminders)}>
           {canRemindInApp && (
             <Button

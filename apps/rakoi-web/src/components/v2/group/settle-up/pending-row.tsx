@@ -9,6 +9,7 @@ import { api } from "@/lib/api-client";
 import { dialogStyles } from "../../shell/dialog-styles";
 import { formatShellMoney } from "../../shell/money";
 import { LocalDay } from "../local-day";
+import { errorKey } from "./error-key";
 import { METHOD_KEYS } from "./method-labels";
 import type { PaymentEntry } from "./settle-model";
 import { usePaymentRefresh } from "./use-payment-refresh";
@@ -73,7 +74,7 @@ export function PendingRow({
     },
     onError: (error: Error) => {
       captureException(error, { source: "confirm_payment", groupId });
-      toast.error(error.message || t("confirmFailed"));
+      toast.error(t(errorKey(error, "confirmFailed")));
     },
     onSettled: refresh,
   });
@@ -99,7 +100,12 @@ export function PendingRow({
         >
           {t("yes")}
         </Button>
-        <Button variant="outline" onClick={onDispute} style={dialogStyles.button}>
+        <Button
+          variant="outline"
+          disabled={confirm.isPending}
+          onClick={onDispute}
+          style={dialogStyles.button}
+        >
           {t("dispute")}
         </Button>
       </div>

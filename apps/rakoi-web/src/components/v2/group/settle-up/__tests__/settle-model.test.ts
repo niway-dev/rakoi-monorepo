@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSettleUp } from "../settle-model";
-import { balances, debt, payment, settlement } from "./fixtures";
+import { balances, debt, expense, payment, settlement } from "./fixtures";
 
 const build = (overrides: Parameters<typeof balances>[0]) =>
   buildSettleUp(balances(overrides), { currentMemberId: "me", groupCurrency: "PEN" });
@@ -33,7 +33,7 @@ describe("buildSettleUp debts", () => {
     const mixed = build({
       simplifiedDebtsByCurrency: undefined,
       simplifiedDebts: legacy,
-      expenses: [{ currencyCode: "USD" } as never],
+      expenses: [expense({ currencyCode: "USD" })],
     });
     expect(mixed.debts).toBeNull();
   });

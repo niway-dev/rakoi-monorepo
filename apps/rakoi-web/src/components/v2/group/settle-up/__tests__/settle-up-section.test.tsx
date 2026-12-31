@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ORPCError } from "@orpc/client";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BalancesData, GroupMember } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({
@@ -58,7 +59,7 @@ function renderSection(
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-  const view = render(
+  const section = (next: Partial<BalancesData> | null) => (
     <QueryClientProvider client={queryClient}>
       <SettleUpSection
         groupId="g-1"
@@ -66,14 +67,16 @@ function renderSection(
         currentMemberId="me"
         members={members}
         names={names}
-        data={data ? balances(data) : undefined}
-        status={data ? "ready" : "failed"}
+        data={next ? balances(next) : undefined}
+        status={next ? "ready" : "failed"}
         onRetry={onRetry}
         {...props}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { ...view, invalidate };
+  const view = render(section(data));
+  const refetched = (next: Partial<BalancesData>) => view.rerender(section(next));
+  return { ...view, invalidate, refetched };
 }
 
 const rows = () => screen.getAllByTestId("debt-row").map((row) => plain(row.textContent!));
@@ -92,6 +95,10 @@ beforeEach(() => {
   disputePayment.mockResolvedValue(ok({ disputed: true }));
   sendReminder.mockResolvedValue(ok({ success: true }));
 });
+
+afterEach(() => vi.restoreAllMocks());
+
+const refusal = (message: string) => new ORPCError("BAD_REQUEST", { message });
 
 const threeDebts = {
   simplifiedDebtsByCurrency: [
@@ -232,7 +239,7 @@ describe("recording a payment I made", () => {
   });
 
   it("reports a refusal and keeps the sheet open", async () => {
-    createPayment.mockResolvedValue({ data: null, error: { message: "Too much" } } as never);
+    createPayment.mockRejectedValue(refusal("Failed to create payment"));
     const { invalidate } = renderSection(owe);
 
     await userEvent.click(record(/^Record payment/));
@@ -240,8 +247,12 @@ describe("recording a payment I made", () => {
     await userEvent.click(within(dialog).getByTestId("pay-method-cash"));
     await userEvent.click(within(dialog).getByTestId("settle-confirm"));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Too much"));
-    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "That's more than what is left to pay. Check the amount and try again.",
+      ),
+    );
+    expect(captureException).toHaveBeenCalledWith(refusal("Failed to create payment"), {
       source: "create_payment",
       groupId: "g-1",
     });
@@ -249,6 +260,119 @@ describe("recording a payment I made", () => {
     expect(track).not.toHaveBeenCalled();
     // The refusal may mean the figures on screen are stale.
     refreshed(invalidate);
+  });
+
+  it("reports a record that could not be opened, and pays nothing", async () => {
+    const error = new Error("Failed to create settlement");
+    createSettlement.mockRejectedValue(error);
+    renderSection(owe);
+
+    await userEvent.click(record(/^Record payment/));
+    const dialog = await sheet();
+    await userEvent.click(within(dialog).getByTestId("pay-method-cash"));
+    await userEvent.click(within(dialog).getByTestId("settle-confirm"));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not record the payment"));
+    expect(captureException).toHaveBeenCalledWith(error, {
+      source: "create_payment",
+      groupId: "g-1",
+    });
+    expect(createPayment).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  // Item 1: the debt moved while the sheet was open.
+  it("retries with the refreshed debt after a refusal", async () => {
+    createSettlement.mockRejectedValueOnce(
+      refusal("Invalid cross-currency settlement: amount_exceeds_open_balance"),
+    );
+    const { refetched } = renderSection(owe);
+
+    await userEvent.click(record(/^Record payment/));
+    const dialog = await sheet();
+    const amount = within(dialog).getByTestId("settle-amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "70");
+    await userEvent.click(within(dialog).getByTestId("pay-method-cash"));
+    await userEvent.click(within(dialog).getByTestId("settle-confirm"));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "That's more than what is left to pay. Check the amount and try again.",
+      ),
+    );
+
+    refetched({ simplifiedDebtsByCurrency: [debt("me", "diego", 5000, "USD")] });
+
+    // What was typed stays; the limit is the new one.
+    expect(amount).toHaveValue("70");
+    expect(amount).toHaveAccessibleDescription(`At most ${formatShellMoney(5000, "USD")}.`);
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "40");
+    await userEvent.click(within(dialog).getByTestId("settle-confirm"));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(createSettlement).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 5000 }));
+    expect(createPayment).toHaveBeenCalledTimes(1);
+    expect(createPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 4000 }));
+  });
+
+  it("moves an amount I did not touch along with the debt", async () => {
+    const { refetched } = renderSection(owe);
+
+    await userEvent.click(record(/^Record payment/));
+    const dialog = await sheet();
+    refetched({ simplifiedDebtsByCurrency: [debt("me", "diego", 5000, "USD")] });
+
+    expect(within(dialog).getByTestId("settle-amount")).toHaveValue("50.00");
+    expect(plain(dialog.textContent!)).toContain(`Up to ${usd(5000)}`);
+  });
+
+  it("submits nothing once the debt is gone", async () => {
+    const { refetched } = renderSection(owe);
+
+    await userEvent.click(record(/^Record payment/));
+    const dialog = await sheet();
+    await userEvent.click(within(dialog).getByTestId("pay-method-cash"));
+    refetched({});
+
+    expect(dialog).toHaveTextContent("There's nothing left to record here.");
+    expect(within(dialog).getByTestId("settle-confirm")).toBeDisabled();
+    await userEvent.type(within(dialog).getByTestId("settle-amount"), "{Enter}");
+    expect(createSettlement).not.toHaveBeenCalled();
+  });
+
+  // Item 4: nobody can confirm for a seat that has no account.
+  it("says nobody can confirm until the other person joins", async () => {
+    const { refetched } = renderSection({
+      simplifiedDebtsByCurrency: [debt("me", "mateo", 8000)],
+    });
+
+    await userEvent.click(record(/^Record payment/));
+    const dialog = await sheet();
+    expect(dialog).toHaveTextContent(
+      "Mateo has no account yet, so nobody can confirm it until they join and claim their spot.",
+    );
+    expect(dialog).not.toHaveTextContent("Mateo confirms it");
+    await userEvent.click(within(dialog).getByTestId("pay-method-cash"));
+    await userEvent.click(within(dialog).getByTestId("settle-confirm"));
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Payment reported. It stays unconfirmed until Mateo joins and claims their spot.",
+      ),
+    );
+
+    refetched({
+      simplifiedDebtsByCurrency: [debt("me", "mateo", 8000)],
+      settlements: [
+        settlement("s1", "me", "mateo", {
+          payments: [payment("p1", { submittedBy: "me", amount: 8000 })],
+        }),
+      ],
+    });
+    expect(rows()[0]).toContain(
+      `${plain(formatShellMoney(8000, "PEN"))} can't be confirmed until Mateo joins and claims their spot`,
+    );
   });
 
   it("waits for the answer before I can report again", () => {
@@ -334,17 +458,18 @@ describe("recording a payment I received", () => {
   });
 
   it("reports a reminder that failed", async () => {
-    sendReminder.mockResolvedValue({
-      data: null,
-      error: { message: "Reminder already sent in the last 24 hours" },
-    } as never);
+    sendReminder.mockRejectedValue(
+      new ORPCError("TOO_MANY_REQUESTS", {
+        message: "Reminder already sent in the last 24 hours",
+      }),
+    );
     renderSection(owed);
 
     await userEvent.click(record(/^Record payment/));
     await userEvent.click(within(await sheet()).getByRole("button", { name: "Send reminder" }));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Reminder already sent in the last 24 hours"),
+      expect(toast.error).toHaveBeenCalledWith("A reminder already went out in the last 24 hours."),
     );
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
       source: "send_reminder",
@@ -374,6 +499,74 @@ describe("recording a payment I received", () => {
     const dialog = await sheet();
     expect(within(dialog).queryByRole("button", { name: "Send reminder" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Remind on WhatsApp" })).toBeInTheDocument();
+  });
+});
+
+describe("someone who left the group", () => {
+  // Item 3: the server only reminds active members.
+  it("is offered only the WhatsApp reminder", async () => {
+    renderSection(
+      { simplifiedDebtsByCurrency: [debt("lucia", "me", 4000)] },
+      { members: members.filter((member) => member.id !== "lucia") },
+    );
+
+    await userEvent.click(record(/^Record payment/));
+    const dialog = await sheet();
+    expect(within(dialog).queryByRole("button", { name: "Send reminder" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Remind on WhatsApp" })).toBeInTheDocument();
+  });
+});
+
+// Item 2: a closing sheet is still mounted when the next row is opened.
+describe("opening another row while the sheet closes", () => {
+  beforeEach(() => {
+    Element.prototype.getAnimations = () =>
+      [{ finished: new Promise(() => {}) }] as unknown as Animation[];
+  });
+  afterEach(() => {
+    delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+  });
+
+  it("starts the record form again for the other debt", async () => {
+    renderSection(threeDebts);
+
+    await userEvent.click(record(/^Record payment: Mateo to you/));
+    const first = await sheet();
+    await userEvent.clear(within(first).getByTestId("settle-amount"));
+    await userEvent.type(within(first).getByTestId("settle-amount"), "7");
+    await userEvent.click(within(first).getByTestId("pay-method-plin"));
+    await userEvent.type(within(first).getByLabelText("Note (optional)"), "for Mateo");
+    await userEvent.click(within(first).getByRole("button", { name: "Close" }));
+    await userEvent.click(record(/^Record payment: Lucía to you/));
+
+    const second = await sheet();
+    expect(within(second).getByTestId("settle-amount")).toHaveValue("42.00");
+    expect(within(second).getByTestId("pay-method-plin")).toHaveAttribute("aria-pressed", "false");
+    expect(within(second).getByLabelText("Note (optional)")).toHaveValue("");
+  });
+
+  it("starts the dispute form again for the other payment", async () => {
+    renderSection({
+      settlements: [
+        settlement("s1", "mateo", "me", { payments: [payment("p1")] }),
+        settlement("s2", "lucia", "me", {
+          payments: [payment("p2", { submittedBy: "lucia" })],
+        }),
+      ],
+    });
+    const dispute = (index: number) =>
+      within(screen.getAllByTestId("pending-payment")[index]!).getByRole("button", {
+        name: "Dispute",
+        hidden: true,
+      });
+
+    await userEvent.click(dispute(0));
+    const first = await sheet();
+    await userEvent.type(within(first).getByLabelText("Reason (optional)"), "for the first");
+    await userEvent.click(within(first).getByRole("button", { name: "Close" }));
+    await userEvent.click(dispute(1));
+
+    expect(within(await sheet()).getByLabelText("Reason (optional)")).toHaveValue("");
   });
 });
 
@@ -429,11 +622,65 @@ describe("a payment waiting for my answer", () => {
 
     await userEvent.click(within(pending()).getByRole("button", { name: "Yes, I got it" }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Boom"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not confirm the payment"));
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
       source: "confirm_payment",
       groupId: "g-1",
     });
+  });
+
+  it("says when the payment was already answered", async () => {
+    confirmPayment.mockRejectedValue(refusal("Payment is not in submitted status"));
+    renderSection(data);
+
+    await userEvent.click(within(pending()).getByRole("button", { name: "Yes, I got it" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("This payment was already answered."),
+    );
+  });
+
+  it("says when the payment is more than what is left", async () => {
+    confirmPayment.mockRejectedValue(refusal("Payment exceeds remaining amount"));
+    renderSection(data);
+
+    await userEvent.click(within(pending()).getByRole("button", { name: "Yes, I got it" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "That's more than what is left to pay. Check the amount and try again.",
+      ),
+    );
+  });
+
+  // Item 7: the same payment cannot be confirmed and disputed at once.
+  it("holds the dispute while the confirmation is on its way", async () => {
+    confirmPayment.mockReturnValue(new Promise(() => {}) as never);
+    renderSection(data);
+
+    await userEvent.click(within(pending()).getByRole("button", { name: "Yes, I got it" }));
+
+    await waitFor(() =>
+      expect(within(pending()).getByRole("button", { name: "Dispute" })).toBeDisabled(),
+    );
+  });
+
+  it("keeps the sheet open when the dispute fails", async () => {
+    const error = new Error("Failed to dispute payment");
+    disputePayment.mockRejectedValue(error);
+    renderSection(data);
+
+    await userEvent.click(within(pending()).getByRole("button", { name: "Dispute" }));
+    const dialog = await sheet();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Dispute payment" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not dispute the payment"));
+    expect(captureException).toHaveBeenCalledWith(error, {
+      source: "dispute_payment",
+      groupId: "g-1",
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("is shown even when no debt is left", () => {

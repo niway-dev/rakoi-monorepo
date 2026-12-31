@@ -1,4 +1,4 @@
-import type { BalancesData, PaymentRow, SettlementRow } from "@rakoi/api-contract";
+import type { BalancesData, ExpenseRow, PaymentRow, SettlementRow } from "@rakoi/api-contract";
 
 export const NAMES: Record<string, string> = {
   me: "Andrea Paredes",
@@ -48,6 +48,21 @@ export const settlement = (
   fromCurrency: "PEN",
   createdAt: "2026-12-29T17:00:00.000Z",
   payments: [],
+  ...overrides,
+});
+
+export const expense = (overrides: Partial<ExpenseRow> = {}): ExpenseRow => ({
+  id: "e1",
+  description: "Taxi",
+  amount: 4000,
+  splitType: "even",
+  currencyCode: "PEN",
+  createdAt: "2026-12-28T17:00:00.000Z",
+  paidBy: [{ memberId: "me", displayName: NAMES.me!, amount: 4000 }],
+  splits: [
+    { memberId: "me", displayName: NAMES.me!, amount: 2000, extraAmount: 0 },
+    { memberId: "mateo", displayName: NAMES.mateo!, amount: 2000, extraAmount: 0 },
+  ],
   ...overrides,
 });
 

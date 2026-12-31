@@ -59,6 +59,9 @@ export type SettleUpSectionProps = {
   onRetry: () => void;
 };
 
+const sameDebt = (a: DebtRow, b: DebtRow) =>
+  (Object.keys(a) as (keyof DebtRow)[]).every((field) => a[field] === b[field]);
+
 export function SettleUpSection({ data, status, onRetry, ...props }: SettleUpSectionProps) {
   const t = useTranslations("settleUp");
   const model = data ? buildSettleUp(data, props) : null;
@@ -89,10 +92,17 @@ function Settling({
 }) {
   const t = useTranslations("settleUp");
   const { debts, awaitingMe, history } = model;
-  // Kept after closing, so the sheet does not empty while it slides away.
+  // The last figures the sheet showed, for when it slides away or the debt goes.
   const [recording, setRecording] = useState<{ debt: DebtRow; open: boolean } | null>(null);
   const [disputing, setDisputing] = useState<{ payment: PaymentEntry; open: boolean } | null>(null);
 
+  // An open sheet follows the balances, so a retry never sends old figures.
+  const live = recording?.open ? debts.find((debt) => debt.key === recording.debt.key) : undefined;
+  if (live && !sameDebt(live, recording!.debt)) setRecording({ debt: live, open: true });
+  const recorded = live ?? recording?.debt;
+
+  const hasNoAccount = (id: string) =>
+    members.find((member) => member.id === id)?.isOffline === true;
   const nameOf = (id: string, fallback: string) => names.get(id) ?? fallback;
   const describe = (fromId: string, fromName: string, toId: string, toName: string) => {
     if (toId === currentMemberId) return t("toYou", { name: nameOf(fromId, fromName) });
@@ -147,7 +157,7 @@ function Settling({
                   figure={figure}
                   secondary={
                     debt.role === "debtor" && debt.pendingMinor > 0
-                      ? t("waiting", {
+                      ? t(hasNoAccount(debt.toId) ? "waitingNoAccount" : "waiting", {
                           name: nameOf(debt.toId, debt.toName),
                           amount: formatShellMoney(debt.pendingMinor, debt.currency),
                         })
@@ -182,18 +192,26 @@ function Settling({
         />
       )}
 
-      {recording && (
+      {recording && recorded && (
         <RecordSheet
           groupId={groupId}
-          debt={recording.debt}
-          name={nameOf(otherOf(recording.debt).id, otherOf(recording.debt).name)}
-          // The server words its reminders in soles, and can only reach accounts.
+          debt={recorded}
+          gone={recording.open && !live}
+          name={nameOf(otherOf(recorded).id, otherOf(recorded).name)}
+          // The server words its reminders in soles, and only reaches members
+          // who are still in the group and have an account.
           canRemindInApp={
-            recording.debt.currency === "PEN" &&
-            !members.find((member) => member.id === recording.debt.fromId)?.isOffline
+            recorded.currency === "PEN" &&
+            members.find((member) => member.id === recorded.fromId)?.isOffline === false
           }
+          noAccount={hasNoAccount(recorded.toId)}
           open={recording.open}
-          onOpenChange={(open) => setRecording({ ...recording, open })}
+          onOpenChange={(open) =>
+            // Only for its own debt: a late answer must not close another's sheet.
+            setRecording((current) =>
+              current?.debt.key === recorded.key ? { ...current, open } : current,
+            )
+          }
         />
       )}
       {disputing && (
@@ -202,7 +220,11 @@ function Settling({
           payment={disputing.payment}
           name={nameOf(disputing.payment.debtorId, disputing.payment.debtorName)}
           open={disputing.open}
-          onOpenChange={(open) => setDisputing({ ...disputing, open })}
+          onOpenChange={(open) =>
+            setDisputing((current) =>
+              current?.payment.id === disputing.payment.id ? { ...current, open } : current,
+            )
+          }
         />
       )}
     </>
