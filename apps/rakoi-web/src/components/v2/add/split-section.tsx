@@ -61,9 +61,14 @@ type SplitSectionProps = {
   context: ExpenseContext;
   people: ReadonlyArray<{ id: string; name: string }>;
   onChange: (draft: ExpenseDraft) => void;
+  /** Why this split cannot be saved, said next to it. */
+  error?: string;
 };
 
-export function SplitSection({ draft, context, people, onChange }: SplitSectionProps) {
+// The submit button is pinned below the fold the split can be under.
+const reveal = (node: HTMLElement | null) => node?.scrollIntoView?.({ block: "nearest" });
+
+export function SplitSection({ draft, context, people, onChange, error }: SplitSectionProps) {
   const t = useTranslations("addSheet");
   const titleId = useId();
   const modesId = useId();
@@ -173,6 +178,11 @@ export function SplitSection({ draft, context, people, onChange }: SplitSectionP
           );
         })}
       </ul>
+      {error && (
+        <p role="alert" ref={reveal} {...stylex.props(formStyles.error)}>
+          {error}
+        </p>
+      )}
       {draft.splitType === SPLIT_TYPES.AMOUNTS && (
         <Remaining
           total={toMinor(draft.amount, currency)}

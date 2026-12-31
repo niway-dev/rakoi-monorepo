@@ -707,6 +707,7 @@
     "errors": {
       "noPayer": "Elige quién pagó",
       "payerTotal": "Lo que pagó cada persona debe sumar el total",
+      "noSplit": "Elige entre quiénes se reparte",
       "noAmounts": "Ingresa el monto de al menos una persona",
       "splitTotal": "Los montos deben sumar el total",
       "extrasExceed": "Los extras no dejan nada que repartir"

@@ -155,11 +155,6 @@ const styles = stylex.create({
     paddingBlock: "12px 28px",
     paddingInline: "clamp(16px, 7vw, 28px)",
   },
-  error: {
-    color: colors.destructive,
-    fontSize: 14,
-    margin: 0,
-  },
   // The same soft button as the sidebar's Add.
   submit: {
     backgroundColor: { default: colors.primary, ":hover": brand.surfaceHover },
@@ -180,6 +175,7 @@ type ShownError = Exclude<ExpenseError, "incomplete">;
 const ERRORS = {
   noPayer: "errors.noPayer",
   payerTotal: "errors.payerTotal",
+  noSplit: "errors.noSplit",
   noAmounts: "errors.noAmounts",
   splitTotal: "errors.splitTotal",
   extrasExceed: "errors.extrasExceed",
@@ -437,9 +433,14 @@ export function ExpenseForm({
               context={context}
               people={people}
               onChange={change}
+              error={error === "noSplit" ? t(ERRORS.noSplit) : undefined}
             />
             {people.length < 2 && <p {...stylex.props(formStyles.note)}>{t("alone")}</p>}
-            <AddPerson key={`person-${groupId}`} onAdd={onAddPerson} />
+            <AddPerson
+              key={`person-${groupId}`}
+              onAdd={onAddPerson}
+              onDirtyChange={setNamingPerson}
+            />
           </>
         )}
 
@@ -453,8 +454,8 @@ export function ExpenseForm({
       </div>
 
       <div {...stylex.props(styles.footer)}>
-        {error && (
-          <p role="alert" {...stylex.props(styles.error)}>
+        {error && error !== "noSplit" && (
+          <p role="alert" {...stylex.props(formStyles.error)}>
             {t(ERRORS[error])}
           </p>
         )}

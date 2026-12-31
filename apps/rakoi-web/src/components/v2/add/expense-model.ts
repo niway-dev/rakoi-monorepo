@@ -67,6 +67,7 @@ export type ExpenseError =
   | "incomplete"
   | "noPayer"
   | "payerTotal"
+  | "noSplit"
   | "noAmounts"
   | "splitTotal"
   | "extrasExceed";
@@ -306,6 +307,8 @@ export function buildExpense(
   }
 
   const splits = splitsFor(draft, context);
+  // Possible when everyone in a stored equal split has left the group.
+  if (draft.splitType === SPLIT_TYPES.EVEN && splits.length === 0) return refuse("noSplit");
   if (draft.splitType === SPLIT_TYPES.EXTRAS && splits.length === 0) return refuse("extrasExceed");
   if (draft.splitType === SPLIT_TYPES.AMOUNTS) {
     if (splits.length === 0) return refuse("noAmounts");

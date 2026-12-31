@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderInRouter } from "../../shell/__tests__/render-in-router";
@@ -311,6 +311,31 @@ describe("<ExpenseForm /> — editing", () => {
       payers: expense.paidBy,
       splits: expense.splits,
     });
+  });
+
+  it("asks who it is split between when everyone in the split has left", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    onTestFinished(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+    const { user, onSubmit } = await renderForm({
+      expense: stored({ splits: [{ memberId: "gone", amount: 10000 }] }),
+    });
+
+    await user.click(submit());
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Choose who this is split between");
+    // Next to the split, and brought into view: the button is below the fold.
+    expect(splitList().parentElement).toContainElement(alert);
+    expect(scrolled).toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.click(within(row("Bob")).getByRole("checkbox"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(submit());
+    expect(onSubmit.mock.calls[0]![0].splits).toEqual([{ memberId: "bob", amount: 10000 }]);
   });
 
   it("opens an expense with several payers expanded, and keeps them all", async () => {

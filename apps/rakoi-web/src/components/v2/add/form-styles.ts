@@ -16,6 +16,11 @@ export const formStyles = stylex.create({
     margin: 0,
     paddingBlock: 8,
   },
+  error: {
+    color: colors.destructive,
+    fontSize: 14,
+    margin: 0,
+  },
   textButton: {
     alignItems: "center",
     alignSelf: "flex-start",
