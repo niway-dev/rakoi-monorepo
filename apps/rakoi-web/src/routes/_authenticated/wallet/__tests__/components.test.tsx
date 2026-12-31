@@ -763,13 +763,7 @@ describe("BillDialog — edit mode info banner", () => {
     });
 
     const { getByText } = render(
-      <BillDialog
-        open={true}
-        bill={existingBill}
-        onClose={vi.fn()}
-        onSubmit={vi.fn()}
-        isSubmitting={false}
-      />,
+      <BillDialog bill={existingBill} onClose={vi.fn()} onSubmit={vi.fn()} isSubmitting={false} />,
     );
     // i18n key fallback: "form.futureOnly"
     expect(getByText(/form\.futureOnly/i)).toBeInTheDocument();

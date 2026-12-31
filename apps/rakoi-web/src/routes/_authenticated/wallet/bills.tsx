@@ -277,15 +277,14 @@ export function DeleteBillConfirmModal({
 
 // Expense categories for bills — labels resolved via wallet.categories.* i18n keys inside BillDialog.
 
+/** Edits a bill; new ones are made in the add sheet. Mount it per bill. */
 export function BillDialog({
-  open,
   bill,
   onClose,
   onSubmit,
   isSubmitting,
 }: {
-  open: boolean;
-  bill: RecurringBillRow | null;
+  bill: RecurringBillRow;
   onClose: () => void;
   onSubmit: (data: {
     name: string;
@@ -311,31 +310,12 @@ export function BillDialog({
     { value: "services", label: tWallet("categories.services") },
     { value: "expense_other", label: tWallet("categories.expenseOther") },
   ];
-  const [name, setName] = useState(bill?.name ?? "");
-  const [amount, setAmount] = useState(bill ? (bill.amount / 100).toFixed(2) : "");
-  const [currency, setCurrency] = useState(bill?.currency ?? "PEN");
-  const [category, setCategory] = useState(bill?.category ?? "utilities");
-  const [day, setDay] = useState(bill?.dueDayOfMonth ?? 1);
-  const [active, setActive] = useState(bill?.active ?? true);
-
-  useEffect(() => {
-    if (!open) return;
-    if (bill) {
-      setName(bill.name);
-      setAmount((bill.amount / 100).toFixed(2));
-      setCurrency(bill.currency);
-      setCategory(bill.category);
-      setDay(bill.dueDayOfMonth);
-      setActive(bill.active);
-    } else {
-      setName("");
-      setAmount("");
-      setCurrency("PEN");
-      setCategory("utilities");
-      setDay(1);
-      setActive(true);
-    }
-  }, [open, bill]);
+  const [name, setName] = useState(bill.name);
+  const [amount, setAmount] = useState((bill.amount / 100).toFixed(2));
+  const [currency, setCurrency] = useState(bill.currency);
+  const [category, setCategory] = useState(bill.category);
+  const [day, setDay] = useState(bill.dueDayOfMonth);
+  const [active, setActive] = useState(bill.active);
 
   const currencySymbol =
     (CURRENCY_INFO as Record<string, { symbol: string }>)[currency]?.symbol ?? currency;
@@ -355,7 +335,7 @@ export function BillDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <p className="font-display text-lg font-bold text-fg">{t("form.editTitle")}</p>
@@ -690,16 +670,15 @@ export function BillsPage() {
         </div>
       )}
 
-      {/* BillDialog */}
-      <BillDialog
-        open={!!editing}
-        bill={editing}
-        onClose={() => setEditing(null)}
-        onSubmit={(data) => {
-          if (editing) editBill.mutate({ id: editing.id, ...data });
-        }}
-        isSubmitting={editBill.isPending}
-      />
+      {editing && (
+        <BillDialog
+          key={editing.id}
+          bill={editing}
+          onClose={() => setEditing(null)}
+          onSubmit={(data) => editBill.mutate({ id: editing.id, ...data })}
+          isSubmitting={editBill.isPending}
+        />
+      )}
 
       <WalletTabBar />
     </div>
