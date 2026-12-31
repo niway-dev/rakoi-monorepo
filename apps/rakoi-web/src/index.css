@@ -1,3 +1,10 @@
+/*
+ * One cascade for Tailwind and StyleX. StyleX's `priority*` layers (src/stylex.css)
+ * come after these, so StyleX beats preflight (`base`) and `utilities`. `reset`
+ * stays below `base` so that v2 base rules cannot restyle the Tailwind screens.
+ */
+@layer properties, theme, reset, base, components, utilities;
+
 @import "@rakoi/web-ui/styles.css";
 @source "../../";
 

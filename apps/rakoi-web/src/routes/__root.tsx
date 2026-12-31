@@ -18,6 +18,7 @@ import { Button, Toaster } from "@rakoi/web-ui";
 import { authClient } from "@/lib/auth/auth-client";
 import Header from "../components/header";
 import appCss from "../index.css?url";
+import stylexCss from "../stylex.css?url";
 import { getAuthSession } from "@/lib/auth/get-auth-session";
 import type { AuthSession } from "@/lib/auth/types";
 import { getTheme, type Theme } from "@/server-functions/get-theme";
@@ -59,6 +60,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       {
         rel: "stylesheet",
         href: appCss,
+      },
+      {
+        rel: "stylesheet",
+        href: stylexCss,
       },
     ],
   }),
