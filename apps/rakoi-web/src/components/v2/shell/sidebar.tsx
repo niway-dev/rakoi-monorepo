@@ -11,7 +11,7 @@ import { api } from "@/lib/api-client";
 import type { Theme } from "@/server-functions/get-theme";
 import { NavRow } from "../primitives/nav-row";
 import { visuallyHidden } from "../primitives/visually-hidden";
-import { AddMenu } from "./add-menu";
+import { AddButton } from "./add-button";
 import { formatShellMoney } from "./money";
 import { ProfileMenu } from "./profile-menu";
 import { SidebarGroups } from "./sidebar-groups";
@@ -121,7 +121,7 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
       </div>
 
       <div {...stylex.props(styles.add)}>
-        <AddMenu groups={groups} />
+        <AddButton />
       </div>
 
       <nav aria-label={t("shell.navigation")} {...stylex.props(styles.nav)}>

@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
+import type { StyleXStyles } from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import { SPLIT_TYPES, SPLIT_TYPE_VALUES, type SplitType } from "@rakoi/domain/constants";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
@@ -126,7 +127,8 @@ export function SplitSection({ draft, context, people, onChange }: SplitSectionP
                 >
                   <Checkbox
                     checked={included}
-                    style={styles.checkbox}
+                    // StyleX types a property with attribute conditions as unknown, hence the cast.
+                    style={styles.checkbox as StyleXStyles}
                     onCheckedChange={() => onChange(toggleMember(draft, person.id, context))}
                   />
                   <span {...stylex.props(formStyles.name)}>{person.name}</span>

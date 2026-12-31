@@ -170,14 +170,14 @@ describe("AppShell", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("closes the menu when adding a wallet entry from the wallet", async () => {
+  // The sheet opens over the same path, so nothing else would close the menu.
+  it("closes the menu when Add opens its sheet", async () => {
     const user = userEvent.setup();
     await renderShell("/wallet");
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = await screen.findByRole("dialog", { name: "Menu" });
     await user.click(within(menu).getByRole("button", { name: "Add" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Entry in my wallet" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });

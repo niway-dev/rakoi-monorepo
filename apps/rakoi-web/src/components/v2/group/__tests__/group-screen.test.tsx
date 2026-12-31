@@ -226,12 +226,18 @@ describe("GroupScreen header", () => {
 
   // Shown on phones only, where the sidebar and its Add button are behind the menu.
   it("offers to add an expense to this group", async () => {
-    await renderScreen();
+    const { router } = await renderScreen();
 
-    expect(screen.getByRole("link", { name: "Add expense" })).toHaveAttribute(
-      "href",
-      "/groups/g-1/expenses/new",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Add expense" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ add: 1 }));
+    expect(router.state.location.pathname).toBe("/groups/g-1");
+  });
+
+  it("keeps people and settings shut while the add sheet is open", async () => {
+    await renderScreen(undefined, "/groups/g-1?panel=people&add=1");
+
+    expect(screen.queryByTestId("people-panel")).not.toBeInTheDocument();
   });
 
   it("labels the people and settings button", async () => {
@@ -345,19 +351,31 @@ describe("GroupScreen expenses, my share", () => {
     expect(cellsOf(second!)).toEqual(["ComprasDec 28", "You", "S/ 72.00", "S/ 24.00"]);
   });
 
-  it("opens the edit screen from the row", async () => {
+  it("opens the expense in the sheet from the row or its link", async () => {
     const { router } = await renderScreen();
     await table();
 
     expect(screen.getAllByTestId("expense-edit-link")[0]).toHaveAttribute(
       "href",
-      "/groups/g-1/expenses/e1/edit",
+      "/groups/g-1?edit=e1",
     );
     await userEvent.click(screen.getByRole("cell", { name: /173\.00/ }));
 
+    await waitFor(() => expect(router.state.location.search).toEqual({ edit: "e1" }));
+    expect(router.state.location.pathname).toBe("/groups/g-1");
+    expect(router.state.location.state.addSheet).toBe(true);
+  });
+
+  it("keeps the view when an expense link opens the sheet", async () => {
+    const { router } = await renderScreen(undefined, "/groups/g-1?view=person");
+    await table();
+
+    await userEvent.click(screen.getAllByTestId("expense-edit-link")[0]!);
+
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/groups/g-1/expenses/e1/edit"),
+      expect(router.state.location.search).toEqual({ view: "person", edit: "e1" }),
     );
+    expect(router.state.location.state.addSheet).toBe(true);
   });
 
   it("shows the latest five until asked for all of them", async () => {

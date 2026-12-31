@@ -28,10 +28,11 @@ function props(over: Partial<ExpenseFormProps> = {}): ExpenseFormProps {
 }
 
 async function renderForm(over: Partial<ExpenseFormProps> = {}) {
-  const all = props(over);
+  const onSubmit = vi.fn<ExpenseFormProps["onSubmit"]>();
+  const all = props({ onSubmit, ...over });
   renderInRouter(<ExpenseForm {...all} />, "/groups");
   await screen.findByTestId("expense-amount");
-  return { ...all, user: userEvent.setup() };
+  return { ...all, onSubmit, user: userEvent.setup() };
 }
 
 const amount = () => screen.getByTestId("expense-amount");

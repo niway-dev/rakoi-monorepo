@@ -238,35 +238,17 @@ describe("Sidebar navigation", () => {
 });
 
 describe("Sidebar Add", () => {
-  it("goes straight to a new expense while a group is open", async () => {
-    await renderSidebar("/groups/g-owe");
-
-    expect(screen.getByRole("link", { name: "Add" })).toHaveAttribute(
-      "href",
-      "/groups/g-owe/expenses/new",
-    );
-    // The e2e specs add an expense through this link.
-    expect(screen.getByTestId("add-expense")).toBe(screen.getByRole("link", { name: "Add" }));
-  });
-
-  it("asks where to add it from anywhere else", async () => {
+  it.each(["/groups", "/groups/g-owe", "/wallet"])("opens the add sheet over %s", async (path) => {
     const user = userEvent.setup();
-    await renderSidebar("/groups");
-    await groupLink(/Viaje a Cusco/);
+    const { router } = await renderSidebar(path);
 
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    // The e2e specs add an expense through this button.
+    const add = screen.getByTestId("add-expense");
+    expect(add).toBe(screen.getByRole("button", { name: "Add" }));
+    await user.click(add);
 
-    expect(await screen.findByRole("menuitem", { name: "Entry in my wallet" })).toHaveAttribute(
-      "href",
-      "/wallet",
-    );
-    expect(screen.getByRole("menuitem", { name: "Expense in Viaje a Cusco" })).toHaveAttribute(
-      "href",
-      "/groups/g-owed/expenses/new",
-    );
-    expect(
-      screen.queryByRole("menuitem", { name: "Expense in Archived trip" }),
-    ).not.toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toEqual({ add: 1 }));
+    expect(router.state.location.pathname).toBe(path);
   });
 });
 

@@ -16,8 +16,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   "shell.closeMenu": "Close menu",
   "shell.menuTitle": "Menu",
   "shell.add": "Add",
-  "shell.addWalletEntry": "Entry in my wallet",
-  "shell.addGroupExpense": "Expense in {name}",
   "shell.inbox": "Inbox",
   "shell.unread": "{count} unread",
   "shell.myWallet": "My wallet",
@@ -217,7 +215,10 @@ vi.mock("@/lib/api-fetch", () => ({
 }));
 
 // jsdom has no PointerEvent, which Base UI's checkbox creates on a label click.
-window.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
+// Some test files run without a DOM.
+if (typeof window !== "undefined") {
+  window.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
+}
 
 afterEach(() => {
   cleanup();
