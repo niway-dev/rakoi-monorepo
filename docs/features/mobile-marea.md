@@ -1,0 +1,64 @@
+---
+title: Mobile app on the Marea design
+description: How the Expo app draws the Marea design, which rules every screen follows, and where the app departs from the canvas
+lastVerified: 2026-12-31
+paths:
+  - apps/mobile/app
+  - apps/mobile/components/marea
+  - apps/mobile/constants/marea.ts
+  - apps/mobile/features
+  - apps/mobile/lib
+---
+
+## What it does
+
+The mobile app lets a person split expenses, settle debts, invite people, keep a personal wallet and
+answer what happened in their groups. Every screen follows the "Mobile: Marea" canvas, in light and
+dark. The copy is Spanish; the code is English.
+
+## How it works
+
+1. `constants/marea.ts` holds the colours of both themes and the Geist weights. Screens read them
+   with `useMarea()`; no screen writes a colour of its own.
+2. `components/marea/` holds the building blocks: `Screen` with a fixed footer action, the cyan
+   `NumberCard`, `Row`, `BarRow`, `Field`, `Sheet` and the tab bar.
+3. The tabs are Grupos, Billetera and Actividad. The profile opens from the avatar in the header.
+4. The theme follows the phone unless the person picks one in the profile; the choice is stored on
+   the device.
+5. Screens hold layout and calls. Amounts, splits, names, dates and copy are computed in `lib/` and
+   `features/*/*.ts`, and that is what the tests cover.
+6. Actividad merges three sources: stored notifications, payments that wait for the person's answer,
+   and expenses taken from the balances of each group.
+7. A payment the debtor registers stays pending until the creditor answers "Sí, me llegó" or
+   "No me llegó". The payment sheet starts from the debt minus what is pending.
+
+## Decisions
+
+- **One cyan surface per screen, for the number that matters.** Its text is always `ink`, in both
+  themes, because the card does not change colour. _Rejected:_ a dark variant of the card.
+  _Reopen when:_ the canvas adds one.
+- **Styles are plain `StyleSheet` with tokens.** _Rejected:_ sharing the web components, which are
+  DOM only, and adding a styling library for one app. _Reopen when:_ a second native app appears.
+- **"En qué se fue" shows one bar per expense.** The canvas groups by category and the API has no
+  expense category. _Rejected:_ guessing a category from the description. _Reopen when:_ expenses
+  get a category.
+- **"Nuevo gasto" has no date row.** The API only stores when the expense was created. _Rejected:_ a
+  control that saves nothing. _Reopen when:_ the API accepts an expense date.
+- **Home shows the currency the person uses most,** and names the others in one line each.
+  _Rejected:_ adding amounts of different currencies. _Reopen when:_ the API converts currencies.
+- **Actividad says who paid, not who added an expense.** The API returns the payer only.
+  _Reopen when:_ expenses expose their author.
+- **Anything that cannot be undone asks first in a sheet:** deleting an expense, removing a member,
+  replacing the invite code and disputing a payment. _Rejected:_ the native alert, which ignores the
+  theme. _Reopen when:_ the app gets an undo.
+
+## Gotchas
+
+- Lucide draws `Users` differently from the canvas since its 1.x versions; use `People` from
+  `components/marea/icon.tsx`.
+- Colours of the web export can stay light in dark mode until something changes the theme: the HTML
+  is rendered ahead of time. The phone apps have no such step.
+- The API stores notification titles in English. `features/notifications/copy.ts` rewrites the ones
+  it knows; a new type shows its English title until it is added there.
+- `expo-clipboard` and `react-native-svg` are native modules: an installed build from before them
+  has to be rebuilt.
