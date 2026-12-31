@@ -39,6 +39,10 @@ function monthLabelUtc(month: string): string {
   });
 }
 
+/**
+ * Creates a bill, its month entry and a confirmed ledger entry.
+ * The caller must provide a transactional repo layer so all four writes commit or roll back together.
+ */
 export const createPaidRecurringBill = (
   data: CreatePaidRecurringBillInput,
   userId: string,
