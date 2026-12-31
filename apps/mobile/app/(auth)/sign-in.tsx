@@ -23,10 +23,10 @@ export default function SignInScreen() {
     setLoading(true);
     try {
       const result = await signIn.email({ email: email.trim(), password });
-      if (result.error) setError(authErrorMessage(result.error.code));
+      if (result.error) setError(authErrorMessage(result.error));
       else router.replace("/(tabs)");
     } catch {
-      setError(authErrorMessage(undefined));
+      setError(authErrorMessage());
     }
     setLoading(false);
   }

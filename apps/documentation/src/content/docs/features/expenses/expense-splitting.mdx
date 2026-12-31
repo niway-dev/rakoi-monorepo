@@ -54,7 +54,7 @@ The split type is stored in the database so the edit form can restore the correc
 
 **Split evenly:** `splitEvenly(totalCents, memberIds)` divides equally, distributing remainder centavos to the first N members (e.g., 1000 / 3 = 334 + 333 + 333).
 
-**By amount:** Users enter exact amounts per person. Frontend validates sum matches total (±1 centavo tolerance). Server validates with `validateSplitAmounts()`.
+**By amount:** Users enter exact amounts per person. The web form validates that the sum matches the total (±1 centavo tolerance); the mobile form asks for the exact total. Server validates with `validateSplitAmounts()`.
 
 **Shared + extras (Model B):** Personal extras are subtracted from the total to create a shared pool. The shared pool is split equally, then each person's extra is added back. Formula: `person_total = (total - sum_extras) / N + their_extra`. Domain function `splitWithExtras()` handles this with centavo rounding. The `extraAmount` field is stored per split for edit form restoration.
 
@@ -78,7 +78,7 @@ The `split_type` column defaults to `"even"` for backward compatibility with exi
 
 - ⚠️ Edit form MUST pass `splitType` and `extraAmount` in `initialValues` — without these, the form falls back to pattern detection which cannot distinguish "amounts" from "extras" mode
 - ⚠️ `splitEvenly` remainder goes to first N members deterministically (not random) — this means member order matters
-- ⚠️ Custom/amounts split totals must match within ±1 centavo. The UI shows green/red indicator
+- ⚠️ Custom/amounts split totals must match within ±1 centavo on the web and the server, and exactly on mobile. The web UI shows a green/red indicator; mobile says how much is missing
 - ⚠️ Switching to "By amount" mode pre-fills with equal split — avoids empty inputs
 - ⚠️ Existing expenses without `split_type` default to `"even"` via DB column default
 

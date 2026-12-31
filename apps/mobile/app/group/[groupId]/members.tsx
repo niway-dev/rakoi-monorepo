@@ -12,7 +12,7 @@ import { ConfirmSheet } from "@/components/marea/sheet";
 import { PendingScreen } from "@/components/marea/states";
 import { useAddOfflineMember, useGroupDetail, useRemoveMember } from "@/features/expenses/hooks";
 import type { GroupMember } from "@/features/expenses/types";
-import { canRemoveMember } from "@/features/groups/permissions";
+import { canRemoveMember, removeMemberFailure } from "@/features/groups/permissions";
 import { errorMessage } from "@/lib/error-message";
 import { initials } from "@/lib/names";
 
@@ -116,7 +116,7 @@ export default function GroupMembersScreen() {
           loading={removeMember.isPending}
           error={
             removeMember.isError
-              ? errorMessage(removeMember.error, "No pudimos quitar a esa persona del grupo.")
+              ? errorMessage(removeMember.error, removeMemberFailure(members, currentMemberId))
               : null
           }
           onConfirm={() => removeMember.mutate(removing.id, { onSuccess: () => setRemoving(null) })}

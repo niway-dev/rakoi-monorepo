@@ -29,6 +29,11 @@ const AUTH_MESSAGES: Record<string, string> = {
   PASSWORD_TOO_LONG: "La contraseña es demasiado larga.",
 };
 
-export function authErrorMessage(code: string | undefined): string {
-  return (code && AUTH_MESSAGES[code]) || "No pudimos conectarnos. Inténtalo otra vez.";
+/** Spanish text for a refused sign-in or sign-up. Without an error, no answer came back. */
+export function authErrorMessage(error?: { code?: string }): string {
+  if (!error) return "No pudimos conectarnos. Inténtalo otra vez.";
+  return (
+    (error.code && AUTH_MESSAGES[error.code]) ||
+    "Algo falló de nuestro lado. Inténtalo en un momento."
+  );
 }

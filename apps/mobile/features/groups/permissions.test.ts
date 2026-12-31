@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRemoveMember, isGroupAdmin } from "./permissions";
+import { canRemoveMember, isGroupAdmin, removeMemberFailure } from "./permissions";
 
 const members = [
   { id: "a", role: "admin", isOffline: false },
@@ -27,5 +27,19 @@ describe("canRemoveMember", () => {
   it("lets the rest remove only people without an account", () => {
     expect(canRemoveMember(members, "l", admin!)).toBe(false);
     expect(canRemoveMember(members, "l", sofia!)).toBe(true);
+  });
+});
+
+describe("removeMemberFailure", () => {
+  it("tells a non-admin why the API may refuse", () => {
+    expect(removeMemberFailure(members, "l")).toBe(
+      "No pudimos quitar a esa persona. Si ya tiene gastos, solo un admin puede hacerlo.",
+    );
+  });
+
+  it("does not blame permissions when you are the admin", () => {
+    expect(removeMemberFailure(members, "a")).toBe(
+      "No pudimos quitar a esa persona. Inténtalo otra vez.",
+    );
   });
 });

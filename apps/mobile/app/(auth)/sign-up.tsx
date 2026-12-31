@@ -20,7 +20,8 @@ export default function SignUpScreen() {
     if (!name.trim() || !email.trim() || !password || !confirmation) {
       return "Completa todos los campos.";
     }
-    if (password.length < MIN_PASSWORD_LENGTH) return authErrorMessage("PASSWORD_TOO_SHORT");
+    if (password.length < MIN_PASSWORD_LENGTH)
+      return authErrorMessage({ code: "PASSWORD_TOO_SHORT" });
     if (password !== confirmation) return "Las contraseñas no coinciden.";
     return null;
   }
@@ -35,10 +36,10 @@ export default function SignUpScreen() {
     setLoading(true);
     try {
       const result = await signUp.email({ name: name.trim(), email: email.trim(), password });
-      if (result.error) setError(authErrorMessage(result.error.code));
+      if (result.error) setError(authErrorMessage(result.error));
       else router.replace("/(tabs)");
     } catch {
-      setError(authErrorMessage(undefined));
+      setError(authErrorMessage());
     }
     setLoading(false);
   }

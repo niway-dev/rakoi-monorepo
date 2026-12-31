@@ -22,15 +22,21 @@ describe("errorMessage", () => {
 
 describe("authErrorMessage", () => {
   it("explains wrong credentials and taken emails", () => {
-    expect(authErrorMessage("INVALID_EMAIL_OR_PASSWORD")).toBe(
+    expect(authErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" })).toBe(
       "El correo o la contraseña no coinciden.",
     );
-    expect(authErrorMessage("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL")).toBe(
+    expect(authErrorMessage({ code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" })).toBe(
       "Ya hay una cuenta con ese correo.",
     );
   });
 
-  it("asks to retry when the reason is unknown", () => {
-    expect(authErrorMessage(undefined)).toBe("No pudimos conectarnos. Inténtalo otra vez.");
+  it("blames the connection only when no answer came back", () => {
+    expect(authErrorMessage()).toBe("No pudimos conectarnos. Inténtalo otra vez.");
+  });
+
+  it("asks to retry when the server refuses for another reason", () => {
+    const retry = "Algo falló de nuestro lado. Inténtalo en un momento.";
+    expect(authErrorMessage({ code: "FAILED_TO_CREATE_USER" })).toBe(retry);
+    expect(authErrorMessage({})).toBe(retry);
   });
 });
