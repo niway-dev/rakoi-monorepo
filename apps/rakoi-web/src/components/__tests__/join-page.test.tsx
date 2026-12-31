@@ -5,8 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, ...rest }: { children: React.ReactNode } & Record<string, unknown>) => (
-    <a {...(rest as Record<string, string>)}>{children}</a>
+  Link: ({
+    children,
+    to,
+    params: _params,
+    ...rest
+  }: { children: React.ReactNode; to: string; params?: unknown } & Record<string, unknown>) => (
+    <a href={to} {...(rest as Record<string, string>)}>
+      {children}
+    </a>
   ),
   useNavigate: () => navigate,
   createFileRoute: () => () => ({
@@ -34,7 +41,13 @@ vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
   captureException: vi.fn(),
 }));
+vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
+import { toast } from "@rakoi/web-ui/v2";
+import { captureException, track } from "@/lib/analytics";
 import { JoinPage } from "../../routes/_authenticated/join/$inviteCode";
 
 function wrap(ui: React.ReactNode) {
@@ -46,6 +59,9 @@ beforeEach(() => {
   getGroupByInviteCode.mockReset();
   joinGroup.mockReset();
   navigate.mockReset();
+  vi.mocked(track).mockClear();
+  vi.mocked(captureException).mockClear();
+  vi.mocked(toast.error).mockClear();
 });
 
 describe("JoinPage", () => {
@@ -179,5 +195,78 @@ describe("JoinPage", () => {
     wrap(<JoinPage />);
     // "invalidLink" → raw key "invalidLink"
     await waitFor(() => expect(screen.getByText("invalidLink")).toBeInTheDocument());
+  });
+});
+
+const preview = (
+  userMembershipStatus: "active" | "left" | "none",
+  offlineMembers: Array<{ id: string; displayName: string }> = [],
+) => ({
+  data: {
+    group: { id: "g1", name: "Trip", description: "Cusco", memberCount: 1, currencyCode: "PEN" },
+    userMembershipStatus,
+    offlineMembers,
+  },
+  error: null,
+});
+
+describe("JoinPage as a v2 screen", () => {
+  it("is a v2 screen headed by the group name", async () => {
+    getGroupByInviteCode.mockResolvedValue(preview("none"));
+    const { container } = wrap(<JoinPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Trip" })).toBeInTheDocument();
+    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+    expect(screen.getByText("Cusco")).toBeInTheDocument();
+    expect(screen.getByText("1 member")).toBeInTheDocument();
+  });
+
+  it("links a member to the group with one control", async () => {
+    getGroupByInviteCode.mockResolvedValue(preview("active"));
+    wrap(<JoinPage />);
+    expect(await screen.findByRole("link", { name: "goToGroup" })).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("tracks the view and the join, then opens the group", async () => {
+    getGroupByInviteCode.mockResolvedValue(preview("none"));
+    joinGroup.mockResolvedValue({ data: { groupId: "g1", groupName: "Trip" }, error: null });
+    wrap(<JoinPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^join$/i }));
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith({
+        to: "/groups/$groupId",
+        params: { groupId: "g1" },
+      }),
+    );
+    expect(track).toHaveBeenCalledWith("invite_link_viewed", {
+      membershipStatus: "none",
+      offlineCount: 0,
+    });
+    expect(track).toHaveBeenCalledWith("group_joined_via_link");
+  });
+
+  it("goes back to the list when a claim is cancelled", async () => {
+    getGroupByInviteCode.mockResolvedValue(preview("none", [{ id: "m1", displayName: "newton" }]));
+    wrap(<JoinPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /notInList/i }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: /newton/i })).toBeInTheDocument();
+    expect(joinGroup).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed join on the page, in a toast and to analytics", async () => {
+    getGroupByInviteCode.mockResolvedValue(preview("left"));
+    joinGroup.mockResolvedValue({ data: null, error: { message: "Invite limit reached" } });
+    wrap(<JoinPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "rejoin" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("joinFailed");
+    expect(toast.error).toHaveBeenCalledWith("joinFailed");
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "join_group" });
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
