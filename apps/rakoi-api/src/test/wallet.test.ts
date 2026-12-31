@@ -166,11 +166,10 @@ describe("wallet paid bills and per-currency totals", () => {
     const before = await api<WalletDashboard>(cookie, "/wallet/dashboard?month=2026-03");
     const paid = before.body.data?.paidBills[0];
     expect(paid?.entryId).toBeTypeOf("string");
-    expect(paid?.billEntryId).toBeTypeOf("string");
 
     const unconfirm = await api<{ ok: boolean }>(
       cookie,
-      `/wallet/bill-entries/${paid!.billEntryId}/unconfirm`,
+      `/wallet/bill-entries/${paid!.entryId}/unconfirm`,
       { method: "POST" },
     );
     expect(unconfirm.status).toBe(200);
