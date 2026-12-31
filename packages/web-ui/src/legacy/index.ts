@@ -24,6 +24,4 @@ export * from "./components/drawer";
 export * from "./lib/utils";
 export * from "./lib/normalize-markdown";
 
-import "./styles.css";
-
 // import "./components/markdown-content.css";

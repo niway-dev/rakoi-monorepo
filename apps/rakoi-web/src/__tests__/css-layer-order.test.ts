@@ -44,4 +44,11 @@ describe("CSS cascade layer order", () => {
     );
     expect(readFileSync(path.join(__dirname, "..", "stylex.css"), "utf8")).toMatch(/^@stylex;/m);
   });
+
+  // A JS import ships the legacy sheet a second time, after the app's own CSS,
+  // and its `fixed` then beats the app's `md:static` in production builds.
+  it("loads the legacy styles from CSS only", () => {
+    const entry = path.join(__dirname, "../../../../packages/web-ui/src/legacy/index.ts");
+    expect(readFileSync(entry, "utf8")).not.toMatch(/^import ".*\.css";/m);
+  });
 });
