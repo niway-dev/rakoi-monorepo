@@ -5,7 +5,7 @@ import { orpc } from "@/lib/api-client";
 import { Button, Dialog, DialogContent, Input, Label } from "@rakoi/web-ui";
 import { toast } from "sonner";
 import { captureException } from "@/lib/analytics";
-import { WalletTabBar } from "@/components/wallet-tab-bar";
+import { WalletHeader } from "@/components/v2/wallet/wallet-header";
 import { useAddSheet } from "@/components/v2/add/use-add-sheet";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { RecurringBillRow } from "@rakoi/api-contract";
@@ -476,7 +476,19 @@ export function BillDialog({
 
 // ── Page ──────────────────────────────────────────────────────
 
+/** The Recurring tab: the wallet's header over the list of bills. */
 export function BillsPage() {
+  return (
+    <>
+      <div className="max-w-4xl mx-auto px-4 pt-6">
+        <WalletHeader tab="bills" />
+      </div>
+      <Bills />
+    </>
+  );
+}
+
+function Bills() {
   const t = useTranslations("bills");
   const queryClient = useQueryClient();
   const { data: response, isPending } = useQuery(orpc.wallet.listBills.queryOptions({ input: {} }));
@@ -547,14 +559,14 @@ export function BillsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6 pb-16">
+    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <p className="text-xs font-semibold text-fg-muted uppercase tracking-widest">
             {t("recurring")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-fg">{t("title")}</h1>
+          <h2 className="font-display text-2xl font-bold text-fg">{t("title")}</h2>
         </div>
         <Button onClick={addSheet.showRepeating} data-testid="new-bill-button">
           <Plus size={16} /> {t("newBill")}
@@ -679,8 +691,6 @@ export function BillsPage() {
           isSubmitting={editBill.isPending}
         />
       )}
-
-      <WalletTabBar />
     </div>
   );
 }

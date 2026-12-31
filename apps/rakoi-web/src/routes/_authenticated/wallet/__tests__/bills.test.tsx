@@ -17,7 +17,6 @@ vi.mock("@/lib/api-client", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
-vi.mock("@/components/wallet-tab-bar", () => ({ WalletTabBar: () => null }));
 
 import { renderInRouter } from "@/components/v2/shell/__tests__/render-in-router";
 import { BillsPage } from "../bills";
@@ -47,5 +46,18 @@ describe("<BillsPage /> — adding", () => {
     await userEvent.click(add.at(-1)!);
 
     await waitFor(() => expect(router.state.location.search).toEqual({ add: "repeat" }));
+  });
+});
+
+describe("<BillsPage /> — the wallet's tabs", () => {
+  it("is on Recurring, and goes back to the month", async () => {
+    listBills.mockResolvedValue({ data: [bill], error: null });
+    const { router } = await renderInRouter(<BillsPage />, "/wallet/bills");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "My wallet" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Recurring" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "This month" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/wallet"));
   });
 });
