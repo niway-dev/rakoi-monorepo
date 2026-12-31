@@ -24,6 +24,13 @@ const API_KEYS: Record<string, ApiKey> = {
   "Group not found": "groupNotFound",
 };
 
+/** The HTTP status an API error carries, or null for anything else. */
+export function apiErrorStatus(error: unknown): number | null {
+  if (typeof error !== "object" || error === null || !("status" in error)) return null;
+  const status = (error as { status: unknown }).status;
+  return typeof status === "number" ? status : null;
+}
+
 /**
  * Text for a failed request, or the screen's own fallback. `own` says what a
  * generic API message, such as "Not found", means on that screen.

@@ -91,4 +91,20 @@ describe("apiFetch", () => {
     );
     await expect(apiFetch("/api/v1/groups")).rejects.toThrow("HTTP 502");
   });
+
+  it("carries the HTTP status on errors, so a screen can treat 429 differently", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ message: "Reminder already sent in the last 24 hours" }), {
+            status: 429,
+          }),
+      ),
+    );
+    await expect(apiFetch("/api/v1/payments/remind", { method: "POST" })).rejects.toMatchObject({
+      message: "Reminder already sent in the last 24 hours",
+      status: 429,
+    });
+  });
 });
