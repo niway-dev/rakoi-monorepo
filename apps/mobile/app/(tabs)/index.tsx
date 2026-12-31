@@ -1,25 +1,36 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Bell } from "lucide-react-native";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useState } from "react";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
-import { IconButton } from "@/components/marea/buttons";
+import { IconButton, SmallButton } from "@/components/marea/buttons";
 import { Fab } from "@/components/marea/fab";
+import { FormError } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
-import { Row, RowFigure } from "@/components/marea/row";
 import { Screen, SectionHeading, TabHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
-import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
-import { Caption } from "@/components/marea/text";
-import { useGroups } from "@/features/expenses/hooks";
-import type { GroupSummary } from "@/features/expenses/types";
-import { balanceLabel, netByCurrency, netLabel } from "@/features/groups/net-summary";
-import { useUnreadCount } from "@/features/notifications/hooks";
+import { Caption, Txt } from "@/components/marea/text";
+import {
+  useAnswerPayment,
+  useAnswerFriendRequest,
+  useUnreadCount,
+} from "@/features/notifications/hooks";
+import { FriendRequestSheet } from "@/features/notifications/friend-request-sheet";
+import { SettleSheet } from "@/features/expenses/settle-sheet";
+import { netByCurrency, netLabel } from "@/features/groups/net-summary";
+import { useHomeTodo, useRemindDebt } from "@/features/home/hooks";
+import { withHandled } from "@/features/home/todo";
+import type { HandledEntry, TodoAction, TodoItem, TodoSection } from "@/features/home/todo";
 import { EntrySheet } from "@/features/wallet/entry-sheet";
+import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
+import { apiErrorStatus, errorMessage } from "@/lib/error-message";
 import { formatAmount } from "@/lib/format";
-import { groupInitials } from "@/lib/names";
+import { initials } from "@/lib/names";
+import { plural } from "@/lib/plural";
 
 function ActivityBell({ unread }: { unread: number }) {
   const { colors } = useMarea();
@@ -41,93 +52,327 @@ function ActivityBell({ unread }: { unread: number }) {
   );
 }
 
-function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
+function TodoRow({
+  item,
+  done,
+  right,
+  last,
+  onPress,
+}: {
+  item: TodoItem;
+  done: boolean;
+  right?: ReactNode;
+  last: boolean;
+  onPress?: () => void;
+}) {
   const { colors } = useMarea();
   const { t } = useI18n();
-  const { userBalance: balance } = group;
+  const body = (
+    <>
+      <Avatar letters={initials(item.who)} />
+      <View style={styles.todoMain}>
+        <Txt weight={500} numberOfLines={2} color={done ? colors.text2 : colors.text}>
+          {item.title}
+        </Txt>
+        <Caption numberOfLines={2} color={done ? colors.winkText : colors.text2}>
+          {done ? t.home.done : item.detail}
+        </Caption>
+      </View>
+    </>
+  );
   return (
-    <Row
-      left={<Avatar letters={groupInitials(group.name)} />}
-      title={group.name}
-      right={
-        balance === 0 ? (
-          <Caption weight={600} color={colors.winkText}>
-            {balanceLabel(0, t)}
-          </Caption>
-        ) : (
-          <RowFigure caption={balanceLabel(balance, t)}>
-            {formatAmount(Math.abs(balance), group.currencyCode)}
-          </RowFigure>
-        )
-      }
-      last={last}
-      onPress={() => router.push(`/group/${group.id}`)}
-    />
+    <View
+      style={[
+        styles.todo,
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
+      ]}
+    >
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          style={({ pressed }) => [styles.todoTap, pressed && styles.pressed]}
+        >
+          {body}
+        </Pressable>
+      ) : (
+        <View style={styles.todoTap}>{body}</View>
+      )}
+      {right ? <View style={styles.todoAction}>{right}</View> : null}
+    </View>
   );
 }
 
 export default function HomeScreen() {
   const { t } = useI18n();
-  const groups = useGroups();
+  const home = useHomeTodo();
   const { data: unread = 0 } = useUnreadCount();
+  const confirmPayment = useAnswerPayment();
+  const confirmEntry = useConfirmEntry();
+  const unconfirmEntry = useUnconfirmEntry();
+  const acceptFriend = useAnswerFriendRequest();
+  const remind = useRemindDebt();
   const [adding, setAdding] = useState(false);
+  const [handled, setHandled] = useState<Record<string, HandledEntry>>({});
+  const [settling, setSettling] = useState<Extract<TodoAction, { kind: "settle" }> | null>(null);
+  const [request, setRequest] = useState<{ who: string; friendshipId: string } | null>(null);
   const header = <TabHeader title="Rakoi" action={<ActivityBell unread={unread} />} />;
 
-  if (!groups.data) {
+  // A handled row stays until the screen reloads or loses focus.
+  useFocusEffect(
+    useCallback(() => {
+      return () => setHandled({});
+    }, []),
+  );
+
+  const refresh = () => {
+    setHandled({});
+    return home.refetch();
+  };
+
+  if (home.isPending) return <PendingScreen header={header} onRetry={home.refetch} />;
+  if (!home.hasData && home.isError) {
+    return <PendingScreen header={header} error={t.home.loadError} onRetry={refresh} />;
+  }
+
+  const shown = withHandled(home.todo, handled);
+  const pendingCount = shown.now.filter((item) => !handled[item.id]).length;
+  const countLabel =
+    pendingCount === 0 ? t.home.nothingPending : plural(pendingCount, t.nouns.pending);
+  const busy =
+    confirmPayment.isPending ||
+    confirmEntry.isPending ||
+    unconfirmEntry.isPending ||
+    acceptFriend.isPending ||
+    remind.isPending;
+
+  function markDone(item: TodoItem, section: TodoSection, shownIndex: number) {
+    const base = home.todo[section].findIndex((candidate) => candidate.id === item.id);
+    const index = base >= 0 ? base : shownIndex;
+    setHandled((previous) => ({ ...previous, [item.id]: { item, section, index } }));
+  }
+
+  function act(item: TodoItem, section: TodoSection, index: number) {
+    const action = item.action;
+    if (!action) return;
+    const done = () => markDone(item, section, index);
+    if (action.kind === "confirmPayment") {
+      confirmPayment.mutate(
+        { paymentId: action.paymentId, groupId: action.groupId, received: true },
+        { onSuccess: done },
+      );
+    } else if (action.kind === "confirmBill") {
+      confirmEntry.mutate(action.entryId, { onSuccess: done });
+    } else if (action.kind === "acceptFriend") {
+      acceptFriend.mutate({ friendshipId: action.friendshipId, accept: true }, { onSuccess: done });
+    } else if (action.kind === "remind") {
+      remind.mutate(
+        {
+          groupId: action.groupId,
+          debtorMemberId: action.debtorMemberId,
+          amount: action.amount,
+          currency: action.currency,
+        },
+        { onSuccess: done },
+      );
+    } else if (action.kind === "settle") {
+      setSettling(action);
+    }
+  }
+
+  function undo(item: TodoItem) {
+    if (item.action?.kind !== "confirmBill") return;
+    const entryId = item.action.entryId;
+    unconfirmEntry.mutate(entryId, {
+      onSuccess: () =>
+        setHandled((previous) => {
+          const next = { ...previous };
+          delete next[item.id];
+          return next;
+        }),
+    });
+  }
+
+  function actionPending(item: TodoItem): boolean {
+    const action = item.action;
+    if (!action) return false;
+    if (action.kind === "confirmPayment") {
+      return confirmPayment.isPending && confirmPayment.variables?.paymentId === action.paymentId;
+    }
+    if (action.kind === "confirmBill") {
+      return confirmEntry.isPending && confirmEntry.variables === action.entryId;
+    }
+    if (action.kind === "acceptFriend") {
+      return acceptFriend.isPending && acceptFriend.variables?.friendshipId === action.friendshipId;
+    }
+    if (action.kind === "remind") {
+      return (
+        remind.isPending &&
+        remind.variables?.groupId === action.groupId &&
+        remind.variables?.debtorMemberId === action.debtorMemberId
+      );
+    }
+    return false;
+  }
+
+  function undoPending(item: TodoItem): boolean {
     return (
-      <PendingScreen
-        header={header}
-        error={groups.isError ? t.common.loadGroupsError : null}
-        onRetry={groups.refetch}
+      unconfirmEntry.isPending &&
+      item.action?.kind === "confirmBill" &&
+      unconfirmEntry.variables === item.action.entryId
+    );
+  }
+
+  function openRow(item: TodoItem) {
+    if (item.kind === "friend") {
+      if (handled[item.id] || item.action?.kind !== "acceptFriend") return;
+      setRequest({ who: item.who, friendshipId: item.action.friendshipId });
+      return;
+    }
+    if (item.kind === "bill") {
+      router.push("/wallet");
+      return;
+    }
+    if (item.groupId) router.push(`/group/${item.groupId}/balances`);
+  }
+
+  function rightFor(item: TodoItem, done: boolean, section: TodoSection, index: number) {
+    if (done) {
+      if (!item.undo) return null;
+      return (
+        <SmallButton
+          label={t.home.undo}
+          loading={undoPending(item)}
+          disabled={busy}
+          onPress={() => undo(item)}
+        />
+      );
+    }
+    if (!item.actionLabel || !item.action) return null;
+    return (
+      <SmallButton
+        label={item.actionLabel}
+        loading={actionPending(item)}
+        disabled={busy}
+        onPress={() => act(item, section, index)}
       />
     );
   }
 
-  const [main, ...others] = netByCurrency(groups.data);
-  const { currency, net, owed, owes } = main!;
-  const amount = Math.abs(net);
+  const errors = [
+    confirmPayment.isError ? errorMessage(confirmPayment.error, t.activity.confirmError, t) : null,
+    confirmEntry.isError ? errorMessage(confirmEntry.error, t.wallet.confirmError, t) : null,
+    unconfirmEntry.isError ? errorMessage(unconfirmEntry.error, t.home.undoError, t) : null,
+    acceptFriend.isError ? errorMessage(acceptFriend.error, t.activity.friendAnswerError, t) : null,
+    remind.isError
+      ? apiErrorStatus(remind.error) === 429
+        ? t.home.remindSent
+        : errorMessage(remind.error, t.home.remindError, t)
+      : null,
+  ].filter((message): message is string => message !== null);
+
+  const net = home.groups ? netByCurrency(home.groups) : null;
+  const [main, ...others] = net ?? [];
+  const empty = shown.now.length === 0 && shown.later.length === 0;
 
   return (
     <>
       <Screen
         header={header}
-        onRefresh={groups.refetch}
+        onRefresh={refresh}
         fab={<Fab label={t.home.fab} onPress={() => setAdding(true)} />}
       >
-        <MoneyCard
-          amount={amount}
-          currency={currency}
-          label={netLabel(net, t)}
-          footer={
-            <>
-              <CardFact>{t.common.youAreOwed(formatAmount(owed, currency))}</CardFact>
-              <CardFact>{t.common.youOwe(formatAmount(owes, currency))}</CardFact>
-            </>
-          }
-        />
-        {others
-          .filter((other) => other.net !== 0)
-          .map((other) => (
-            <Caption key={other.currency} style={styles.other}>
-              {t.home.otherCurrency(
-                netLabel(other.net, t),
-                formatAmount(Math.abs(other.net), other.currency),
-              )}
-            </Caption>
-          ))}
+        {main ? (
+          <>
+            <MoneyCard
+              amount={Math.abs(main.net)}
+              currency={main.currency}
+              label={netLabel(main.net, t)}
+              footer={
+                <>
+                  <CardFact>{t.common.youAreOwed(formatAmount(main.owed, main.currency))}</CardFact>
+                  <CardFact>{t.common.youOwe(formatAmount(main.owes, main.currency))}</CardFact>
+                </>
+              }
+            />
+            {others
+              .filter((other) => other.net !== 0)
+              .map((other) => (
+                <Caption key={other.currency} style={styles.other}>
+                  {t.home.otherCurrency(
+                    netLabel(other.net, t),
+                    formatAmount(Math.abs(other.net), other.currency),
+                  )}
+                </Caption>
+              ))}
+          </>
+        ) : null}
 
-        <SectionHeading bottom={4}>{t.home.myGroups}</SectionHeading>
-        {groups.data.map((group, i) => (
-          <GroupRow key={group.id} group={group} last={i === groups.data.length - 1} />
-        ))}
-        {groups.data.length === 0 ? (
-          <Notice action={t.home.goToGroups} onAction={() => router.navigate("/groups")}>
-            {t.common.emptyGroups}
+        {home.isError ? (
+          <Notice action={t.common.retry} onAction={refresh}>
+            {t.home.partialError}
           </Notice>
+        ) : null}
+
+        {errors.map((message) => (
+          <FormError key={message}>{message}</FormError>
+        ))}
+
+        <SectionHeading action={<Caption>{countLabel}</Caption>}>{t.home.nowTitle}</SectionHeading>
+        {shown.now.map((item, i) => (
+          <TodoRow
+            key={item.id}
+            item={item}
+            done={Boolean(handled[item.id])}
+            right={rightFor(item, Boolean(handled[item.id]), "now", i)}
+            last={i === shown.now.length - 1}
+            onPress={() => openRow(item)}
+          />
+        ))}
+
+        {empty ? <Notice>{t.home.empty}</Notice> : null}
+
+        {shown.later.length > 0 ? (
+          <>
+            <SectionHeading>{t.home.laterTitle}</SectionHeading>
+            {shown.later.map((item, i) => (
+              <TodoRow
+                key={item.id}
+                item={item}
+                done={Boolean(handled[item.id])}
+                right={rightFor(item, Boolean(handled[item.id]), "later", i)}
+                last={i === shown.later.length - 1}
+                onPress={() => openRow(item)}
+              />
+            ))}
+          </>
         ) : null}
       </Screen>
 
       {adding ? <EntrySheet onClose={() => setAdding(false)} /> : null}
+
+      {settling ? (
+        <SettleSheet
+          groupId={settling.groupId}
+          debt={settling.debt}
+          pending={settling.pending}
+          payable={settling.payable}
+          creditorIsOffline={settling.creditorIsOffline}
+          names={settling.names}
+          currentMemberId={settling.currentMemberId}
+          currency={settling.currency}
+          onClose={() => setSettling(null)}
+        />
+      ) : null}
+
+      {request ? (
+        <FriendRequestSheet
+          who={request.who}
+          friendshipId={request.friendshipId}
+          onAnswered={() => setRequest(null)}
+          onClose={() => setRequest(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -143,4 +388,16 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 2,
   },
+  todo: { flexDirection: "row", alignItems: "center", gap: 12 },
+  todoTap: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    minHeight: 70,
+  },
+  todoMain: { flex: 1, minWidth: 0 },
+  todoAction: { flexShrink: 0 },
+  pressed: { opacity: 0.6 },
 });

@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 
+import { useHomeTodo } from "@/features/home/hooks";
 import { useUnreadCount } from "@/features/notifications/hooks";
+import { plural } from "@/lib/plural";
 import { Icon, People } from "./icon";
 import { useI18n } from "./i18n";
 import { useMarea } from "./theme";
@@ -25,6 +27,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const { t } = useI18n();
   const { bottom } = useSafeAreaInsets();
   const { data: unread = 0 } = useUnreadCount();
+  const { todo } = useHomeTodo();
+  const pendingCount = todo.now.length;
 
   return (
     <View style={{ backgroundColor: colors.page }}>
@@ -41,13 +45,15 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           const label = t.tabs[tab.labelKey];
           const active = state.index === index;
           const color = active ? colors.accentText : colors.text2;
-          const hasNews = route.name === "index" && unread > 0 && !active;
+          const hasNews = route.name === "index" && (unread > 0 || pendingCount > 0) && !active;
+          const newsLabel =
+            unread > 0 ? t.tabs.unread(unread) : plural(pendingCount, t.nouns.pending);
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={hasNews ? `${label}, ${t.tabs.unread(unread)}` : label}
+              accessibilityLabel={hasNews ? `${label}, ${newsLabel}` : label}
               onPress={() => {
                 const event = navigation.emit({
                   type: "tabPress",
