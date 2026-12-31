@@ -205,8 +205,8 @@ const styles = stylex.create({
     maxWidth: 480,
   },
   actions: {
-    alignItems: "stretch",
-    alignSelf: { default: "stretch", [WIDE]: "center" },
+    alignItems: "center",
+    alignSelf: "center",
     display: "flex",
     flexDirection: { default: "column", [WIDE]: "row" },
     gap: layout.space3,

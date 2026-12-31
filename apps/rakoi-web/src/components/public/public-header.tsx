@@ -43,7 +43,10 @@ export function PublicHeader({ isAuthenticated, userName, userEmail, theme }: Pu
     <header {...stylex.props(styles.bar)}>
       <Link to={isAuthenticated ? "/groups" : "/"} {...stylex.props(styles.brand)}>
         <img src="/logo.svg" alt="Rakoi" {...stylex.props(styles.logo)} />
-        <span aria-hidden="true" {...stylex.props(styles.wordmark)}>
+        <span
+          aria-hidden="true"
+          {...stylex.props(styles.wordmark, isAuthenticated && styles.wordmarkSignedIn)}
+        >
           Rakoi
         </span>
       </Link>
@@ -220,6 +223,7 @@ const styles = stylex.create({
     alignItems: "center",
     color: colors.foreground,
     display: "inline-flex",
+    flexShrink: 0,
     gap: layout.space2,
     minHeight: 44,
     minWidth: 44,
@@ -237,14 +241,22 @@ const styles = stylex.create({
     letterSpacing: "-0.02em",
     lineHeight: 1,
   },
+  // Signed in, the Spanish nav leaves no room for the name on small phones.
+  wordmarkSignedIn: {
+    display: { default: "inline", "@media (max-width: 389px)": "none" },
+  },
   actions: {
     alignItems: "center",
     display: "flex",
-    gap: { default: layout.space3, [NARROW]: layout.space1 },
+    gap: {
+      default: layout.space3,
+      [NARROW]: layout.space1,
+      "@media (max-width: 359px)": 0,
+    },
   },
   nav: {
     display: "flex",
-    gap: { default: layout.space4, [NARROW]: layout.space3 },
+    gap: { default: layout.space4, [NARROW]: layout.space2 },
   },
   navLink: {
     alignItems: "center",
@@ -254,7 +266,7 @@ const styles = stylex.create({
     boxSizing: "border-box",
     color: colors.mutedForeground,
     display: "inline-flex",
-    fontSize: 14,
+    fontSize: { default: 14, [NARROW]: 13 },
     fontWeight: 500,
     height: 44,
     textDecorationLine: "none",

@@ -164,7 +164,10 @@ function SeeDetailsDialog({ redirectPath }: { redirectPath: string }) {
       </DialogTrigger>
       <DialogContent closeLabel={tCommon("close")}>
         <DialogHeader>
-          <DialogTitle>{t("detailsTitle")}</DialogTitle>
+          <DialogTitle style={styles.detailsTitle}>
+            <Lock size={16} aria-hidden="true" {...stylex.props(styles.detailsIcon)} />
+            {t("detailsTitle")}
+          </DialogTitle>
           <DialogDescription>{t("detailsDesc")}</DialogDescription>
         </DialogHeader>
         <ul {...stylex.props(styles.benefits)}>
@@ -352,6 +355,15 @@ const styles = stylex.create({
     color: brand.textAccent,
     fontFamily: typography.fontSans,
     fontWeight: 700,
+  },
+  detailsTitle: {
+    alignItems: "center",
+    display: "flex",
+    gap: layout.space2,
+  },
+  detailsIcon: {
+    color: colors.mutedForeground,
+    flexShrink: 0,
   },
   benefits: {
     display: "flex",
