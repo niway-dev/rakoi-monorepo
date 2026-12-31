@@ -15,7 +15,8 @@ import { usePaymentRefresh } from "./use-payment-refresh";
 
 const styles = stylex.create({
   root: {
-    backgroundColor: colors.accent,
+    // Plain fill: the confirm button is tinted and would vanish into a tinted box.
+    backgroundColor: colors.card,
     borderColor: brand.textAccent,
     borderRadius: radius.button,
     borderStyle: "solid",

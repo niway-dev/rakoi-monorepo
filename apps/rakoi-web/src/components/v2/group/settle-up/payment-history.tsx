@@ -16,7 +16,9 @@ const styles = stylex.create({
     alignSelf: "flex-start",
     gap: 6,
     height: 44,
-    paddingInline: 0,
+    // The label lines up with the rows; the hover fill keeps room around it.
+    marginInlineStart: -12,
+    paddingInline: 12,
   },
   list: {
     listStyle: "none",
