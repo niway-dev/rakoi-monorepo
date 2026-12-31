@@ -60,6 +60,17 @@ export interface CreateEntryInput {
   date: string;
 }
 
+export interface GroupRecurring {
+  configId: string;
+  groupId: string;
+  groupName: string;
+  name: string;
+  amount: number;
+  currency: string;
+  frequency: string;
+  userShare: number;
+}
+
 export interface CreateBillInput {
   name: string;
   amount: number;
