@@ -585,6 +585,18 @@ describe("PeopleSettingsSheet: sharing", () => {
     });
   });
 
+  it("reports when the clipboard refuses the summary link", async () => {
+    const { sheet, user, writeText } = await renderSheet();
+    writeText.mockRejectedValue(new Error("denied"));
+    await sheet.findByRole("link", { name: "Share the summary on WhatsApp" });
+    await user.click(sheet.getByRole("button", { name: "Copy link to the summary" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't copy the link"));
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+      source: "share_summary_modal_copy",
+    });
+    expect(track).not.toHaveBeenCalledWith("share_summary_copied");
+  });
+
   it("sends the invitation by WhatsApp", async () => {
     const { sheet, user } = await renderSheet();
     const link = sheet.getByRole("link", { name: "Share the invitation on WhatsApp" });
@@ -631,8 +643,13 @@ describe("PeopleSettingsSheet: sharing", () => {
     vi.mocked(api.sharing.getGroupShareLink).mockResolvedValue(ok({ slug: null }));
     vi.mocked(api.sharing.generateShareSummary).mockResolvedValue(failed);
     const { sheet, user } = await renderSheet();
-    await user.click(sheet.getByRole("button", { name: "Copy link to the summary" }));
+    const copy = sheet.getByRole("button", { name: "Copy link to the summary" });
+    await user.click(copy);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't create the link"));
+    // The button comes back once the copy has given up too.
+    await waitFor(() => expect(copy).toBeEnabled());
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
       source: "share_summary_modal_generate",
     });

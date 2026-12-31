@@ -5,7 +5,20 @@ import type { ExpenseRow, GroupDetailResult } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({
   api: {
-    groups: { getBalances: vi.fn() },
+    // The group screen also mounts the people and settings sheet.
+    groups: {
+      getBalances: vi.fn(),
+      updateGroup: vi.fn(),
+      deleteGroup: vi.fn(),
+      addOfflineMember: vi.fn(),
+      removeGroupMember: vi.fn(),
+      regenerateInviteCode: vi.fn(),
+      updateInviteSettings: vi.fn(),
+    },
+    sharing: {
+      getGroupShareLink: vi.fn().mockResolvedValue({ data: { slug: null }, error: null }),
+      generateShareSummary: vi.fn(),
+    },
     recurring: {
       getRecurringConfigs: vi.fn(),
       toggleRecurringConfig: vi.fn(),
