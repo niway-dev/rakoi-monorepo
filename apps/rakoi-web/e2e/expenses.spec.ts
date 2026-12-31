@@ -76,6 +76,9 @@ test("by-amount split applies custom shares", async ({ page }) => {
 
   // Switch to "by amount" and give an uneven 5 / 15 split.
   await page.getByTestId("split-mode-amounts").click();
+  // The new member's row arrives with a refetch and can land above the first one,
+  // so filling by position before both exist writes twice into the same field.
+  await expect(page.getByTestId("split-amount")).toHaveCount(2);
   await page.getByTestId("split-amount").nth(0).fill("5");
   await page.getByTestId("split-amount").nth(1).fill("15");
   await page.getByTestId("expense-submit").click();
