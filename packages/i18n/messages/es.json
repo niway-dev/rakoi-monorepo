@@ -655,7 +655,7 @@
     "removeNamed": "Quitar a {name}",
     "removeTitle": "¿Quitar a {name}?",
     "removeDesc": "{name} saldrá del grupo. Esto no se puede deshacer.",
-    "removeBalance": "Hay un saldo sin saldar: {amounts}. Quitar a esta persona no lo paga, y las cuentas del grupo pueden dejar de cuadrar.",
+    "removeBalance": "Hay un saldo pendiente: {amounts}. Quitar a esta persona no lo paga, y las cuentas del grupo pueden dejar de cuadrar.",
     "owes": "debe {amount}",
     "isOwed": "le deben {amount}",
     "remove": "Quitar",

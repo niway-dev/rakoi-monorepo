@@ -54,7 +54,7 @@ export function DeleteGroup(props: DeleteGroupProps) {
 
   return (
     <>
-      <Button variant="ghost" style={sheetStyles.textButton} onClick={() => setOpen(true)}>
+      <Button variant="link" style={sheetStyles.textButton} onClick={() => setOpen(true)}>
         <Trash2 size={18} aria-hidden="true" />
         {t("deleteGroup")}
       </Button>

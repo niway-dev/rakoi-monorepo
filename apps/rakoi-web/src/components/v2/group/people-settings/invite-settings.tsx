@@ -58,7 +58,7 @@ export function InviteSettings({ group }: { group: GroupDetail }) {
   return (
     <>
       <Button
-        variant="ghost"
+        variant="link"
         style={sheetStyles.textButton}
         aria-expanded={open}
         onClick={() => setOpen(!open)}

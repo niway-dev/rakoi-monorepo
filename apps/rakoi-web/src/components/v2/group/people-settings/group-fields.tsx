@@ -9,6 +9,11 @@ import { CATEGORY_ICONS } from "@/lib/groups/group-category";
 import { sheetStyles } from "./styles";
 
 const styles = stylex.create({
+  fields: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+  },
   field: {
     display: "flex",
     flexDirection: "column",
@@ -93,7 +98,7 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
   const category = (chosen in CATEGORY_ICONS ? chosen : "other") as Category;
 
   return (
-    <>
+    <div {...stylex.props(styles.fields)}>
       <form {...stylex.props(styles.field)} onSubmit={submit}>
         <Label htmlFor="group-name" style={sheetStyles.label}>
           {t("groupName")}
@@ -111,7 +116,7 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
       <div {...stylex.props(styles.field)}>
         <Button
           type="button"
-          variant="ghost"
+          variant="link"
           style={sheetStyles.textButton}
           aria-expanded={choosing}
           onClick={() => setChoosing(!choosing)}
@@ -137,6 +142,6 @@ function EditableGroupFields({ group }: { group: GroupDetail }) {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

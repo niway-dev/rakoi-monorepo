@@ -173,7 +173,7 @@ function SummaryRow({ group, isAdmin }: { group: GroupDetail; isAdmin: boolean }
       </div>
       {isAdmin && slug && (
         <Button
-          variant="ghost"
+          variant="link"
           style={sheetStyles.textButton}
           disabled={generate.isPending}
           onClick={() =>
