@@ -36,6 +36,9 @@ export type {
   Payment,
 } from "./groups.contract";
 
+export type { FriendRequestRow } from "./friends.contract";
+export type { NotificationRow } from "./notifications.contract";
+
 export type {
   LedgerEntryRow,
   RecurringBillRow,
