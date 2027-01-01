@@ -27,7 +27,7 @@ A Bun and Turborepo monorepo in TypeScript, with DDD and hexagonal architecture.
 | `packages/application`             | Use cases, which depend only on the domain interfaces                       |
 | `packages/api-contract`            | The API contract that the web app, the mobile app and the API share         |
 | `packages/infra-*`                 | Database (Drizzle on Neon), auth (Better Auth), email, Cloudflare, env vars |
-| `packages/web-ui`                  | React components                                                            |
+| `packages/web-ui`                  | StyleX components from the @niway registry, on Base UI, shipped as source   |
 | `packages/i18n`, `packages/config` | Translations; shared TypeScript configuration                               |
 
 The dependency rule is strict: `domain <- application <- infra-*`, and only the apps wire them together. [CLAUDE.md](CLAUDE.md) has the rules, and [the documentation](apps/documentation/src/content/docs) explains them.

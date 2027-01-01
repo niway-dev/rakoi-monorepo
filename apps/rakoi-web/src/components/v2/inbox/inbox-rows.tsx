@@ -7,7 +7,7 @@ import type { CURRENCY_VALUES } from "@rakoi/domain/constants";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, radius } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, toast } from "@rakoi/web-ui/v2";
+import { Button, toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { formatDay } from "../add/days";

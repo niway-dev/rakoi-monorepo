@@ -11,7 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { InitialsAvatar } from "../primitives/initials-avatar";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { formatShellMoney } from "./money";

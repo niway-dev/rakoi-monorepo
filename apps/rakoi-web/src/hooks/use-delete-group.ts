@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "@rakoi/i18n";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
 import { useGroupRefresh } from "@/hooks/use-group-refresh";

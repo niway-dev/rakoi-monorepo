@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslations } from "@rakoi/i18n";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { CreateGroupDialog } from "@/components/v2/shell/create-group-dialog";
 import { JoinGroupDialog } from "@/components/v2/shell/join-group-dialog";
 import { useGroups } from "@/hooks/use-groups";

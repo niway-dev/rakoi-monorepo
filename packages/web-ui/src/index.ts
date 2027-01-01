@@ -1,7 +1,6 @@
 /*
- * The v2 entry, `@rakoi/web-ui/v2`: @niway StyleX components, shipped as
- * TypeScript source that each web app compiles. New screens import from here;
- * the package root still serves the old library in src/legacy.
+ * The shared components: @niway StyleX components, shipped as TypeScript source
+ * that each web app compiles.
  */
 export * from "./components/ui/accordion";
 export * from "./components/ui/alert-dialog";

@@ -12,7 +12,7 @@ import {
   Input,
   Label,
   toast,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { useJoinGroup } from "@/hooks/use-groups";
 import { dialogStyles } from "./dialog-styles";
 

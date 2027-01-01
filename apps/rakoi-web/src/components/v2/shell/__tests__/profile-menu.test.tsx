@@ -4,15 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server-functions/set-theme", () => ({ setTheme: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 const signOut = vi.fn();
 vi.mock("@/hooks/use-session", () => ({ useSignOut: () => ({ mutate: signOut }) }));
 
 import { useLocale } from "@rakoi/i18n";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { setTheme } from "@/server-functions/set-theme";
 import { ProfileMenu } from "../profile-menu";

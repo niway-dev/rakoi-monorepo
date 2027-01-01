@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { dialogStyles } from "../shell/dialog-styles";
 import { formStyles } from "./form-styles";
 

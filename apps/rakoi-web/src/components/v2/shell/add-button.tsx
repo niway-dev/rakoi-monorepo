@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { useAddSheet } from "../add/use-add-sheet";
 
 const styles = stylex.create({

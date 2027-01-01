@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import * as stylex from "@stylexjs/stylex";
 import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
+import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
+import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { ArrowLeft, Lock, SearchX } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import { useGroupDetail, groupDetailQueryOptions } from "@/hooks/use-group-detail";
@@ -45,44 +48,116 @@ function GroupDetailPage() {
   return <GroupScreen key={groupId} detail={response.data} />;
 }
 
-// --- Shared Small Components ---
+// --- Loading and load failure ---
+
+const styles = stylex.create({
+  page: {
+    boxSizing: "border-box",
+    fontFamily: typography.fontSans,
+    marginInline: "auto",
+    paddingInline: 16,
+    width: "100%",
+  },
+  errorPage: {
+    maxWidth: 448,
+    paddingBlock: 64,
+  },
+  errorContent: {
+    alignItems: "center",
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+    paddingBlock: 32,
+    paddingInline: 32,
+    textAlign: "center",
+  },
+  errorIcon: {
+    alignItems: "center",
+    backgroundColor: colors.muted,
+    borderRadius: 9999,
+    color: colors.mutedForeground,
+    display: "flex",
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  errorTitle: {
+    fontSize: 18,
+    lineHeight: "28px",
+  },
+  errorBody: {
+    color: colors.mutedForeground,
+    fontSize: 14,
+    margin: 0,
+  },
+  back: {
+    marginBlockStart: 8,
+    paddingInline: 12,
+  },
+  loadingPage: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+    maxWidth: 896,
+    paddingBlock: 32,
+  },
+  pair: {
+    display: "grid",
+    gap: 10,
+    gridTemplateColumns: "1fr 1fr",
+  },
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+  },
+  heading: {
+    height: 40,
+    width: "33.333%",
+  },
+  amount: {
+    height: 80,
+  },
+  bar: {
+    height: 64,
+  },
+  row: {
+    height: 96,
+  },
+  footer: {
+    height: 40,
+    width: "50%",
+  },
+});
 
 function GroupLoadError({ code }: { code: string | undefined }) {
   const t = useTranslations("groups");
   const variant =
     code === "FORBIDDEN"
-      ? {
-          icon: <Lock className="h-6 w-6 text-fg-muted" />,
-          title: t("private"),
-          body: t("privateDesc"),
-        }
+      ? { Icon: Lock, title: t("private"), body: t("privateDesc") }
       : code === "NOT_FOUND"
-        ? {
-            icon: <SearchX className="h-6 w-6 text-fg-muted" />,
-            title: t("notFound"),
-            body: t("notFoundDesc"),
-          }
-        : {
-            icon: <SearchX className="h-6 w-6 text-fg-muted" />,
-            title: t("loadError"),
-            body: t("loadErrorDesc"),
-          };
+        ? { Icon: SearchX, title: t("notFound"), body: t("notFoundDesc") }
+        : { Icon: SearchX, title: t("loadError"), body: t("loadErrorDesc") };
 
   return (
-    <div className="container mx-auto px-4 py-16 max-w-md" data-testid="group-load-error">
+    <div data-testid="group-load-error" {...stylex.props(styles.page, styles.errorPage)}>
       <Card>
-        <CardContent className="p-8 flex flex-col items-center text-center gap-3">
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
-            {variant.icon}
+        <CardContent style={styles.errorContent}>
+          <div {...stylex.props(styles.errorIcon)}>
+            <variant.Icon size={24} aria-hidden="true" />
           </div>
-          <h1 className="font-display font-bold text-lg text-fg">{variant.title}</h1>
-          <p className="text-sm text-fg-muted">{variant.body}</p>
-          <Link to="/groups" className="no-underline mt-2">
-            <Button variant="outline" size="sm">
-              <ArrowLeft />
-              {t("backToGroups")}
-            </Button>
-          </Link>
+          <h1 {...stylex.props(text.title, styles.errorTitle)}>{variant.title}</h1>
+          <p {...stylex.props(styles.errorBody)}>{variant.body}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            style={styles.back}
+            nativeButton={false}
+            render={<Link to="/groups" />}
+          >
+            <ArrowLeft size={14} />
+            {t("backToGroups")}
+          </Button>
         </CardContent>
       </Card>
     </div>
@@ -91,18 +166,18 @@ function GroupLoadError({ code }: { code: string | undefined }) {
 
 function LoadingSkeleton() {
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl space-y-4">
-      <Skeleton className="h-10 w-1/3" />
-      <div className="grid grid-cols-2 gap-2.5">
-        <Skeleton className="h-20" />
-        <Skeleton className="h-20" />
+    <div {...stylex.props(styles.page, styles.loadingPage)}>
+      <Skeleton style={styles.heading} />
+      <div {...stylex.props(styles.pair)}>
+        <Skeleton style={styles.amount} />
+        <Skeleton style={styles.amount} />
       </div>
-      <Skeleton className="h-16" />
-      <div className="space-y-2.5">
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
+      <Skeleton style={styles.bar} />
+      <div {...stylex.props(styles.list)}>
+        <Skeleton style={styles.row} />
+        <Skeleton style={styles.row} />
       </div>
-      <Skeleton className="h-10 w-1/2" />
+      <Skeleton style={styles.footer} />
     </div>
   );
 }

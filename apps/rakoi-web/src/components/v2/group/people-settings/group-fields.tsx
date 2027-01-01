@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import type { GroupDetail } from "@rakoi/api-contract";
-import { Button, Input, Label } from "@rakoi/web-ui/v2";
+import { Button, Input, Label } from "@rakoi/web-ui";
 import { useUpdateGroup } from "@/hooks/use-update-group";
 import { CATEGORY_ICONS } from "@/lib/groups/group-category";
 import { sheetStyles } from "./styles";

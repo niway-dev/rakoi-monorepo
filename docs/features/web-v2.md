@@ -1,7 +1,7 @@
 ---
 title: Web app on the Marea design
-description: How rakoi-web draws the "Web v2" design with StyleX, and how new and old screens live side by side
-lastVerified: 2026-12-31
+description: How rakoi-web draws the "Web v2" design with StyleX
+lastVerified: 2027-01-01
 paths:
   - apps/rakoi-web/src/components/v2
   - apps/rakoi-web/src/components/public
@@ -12,7 +12,9 @@ paths:
   - apps/rakoi-web/src/routes/__root.tsx
   - apps/rakoi-web/src/routes/_authenticated.tsx
   - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/recurring.tsx
-  - packages/web-ui/src/v2.ts
+  - packages/web-ui/src/index.ts
+  - packages/web-ui/src/styles.css
+  - apps/rakoi-web/src/index.css
 ---
 
 ## What it does
@@ -34,7 +36,6 @@ or deletes a bill. "My wallet" shows one month: what is left in each currency, e
 the bills, which are paid or skipped from there. Its "Recurring" tab shows what repeats: your bills,
 your share of what repeats in your groups, what that adds up to per month and what comes next. The
 landing, sign-in, join and shared summary screens have their own header.
-Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
 
@@ -46,9 +47,10 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 4. Friends live in a sheet opened by `?friends=list|requests` on any signed-in address. `/friends`
    redirects to it over the Inbox. Opening it adds a history entry and closing it goes back, so Back needs no extra
    press. A sheet reached by its address has no entry to return to, so closing replaces it.
-5. New screens use components from `@rakoi/web-ui/v2` and `components/v2/primitives`; old ones use
-   `@rakoi/web-ui` with Tailwind classes.
-6. `AppToasters`, mounted once in `__root.tsx`, holds one toast container per component library.
+5. Every screen uses the components of `@rakoi/web-ui` (@niway, StyleX; shipped as source) and
+   `components/v2/primitives`. `src/index.css` is the only stylesheet: `@layer reset` first, web-ui's
+   theme and global rules, then `@stylex;`, where the component styles are written.
+6. `AppToasters`, mounted once in `__root.tsx`, holds the one toast container.
 7. The group screen (`components/v2/group`) reads the group detail, its balances and its recurring
    items. `expense-matrix.ts` turns the expenses into the by-person table and the sentence that says
    why the balance is what it is. `?view=person` keeps that table in the address.
@@ -206,6 +208,13 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   the API does not return. _Reopen when:_ it does.
 - **Join requests are not listed.** The API neither notifies nor exposes them.
 
+- **Web components come from the @niway registry, in StyleX, with no Tailwind.**
+  [ADR 0003](../../apps/documentation/src/content/docs/architecture/decisions/0003-niway-registry-for-web-ui.mdx)
+  has the reasons and the alternatives.
+- **Tailwind's preflight stays, as our own `reset.css`.** Every screen was drawn against those browser
+  defaults. _Rejected:_ a smaller reset, which moves spacing on screens nobody redesigned.
+  _Reopen when:_ the screens are redrawn.
+
 ## Gotchas
 
 - A group share carries no group name, and its date is the moment the expense was written; a picked
@@ -236,12 +245,12 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 - `getGroupRecurring` returns no billing day, so a group share shows how often it repeats.
 - A control that removes its own row needs somewhere to send the keyboard: `keep-focus.ts`, or the
   sheet's `finalFocus` when the row was behind the sheet.
-- `data-ui="v2"` on any element restyles the whole document. Set it on a screen only when that screen
-  and its popups all use v2 components.
-- Tailwind classes cannot override StyleX, and CSS outside a layer wins over StyleX.
-- Screens without `data-ui="v2"` reset `color-scheme` on the root, so native controls draw light
-  there. Marea sets it back to dark inside a sheet; another kind of popup would need the same.
-- Mounting a second v2 `Toaster` shows every toast twice.
+- A CSS rule outside a layer beats every StyleX style. Global rules go in `@layer reset`.
+- A file outside the `include` globs of `postcss.config.cjs` renders unstyled while build and
+  type-check stay green.
+- The reset (`web-ui/src/lib/reset.css`) removes margins, list markers and button and input looks.
+  A screen that wants them sets them.
+- Mounting a second `Toaster` shows every toast twice.
 - A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
   shows old numbers for up to 30 seconds.
 - The `_authenticated` loader runs on entering the layout, not between signed-in screens.
@@ -306,5 +315,3 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   UTC month and switches to the local one after hydration. A spec must wait for the local month
   before reading it, and a stub must file a bill's ledger row under its due date, as the server does.
 - `vite build` does not report a missing import. Run `tsc` before trusting a green build.
-- Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and
-  break responsive classes such as `md:static`; `vite dev` does not show it.

@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
   Skeleton,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { colors, layout, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
@@ -71,7 +71,7 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
 
   if (!data) {
     return (
-      <div data-ui="v2" {...stylex.props(styles.page, styles.pageMissing)}>
+      <div {...stylex.props(styles.page, styles.pageMissing)}>
         <Card>
           <CardContent style={styles.missing}>
             <h1 {...stylex.props(styles.missingTitle)}>{t("summaryNotFound")}</h1>
@@ -85,7 +85,7 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
   const memberCount = data.members.length;
 
   return (
-    <div data-ui="v2" {...stylex.props(styles.page)}>
+    <div {...stylex.props(styles.page)}>
       <div {...stylex.props(styles.header)}>
         <div {...stylex.props(styles.headerText)}>
           <h1 {...stylex.props(text.title, styles.title)}>{data.group_name}</h1>
@@ -239,12 +239,7 @@ export function ShareSummaryLoading() {
   const t = useTranslations("publicPages");
 
   return (
-    <div
-      data-ui="v2"
-      role="status"
-      aria-label={t("loading")}
-      {...stylex.props(styles.page, styles.loading)}
-    >
+    <div role="status" aria-label={t("loading")} {...stylex.props(styles.page, styles.loading)}>
       <Skeleton style={styles.skeletonTitle} />
       <Skeleton style={styles.skeletonCard} />
       <Skeleton style={styles.skeletonGrid} />

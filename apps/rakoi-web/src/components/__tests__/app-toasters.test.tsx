@@ -1,24 +1,23 @@
-import { afterAll, beforeAll, describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { toast as legacyToast } from "sonner";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 
+import { createQueryClient } from "@/lib/query-client";
 import { AppToasters } from "../app-toasters";
 
-describe("<AppToasters />", () => {
-  // sonner reads the color scheme preference, which jsdom does not implement.
-  beforeAll(() => {
-    vi.stubGlobal("matchMedia", () => ({
-      matches: false,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-  });
-  afterAll(() => {
-    vi.unstubAllGlobals();
-  });
+vi.mock("@rakoi/i18n", async () => {
+  const es: Record<string, unknown> = (
+    await import("../../../../../packages/i18n/messages/es.json")
+  ).default;
+  return {
+    useTranslations: (namespace: string) => (key: string) =>
+      (es[namespace] as Record<string, string>)[key],
+  };
+});
+vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
 
-  it("shows a toast from a new screen", async () => {
+describe("<AppToasters />", () => {
+  it("shows a toast", async () => {
     render(<AppToasters />);
     act(() => {
       toast.error("Invalid email or password");
@@ -26,11 +25,18 @@ describe("<AppToasters />", () => {
     expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
   });
 
-  it("still shows a toast from a legacy screen", async () => {
+  it("shows a failed query in the reader's language", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     render(<AppToasters />);
-    act(() => {
-      legacyToast.success("Expense added");
-    });
-    expect(await screen.findByText("Expense added")).toBeInTheDocument();
+    await act(() =>
+      createQueryClient().prefetchQuery({
+        queryKey: ["anything"],
+        queryFn: () => Promise.reject(new Error("down")),
+        retry: false,
+      }),
+    );
+
+    expect(await screen.findByText("Algo salió mal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 });

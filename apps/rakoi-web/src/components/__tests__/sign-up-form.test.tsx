@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -288,7 +288,7 @@ describe("<SignUpForm /> — redirect after success", () => {
   });
 });
 
-describe("<SignUpForm /> — v2 screen", () => {
+describe("<SignUpForm /> — heading", () => {
   beforeEach(() => {
     signUpMock.mockReset();
     vi.mocked(track).mockClear();
@@ -305,9 +305,8 @@ describe("<SignUpForm /> — v2 screen", () => {
     await user.click(getSubmitButton());
   };
 
-  it("is a v2 screen headed by the create account title", () => {
-    const { container } = render(<SignUpForm />);
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+  it("is headed by the create account title", () => {
+    render(<SignUpForm />);
     expect(screen.getByRole("heading", { level: 1, name: "Create Account" })).toBeInTheDocument();
   });
 

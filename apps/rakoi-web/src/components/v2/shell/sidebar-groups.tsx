@@ -5,7 +5,7 @@ import { useTranslations } from "@rakoi/i18n";
 import type { GroupSummary } from "@rakoi/api-contract";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, Input } from "@rakoi/web-ui/v2";
+import { Button, Input } from "@rakoi/web-ui";
 import { usePinGroup } from "@/hooks/use-pin-group";
 import { sortWithPinnedFirst } from "@/lib/groups/sort-groups";
 import { CreateGroupDialog } from "./create-group-dialog";

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Avatar, AvatarFallback, AvatarImage } from "@rakoi/web-ui/v2";
+import { Avatar, AvatarFallback, AvatarImage } from "@rakoi/web-ui";
 import { getInitials } from "./initials";
 
 const styles = stylex.create({

@@ -1,0 +1,62 @@
+---
+title: "ADR 0003: web-ui components come from the @niway registry; StyleX, no Tailwind"
+description: The web app's components are copied from the @niway StyleX registry and shipped as source; Tailwind, the shadcn components and the library build are gone
+---
+
+# ADR 0003: web-ui components come from the @niway registry; StyleX, no Tailwind
+
+## Status
+
+| Field         | Value      |
+| ------------- | ---------- |
+| Status        | Accepted   |
+| Date          | 2027-01-01 |
+| Supersedes    | N/A        |
+| Superseded by | N/A        |
+
+## Context
+
+`@rakoi/web-ui` was a Tailwind v4 library of shadcn components, built with Vite into `dist/`. The
+web app was redrawn on a new design (Marea) with StyleX, and for a while both systems shipped
+together.
+
+Carrying two had concrete costs:
+
+- Two stylesheets, two resets and two sets of variables on one page, ordered by hand with cascade
+  layers, plus a marker attribute that turned the new page styles on for whole documents.
+- Two toasters and two of every basic component.
+- A build step for the library, so a source edit did not reach a production build until `dist/` was
+  rebuilt.
+- Class-order bugs that only showed in production, where CSS split differently than in dev.
+
+## Decision
+
+- Components are copied from the [`@niway`](https://ui.niway.dev) registry (StyleX on Base UI) with
+  the shadcn CLI, and owned in `packages/web-ui`. There is no runtime dependency on the registry.
+- The package exports TypeScript source. Each web app compiles it with the StyleX plugins.
+- The app has one stylesheet. Global rules live in `@layer reset`; everything else is a StyleX style.
+- Tailwind, `class-variance-authority`, `tailwind-merge`, `sonner` and the legacy components are
+  removed. Tailwind's preflight is kept as our own `reset.css`, because every screen was drawn
+  against those browser defaults.
+
+This is the same shape as monorepo-template (its ADR 0006).
+
+## Consequences
+
+- One design system, and the shipped CSS is less than half its size.
+- Components take no `className`. Overrides go through `style`, and a screen's layout is written in
+  StyleX.
+- Every app that consumes `web-ui` needs the StyleX plugins, and its PostCSS `include` must cover the
+  package's source. A missed file renders unstyled with a green build.
+- Updating a component is a manual merge when we have edited it. The package README has the
+  procedure.
+- `reset.css` is ours to maintain; it no longer follows Tailwind releases.
+
+## Alternatives considered
+
+- **Keep Tailwind for screen layout and use StyleX only for components.** Keeps two styling systems
+  and the ordering problems between them.
+- **Depend on a published StyleX component package.** Local changes (the Marea sidebar, variables the
+  design needs) would have to go upstream first.
+- **Drop the reset and restyle each screen.** No visual benefit, and every screen would need to be
+  verified again.

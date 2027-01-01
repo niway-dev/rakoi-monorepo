@@ -13,7 +13,7 @@ import {
   Skeleton,
   Switch,
   toast,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { groupBalancesKeys } from "@/hooks/use-group-balances";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";

@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { GroupDetailResult } from "@rakoi/api-contract";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { groupBalancesQueryOptions } from "@/hooks/use-group-balances";
 import { useAddSheet } from "../add/use-add-sheet";
 import { BalanceCard } from "./balance-card";

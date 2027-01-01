@@ -1,56 +1,37 @@
 /*
- * `@rakoi/web-ui/v2/styles.css`: the Marea theme for the v2 components.
+ * The stylesheet of the apps: fonts, the Marea theme and the global rules.
  *
- * The variables are global, because dialogs, menus and toasts render into
- * <body>. The page styles apply only to a document that contains a v2 screen
- * (an element with `data-ui="v2"`), so legacy screens that share the app keep
- * their own. Only their page background and text color are Marea's, from
- * rakoi-web's inline critical styles.
+ * The variables and page styles are global, because dialogs, menus and toasts
+ * render into <body>. Every rule is in the `reset` layer, which the app declares
+ * first, so a component's StyleX style always wins.
  */
 
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "./lib/tokens.css";
 @import "./lib/marea.css";
+@import "./lib/reset.css";
 
-/*
- * tokens.css sets `color-scheme`, which restyles native controls and
- * scrollbars. Legacy screens never had it.
- */
-:root:root:root:not(:has([data-ui="v2"])) {
-  color-scheme: normal;
-}
-
-/*
- * The app orders the `v2` layer above Tailwind's `base`, where the legacy body
- * styles live, and below the StyleX layers.
- */
-@layer v2 {
-  :root:has([data-ui="v2"]) *,
-  :root:has([data-ui="v2"]) *::before,
-  :root:has([data-ui="v2"]) *::after {
-    box-sizing: border-box;
+@layer reset {
+  *,
+  *::before,
+  *::after {
     border-color: var(--border);
     outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
 
-  :root:has([data-ui="v2"]) a {
-    color: inherit;
-    text-decoration: inherit;
-  }
-
-  :root:has([data-ui="v2"]) {
+  html {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  :root:has([data-ui="v2"]) body {
-    margin: 0;
+  body {
     font-family: var(--font-sans);
     line-height: 1.4;
     background-color: var(--background);
     color: var(--foreground);
+    /* Unset in Marea; some themes paint the page with it. */
     background-image: var(--background-image, none);
     background-size: var(--background-size, auto);
     background-attachment: fixed;

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "@rakoi/i18n";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { orpc } from "@/lib/api-client";
 import type { WalletMonthKey } from "./keys";

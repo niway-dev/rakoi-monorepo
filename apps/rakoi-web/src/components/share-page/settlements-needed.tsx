@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { ArrowRight } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
-import { Card } from "@rakoi/web-ui/v2";
+import { Card } from "@rakoi/web-ui";
 import { colors, layout, radius } from "@rakoi/web-ui/lib/tokens.stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "@rakoi/i18n";
 import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { formatShellMoney } from "../../shell/money";
 import { LocalDay } from "../local-day";
 import { METHOD_KEYS } from "./method-labels";

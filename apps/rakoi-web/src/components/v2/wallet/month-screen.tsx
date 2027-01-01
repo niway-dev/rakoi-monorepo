@@ -5,7 +5,7 @@ import { useHydrated } from "@tanstack/react-router";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { LEDGER_SYNC_STATUS } from "@rakoi/domain/constants";
-import { Skeleton } from "@rakoi/web-ui/v2";
+import { Skeleton } from "@rakoi/web-ui";
 import { walletMonthOptions } from "@/hooks/use-wallet-dashboard";
 import { LoadFailure } from "../group/load-failure";
 import { AmountCard } from "../primitives/amount-card";

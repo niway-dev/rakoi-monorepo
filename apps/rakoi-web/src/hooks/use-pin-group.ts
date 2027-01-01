@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "@rakoi/i18n";
 import { api } from "@/lib/api-client";
-import { toast } from "sonner";
+import { toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { groupKeys, groupsQueryOptions } from "@/hooks/use-groups";
 import { groupDetailQueryOptions } from "@/hooks/use-group-detail";

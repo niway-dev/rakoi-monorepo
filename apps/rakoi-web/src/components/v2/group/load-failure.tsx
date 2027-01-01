@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 
 const styles = stylex.create({
   root: {

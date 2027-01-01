@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { GroupDetail } from "@rakoi/api-contract";
-import { Button, Input, Label, toast } from "@rakoi/web-ui/v2";
+import { Button, Input, Label, toast } from "@rakoi/web-ui";
 import { useGroupRefresh } from "@/hooks/use-group-refresh";
 import { captureException } from "@/lib/analytics";
 import { api } from "@/lib/api-client";

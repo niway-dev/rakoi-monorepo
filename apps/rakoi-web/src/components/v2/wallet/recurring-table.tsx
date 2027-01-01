@@ -6,7 +6,7 @@ import type { GroupRecurringRow, RecurringBillRow } from "@rakoi/api-contract";
 import type { LedgerCategory } from "@rakoi/domain/constants";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Switch, toast } from "@rakoi/web-ui/v2";
+import { Switch, toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { orpc } from "@/lib/api-client";
 import { CATEGORY_KEYS } from "../add/keys";

@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import type { BalancesData, GroupDetailResult } from "@rakoi/api-contract";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@rakoi/web-ui/v2";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@rakoi/web-ui";
 import { DeleteGroup } from "./people-settings/delete-group";
 import { GroupFields } from "./people-settings/group-fields";
 import { PeopleSection } from "./people-settings/people-section";

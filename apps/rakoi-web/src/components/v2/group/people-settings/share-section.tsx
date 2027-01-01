@@ -5,7 +5,7 @@ import { MessageCircle } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import type { GroupDetail } from "@rakoi/api-contract";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
-import { Button, toast } from "@rakoi/web-ui/v2";
+import { Button, toast } from "@rakoi/web-ui";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { copyText } from "./copy-text";

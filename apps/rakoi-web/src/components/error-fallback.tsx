@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { colors, layout } from "@rakoi/web-ui/lib/tokens.stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
@@ -23,7 +23,7 @@ export function ErrorFallback({ error }: { error: unknown }) {
   };
 
   return (
-    <div data-ui="v2" {...stylex.props(styles.root)}>
+    <div {...stylex.props(styles.root)}>
       <header {...stylex.props(styles.header)}>
         <a href="/inbox" {...stylex.props(styles.brand)}>
           <img src="/logo.svg" alt="Rakoi" {...stylex.props(styles.logo)} />

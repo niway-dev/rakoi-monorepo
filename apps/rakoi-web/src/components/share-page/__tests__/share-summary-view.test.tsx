@@ -56,8 +56,7 @@ const renderView = (isAuthenticated = false, data: ShareSummaryData | null = sum
 
 describe("<ShareSummaryView />", () => {
   it("shows the group, the total, the members and the views", () => {
-    const { container } = renderView();
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+    renderView();
     expect(screen.getByRole("heading", { level: 1, name: "Viaje a Cusco" })).toBeInTheDocument();
     expect(screen.getByText("Total Expenses").parentElement).toHaveTextContent("S/1,840.50");
     expect(screen.getByText("2 members")).toBeInTheDocument();
@@ -71,12 +70,11 @@ describe("<ShareSummaryView />", () => {
   });
 
   it("explains a missing summary", () => {
-    const { container } = renderView(false, null);
+    renderView(false, null);
     expect(screen.getByRole("heading", { name: "Summary not found" })).toBeInTheDocument();
     expect(
       screen.getByText("This share link may have expired or does not exist."),
     ).toBeInTheDocument();
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
   });
 
   it("tells a signed-out visitor what an account adds, and returns here afterwards", async () => {
@@ -112,8 +110,7 @@ describe("<ShareSummaryView />", () => {
   });
 
   it("announces that it is loading", () => {
-    const { container } = render(<ShareSummaryLoading />);
+    render(<ShareSummaryLoading />);
     expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
   });
 });

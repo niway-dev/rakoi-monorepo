@@ -35,7 +35,7 @@ async function compileStylex(app: string): Promise<string> {
       cwd: appDir,
       babelConfig: { babelrc: false, configFile: join(appDir, "babel.config.cjs") },
     }),
-  ]).process("@stylex;", { from: join(appDir, "src/stylex.css") });
+  ]).process("@stylex;", { from: join(appDir, "src/index.css") });
   return result.css;
 }
 

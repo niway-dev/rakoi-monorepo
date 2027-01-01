@@ -1,10 +1,12 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { createElement } from "react";
+import { toast } from "@rakoi/web-ui";
+import { CommonMessage } from "@/components/common-message";
 import { captureException } from "@/lib/analytics";
 
 // Create a new QueryClient per request (required for SSR)
 export function createQueryClient() {
-  return new QueryClient({
+  const queryClient: QueryClient = new QueryClient({
     defaultOptions: {
       queries: {
         // In SSR, don't auto-fetch — only loader-prefetched data (ensureQueryData) is used.
@@ -23,13 +25,15 @@ export function createQueryClient() {
         });
         console.error("[QueryCache]", error);
         if (query.meta?.reportsOwnErrors) return;
-        toast.error("Something went wrong. Please try again.", {
+        toast.error(createElement(CommonMessage, { name: "error" }), {
           action: {
-            label: "retry",
-            onClick: query.invalidate,
+            label: createElement(CommonMessage, { name: "retry" }),
+            onClick: () =>
+              void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true }),
           },
         });
       },
     }),
   });
+  return queryClient;
 }

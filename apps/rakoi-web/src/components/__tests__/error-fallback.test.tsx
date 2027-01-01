@@ -27,7 +27,7 @@ describe("<ErrorFallback />", () => {
   });
 
   it("logs the error without showing it", () => {
-    const { container } = render(<ErrorFallback error={new Error("db password leaked")} />);
+    render(<ErrorFallback error={new Error("db password leaked")} />);
     expect(consoleError).toHaveBeenCalledWith("[ErrorFallback]", expect.any(Error));
     expect(screen.queryByText(/db password/)).not.toBeInTheDocument();
     expect(screen.getByTestId("error-fallback")).toBeInTheDocument();
@@ -35,7 +35,6 @@ describe("<ErrorFallback />", () => {
       screen.getByRole("heading", { level: 1, name: "Something went wrong" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Please try again or contact support.")).toBeInTheDocument();
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
   });
 
   it("offers a way home and a reload", async () => {

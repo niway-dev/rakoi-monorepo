@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@rakoi/web-ui/v2";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@rakoi/web-ui";
 
 const styles = stylex.create({
   list: {

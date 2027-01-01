@@ -3,7 +3,7 @@ import { useTranslations } from "@rakoi/i18n";
 import { colors, layout } from "@rakoi/web-ui/lib/tokens.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 
-/** Rendered inside whatever shell the missing path belongs to, so no `data-ui`. */
+/** Rendered inside whatever shell the missing path belongs to. */
 export function NotFound() {
   const t = useTranslations("publicPages");
 

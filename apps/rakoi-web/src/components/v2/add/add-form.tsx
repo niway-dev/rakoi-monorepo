@@ -11,7 +11,7 @@ import {
 import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { SegmentedControl } from "../primitives/segmented-control";
 import {
   effectiveRepeat,

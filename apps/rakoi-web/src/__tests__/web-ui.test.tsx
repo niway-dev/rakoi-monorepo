@@ -19,11 +19,11 @@ import {
   SidebarMenuSkeleton,
   Toaster,
   toast,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 
-// New screens import `@rakoi/web-ui/v2`, which ships TypeScript source: this app
+// New screens import `@rakoi/web-ui`, which ships TypeScript source: this app
 // compiles it, with its own StyleX config and module resolution.
-describe("@rakoi/web-ui/v2 in rakoi-web", () => {
+describe("@rakoi/web-ui in rakoi-web", () => {
   it("renders a Button with its StyleX classes compiled", () => {
     render(<Button>Save</Button>);
 

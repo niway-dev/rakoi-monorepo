@@ -2,7 +2,7 @@ import type { ComponentProps, MouseEventHandler, ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Table, TableBody, TableFooter, TableHeader, TableRow } from "@rakoi/web-ui/v2";
+import { Table, TableBody, TableFooter, TableHeader, TableRow } from "@rakoi/web-ui";
 
 const NARROW = "@media (max-width: 560px)";
 

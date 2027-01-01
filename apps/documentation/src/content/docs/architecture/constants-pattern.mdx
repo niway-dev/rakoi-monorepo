@@ -300,7 +300,7 @@ This utility is essential for the pattern to work correctly.
 
 #### Cross-Platform Status Colors
 
-The `color` property in `YOUR_ENTITY_STATUS_INFO` provides a single source of truth for status colors across both the web and mobile apps. Each hex value corresponds to the Tailwind color-500 family used by the web app:
+The `color` property in `YOUR_ENTITY_STATUS_INFO` provides a single source of truth for status colors across both the web and mobile apps. Each hex value is the 500 step of its color family:
 
 | Status    | Color Family | Hex       |
 | --------- | ------------ | --------- |
@@ -313,7 +313,7 @@ The `color` property in `YOUR_ENTITY_STATUS_INFO` provides a single source of tr
 | review    | cyan         | `#06b6d4` |
 | approved  | emerald      | `#10b981` |
 
-**Web app** uses Tailwind classes that map to these color families. **Mobile app** uses the `color` hex values directly for badge backgrounds:
+Both apps use the `color` hex values directly; the web app passes them to a StyleX dynamic style. For example, badge backgrounds on mobile:
 
 ```typescript
 import { YOUR_ENTITY_STATUS_INFO } from "@rakoi/domain/constants";
@@ -325,7 +325,7 @@ const backgroundColor = statusInfo.color;  // e.g. "#8b5cf6"
 const label = statusInfo.label;            // e.g. "Draft"
 ```
 
-When adding a new status, always add both the Tailwind class in the web app and the matching hex `color` in the domain info object to keep both platforms in sync.
+When adding a new status, set its hex `color` in the domain info object, so both platforms stay in sync.
 
 ## Best Practices
 

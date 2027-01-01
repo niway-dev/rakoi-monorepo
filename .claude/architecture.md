@@ -23,7 +23,7 @@ rakoi/
 │   ├── application/     # Use cases (orchestration, no I/O of its own)
 │   ├── infra-db/        # Infrastructure: Drizzle schemas, repositories, mappers, client
 │   ├── infra-auth/      # Better Auth config (base config, password hashing, session)
-│   ├── web-ui/          # Reusable React UI components (shadcn/ui, Tailwind)
+│   ├── web-ui/          # Reusable React UI components (@niway, StyleX)
 │   └── config/          # Shared TypeScript configuration
 ```
 
@@ -229,7 +229,7 @@ Response
 | Mobile        | Expo (React Native)                    |
 | Database      | Neon PostgreSQL, Drizzle ORM           |
 | Auth          | Better Auth                            |
-| UI Components | shadcn/ui, Tailwind CSS                |
+| UI Components | @niway registry, Base UI, StyleX       |
 | Linting       | oxlint                                 |
 | Formatting    | oxfmt                                  |
 | Deployment    | Cloudflare Workers                     |

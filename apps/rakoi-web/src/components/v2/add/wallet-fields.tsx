@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { ChevronRight, NotebookPen } from "lucide-react";
 import type { LedgerCategory, LedgerEntryType } from "@rakoi/domain/constants";
 import { useTranslations } from "@rakoi/i18n";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { formStyles } from "./form-styles";
 import { CATEGORY_KEYS } from "./keys";
 import { categoriesFor, categoryFor } from "./wallet-model";

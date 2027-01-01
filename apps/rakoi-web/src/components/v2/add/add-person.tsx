@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
-import { Button, Input } from "@rakoi/web-ui/v2";
+import { Button, Input } from "@rakoi/web-ui";
 import { dialogStyles } from "../shell/dialog-styles";
 import { formStyles } from "./form-styles";
 import { useReportDirty } from "./use-report-dirty";

@@ -1,4 +1,4 @@
-import { Field, FieldError, FieldLabel, Input } from "@rakoi/web-ui/v2";
+import { Field, FieldError, FieldLabel, Input } from "@rakoi/web-ui";
 
 /** The part of a TanStack Form field this input needs. */
 interface TextFieldApi {

@@ -4,51 +4,31 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Tailwind and StyleX share one cascade. Whichever stylesheet the browser reads
- * first fixes the layer order, so both state it before anything else.
- * `properties` is Tailwind's own fallback layer and has to stay the lowest.
- * `v2` holds the page styles of new screens and sits above `base` to beat the
- * legacy body styles. StyleX's `priority*` layers come after all of these, from
- * `@stylex`.
+ * The app has one stylesheet: web-ui's theme and global rules, the app's own,
+ * and the atomic CSS of every `stylex.create`. Global rules live in `reset`,
+ * declared first, so StyleX's `priority*` layers beat them. An unlayered rule
+ * would beat every component style.
  */
-const LAYER_ORDER = "@layer properties, theme, reset, base, v2, components, utilities;";
+const css = readFileSync(path.join(__dirname, "..", "index.css"), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .trim();
 
-function firstStatement(file: string): string {
-  const css = readFileSync(path.join(__dirname, "..", file), "utf8");
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .trim()
-    .split("\n")[0]!;
-}
-
-describe("CSS cascade layer order", () => {
-  it.each(["index.css", "stylex.css"])("%s declares the layer order first", (file) => {
-    expect(firstStatement(file)).toBe(LAYER_ORDER);
+describe("the app stylesheet", () => {
+  it("declares the layer order before anything else", () => {
+    expect(css.split("\n")[0]).toBe("@layer reset;");
   });
 
-  it("loads the v2 theme with the app", () => {
-    expect(readFileSync(path.join(__dirname, "..", "index.css"), "utf8")).toMatch(
-      /^@import "@rakoi\/web-ui\/v2\/styles\.css";/m,
-    );
+  it("loads the theme and writes the StyleX rules", () => {
+    expect(css).toMatch(/^@import "@rakoi\/web-ui\/styles\.css";/m);
+    expect(css).toMatch(/^@stylex;/m);
   });
 
-  // The highlight ring reads no theme variable: v2 sets `--accent` to a surface color.
-  it("keeps the legacy highlight ring cyan", () => {
-    const css = readFileSync(path.join(__dirname, "..", "index.css"), "utf8");
-    expect(css).not.toContain("var(--accent");
-  });
-
-  it("keeps @stylex out of the stylesheet Tailwind parses", () => {
-    expect(readFileSync(path.join(__dirname, "..", "index.css"), "utf8")).not.toMatch(
-      /^@stylex\b/m,
-    );
-    expect(readFileSync(path.join(__dirname, "..", "stylex.css"), "utf8")).toMatch(/^@stylex;/m);
-  });
-
-  // A JS import ships the legacy sheet a second time, after the app's own CSS,
-  // and its `fixed` then beats the app's `md:static` in production builds.
-  it("loads the legacy styles from CSS only", () => {
-    const entry = path.join(__dirname, "../../../../packages/web-ui/src/legacy/index.ts");
-    expect(readFileSync(entry, "utf8")).not.toMatch(/^import ".*\.css";/m);
+  it("keeps its own rules in the reset layer", () => {
+    const outside = css
+      .replace(/^@import .*$/gm, "")
+      .replace(/^@layer reset;$/m, "")
+      .replace(/^@stylex;$/m, "")
+      .replace(/@layer reset \{[\s\S]*?\n\}/g, "");
+    expect(outside.trim()).toBe("");
   });
 });

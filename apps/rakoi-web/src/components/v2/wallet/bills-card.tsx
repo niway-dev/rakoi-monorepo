@@ -8,7 +8,7 @@ import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button } from "@rakoi/web-ui/v2";
+import { Button } from "@rakoi/web-ui";
 import { walletBillsOptions } from "@/hooks/use-wallet-dashboard";
 import { formatDay } from "../add/days";
 import { formStyles } from "../add/form-styles";

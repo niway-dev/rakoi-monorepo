@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import * as stylex from "@stylexjs/stylex";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -15,7 +16,6 @@ import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
 import { PublicHeader } from "@/components/public/public-header";
 import appCss from "../index.css?url";
-import stylexCss from "../stylex.css?url";
 import { AppToasters } from "@/components/app-toasters";
 import { ErrorFallback } from "@/components/error-fallback";
 import { PendingIndicator } from "@/components/pending-indicator";
@@ -38,6 +38,16 @@ export interface RouterAppContext {
   locale: Locale;
   messages: Record<string, unknown>;
 }
+
+const styles = stylex.create({
+  page: {
+    minHeight: "100svh",
+  },
+  // Clear of the public header, which is fixed to the top.
+  belowHeader: {
+    paddingBlockStart: 56,
+  },
+});
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   head: () => ({
@@ -62,10 +72,6 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       {
         rel: "stylesheet",
         href: appCss,
-      },
-      {
-        rel: "stylesheet",
-        href: stylexCss,
       },
     ],
   }),
@@ -134,7 +140,7 @@ function RootDocument() {
               additionalProperties={{ source: "react_error_boundary" }}
             >
               <PendingIndicator />
-              <div className="min-h-svh">
+              <div {...stylex.props(styles.page)}>
                 {inShell ? (
                   <Outlet />
                 ) : (
@@ -145,7 +151,7 @@ function RootDocument() {
                       userEmail={session?.user?.email ?? ""}
                       theme={theme}
                     />
-                    <main className="pt-14">
+                    <main {...stylex.props(styles.belowHeader)}>
                       <Outlet />
                     </main>
                   </>

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
@@ -25,8 +25,8 @@ vi.mock("@/lib/auth/auth-client", () => ({
   },
 }));
 
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -234,7 +234,7 @@ describe("<SignInForm /> — redirect after success", () => {
   });
 });
 
-describe("<SignInForm /> — v2 screen", () => {
+describe("<SignInForm /> — heading", () => {
   beforeEach(() => {
     signInEmail.mockReset();
     vi.mocked(track).mockClear();
@@ -243,9 +243,8 @@ describe("<SignInForm /> — v2 screen", () => {
     toastSuccess.mockClear();
   });
 
-  it("is a v2 screen headed by the welcome title", () => {
-    const { container } = render(<SignInForm />);
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+  it("is headed by the welcome title", () => {
+    render(<SignInForm />);
     expect(screen.getByRole("heading", { level: 1, name: "Welcome Back" })).toBeInTheDocument();
   });
 

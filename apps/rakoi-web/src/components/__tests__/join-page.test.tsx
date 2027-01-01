@@ -47,12 +47,12 @@ vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
   captureException: vi.fn(),
 }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException, track } from "@/lib/analytics";
 import { JoinPage } from "../../routes/_authenticated/join/$inviteCode";
 
@@ -241,12 +241,11 @@ const preview = (
   error: null,
 });
 
-describe("JoinPage as a v2 screen", () => {
-  it("is a v2 screen headed by the group name", async () => {
+describe("JoinPage header", () => {
+  it("is headed by the group name", async () => {
     getGroupByInviteCode.mockResolvedValue(preview("none"));
-    const { container } = wrap(<JoinPage />);
+    wrap(<JoinPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Trip" })).toBeInTheDocument();
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
     expect(screen.getByText("Cusco")).toBeInTheDocument();
     expect(screen.getByText("1 member")).toBeInTheDocument();
   });

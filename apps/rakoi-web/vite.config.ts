@@ -1,5 +1,4 @@
 import { createRequire } from "node:module";
-import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -17,7 +16,6 @@ const stylexBabel = [require.resolve("@stylexjs/babel-plugin"), stylexOptions];
 
 export default defineConfig({
   plugins: [
-    tailwindcss(),
     tsconfigPaths(),
     tanstackStart({
       router: {

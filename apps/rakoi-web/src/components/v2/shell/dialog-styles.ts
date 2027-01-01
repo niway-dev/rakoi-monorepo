@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { typography } from "@rakoi/web-ui/lib/tokens.stylex";
 
-/** Shared by the shell's dialogs, which also open over Tailwind screens. */
+/** Shared by the shell's dialogs. */
 export const dialogStyles = stylex.create({
   content: {
     fontFamily: typography.fontSans,

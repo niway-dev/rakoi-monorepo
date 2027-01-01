@@ -12,7 +12,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import type { Theme } from "@/server-functions/get-theme";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { FriendsPanel } from "./friends-panel";
@@ -23,9 +23,6 @@ import type { FriendsTab, ShellUser } from "./types";
  * Below this width the design stacks the sidebar above the screen. That is
  * about 690px of it before any content, so here only the group list (the home
  * screen) shows it in place; everywhere else it sits behind a menu button.
- *
- * Nothing here sets `data-ui="v2"`: that turns on page styles for the whole
- * document, and the screens inside the shell are still styled by Tailwind.
  */
 const PHONE = "@media (max-width: 887px)";
 
@@ -34,8 +31,6 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     minHeight: "100dvh",
-    // Fixed bars of older screens start after the sidebar.
-    "--app-sidebar-width": { default: "328px", [PHONE]: "0px" },
   },
   // Under the top bar the two wrap onto their own lines, which would otherwise
   // share the spare height and push a short screen down the phone.
@@ -57,7 +52,7 @@ const styles = stylex.create({
     paddingInline: 16,
     position: { default: "sticky", [PHONE]: "static" },
     top: 0,
-    // Above the fixed bars of older screens.
+    // Above whatever the screen beside it stacks.
     zIndex: 41,
   },
   asideBehindMenu: {
