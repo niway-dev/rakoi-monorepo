@@ -98,20 +98,10 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
   "createDialog.failed": "Failed to create group",
-  // wallet — i18n gap batch D
-  filterIn: "In",
-  filterOut: "Out",
-  prevMonth: "Previous month",
-  nextMonth: "Next month",
-  amountUpdated: "Amount updated for this month",
-  amountUpdateFailed: "Failed to update amount",
-  deleteEntryTitle: "Delete entry?",
-  deleteEntryDesc: "This action can't be undone.",
+  // wallet
   pause: "Pause",
   activate: "Activate",
   dueOrdinalEveryMonth: "Due {ordinal} of every month",
-  addIncomeAction: "↘ Income",
-  addExpenseAction: "↗ Expense",
   // wallet.categories
   "categories.salary": "Salary",
   "categories.freelance": "Freelance",

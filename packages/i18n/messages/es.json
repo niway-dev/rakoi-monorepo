@@ -168,13 +168,6 @@
     }
   },
   "wallet": {
-    "title": "Billetera",
-    "in": "↘ Entrada",
-    "out": "↗ Salida",
-    "filterIn": "Entradas",
-    "filterOut": "Salidas",
-    "prevMonth": "Mes anterior",
-    "nextMonth": "Mes siguiente",
     "pause": "Pausar",
     "activate": "Activar",
     "dueOrdinalEveryMonth": "Vence el {ordinal} de cada mes",
@@ -191,28 +184,6 @@
       "services": "Servicios",
       "expenseOther": "Otros gastos",
       "groupExpense": "Gasto grupal"
-    },
-    "pendingBills": "Facturas pendientes",
-    "dueToday": "Vence hoy",
-    "today": "HOY",
-    "yesterday": "AYER",
-    "skipped": "Omitida",
-    "undo": "↩ Deshacer",
-    "splits": "Divisiones",
-    "paid": "Pagada",
-    "all": "Todas",
-    "entryAdded": "Entrada agregada",
-    "entryAddFailed": "Error al agregar la entrada",
-    "markedPaid": "Marcada como pagada",
-    "markPaidFailed": "Error al marcar como pagada",
-    "paymentUndone": "Pago deshecho",
-    "undoFailed": "Error al deshacer el pago",
-    "billSkipped": "Factura omitida para este mes",
-    "skipFailed": "Error al omitir la factura",
-    "form": {
-      "amount": "Monto",
-      "currency": "Moneda",
-      "category": "Categoría"
     }
   },
   "friends": {

@@ -168,13 +168,6 @@
     }
   },
   "wallet": {
-    "title": "Wallet",
-    "in": "↘ In",
-    "out": "↗ Out",
-    "filterIn": "In",
-    "filterOut": "Out",
-    "prevMonth": "Previous month",
-    "nextMonth": "Next month",
     "pause": "Pause",
     "activate": "Activate",
     "dueOrdinalEveryMonth": "Due {ordinal} of every month",
@@ -191,28 +184,6 @@
       "services": "Services",
       "expenseOther": "Other expense",
       "groupExpense": "Group expense"
-    },
-    "pendingBills": "Pending bills",
-    "dueToday": "Due today",
-    "today": "TODAY",
-    "yesterday": "YESTERDAY",
-    "skipped": "Skipped",
-    "undo": "↩ Undo",
-    "splits": "Splits",
-    "paid": "Paid",
-    "all": "All",
-    "entryAdded": "Entry added",
-    "entryAddFailed": "Failed to add entry",
-    "markedPaid": "Marked as paid",
-    "markPaidFailed": "Failed to mark as paid",
-    "paymentUndone": "Payment undone",
-    "undoFailed": "Failed to undo payment",
-    "billSkipped": "Bill skipped for this month",
-    "skipFailed": "Failed to skip bill",
-    "form": {
-      "amount": "Amount",
-      "currency": "Currency",
-      "category": "Category"
     }
   },
   "friends": {
