@@ -22,38 +22,49 @@ description: The wallet's "This month" screen — what is left per currency, the
 - **Left in the month**, with what came in and went out, one figure per currency (soles first).
 - **Movements**: every confirmed entry of the month in a table, newest day first, with an
   All / In / Out filter. A manual entry can be edited or deleted from its row menu, a paid bill
-  can be undone there, and a group share that fell behind can be updated from the group or ignored.
+  can be undone there, and a group share that fell behind can be updated from the group, or the
+  notice hidden for now.
 - **Bills this month**: how many of the month's bills are paid, each open bill with "Paid",
-  "Change amount" and "Skip this month", skipped and paid ones with "Undo", and a line saying which
-  two bills come next month.
+  "Change amount" and "Skip this month", and skipped and paid ones with "Undo". On the current
+  month only, a line says which two bills come next month.
 
-The month is in the address (`?month=YYYY-MM`). A missing or malformed value means the current
-month. The "Recurring" tab is the older bills screen at `/wallet/bills`.
+The month is in the address (`?month=YYYY-MM`), from 1900-01 to 2100-12; the arrows stop there.
+A missing or malformed value, or one outside that range, means the current month. The "Recurring" tab is the older bills screen at `/wallet/bills`.
 
 ## Implementation
 
-| Path                                                     | Purpose                                                         |
-| -------------------------------------------------------- | --------------------------------------------------------------- |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/`       | `index.tsx`: validates `month`, prefetches, renders the screen. |
-| `apps/rakoi-web/src/components/v2/wallet/`               | The screen, its tables, cards, dialogs and mutations.           |
-| `apps/rakoi-web/src/components/v2/wallet/month-model.ts` | Everything the screen works out from the dashboard response.    |
-| `apps/rakoi-web/src/components/v2/add/edit-entry.tsx`    | Editing a manual entry in the add sheet.                        |
+| Path                                                     | Purpose                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/`       | `index.tsx`: validates `month`, prefetches on the server, renders the screen. |
+| `apps/rakoi-web/src/components/v2/wallet/`               | The screen, its tables, cards, dialogs and mutations.                         |
+| `apps/rakoi-web/src/components/v2/wallet/month-model.ts` | Everything the screen works out from the dashboard response.                  |
+| `apps/rakoi-web/src/components/v2/add/edit-entry.tsx`    | Editing a manual entry in the add sheet.                                      |
 
 ### Key logic
 
 - The screen reads `wallet.getDashboard` for the month and, for "Coming up", `wallet.listBills`.
-  The loader and the screen use the same `queryOptions`, so the cache hydrates.
+  The loader, the screen, the sidebar and the edit sheet all build the query with
+  `walletMonthOptions` (`hooks/use-wallet-dashboard.ts`), so the server's cache hydrates and a
+  failure shows no toast whoever read the month last.
+- Only the server waits for the month in the loader. In the browser the screen fetches it, and the
+  route reads the month from the address being gone to, so the header changes on the press and each
+  month is asked for once.
+- Without `?month=`, the server and the first client render take the server's UTC month and year;
+  the person's own take over after hydration (`use-days.ts`).
 - Totals are added up in the browser from `recentEntries`, one row per currency. The response's own
-  `totalIn` / `totalOut` / `net` add soles to dollars and are not used.
+  `totalIn` / `totalOut` / `netBalance` add soles to dollars and are not used.
 - The response promises no order. Movements sort by day, then creation time, then id.
 - A picked day is stored as midnight UTC and is read in UTC. A group share carries the moment the
   expense was written, so it is read in the person's time zone after hydration.
-- "Paid" sends the amount on the card to `confirmEntry`. "Undo" on a paid bill calls
+- "Paid" sends the amount and the note on the card to `confirmEntry`: what "Change amount" saved
+  lives on the bill entry, not on the ledger entry being confirmed. "Undo" on a paid bill calls
   `unconfirmBillEntry` with the ledger entry id; "Undo" on a skipped one calls `unskipEntry`.
   "Change amount" calls `updateBillEntryOverride` with the bill entry id.
 - Skipped bills are left out of "2 of 3".
-- "Ignore the change" on a group share only edits the cached response; the next fetch brings the
-  notice back.
+- "Hide for now" on a group share only edits the cached response; the next fetch brings the notice
+  back.
+- When a change removes the control in use (pay, skip, undo, delete, undo payment, hide), focus goes
+  to the row's remaining control, or to the section's heading (`keep-focus.ts`).
 
 ## Decisions
 

@@ -18,7 +18,7 @@ description: Edit and delete manual ledger entries from the wallet dashboard. Re
 
 In the movements table, the name of an entry with `source === "manual"` opens a menu with **Edit** and **Delete**. Entries from `group_expense` or `recurring_bill` sources are immutable from the wallet UI — they are managed by their own source systems.
 
-- **Edit**: opens the add sheet (`?edit=<entryId>` on `/wallet`) with the entry's type, amount, currency, category, description, date and note. It sends `PATCH /api/v1/wallet/entries/{id}`. The entry is looked up in the month in the address.
+- **Edit**: opens the add sheet (`?edit=<entryId>` on `/wallet`) with the entry's type, amount, currency, category, description, date and note. It sends `PATCH /api/v1/wallet/entries/{id}`. The entry is looked up in the month in the address. Saving a date in another month moves the screen to that month, in place of the one it was on, so Back does not return to it.
 - **Delete**: asks in a dialog, then calls `DELETE /api/v1/wallet/entries/{id}`.
 
 Both actions invalidate the wallet queries on success.

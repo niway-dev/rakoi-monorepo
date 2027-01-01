@@ -57,13 +57,14 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
    debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
    by the debtor waits until the creditor confirms it. "History" lists every payment.
 10. The add sheet (`components/v2/add`, mounted by `_authenticated.tsx`) opens with `?add=1` on any
-    signed-in address, or `?edit=<id>` with an expense on its group and an entry on `/wallet`, with the same history rule as the friends
-    sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
+    signed-in address, or `?edit=<id>` with an expense on its group and an entry on `/wallet`, with
+    the same history rule as the friends sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
     `?add=repeat` is the same sheet with "Every month" already chosen; the bills tab and the group's
     recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
     the form state and is split by destination; `expense-model.ts` and `add-model.ts` turn it into one
-    payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx` and
-    `edit-expense.tsx` run the mutations. `?add` and `?edit` drop `?friends` and `?panel` from the
+    payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx`,
+    `edit-expense.tsx` and `edit-entry.tsx` run the mutations. An entry saved with a date in another
+    month takes the wallet to that month. `?add` and `?edit` drop `?friends` and `?panel` from the
     address, so closing the sheet opens no other one.
 11. Creating happens only in the sheet. The bills tab still views, edits and deletes in its old
     screen. `/groups/$groupId/recurring` redirects to the group, whose "Recurring" section lists,
