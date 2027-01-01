@@ -1,15 +1,16 @@
 /**
- * The bill card's copy comes from i18n keys.
+ * The bill card, its delete confirmation and the edit dialog on the Recurring tab.
  */
 
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { RecurringBillRow } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({ orpc: {} }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
 
-import { BillCard } from "../bills";
+import { BillCard, BillDialog } from "../bills";
 
 // ── Fixtures ─────────────────────────────────────────────────────
 
@@ -88,5 +89,67 @@ describe("BillCard action buttons use i18n keys", () => {
     );
     // wallet.activate → "Activate"
     expect(screen.getByRole("button", { name: /activate/i })).toBeInTheDocument();
+  });
+});
+
+// ── 6. Deleting a bill asks first ───────────────────────────────
+
+describe("deleting a bill", () => {
+  const card = (props: { onDelete: () => void; isDeleting?: boolean }) => (
+    <BillCard bill={makeRecurringBill()} onEdit={vi.fn()} onToggle={vi.fn()} {...props} />
+  );
+  const ask = () => userEvent.click(screen.getByRole("button", { name: "Delete Netflix" }));
+
+  it("asks before it deletes", async () => {
+    const onDelete = vi.fn();
+    render(card({ onDelete }));
+
+    await ask();
+
+    expect(screen.getByTestId("bill-delete-confirm")).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId("bill-delete-confirm"));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes nothing on Cancel", async () => {
+    const onDelete = vi.fn();
+    render(card({ onDelete }));
+
+    await ask();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByTestId("bill-delete-confirm")).not.toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("cannot be confirmed twice, and closes once it is done", async () => {
+    const onDelete = vi.fn();
+    const view = render(card({ onDelete }));
+    await ask();
+
+    view.rerender(card({ onDelete, isDeleting: true }));
+    expect(screen.getByTestId("bill-delete-confirm")).toBeDisabled();
+    expect(screen.getByTestId("bill-delete-confirm")).toHaveTextContent("Deleting...");
+
+    view.rerender(card({ onDelete, isDeleting: false }));
+    expect(screen.queryByTestId("bill-delete-confirm")).not.toBeInTheDocument();
+  });
+});
+
+// ── 7. Editing a bill changes future months only ────────────────
+
+describe("BillDialog", () => {
+  it("says the change is for future months", () => {
+    render(
+      <BillDialog
+        bill={makeRecurringBill()}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        isSubmitting={false}
+      />,
+    );
+
+    expect(screen.getByText("form.futureOnly")).toBeInTheDocument();
   });
 });
