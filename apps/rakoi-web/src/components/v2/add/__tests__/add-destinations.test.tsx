@@ -390,6 +390,8 @@ describe("<AddSheet /> — a repeating wallet expense", () => {
     expect(api.wallet.createEntry).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith("Recurring bill added");
     expect(at(router)).toBe("/wallet");
+    // The month lists a new bill too, so it stays where it was added.
+    expect(router.state.location.search).not.toHaveProperty("tab");
     expect(track).not.toHaveBeenCalled();
   });
 
@@ -689,6 +691,24 @@ describe("<AddSheet /> — when the address changes under it", () => {
 });
 
 describe("useAddSheet().finish", () => {
+  function MonthFinisher() {
+    const sheet = useAddSheet();
+    return (
+      <button type="button" onClick={() => sheet.finish({ screen: "wallet", month: "2026-11" })}>
+        finish
+      </button>
+    );
+  }
+
+  it("leaves the recurring tab for the month that was saved to", async () => {
+    const { router } = await renderInRouter(<MonthFinisher />, "/wallet?tab=recurring&add=1");
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "finish" })));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ month: "2026-11" }));
+    expect(at(router)).toBe("/wallet");
+  });
+
   function Finisher() {
     const sheet = useAddSheet();
     return (
@@ -712,6 +732,71 @@ describe("useAddSheet().finish", () => {
 
     await waitFor(() => expect(at(router)).toBe(ends));
     expect(router.state.location.search).toEqual({});
+  });
+});
+
+describe("<AddSheet /> — saving from the recurring tab", () => {
+  const recurring = "/wallet?tab=recurring";
+
+  /** Opened from the screen, so there is an entry to go back to. */
+  async function openFromTheTab() {
+    const view = await renderInRouter(<Opener />, recurring);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "open" }));
+    await screen.findByRole("dialog", { name: "Add" });
+    return { ...view, user };
+  }
+
+  function Opener() {
+    const sheet = useAddSheet();
+    return (
+      <>
+        <button type="button" onClick={sheet.show}>
+          open
+        </button>
+        <AddSheet />
+      </>
+    );
+  }
+
+  const back = async (router: Router) => {
+    await act(async () => router.history.back());
+  };
+
+  it.each(["expense", "income"])("shows the month that lists a saved %s", async (kind) => {
+    const { user, router } = await openFromTheTab();
+    if (kind === "income") await user.click(income());
+    await type(user);
+    await user.click(submit());
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(at(router)).toBe("/wallet");
+    expect(api.wallet.createEntry).toHaveBeenCalledTimes(1);
+
+    // The month took the sheet's place: one Back is the tab, without the sheet.
+    await back(router);
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "recurring" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does the same for a sheet opened by its address", async () => {
+    const { user, router } = await renderSheet(`${recurring}&add=1`);
+    await type(user);
+    await user.click(submit());
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(at(router)).toBe("/wallet");
+    expect(router.history.length).toBe(1);
+  });
+
+  it("stays on the tab a bill was saved from", async () => {
+    const { user, router } = await openFromTheTab();
+    await type(user);
+    await user.click(repeat("Every month"));
+    await user.click(submit());
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "recurring" }));
+    expect(api.wallet.createBill).toHaveBeenCalledTimes(1);
   });
 });
 

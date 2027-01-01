@@ -21,9 +21,10 @@ export type SavedTo = { groupId: string } | { screen: "wallet" | "bills"; month?
 /**
  * The add sheet lives in the address: `?add=1` on any signed-in screen,
  * `?add=repeat` to start on a repeating one, or `?edit=<id>` for an expense on
- * its group, an entry on the wallet's month and a bill on its recurring tab. Closing never leaves an
- * entry behind, as with the people sheet: it goes back when the sheet was opened from the screen, and
- * replaces the URL when a link opened it.
+ * its group, an entry on the wallet's month and a bill on its recurring tab.
+ * Closing never leaves an entry behind, as with the people sheet: it goes back
+ * when the sheet was opened from the screen, and replaces the URL when a link
+ * opened it.
  */
 export function useAddSheet() {
   const router = useRouter();
@@ -108,15 +109,23 @@ export function useAddSheet() {
         });
       }
       const pathname = router.state.location.pathname.replace(/\/$/, "");
-      // Entries show in the month view; bills are a tab of the wallet.
+      const { tab } = router.state.location.search as { tab?: string };
+      // Only the month lists entries: the recurring tab shares its path and does
+      // not. A bill shows on both, on the month among its bills, so one added
+      // there stays there.
       const showsIt =
-        savedTo.screen === "wallet" ? pathname === "/wallet" : pathname.startsWith("/wallet");
+        savedTo.screen === "wallet"
+          ? pathname === "/wallet" && tab !== "recurring"
+          : pathname.startsWith("/wallet");
       if (showsIt) {
         return void (savedTo.month ? closeOnto(savedTo.month) : close());
       }
+      // The new screen takes the sheet's place, so Back skips the sheet.
       void navigate({
         to: "/wallet",
-        search: (savedTo.screen === "bills" ? { tab: "recurring" } : {}) as never,
+        search: (savedTo.screen === "bills"
+          ? { tab: "recurring" }
+          : { month: savedTo.month }) as never,
         replace: true,
       });
     },

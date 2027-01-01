@@ -163,3 +163,25 @@ test("skipping a pending bill does not create a ledger entry", async ({ page }) 
   await undo.click();
   await expect(pending.getByTestId("pending-mark-paid")).toBeVisible({ timeout: 10_000 });
 });
+
+test("an entry added from the recurring tab is shown on the month", async ({ page }) => {
+  const name = uniqueName("FromTab");
+  await gotoHydrated(page, "/wallet?tab=recurring");
+
+  await page.getByTestId("add-expense").click();
+  await page.getByTestId("entry-type-expense").click();
+  await page.getByTestId("entry-description").fill(name);
+  await page.getByTestId("entry-amount").fill("9");
+  await page.getByTestId("entry-submit").click();
+
+  await expect(page).toHaveURL(/\/wallet$/, { timeout: 10_000 });
+  await expect(page.getByTestId("add-sheet")).toBeHidden();
+  await expect(page.getByTestId("entry-row").filter({ hasText: name })).toBeVisible({
+    timeout: 10_000,
+  });
+
+  // Back returns to the tab it was added from, with no sheet left behind.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/wallet\?tab=recurring$/);
+  await expect(page.getByTestId("add-sheet")).toBeHidden();
+});
