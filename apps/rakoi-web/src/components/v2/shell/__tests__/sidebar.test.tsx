@@ -122,6 +122,49 @@ describe("Sidebar groups", () => {
     expect(await groupLink(/Casa en Máncora/)).not.toHaveTextContent("0.00");
   });
 
+  describe("with more than one currency", () => {
+    // Dollars are written "US$" or "USD" depending on the runtime's locale data.
+    const rowOf = async (
+      userBalance: number,
+      userBalancesByCurrency: { currency: string; amountMinor: number }[],
+    ) => {
+      vi.mocked(api.groups.listGroups).mockResolvedValue({
+        data: [groupSummary({ name: "Viaje a Cusco", userBalance, userBalancesByCurrency })],
+        error: null,
+      });
+      await renderSidebar();
+      return groupLink(/Viaje a Cusco/);
+    };
+
+    it("does not call settled a group whose debts cancel across currencies", async () => {
+      const row = await rowOf(0, [
+        { currency: "USD", amountMinor: 4000 },
+        { currency: "PEN", amountMinor: -4000 },
+      ]);
+
+      // Soles first, each figure in its own currency, with its own direction.
+      expect(row).toHaveTextContent(/S\/\s40\.00 You owe.*(US\$|USD)\s40\.00 You're owed/);
+      expect(row).not.toHaveTextContent("Settled");
+    });
+
+    it("never adds the two together, and says the direction they share once", async () => {
+      const row = await rowOf(-21040, [
+        { currency: "PEN", amountMinor: -18540 },
+        { currency: "USD", amountMinor: -2500 },
+      ]);
+
+      expect(row).toHaveTextContent(/S\/\s185\.40 (US\$|USD)\s25\.00 You owe$/);
+      expect(row).not.toHaveTextContent("210.40");
+    });
+
+    it("writes a debt in another currency than the group's in its own", async () => {
+      const row = await rowOf(2500, [{ currency: "USD", amountMinor: 2500 }]);
+
+      expect(row).toHaveTextContent(/(US\$|USD)\s25\.00 You're owed/);
+      expect(row).not.toHaveTextContent("S/");
+    });
+  });
+
   it("keeps the full name on hand where a row cuts it short", async () => {
     await renderSidebar();
     await groupLink(/Depa en Miraflores/);

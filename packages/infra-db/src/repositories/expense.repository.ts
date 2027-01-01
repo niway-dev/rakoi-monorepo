@@ -208,18 +208,23 @@ export class ExpenseRepository implements IExpenseRepository {
     const rows = await this.db
       .select({
         groupId: expenseTable.groupId,
-        totalExpenses: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)::int`,
-        expenseCount: sql<number>`count(*)::int`,
+        currency: expenseTable.currencyCode,
+        total: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)::int`,
+        count: sql<number>`count(*)::int`,
       })
       .from(expenseTable)
       .where(and(inArray(expenseTable.groupId, groupIds), isNull(expenseTable.deletedAt)))
-      .groupBy(expenseTable.groupId);
-    const result: Record<string, { totalExpenses: number; expenseCount: number }> = {};
+      .groupBy(expenseTable.groupId, expenseTable.currencyCode);
+    const result: Awaited<ReturnType<IExpenseRepository["getStatsByGroupIds"]>> = {};
     for (const row of rows) {
-      result[row.groupId] = {
-        totalExpenses: row.totalExpenses,
-        expenseCount: row.expenseCount,
-      };
+      const stats = (result[row.groupId] ??= {
+        totalExpenses: 0,
+        expenseCount: 0,
+        totalsByCurrency: [],
+      });
+      stats.totalExpenses += row.total;
+      stats.expenseCount += row.count;
+      stats.totalsByCurrency.push({ currency: row.currency, amountMinor: row.total });
     }
     return result;
   }

@@ -65,10 +65,10 @@ describe("listGroups", () => {
     vi.mocked(overrides.group.findByIds).mockResolvedValue([group]);
     vi.mocked(overrides.member.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 3 });
     vi.mocked(overrides.expense.getStatsByGroupIds).mockResolvedValue({
-      g1: { totalExpenses: 9000, expenseCount: 3 },
+      g1: { totalExpenses: 9000, expenseCount: 3, totalsByCurrency: [] },
     });
     vi.mocked(overrides.balance.getBalancesForMembers).mockResolvedValue({
-      g1: makeMemberBalance({ balance: -500 }),
+      g1: { ...makeMemberBalance({ balance: -500 }), byCurrency: [] },
     });
     vi.mocked(overrides.member.getActiveMembersByGroupIds).mockResolvedValue({
       g1: [
@@ -107,16 +107,77 @@ describe("listGroups", () => {
     vi.mocked(overrides.group.findByIds).mockResolvedValue([group]);
     vi.mocked(overrides.member.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 1 });
     vi.mocked(overrides.expense.getStatsByGroupIds).mockResolvedValue({
-      g1: { totalExpenses: 0, expenseCount: 0 },
+      g1: { totalExpenses: 0, expenseCount: 0, totalsByCurrency: [] },
     });
     vi.mocked(overrides.balance.getBalancesForMembers).mockResolvedValue({
-      g1: makeMemberBalance({ balance: 0 }),
+      g1: { ...makeMemberBalance({ balance: 0 }), byCurrency: [] },
     });
     vi.mocked(overrides.member.getActiveMembersByGroupIds).mockResolvedValue({ g1: [] });
 
     const result = await run(listGroups("user-1"), overrides.layer);
 
     expect(result[0]!.pinnedAt).toEqual(memberPinnedAt);
+  });
+
+  describe("per currency", () => {
+    const row = (currency: string | null, paid: number, owed: number, sent = 0) => ({
+      currency,
+      totalPaid: paid,
+      totalOwed: owed,
+      totalSent: sent,
+      totalReceived: 0,
+    });
+
+    async function summaryFor(
+      byCurrency: ReturnType<typeof row>[],
+      balance: number,
+      totalsByCurrency: { currency: string; amountMinor: number }[] = [],
+    ) {
+      const overrides = makeLayer();
+      vi.mocked(overrides.member.getGroupIdsForUser).mockResolvedValue([
+        { groupId: "g1", memberId: "m1", pinnedAt: null },
+      ]);
+      vi.mocked(overrides.group.findByIds).mockResolvedValue([
+        makeGroup({ id: "g1", currencyCode: "PEN" }),
+      ]);
+      vi.mocked(overrides.member.getActiveMemberCountsByGroupIds).mockResolvedValue({ g1: 2 });
+      vi.mocked(overrides.expense.getStatsByGroupIds).mockResolvedValue({
+        g1: { totalExpenses: 8000, expenseCount: 2, totalsByCurrency },
+      });
+      vi.mocked(overrides.balance.getBalancesForMembers).mockResolvedValue({
+        g1: { ...makeMemberBalance({ balance }), byCurrency },
+      });
+      vi.mocked(overrides.member.getActiveMembersByGroupIds).mockResolvedValue({ g1: [] });
+      const [summary] = await run(listGroups("user-1"), overrides.layer);
+      return summary!;
+    }
+
+    it("keeps debts that cancel across currencies apart", async () => {
+      const summary = await summaryFor([row("PEN", 0, 4000), row("USD", 4000, 0)], 0);
+
+      expect(summary.userBalance).toBe(0);
+      expect(summary.userBalancesByCurrency).toEqual([
+        { currency: "PEN", amountMinor: -4000 },
+        { currency: "USD", amountMinor: 4000 },
+      ]);
+    });
+
+    it("reads a payment with no currency as the group's", async () => {
+      const summary = await summaryFor([row("PEN", 0, 4000), row(null, 0, 0, 4000)], 0);
+
+      expect(summary.userBalancesByCurrency).toEqual([]);
+    });
+
+    it("passes on what the group spent in each currency", async () => {
+      const totals = [
+        { currency: "PEN", amountMinor: 5000 },
+        { currency: "USD", amountMinor: 3000 },
+      ];
+      const summary = await summaryFor([], 0, totals);
+
+      expect(summary.totalExpenses).toBe(8000);
+      expect(summary.totalExpensesByCurrency).toEqual(totals);
+    });
   });
 
   it("fails with InternalError when getGroupIdsForUser throws", async () => {

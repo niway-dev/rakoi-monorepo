@@ -57,7 +57,10 @@ export async function renderInRouter(
   return { ...view, router, queryClient };
 }
 
+/** A group as the list sends it. Unless said otherwise it holds one currency. */
 export function groupSummary(overrides: Partial<GroupSummary> = {}): GroupSummary {
+  const currency = overrides.currencyCode ?? "PEN";
+  const balance = overrides.userBalance ?? 0;
   return {
     id: "g-1",
     name: "Viaje a Cusco",
@@ -68,6 +71,8 @@ export function groupSummary(overrides: Partial<GroupSummary> = {}): GroupSummar
     totalExpenses: 152200,
     expenseCount: 5,
     userBalance: 0,
+    totalExpensesByCurrency: [{ currency, amountMinor: overrides.totalExpenses ?? 152200 }],
+    userBalancesByCurrency: balance === 0 ? [] : [{ currency, amountMinor: balance }],
     pinnedAt: null,
     importantAt: null,
     archivedAt: null,
