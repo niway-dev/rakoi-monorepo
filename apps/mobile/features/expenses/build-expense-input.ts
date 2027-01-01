@@ -2,7 +2,7 @@ import type { Catalog } from "@/i18n";
 import { parseAmountToCents, typedAmount } from "@/lib/format";
 import { SPLIT_TYPES, splitEvenly, splitWithExtras, validateExtras } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
-import { assignedHint } from "./expense-view";
+import { assignedHint, expenseCurrency } from "./expense-view";
 import type { CreateExpenseInput, ExpenseRow } from "./types";
 
 /**
@@ -15,6 +15,14 @@ import type { CreateExpenseInput, ExpenseRow } from "./types";
 export function resolveSplitMode(splitType?: string | null): SplitType {
   if (splitType === SPLIT_TYPES.AMOUNTS || splitType === SPLIT_TYPES.EXTRAS) return splitType;
   return SPLIT_TYPES.EVEN;
+}
+
+/** The currency an expense form works in: the expense's own while editing, else the group's. */
+export function expenseFormCurrency(
+  initial: Pick<ExpenseRow, "currencyCode"> | undefined,
+  groupCurrency: string,
+): string {
+  return initial ? expenseCurrency(initial, groupCurrency) : groupCurrency;
 }
 
 export interface SplitInputs {

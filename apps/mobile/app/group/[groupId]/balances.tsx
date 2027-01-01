@@ -13,13 +13,17 @@ import { useMarea } from "@/components/marea/theme";
 import { Figure, Txt } from "@/components/marea/text";
 import {
   debtLabel,
+  debtsByCurrency,
+  formatCurrencyAmounts,
+  memberCurrencyBalances,
+  memberPaidAndShare,
   payableForDebt,
   paymentsSentence,
   pendingForDebt,
 } from "@/features/expenses/expense-view";
+import type { DebtInCurrency } from "@/features/expenses/expense-view";
 import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
 import { SettleSheet } from "@/features/expenses/settle-sheet";
-import type { SimplifiedDebt } from "@/features/expenses/types";
 import { balanceLabel, netLabel } from "@/features/groups/net-summary";
 import { errorMessage } from "@/lib/error-message";
 import { formatAmount, formatNet } from "@/lib/format";
@@ -31,7 +35,7 @@ export default function BalancesScreen() {
   const { t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupBalances(groupId);
-  const [settling, setSettling] = useState<SimplifiedDebt | null>(null);
+  const [settling, setSettling] = useState<DebtInCurrency | null>(null);
   const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
 
   if (!detail.data || !balances.data) {
@@ -46,12 +50,21 @@ export default function BalancesScreen() {
   }
 
   const { group, members, currentMemberId } = detail.data;
-  const { memberBreakdown, simplifiedDebts, settlements } = balances.data;
+  const { memberBreakdown, settlements } = balances.data;
   const currency = group.currencyCode;
   const names = shortNames(members, currentMemberId, t);
-  const me = memberBreakdown.find((m) => m.memberId === currentMemberId);
-  const balance = me?.balance ?? 0;
-  const amount = Math.abs(balance);
+  const totals = memberPaidAndShare(balances.data, currentMemberId, currency);
+  const paidLabel = formatCurrencyAmounts(
+    totals.map((entry) => ({ currency: entry.currency, amountMinor: entry.paid })),
+  );
+  const shareLabel = formatCurrencyAmounts(
+    totals.map((entry) => ({ currency: entry.currency, amountMinor: entry.share })),
+  );
+  const ownBalances = memberCurrencyBalances(balances.data, currentMemberId, currency);
+  const primaryBalance = ownBalances[0]!;
+  const otherBalances = ownBalances.slice(1);
+  const debts = debtsByCurrency(balances.data, currency);
+  const labelOf = (amount: number) => (amount === 0 ? netLabel(0, t) : balanceLabel(amount, t));
   // You first, then the rest as they come.
   const everyone = [...memberBreakdown].sort(
     (a, b) => Number(b.memberId === currentMemberId) - Number(a.memberId === currentMemberId),
@@ -62,34 +75,41 @@ export default function BalancesScreen() {
       <Screen header={<StackHeader />} onRefresh={refresh}>
         <PageTitle subtitle={group.name}>{t.balances.title}</PageTitle>
         <MoneyCard
-          amount={amount}
-          currency={currency}
-          label={balance === 0 ? netLabel(0, t) : balanceLabel(balance, t)}
+          amount={Math.abs(primaryBalance.amountMinor)}
+          currency={primaryBalance.currency}
+          label={labelOf(primaryBalance.amountMinor)}
+          more={otherBalances.map((balance) => ({
+            label: labelOf(balance.amountMinor),
+            amount: Math.abs(balance.amountMinor),
+            currency: balance.currency,
+          }))}
           footer={
             <>
-              <CardFact>{t.balances.paid(formatAmount(me?.totalPaid ?? 0, currency))}</CardFact>
-              <CardFact>{t.balances.share(formatAmount(me?.totalOwed ?? 0, currency))}</CardFact>
+              <CardFact>{t.balances.paid(paidLabel)}</CardFact>
+              <CardFact>{t.balances.share(shareLabel)}</CardFact>
             </>
           }
         />
 
         <SectionHeading>{t.balances.whoPaysWhom}</SectionHeading>
-        {simplifiedDebts.map((debt, i) => {
-          const pending = pendingForDebt(debt, settlements, currency);
-          const payable = payableForDebt(debt, settlements, currency);
+        {debts.map((debt, i) => {
+          const pending = pendingForDebt(debt, settlements, debt.currency, currency);
+          const payable = payableForDebt(debt, settlements, debt.currency, currency);
           const isMine =
             debt.fromMemberId === currentMemberId || debt.toMemberId === currentMemberId;
           // Payments are confirmed in Actividad, by whoever receives them.
           const toConfirm = pending > 0 && debt.toMemberId === currentMemberId;
           return (
             <Row
-              key={`${debt.fromMemberId}-${debt.toMemberId}`}
+              key={`${debt.fromMemberId}-${debt.toMemberId}-${debt.currency}`}
               left={<Avatar letters={initials(debt.fromName)} />}
               title={debtLabel(debt, names, currentMemberId, t)}
-              caption={pending > 0 ? t.balances.pending(formatAmount(pending, currency)) : null}
+              caption={
+                pending > 0 ? t.balances.pending(formatAmount(pending, debt.currency)) : null
+              }
               right={
                 <>
-                  <Figure>{formatAmount(debt.amount, currency)}</Figure>
+                  <Figure>{formatAmount(debt.amount, debt.currency)}</Figure>
                   {toConfirm ? (
                     <SmallButton
                       label={t.balances.review}
@@ -110,11 +130,11 @@ export default function BalancesScreen() {
                   ) : null}
                 </>
               }
-              last={i === simplifiedDebts.length - 1}
+              last={i === debts.length - 1}
             />
           );
         })}
-        {simplifiedDebts.length === 0 ? (
+        {debts.length === 0 ? (
           <Txt weight={600} color={colors.winkText} style={styles.settled}>
             {paymentsSentence(0, t)}
           </Txt>
@@ -126,7 +146,13 @@ export default function BalancesScreen() {
             <Txt numberOfLines={1} style={styles.name}>
               {names[member.memberId] ?? member.displayName}
             </Txt>
-            <Figure>{formatNet(member.balance, currency)}</Figure>
+            <View style={styles.memberFigures}>
+              {memberCurrencyBalances(balances.data, member.memberId, currency).map((balance) => (
+                <Figure key={balance.currency}>
+                  {formatNet(balance.amountMinor, balance.currency)}
+                </Figure>
+              ))}
+            </View>
           </View>
         ))}
       </Screen>
@@ -135,12 +161,12 @@ export default function BalancesScreen() {
         <SettleSheet
           groupId={groupId}
           debt={settling}
-          pending={pendingForDebt(settling, settlements, currency)}
-          payable={payableForDebt(settling, settlements, currency)}
+          pending={pendingForDebt(settling, settlements, settling.currency, currency)}
+          payable={payableForDebt(settling, settlements, settling.currency, currency)}
           creditorIsOffline={members.some((m) => m.id === settling.toMemberId && m.isOffline)}
           names={names}
           currentMemberId={currentMemberId}
-          currency={currency}
+          currency={settling.currency}
           onClose={() => setSettling(null)}
         />
       ) : null}
@@ -158,4 +184,5 @@ const styles = StyleSheet.create({
     minHeight: 40,
   },
   name: { flexShrink: 1 },
+  memberFigures: { alignItems: "flex-end", gap: 2 },
 });

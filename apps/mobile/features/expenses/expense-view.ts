@@ -3,7 +3,13 @@ import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 import type { Catalog } from "@/i18n";
 import { formatAmount } from "@/lib/format";
 import { joinNames } from "@/lib/names";
-import type { BalancesData, ExpenseRow, SettlementRow, SimplifiedDebt } from "./types";
+import type {
+  BalancesData,
+  CurrencyAmount,
+  ExpenseRow,
+  SettlementRow,
+  SimplifiedDebt,
+} from "./types";
 
 /**
  * Pure derivations behind the group, expense and accounts screens, kept out of
@@ -12,6 +18,141 @@ import type { BalancesData, ExpenseRow, SettlementRow, SimplifiedDebt } from "./
 
 /** Short name per member id, as built by `shortNames`. */
 type Names = Record<string, string>;
+
+function groupCurrencyFirst<T extends { currency: string }>(
+  entries: readonly T[],
+  groupCurrency: string,
+): T[] {
+  return [...entries].sort(
+    (a, b) =>
+      Number(b.currency === groupCurrency) - Number(a.currency === groupCurrency) ||
+      a.currency.localeCompare(b.currency),
+  );
+}
+
+/** Non-zero entries, or one zero in the group currency when every currency is settled. */
+function nonZeroOrGroupZero(
+  entries: readonly CurrencyAmount[],
+  groupCurrency: string,
+): CurrencyAmount[] {
+  const nonZero = entries.filter((entry) => entry.amountMinor !== 0);
+  if (nonZero.length === 0) return [{ currency: groupCurrency, amountMinor: 0 }];
+  return groupCurrencyFirst(nonZero, groupCurrency);
+}
+
+/** The expense's own currency, falling back to the group's for older responses. */
+export function expenseCurrency(
+  expense: Pick<ExpenseRow, "currencyCode">,
+  groupCurrency: string,
+): string {
+  return expense.currencyCode ?? groupCurrency;
+}
+
+/** A debt displayed in its own currency. */
+export interface DebtInCurrency extends SimplifiedDebt {
+  currency: string;
+}
+
+/**
+ * One debt per currency: the per-currency list when the API sends it, the
+ * legacy list in the group currency when an older answer has no new fields.
+ */
+export function debtsByCurrency(
+  balances: Pick<BalancesData, "simplifiedDebts" | "simplifiedDebtsByCurrency">,
+  groupCurrency: string,
+): DebtInCurrency[] {
+  if (balances.simplifiedDebtsByCurrency) {
+    return balances.simplifiedDebtsByCurrency.map((debt) => ({
+      fromMemberId: debt.fromMemberId,
+      fromName: debt.fromName,
+      toMemberId: debt.toMemberId,
+      toName: debt.toName,
+      amount: debt.amountMinor,
+      currency: debt.currency,
+    }));
+  }
+  return balances.simplifiedDebts.map((debt) => ({ ...debt, currency: groupCurrency }));
+}
+
+/** A member's balance per currency; legacy answers fall back to the group currency. */
+export function memberCurrencyBalances(
+  balances: Pick<BalancesData, "balancesByCurrency" | "memberBreakdown">,
+  memberId: string,
+  groupCurrency: string,
+): CurrencyAmount[] {
+  if (balances.balancesByCurrency) {
+    return nonZeroOrGroupZero(
+      balances.balancesByCurrency
+        .filter((balance) => balance.memberId === memberId)
+        .map(({ currency, amountMinor }) => ({ currency, amountMinor })),
+      groupCurrency,
+    );
+  }
+  const balance =
+    balances.memberBreakdown.find((member) => member.memberId === memberId)?.balance ?? 0;
+  return [{ currency: groupCurrency, amountMinor: balance }];
+}
+
+export interface MemberPaidAndShare {
+  currency: string;
+  paid: number;
+  share: number;
+}
+
+/**
+ * What a member paid and what their share came to in each currency, from the
+ * expense rows. Legacy answers whose rows carry no currency fall back to the
+ * group-currency totals in `memberBreakdown`.
+ */
+export function memberPaidAndShare(
+  balances: Pick<BalancesData, "expenses" | "memberBreakdown">,
+  memberId: string,
+  groupCurrency: string,
+): MemberPaidAndShare[] {
+  const hasCurrency = balances.expenses.some((expense) => expense.currencyCode !== undefined);
+  if (!hasCurrency) {
+    const member = balances.memberBreakdown.find((m) => m.memberId === memberId);
+    return [
+      {
+        currency: groupCurrency,
+        paid: member?.totalPaid ?? 0,
+        share: member?.totalOwed ?? 0,
+      },
+    ];
+  }
+  const byCurrency = new Map<string, MemberPaidAndShare>();
+  for (const expense of balances.expenses) {
+    const currency = expenseCurrency(expense, groupCurrency);
+    const entry = byCurrency.get(currency) ?? { currency, paid: 0, share: 0 };
+    for (const payer of expense.paidBy) {
+      if (payer.memberId === memberId) entry.paid += payer.amount;
+    }
+    for (const part of expense.splits) {
+      if (part.memberId === memberId) entry.share += part.amount;
+    }
+    byCurrency.set(currency, entry);
+  }
+  const entries = groupCurrencyFirst(
+    [...byCurrency.values()].filter((entry) => entry.paid !== 0 || entry.share !== 0),
+    groupCurrency,
+  );
+  return entries.length > 0 ? entries : [{ currency: groupCurrency, paid: 0, share: 0 }];
+}
+
+/** Group expense totals per currency, falling back to the legacy group-currency total. */
+export function expenseTotalsByCurrency(
+  reported: readonly CurrencyAmount[] | undefined,
+  groupCurrency: string,
+  legacyTotal: number,
+): CurrencyAmount[] {
+  const entries = reported ?? [{ currency: groupCurrency, amountMinor: legacyTotal }];
+  return nonZeroOrGroupZero(entries, groupCurrency);
+}
+
+/** "S/ 10.00 + ¥ 1,500": each currency with its own symbol and exponent. */
+export function formatCurrencyAmounts(entries: readonly CurrencyAmount[]): string {
+  return entries.map((entry) => formatAmount(entry.amountMinor, entry.currency)).join(" + ");
+}
 
 export function myShare(expense: ExpenseRow, memberId: string): number {
   return expense.splits.find((s) => s.memberId === memberId)?.amount ?? 0;
@@ -65,23 +206,49 @@ export function paidBySentence(
   return t.expenses.paidByMany(joinNames([t.expenses.youInList, ...others], t));
 }
 
-/** Your part of each expense, largest first, with its weight in your total. */
-export function spendingByExpense(expenses: ExpenseRow[], currentMemberId: string) {
-  const mine = expenses
-    .map((expense) => ({ expense, amount: myShare(expense, currentMemberId) }))
-    .filter((e) => e.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
-  const total = mine.reduce((sum, e) => sum + e.amount, 0);
-  return {
-    total,
-    items: mine.map(({ expense, amount }) => ({
+export interface SpendingItem {
+  id: string;
+  description: string;
+  createdAt: string;
+  amount: number;
+  /** Part of this currency's total, from 0 to 1. */
+  ratio: number;
+}
+
+export interface SpendingByCurrency {
+  currency: string;
+  total: number;
+  items: SpendingItem[];
+}
+
+/** Your part of each expense, largest first inside its currency. */
+export function spendingByExpense(
+  expenses: ExpenseRow[],
+  currentMemberId: string,
+  groupCurrency: string,
+): SpendingByCurrency[] {
+  const byCurrency = new Map<string, { currency: string; total: number; items: SpendingItem[] }>();
+  for (const expense of expenses) {
+    const amount = myShare(expense, currentMemberId);
+    if (amount <= 0) continue;
+    const currency = expenseCurrency(expense, groupCurrency);
+    const group = byCurrency.get(currency) ?? { currency, total: 0, items: [] };
+    group.total += amount;
+    group.items.push({
       id: expense.id,
       description: expense.description,
       createdAt: expense.createdAt,
       amount,
-      ratio: amount / total,
-    })),
-  };
+      ratio: 0,
+    });
+    byCurrency.set(currency, group);
+  }
+  return groupCurrencyFirst([...byCurrency.values()], groupCurrency).map((group) => ({
+    ...group,
+    items: group.items
+      .sort((a, b) => b.amount - a.amount)
+      .map((item) => ({ ...item, ratio: group.total > 0 ? item.amount / group.total : 0 })),
+  }));
 }
 
 /** One sentence that explains how extras and the shared rest add up to the total. */
@@ -213,13 +380,21 @@ export function pendingPayments(
     );
 }
 
-/** Settlements of a debt in the currency it is shown in (`currency`, the group's). */
-function settlementsOf(debt: SimplifiedDebt, settlements: SettlementRow[], currency: string) {
+/**
+ * Settlements of a debt in the currency it is shown in. A settlement without a
+ * currency is in the group currency, whatever currency the debt is shown in.
+ */
+function settlementsOf(
+  debt: SimplifiedDebt,
+  settlements: SettlementRow[],
+  currency: string,
+  groupCurrency: string,
+) {
   return settlements.filter(
     (s) =>
       s.debtorId === debt.fromMemberId &&
       s.creditorId === debt.toMemberId &&
-      (s.fromCurrency ?? currency) === currency,
+      (s.fromCurrency ?? groupCurrency) === currency,
   );
 }
 
@@ -235,8 +410,9 @@ export function pendingForDebt(
   debt: SimplifiedDebt,
   settlements: SettlementRow[],
   currency: string,
+  groupCurrency = currency,
 ): number {
-  return submittedAmount(settlementsOf(debt, settlements, currency));
+  return submittedAmount(settlementsOf(debt, settlements, currency, groupCurrency));
 }
 
 /**
@@ -248,8 +424,9 @@ export function payableForDebt(
   debt: SimplifiedDebt,
   settlements: SettlementRow[],
   currency: string,
+  groupCurrency = currency,
 ): number {
-  const own = settlementsOf(debt, settlements, currency);
+  const own = settlementsOf(debt, settlements, currency, groupCurrency);
   const open = own.find((s) => s.status !== SETTLEMENT_STATUSES.SETTLED);
   const left = debt.amount - submittedAmount(own);
   return Math.max(0, open ? Math.min(left, open.remainingAmount - submittedAmount([open])) : left);

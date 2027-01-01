@@ -29,6 +29,7 @@ import {
   buildPayers,
   buildSplits,
   evenSplitMembers,
+  expenseFormCurrency,
   parseMemberAmounts,
   resolveSplitMode,
   validateSplit,
@@ -70,7 +71,7 @@ export function ExpenseForm({
     { value: SPLIT_TYPES.EXTRAS, label: t.expenseForm.splitOptions.extras },
   ];
   const { group, members, currentMemberId } = detail;
-  const currency = group.currencyCode;
+  const currency = expenseFormCurrency(initial, group.currencyCode);
   const decimalPlaces = currencyExponent(currency);
   const memberIds = members.map((m) => m.id);
   const names = shortNames(members, currentMemberId, t);
@@ -163,6 +164,7 @@ export function ExpenseForm({
       groupId: group.id,
       description: trimmed,
       amount: cents,
+      currencyCode: currency,
       splitType: splitMode,
       payers,
       splits: buildSplits(splitInputs),

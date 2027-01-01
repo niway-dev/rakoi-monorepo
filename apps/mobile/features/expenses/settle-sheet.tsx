@@ -77,6 +77,7 @@ export function SettleSheet({
         creditorId: debt.toMemberId,
         debtAmount: debt.amount,
         payAmount,
+        fromCurrency: currency,
         method,
         note: note.trim() || undefined,
       },
