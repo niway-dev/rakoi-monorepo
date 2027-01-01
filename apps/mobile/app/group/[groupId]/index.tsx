@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Ellipsis, Plus, Share2, UserPlus } from "lucide-react-native";
+import { Ellipsis, Share2, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 
-import { Cta, IconButton, TextButton } from "@/components/marea/buttons";
+import { IconButton, TextButton } from "@/components/marea/buttons";
+import { Fab } from "@/components/marea/fab";
 import { People } from "@/components/marea/icon";
 import { CardFact, CardLink, MoneyCard } from "@/components/marea/number-card";
 import { Row, RowFigure } from "@/components/marea/row";
@@ -25,6 +26,8 @@ export default function GroupScreen() {
   const [showingMore, setShowingMore] = useState(false);
 
   const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
+  // Adding an expense while the group refetches could leave a new member out of the split.
+  const refetching = detail.isFetching || balances.isFetching;
 
   if (!detail.data || !balances.data) {
     const error = detail.error ?? balances.error;
@@ -57,11 +60,10 @@ export default function GroupScreen() {
             <IconButton icon={Ellipsis} label="Más opciones" onPress={() => setShowingMore(true)} />
           </StackHeader>
         }
-        footer={
-          <Cta
-            quiet
-            icon={Plus}
+        fab={
+          <Fab
             label="Agregar gasto"
+            disabled={refetching}
             onPress={() => router.push(`/group/${groupId}/new-expense`)}
           />
         }

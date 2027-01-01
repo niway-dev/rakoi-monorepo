@@ -3,19 +3,11 @@ import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { ArrowLeft, X } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { useContext, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useSession } from "@/lib/auth-client";
-import { initials } from "@/lib/names";
-import { Avatar } from "./avatar";
+import { screenContentBottom } from "@/lib/fab-layout";
+
 import { IconButton } from "./buttons";
 import { useMarea } from "./theme";
 import { Caption, Title, Txt } from "./text";
@@ -53,20 +45,14 @@ export function StackHeader({
   );
 }
 
-export function TabHeader({ title }: { title: string }) {
+export function TabHeader({ title, action }: { title: string; action?: ReactNode }) {
   const { top } = useSafeAreaInsets();
-  const { data: session } = useSession();
   return (
     <View style={[styles.header, styles.tabHeader, { paddingTop: top, minHeight: top + 44 }]}>
-      <Title size={22}>{title}</Title>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Tu perfil"
-        onPress={() => router.push("/profile")}
-        style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
-      >
-        <Avatar letters={initials(session?.user.name ?? "")} />
-      </Pressable>
+      <Title size={26} style={styles.tabTitle}>
+        {title}
+      </Title>
+      {action}
     </View>
   );
 }
@@ -127,16 +113,24 @@ interface ScreenProps {
   header?: ReactNode;
   /** The main action. It stays put while the content scrolls. */
   footer?: ReactNode;
+  /** The floating main action, with its fade. It adds space below the content. */
+  fab?: ReactNode;
   onRefresh?: () => Promise<unknown>;
   children: ReactNode;
 }
 
-export function Screen({ header, footer, onRefresh, children }: ScreenProps) {
+export function Screen({ header, footer, fab, onRefresh, children }: ScreenProps) {
   const { colors } = useMarea();
+  const insets = useSafeAreaInsets();
   const bottom = useBottomSpace();
   // The tab bar already clears the gesture bar for the screens above it.
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
-  const contentBottom = footer || inTabs ? 24 : Math.max(bottom, 24);
+  const contentBottom = screenContentBottom({
+    inTabs,
+    insetBottom: insets.bottom,
+    hasFooter: !!footer,
+    hasFab: !!fab,
+  });
   const [refreshing, setRefreshing] = useState(false);
 
   async function refresh() {
@@ -173,6 +167,7 @@ export function Screen({ header, footer, onRefresh, children }: ScreenProps) {
         {children}
       </ScrollView>
       {footer ? <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View> : null}
+      {fab}
     </KeyboardAvoidingView>
   );
 }
@@ -181,10 +176,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center" },
   stackHeader: { paddingHorizontal: 12 },
-  tabHeader: { paddingHorizontal: 20, justifyContent: "space-between" },
+  tabHeader: { paddingLeft: 20, paddingRight: 8, justifyContent: "space-between" },
+  tabTitle: { flex: 1, paddingRight: 8 },
   headerTitle: { flex: 1, paddingHorizontal: 8 },
-  profile: { width: 44, height: 44, alignItems: "flex-end", justifyContent: "center" },
-  pressed: { opacity: 0.6 },
   subtitle: { paddingTop: 2 },
   heading: {
     flexDirection: "row",

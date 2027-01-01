@@ -7,7 +7,8 @@ export default function TabLayout() {
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="wallet" />
-      <Tabs.Screen name="activity" />
+      <Tabs.Screen name="groups" />
+      <Tabs.Screen name="settings" />
     </Tabs>
   );
 }

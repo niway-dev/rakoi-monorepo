@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import { SmallButton, TextButton } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
-import { Screen, TabHeader } from "@/components/marea/screen";
+import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { ConfirmSheet } from "@/components/marea/sheet";
 import { Notice, PendingScreen } from "@/components/marea/states";
 import type { FeedItem } from "@/features/notifications/feed";
@@ -34,7 +34,7 @@ export default function ActivityScreen() {
   const markAllRead = useMarkAllRead();
   const [disputing, setDisputing] = useState<PaymentItem | null>(null);
   const [request, setRequest] = useState<FriendRequest | null>(null);
-  const header = <TabHeader title="Actividad" />;
+  const header = <StackHeader />;
 
   if (feed.items.length === 0 && (feed.isPending || feed.isError)) {
     return (
@@ -63,6 +63,7 @@ export default function ActivityScreen() {
   return (
     <>
       <Screen header={header} onRefresh={feed.refetch}>
+        <PageTitle gap={8}>Actividad</PageTitle>
         {feed.isError ? (
           <Notice action="Reintentar" onAction={feed.refetch}>
             No pudimos traer toda tu actividad.

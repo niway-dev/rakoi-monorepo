@@ -1,4 +1,4 @@
-import { Clock, Wallet } from "lucide-react-native";
+import { House, Settings, Wallet } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,10 +9,11 @@ import { Icon, People } from "./icon";
 import { useMarea } from "./theme";
 import { Txt } from "./text";
 
-const TABS: Record<string, { label: string; icon: LucideIcon }> = {
-  index: { label: "Grupos", icon: People },
+export const TABS: Record<string, { label: string; icon: LucideIcon }> = {
+  index: { label: "Inicio", icon: House },
   wallet: { label: "Billetera", icon: Wallet },
-  activity: { label: "Actividad", icon: Clock },
+  groups: { label: "Grupos", icon: People },
+  settings: { label: "Ajustes", icon: Settings },
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
@@ -34,13 +35,13 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           if (!tab) return null;
           const active = state.index === index;
           const color = active ? colors.accentText : colors.text2;
-          const hasNews = route.name === "activity" && unread > 0 && !active;
+          const hasNews = route.name === "index" && unread > 0 && !active;
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={hasNews ? `${tab.label}, sin leer` : tab.label}
+              accessibilityLabel={hasNews ? `${tab.label}, ${unread} sin leer` : tab.label}
               onPress={() => {
                 const event = navigation.emit({
                   type: "tabPress",
@@ -76,7 +77,7 @@ const styles = StyleSheet.create({
   dot: {
     position: "absolute",
     top: -2,
-    right: -4,
+    right: -5,
     width: 8,
     height: 8,
     borderRadius: 4,

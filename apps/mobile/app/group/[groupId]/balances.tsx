@@ -92,7 +92,7 @@ export default function BalancesScreen() {
                     <SmallButton
                       label="Revisar"
                       accessibilityLabel={`Revisar pago: ${debtLabel(debt, names)}`}
-                      onPress={() => router.push("/(tabs)/activity")}
+                      onPress={() => router.push("/activity")}
                     />
                   ) : null}
                   {isMine && !toConfirm && payable > 0 ? (
