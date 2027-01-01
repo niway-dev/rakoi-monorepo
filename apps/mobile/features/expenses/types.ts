@@ -21,7 +21,7 @@ export interface GroupSummary {
   totalExpensesByCurrency?: CurrencyAmount[];
   expenseCount: number;
   userBalance: number;
-  balancesByCurrency?: CurrencyAmount[];
+  userBalancesByCurrency?: CurrencyAmount[];
 }
 
 export interface GroupMember {

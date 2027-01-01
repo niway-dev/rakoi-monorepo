@@ -35,7 +35,7 @@ describe("netByCurrency", () => {
     const group = {
       currencyCode: "PEN",
       userBalance: 99999,
-      balancesByCurrency: [
+      userBalancesByCurrency: [
         { currency: "PEN", amountMinor: 36500 },
         { currency: "USD", amountMinor: -1250 },
       ],
@@ -49,12 +49,12 @@ describe("netByCurrency", () => {
   it("keeps a settled group with an empty per-currency list in its own currency", () => {
     expect(
       netByCurrency([
-        { currencyCode: "PEN", userBalance: 0, balancesByCurrency: [] },
+        { currencyCode: "PEN", userBalance: 0, userBalancesByCurrency: [] },
         { currencyCode: "PEN", userBalance: 500 },
       ]),
     ).toEqual([{ currency: "PEN", net: 500, owed: 500, owes: 0 }]);
     expect(
-      netByCurrency([{ currencyCode: "USD", userBalance: 0, balancesByCurrency: [] }]),
+      netByCurrency([{ currencyCode: "USD", userBalance: 0, userBalancesByCurrency: [] }]),
     ).toEqual([{ currency: "USD", net: 0, owed: 0, owes: 0 }]);
   });
 });
@@ -64,7 +64,7 @@ describe("group currency balances", () => {
     const group = {
       currencyCode: "PEN",
       userBalance: 0,
-      balancesByCurrency: [
+      userBalancesByCurrency: [
         { currency: "USD", amountMinor: 1000 },
         { currency: "JPY", amountMinor: 1500 },
         { currency: "PEN", amountMinor: 500 },
@@ -86,7 +86,7 @@ describe("group currency balances", () => {
     expect(groupBalanceLines(g("PEN", 1250))).toEqual([{ currency: "PEN", amountMinor: 1250 }]);
     expect(groupBalanceLines(g("PEN", 0))).toEqual([{ currency: "PEN", amountMinor: 0 }]);
     expect(
-      groupBalanceLines({ currencyCode: "PEN", userBalance: 0, balancesByCurrency: [] }),
+      groupBalanceLines({ currencyCode: "PEN", userBalance: 0, userBalancesByCurrency: [] }),
     ).toEqual([{ currency: "PEN", amountMinor: 0 }]);
   });
 });

@@ -19,14 +19,14 @@ export interface GroupCurrencyBalance {
 export interface GroupBalanceSource {
   currencyCode: string;
   userBalance: number;
-  balancesByCurrency?: GroupCurrencyBalance[];
+  userBalancesByCurrency?: GroupCurrencyBalance[];
 }
 
 /** Every currency a group holds for you, group currency first; legacy answers fall back. */
 export function groupCurrencyBalances(group: GroupBalanceSource): GroupCurrencyBalance[] {
-  const entries = group.balancesByCurrency
-    ? group.balancesByCurrency.length > 0
-      ? group.balancesByCurrency
+  const entries = group.userBalancesByCurrency
+    ? group.userBalancesByCurrency.length > 0
+      ? group.userBalancesByCurrency
       : [{ currency: group.currencyCode, amountMinor: 0 }]
     : [{ currency: group.currencyCode, amountMinor: group.userBalance }];
   return [...entries].sort(
