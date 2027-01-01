@@ -70,7 +70,7 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
     screen. `/groups/$groupId/recurring` redirects to the group, whose "Recurring" section lists,
     pauses and generates.
 12. `/wallet` (`components/v2/wallet`) reads the dashboard of the month in `?month=`.
-    `month-model.ts` adds up each currency, orders the movements and sorts the bills;
+    `month-model.ts` orders the server's totals per currency, the movements and the bills;
     `use-wallet-actions.ts` holds the changes. The sidebar shows the current month's amount, one line
     per currency. The "Recurring" tab is `/wallet/bills`.
 
@@ -159,8 +159,10 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 - A group share carries no group name, and its date is the moment the expense was written; a picked
   day is midnight UTC. Read the first in local time and the second in UTC.
-- Bill entries exist only for the server's current month (UTC), and a month is selected by UTC
-  boundaries.
+- Bill entries are created when the month asked for is the current one in any time zone. The month
+  filter still cuts at UTC midnight.
+- The wallet's recurring entries are bills when money goes out and recurring income when it comes
+  in. The web does not show recurring income that has not been received (`expectedIncome`).
 - `data-ui="v2"` on any element restyles the whole document. Set it on a screen only when that screen
   and its popups all use v2 components.
 - Tailwind classes cannot override StyleX, and CSS outside a layer wins over StyleX.

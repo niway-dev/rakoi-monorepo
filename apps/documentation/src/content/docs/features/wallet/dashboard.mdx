@@ -22,11 +22,12 @@ description: The wallet's "This month" screen — what is left per currency, the
 - **Left in the month**, with what came in and went out, one figure per currency (soles first).
 - **Movements**: every confirmed entry of the month in a table, newest day first, with an
   All / In / Out filter. A manual entry can be edited or deleted from its row menu, a paid bill
-  can be undone there, and a group share that fell behind can be updated from the group, or the
-  notice hidden for now.
+  can be undone there, recurring income can be marked as not received, and a group share that fell
+  behind can be updated from the group, or the notice hidden for now.
 - **Bills this month**: how many of the month's bills are paid, each open bill with "Paid",
   "Change amount" and "Skip this month", and skipped and paid ones with "Undo". On the current
-  month only, a line says which two bills come next month.
+  month only, a line says which two bills come next month. Bills are money going out: income that
+  repeats is not one.
 
 The month is in the address (`?month=YYYY-MM`), from 1900-01 to 2100-12; the arrows stop there.
 A missing or malformed value, or one outside that range, means the current month. The "Recurring" tab is the older bills screen at `/wallet/bills`.
@@ -51,19 +52,28 @@ A missing or malformed value, or one outside that range, means the current month
   month is asked for once.
 - Without `?month=`, the server and the first client render take the server's UTC month and year;
   the person's own take over after hydration (`use-days.ts`).
-- Totals are added up in the browser from `recentEntries`, one row per currency. The response's own
-  `totalIn` / `totalOut` / `netBalance` add soles to dollars and are not used.
+- Totals come from the response's `totalsByCurrency`, shown soles first. Its `totalIn` /
+  `totalOut` / `netBalance` add soles to dollars and are not used.
+- The card lists `pendingBills` and `paidBills`, which the API limits to expenses. A recurring
+  entry in `recentEntries` that is income reads "Recurring income" in Movements.
+- The web does not show `expectedIncome` (recurring income not received yet). Marking income as
+  not received puts it back there, so it leaves the web screen; the mobile app can confirm it
+  again.
 - The response promises no order. Movements sort by day, then creation time, then id.
 - A picked day is stored as midnight UTC and is read in UTC. A group share carries the moment the
   expense was written, so it is read in the person's time zone after hydration.
+- `paidAt` is the moment of a payment, except for a bill added as already paid, where it is the
+  day picked. A value at exactly midnight UTC is read as a picked day.
 - "Paid" sends the amount and the note on the card to `confirmEntry`: what "Change amount" saved
   lives on the bill entry, not on the ledger entry being confirmed. "Undo" on a paid bill calls
-  `unconfirmBillEntry` with the ledger entry id; "Undo" on a skipped one calls `unskipEntry`.
+  `unconfirmBillEntry` with the ledger entry id (`entryId`; disabled without one), and so does
+  "Mark as not received"; "Undo" on a skipped one calls `unskipEntry`.
   "Change amount" calls `updateBillEntryOverride` with the bill entry id.
 - Skipped bills are left out of "2 of 3".
 - "Hide for now" on a group share only edits the cached response; the next fetch brings the notice
   back.
-- When a change removes the control in use (pay, skip, undo, delete, undo payment, hide), focus goes
+- When a change removes the control in use (pay, skip, undo, delete, undo payment, mark as not
+  received, hide), focus goes
   to the row's remaining control, or to the section's heading (`keep-focus.ts`).
 
 ## Decisions
@@ -79,8 +89,10 @@ A missing or malformed value, or one outside that range, means the current month
 
 - ⚠️ A group share has no group name in the response, so a row shows the expense's description and
   the type "Group".
-- ⚠️ The server creates bill entries only for its own current month (UTC). Another month shows the
-  entries it already has.
+- ⚠️ The server creates bill entries when the month asked for is the current one in any time zone.
+  Another month shows the entries it already has.
+- ⚠️ A paid bill whose recurring item was deleted leaves "Bills this month"; its payment stays in
+  Movements.
 - ⚠️ The server selects a month by UTC boundaries, so a group share written late on the last evening
   of a month in Lima belongs to the next one.
 - ⚠️ A pending bill can arrive without a ledger entry (`entryId: null`). "Paid" and "Skip this month"

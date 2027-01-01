@@ -44,6 +44,7 @@ A per-user financial ledger separate from the Splits module. The wallet tracks p
 
 - ⚠️ `dashboard.month` is a `YYYY-MM` string. The SSR loader and the screen must build the query from the same value, or the first paint flashes a skeleton.
 - ⚠️ Dates on `LedgerEntryRow` are `string` over the wire (JSON), even though the Zod schema declares `z.coerce.date()`. `OpenAPILink` does not run output validation. Use `new Date(s)` at the leaf where a real `Date` is needed.
-- ⚠️ The dashboard's `totalIn`, `totalOut` and `netBalance` add currencies together. The web app adds up `recentEntries` per currency instead.
+- ⚠️ The dashboard's `totalIn`, `totalOut` and `netBalance` add currencies together. The web app reads `totalsByCurrency` instead.
+- ⚠️ The web does not show recurring income that has not been received (`expectedIncome`).
 - ⚠️ `LedgerEntry.type` is `LedgerEntryType` (from `@rakoi/domain/constants`), not a raw `"income" | "expense"` string union. Web components must import `LedgerEntryType`, `LEDGER_ENTRY_TYPE`, `CURRENCIES`, and `Currency` from `@rakoi/domain/constants` — never re-declare these literals inline.
 - ⚠️ `CURRENCY_INFO` is typed as `Record<Currency, …>`. Access it as `CURRENCY_INFO[x as Currency]` when `x` comes from a `string`-typed field (e.g., `LedgerEntryRow.currency`). The old cast `(CURRENCY_INFO as Record<string, …>)[x]` is banned.
