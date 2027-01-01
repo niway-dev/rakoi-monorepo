@@ -319,6 +319,8 @@
     "owed": "You're owed",
     "owe": "You owe",
     "settled": "Settled",
+    "settledGroups": "Settled groups",
+    "allSettled": "All your groups are settled",
     "pinned": "Pinned",
     "groupOptions": "Options for {name}",
     "pin": "Pin group",

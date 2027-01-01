@@ -118,8 +118,8 @@ describe("Sidebar groups", () => {
 
     expect(await groupLink(/Viaje a Cusco/)).toHaveTextContent(/S\/\s365\.00.*You're owed/);
     expect(await groupLink(/Depa en Miraflores/)).toHaveTextContent(/S\/\s185\.40.*You owe/);
-    expect(await groupLink(/Casa en Máncora/)).toHaveTextContent("Settled");
-    expect(await groupLink(/Casa en Máncora/)).not.toHaveTextContent("0.00");
+    expect(await groupLink(/Fútbol/)).toHaveTextContent("Settled");
+    expect(await groupLink(/Fútbol/)).not.toHaveTextContent("0.00");
   });
 
   it("keeps the full name on hand where a row cuts it short", async () => {
@@ -139,7 +139,6 @@ describe("Sidebar groups", () => {
       "/groups/g-pin",
       "/groups/g-owed",
       "/groups/g-owe",
-      "/groups/g-even",
     ]);
     expect(within(links[0]!).getByRole("img", { name: "Pinned" })).toBeInTheDocument();
   });
@@ -217,6 +216,79 @@ describe("Sidebar groups", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await groupLink(/Viaje a Cusco/)).toBeInTheDocument();
+  });
+});
+
+describe("Sidebar settled groups", () => {
+  const section = () => screen.findByRole("button", { name: /Settled groups/ });
+
+  it("folds the settled groups away with their count, and opens on a click", async () => {
+    const user = userEvent.setup();
+    await renderSidebar();
+
+    // The pinned group is settled too, but a pin keeps it in the main list.
+    const toggle = await section();
+    expect(toggle).toHaveTextContent("1");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: /Casa en Máncora/ })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const list = screen.getByRole("list", { name: "Settled groups" });
+    expect(
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/groups/g-even"]);
+
+    await user.click(toggle);
+    expect(screen.queryByRole("list", { name: "Settled groups" })).not.toBeInTheDocument();
+  });
+
+  it("starts open when the group on screen is settled, and can still be folded", async () => {
+    const user = userEvent.setup();
+    await renderSidebar("/groups/g-even");
+
+    expect(await groupLink(/Casa en Máncora/)).toHaveAttribute("aria-current", "page");
+    await user.click(await section());
+
+    expect(screen.queryByRole("link", { name: /Casa en Máncora/ })).not.toBeInTheDocument();
+  });
+
+  it("finds a settled group by name without opening the section", async () => {
+    const user = userEvent.setup();
+    await renderSidebar();
+    await section();
+
+    await user.click(screen.getByRole("button", { name: "Search groups" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search groups" }), "máncora");
+
+    const list = screen.getByRole("list", { name: "Groups" });
+    expect(within(list).getByRole("link", { name: /Casa en Máncora/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Settled groups/ })).not.toBeInTheDocument();
+  });
+
+  it("says so when every group is settled", async () => {
+    vi.mocked(api.groups.listGroups).mockResolvedValue({
+      data: [groupSummary({ id: "g-even", name: "Casa en Máncora" })],
+      error: null,
+    });
+    await renderSidebar();
+
+    expect(await section()).toHaveTextContent("1");
+    expect(screen.getByText("All your groups are settled")).toBeInTheDocument();
+  });
+
+  it("has no section when no group is settled", async () => {
+    vi.mocked(api.groups.listGroups).mockResolvedValue({
+      data: [groupSummary({ id: "g-owed", name: "Viaje a Cusco", userBalance: 36500 })],
+      error: null,
+    });
+    await renderSidebar();
+    await groupLink(/Viaje a Cusco/);
+
+    expect(screen.queryByRole("button", { name: /Settled groups/ })).not.toBeInTheDocument();
   });
 });
 

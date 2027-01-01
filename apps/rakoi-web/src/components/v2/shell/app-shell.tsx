@@ -43,10 +43,14 @@ const styles = stylex.create({
     borderRightStyle: "solid",
     borderRightWidth: { default: 1, [PHONE]: 0 },
     boxSizing: "border-box",
+    display: "flex",
     flexBasis: { default: 328, [PHONE]: "100%" },
+    flexDirection: "column",
     flexGrow: 0,
     flexShrink: 0,
     height: { default: "100dvh", [PHONE]: "auto" },
+    // The group list scrolls on its own; this is for windows too short even for
+    // the smallest list.
     overflowY: { default: "auto", [PHONE]: "visible" },
     paddingBlock: 24,
     paddingInline: 16,
@@ -56,7 +60,7 @@ const styles = stylex.create({
     zIndex: 41,
   },
   asideBehindMenu: {
-    display: { default: "block", [PHONE]: "none" },
+    display: { default: "flex", [PHONE]: "none" },
   },
   main: {
     flexBasis: { default: 0, [PHONE]: "100%" },

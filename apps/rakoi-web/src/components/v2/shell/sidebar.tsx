@@ -21,14 +21,21 @@ import type { ShellUser } from "./types";
 
 // The shell sets its own font and line height instead of turning on the
 // document-wide v2 page styles, which would restyle the screens beside it.
+// Beside a screen the sidebar fits the window and only its group lists scroll; on
+// a phone it is as tall as its content.
+const PHONE = "@media (max-width: 887px)";
+
 const styles = stylex.create({
   root: {
     color: colors.foreground,
     display: "flex",
     flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: { default: 1, [PHONE]: 0 },
     fontFamily: typography.fontSans,
     gap: 4,
     lineHeight: 1.4,
+    minHeight: { default: 0, [PHONE]: "auto" },
   },
   brandRow: {
     alignItems: "center",
@@ -64,7 +71,9 @@ const styles = stylex.create({
   nav: {
     display: "flex",
     flexDirection: "column",
+    flexGrow: 1,
     gap: 4,
+    minHeight: { default: 0, [PHONE]: "auto" },
   },
   badge: {
     alignItems: "center",

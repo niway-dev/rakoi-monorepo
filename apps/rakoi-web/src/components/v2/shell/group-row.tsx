@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rakoi/web-ui";
+import { isSettled } from "@/lib/groups/is-settled";
 import { InitialsAvatar } from "../primitives/initials-avatar";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { formatShellMoney } from "./money";
@@ -176,7 +177,7 @@ export function GroupRow({ group, onTogglePin }: GroupRowProps) {
             </span>
           )}
         </span>
-        {balance === 0 ? (
+        {isSettled(group) ? (
           <span {...stylex.props(styles.settled)}>{t("shell.settled")}</span>
         ) : (
           <span {...stylex.props(styles.balance)}>
