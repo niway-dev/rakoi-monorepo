@@ -16,13 +16,14 @@ How to change the schema without losing data. Every lasting database (production
    bun run db:generate --name add_recurring_bill_type
    ```
 
-3. Apply it to production **before** merging:
+3. Merge the pull request. This does not deploy.
+4. Apply the migration to production **before** merging the release pull request:
 
    ```bash
    DATABASE_URL="<production url>" bun run db:migrate:ci
    ```
 
-4. Merge. The deploy checks the database and then ships.
+5. Merge the release pull request. The deploy checks the database and then ships.
 
 ## Renaming, moving or removing data
 

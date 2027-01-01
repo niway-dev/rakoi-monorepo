@@ -2,7 +2,8 @@ name: PR Validation
 
 # An ordinary pull request runs the fast checks. The release pull request runs the
 # fast and the full checks once it is marked ready; while it is a draft it runs
-# nothing, because release-please rewrites it after every merge.
+# nothing, because release-please rewrites it after every merge. The label is
+# "owner:branch", so a fork cannot pass for a release by naming its branch like one.
 # Why: docs/features/ci-and-releases.md
 
 on:
@@ -21,12 +22,12 @@ permissions:
 jobs:
   fast:
     name: Fast
-    if: ${{ !startsWith(github.head_ref, 'release-please--') || !github.event.pull_request.draft }}
+    if: ${{ !startsWith(github.event.pull_request.head.label, 'niway-dev:release-please--') || !github.event.pull_request.draft }}
     uses: ./.github/workflows/fast-checks.yml
 
   full:
     name: Full
-    if: ${{ startsWith(github.head_ref, 'release-please--') && !github.event.pull_request.draft }}
+    if: ${{ startsWith(github.event.pull_request.head.label, 'niway-dev:release-please--') && !github.event.pull_request.draft }}
     uses: ./.github/workflows/full-checks.yml
     secrets: inherit
 
@@ -34,14 +35,14 @@ jobs:
   validate:
     name: Validate PR
     needs: [fast, full]
-    if: ${{ always() && (!startsWith(github.head_ref, 'release-please--') || !github.event.pull_request.draft) }}
+    if: ${{ always() && (!startsWith(github.event.pull_request.head.label, 'niway-dev:release-please--') || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     steps:
       - name: Every check this pull request needs passed
         env:
           FAST: ${{ needs.fast.result }}
           FULL: ${{ needs.full.result }}
-          FULL_EXPECTED: ${{ startsWith(github.head_ref, 'release-please--') && 'success' || 'skipped' }}
+          FULL_EXPECTED: ${{ startsWith(github.event.pull_request.head.label, 'niway-dev:release-please--') && 'success' || 'skipped' }}
         run: |
           echo "fast: $FAST, full: $FULL (expected $FULL_EXPECTED)"
           [ "$FAST" = success ] && [ "$FULL" = "$FULL_EXPECTED" ]
@@ -50,7 +51,7 @@ jobs:
   playwright:
     name: Playwright E2E
     needs: full
-    if: ${{ always() && startsWith(github.head_ref, 'release-please--') && !github.event.pull_request.draft }}
+    if: ${{ always() && startsWith(github.event.pull_request.head.label, 'niway-dev:release-please--') && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     steps:
       - name: The full checks passed

@@ -8,6 +8,7 @@ paths:
   - .github/workflows/full-checks.yml
   - .github/workflows/release-please.yml
   - .github/workflows/deploy-production.yml
+  - .github/workflows/reset-test-db.yml
   - release-please-config.json
   - .release-please-manifest.json
 ---
@@ -41,7 +42,7 @@ To release:
 
 An urgent fix takes the same path: a pull request, then a release.
 
-To roll back, open the run of the older release and re-run its `Deploy` job. This does not undo
+To roll back, open the run of the older release and re-run its `Deploy / Deploy to production` job. This does not undo
 database migrations. GitHub allows a re-run for 30 days; after that, revert and release.
 
 ## Decisions
@@ -51,7 +52,7 @@ database migrations. GitHub allows a re-run for 30 days; after that, revert and 
   not production. _Rejected:_ no checks on pull requests, because the pre-push hook only lints and
   formats. _Reopen when:_ a release is blocked by a regression that is hard to trace to its merge.
 - **Full checks run one at a time.** Each run pushes its schema to the one shared Neon test branch,
-  and parallel runs could drop each other's columns. _Rejected:_ a Neon branch per pull request,
+  and parallel runs could drop each other's columns. The weekly reset waits in the same queue. _Rejected:_ a Neon branch per pull request,
   which is more to maintain. _Reopen when:_ waiting for that queue delays releases.
 - **One version for web and API.** They share workspace packages, so separate versions could put two
   builds of the same code in production. _Rejected:_ a version per app. _Reopen when:_ they stop
@@ -75,4 +76,6 @@ database migrations. GitHub allows a re-run for 30 days; after that, revert and 
 - The ruleset on `main` requires `Validate PR` and `Playwright E2E` by name. The second is skipped on
   ordinary pull requests, and GitHub counts skipped as passing.
 - Only `feat`, `fix`, `perf`, `revert` and `refactor` commits outside `apps/mobile` and
-  `apps/documentation` appear in the changelog.
+  `apps/documentation` appear in the changelog. The other types, and a title that is not a
+  Conventional Commit, do not open a release on their own: use `fix` for anything that must reach
+  production. Nothing checks the title.
