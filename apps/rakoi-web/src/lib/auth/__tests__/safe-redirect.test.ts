@@ -31,11 +31,11 @@ describe("safeRedirect", () => {
     ["an empty string", ""],
     ["a protocol-relative URL with an unparsable host", "//["],
     ["a protocol-relative URL with only a port", "//:80"],
-  ])("falls back to /groups for %s", (_name, target) => {
-    expect(safeRedirect(target)).toBe("/groups");
+  ])("falls back to /inbox for %s", (_name, target) => {
+    expect(safeRedirect(target)).toBe("/inbox");
   });
 
-  it("falls back to /groups when there is no target", () => {
-    expect(safeRedirect(undefined)).toBe("/groups");
+  it("falls back to /inbox when there is no target", () => {
+    expect(safeRedirect(undefined)).toBe("/inbox");
   });
 });

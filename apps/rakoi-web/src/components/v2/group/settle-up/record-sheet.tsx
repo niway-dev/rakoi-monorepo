@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@rakoi/i18n";
 import { parseMoneyInput } from "@rakoi/i18n/money";
-import { PAYMENT_METHODS } from "@rakoi/domain/constants";
+import { PAYMENT_METHODS, type Currency } from "@rakoi/domain/constants";
 import { CURRENCY_EXPONENT, type CurrencyCode } from "@rakoi/domain/money";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
 import {
@@ -174,6 +174,8 @@ function RecordForm({
         groupId,
         debtorMemberId: debt.fromId,
         amount: outstandingMinor,
+        // `canRemindInApp` holds the button back for any other currency.
+        currency: currency as Currency,
       });
       if (result.error) throw new Error(result.error.message);
     },

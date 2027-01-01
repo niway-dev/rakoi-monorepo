@@ -70,7 +70,7 @@ export function HomePage() {
           <p {...stylex.props(styles.lead)}>{t("hero.desc")}</p>
           <div {...stylex.props(styles.actions)}>
             {isAuthenticated ? (
-              <Button size="lg" nativeButton={false} render={<Link to="/groups" />}>
+              <Button size="lg" nativeButton={false} render={<Link to="/inbox" />}>
                 {t("hero.ctaDashboard")} <ArrowRight size={16} aria-hidden="true" />
               </Button>
             ) : (
@@ -136,7 +136,7 @@ export function HomePage() {
             <Button
               size="lg"
               nativeButton={false}
-              render={<Link to={isAuthenticated ? "/groups" : "/auth/signup"} />}
+              render={<Link to={isAuthenticated ? "/inbox" : "/auth/signup"} />}
             >
               {isAuthenticated ? t("cta.authenticatedButton") : t("cta.anonymousButton")}{" "}
               <ArrowRight size={16} aria-hidden="true" />

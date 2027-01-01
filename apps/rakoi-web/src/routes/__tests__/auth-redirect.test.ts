@@ -38,10 +38,10 @@ describe.each([
 ])("/auth/%s when already signed in", (_name, route) => {
   it.each([
     ["/groups/1?tab=a#b", "/groups/1?tab=a#b"],
-    ["https://evil.example", "/groups"],
-    ["//evil.example", "/groups"],
-    ["/auth/login", "/groups"],
-    [undefined, "/groups"],
+    ["https://evil.example", "/inbox"],
+    ["//evil.example", "/inbox"],
+    ["/auth/login", "/inbox"],
+    [undefined, "/inbox"],
   ])("redirects %j to %j", async (redirectTo, expected) => {
     await expect(hrefFor(route.options.beforeLoad, redirectTo)).resolves.toBe(expected);
   });

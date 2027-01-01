@@ -179,7 +179,7 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
     <div {...stylex.props(styles.root, !onHome && styles.underTopBar)}>
       {!onHome && (
         <header {...stylex.props(styles.topBar)}>
-          <Link to="/groups" {...stylex.props(styles.brand)}>
+          <Link to="/inbox" {...stylex.props(styles.brand)}>
             <img src="/logo.svg" alt="" {...stylex.props(styles.logo)} />
             Rakoi
           </Link>

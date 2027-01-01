@@ -1,18 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, radius } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, toast } from "@rakoi/web-ui/v2";
-import { useGroupRefresh } from "@/hooks/use-group-refresh";
-import { captureException, track } from "@/lib/analytics";
-import { api } from "@/lib/api-client";
+import { Button } from "@rakoi/web-ui/v2";
 import { dialogStyles } from "../../shell/dialog-styles";
 import { formatShellMoney } from "../../shell/money";
 import { LocalDay } from "../local-day";
-import { errorKey } from "./error-key";
 import { METHOD_KEYS } from "./method-labels";
 import type { PaymentEntry } from "./settle-model";
+import { useConfirmPayment } from "./use-confirm-payment";
 
 const styles = stylex.create({
   root: {
@@ -61,23 +57,7 @@ export function PendingRow({
 }) {
   const t = useTranslations("settleUp");
   const { locale } = useLocale();
-  const refresh = useGroupRefresh();
-
-  const confirm = useMutation({
-    mutationFn: async () => {
-      const result = await api.payments.confirmPayment({ paymentId: payment.id });
-      if (result.error) throw new Error(result.error.message);
-    },
-    onSuccess: () => {
-      track("payment_confirmed");
-      toast.success(t("confirmed"));
-    },
-    onError: (error: Error) => {
-      captureException(error, { source: "confirm_payment", groupId });
-      toast.error(t(errorKey(error, "confirmFailed")));
-    },
-    onSettled: refresh,
-  });
+  const confirm = useConfirmPayment(groupId, payment.id);
 
   const method = METHOD_KEYS[payment.method];
 

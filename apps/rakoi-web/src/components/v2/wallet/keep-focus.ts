@@ -1,5 +1,5 @@
 /** The sections whose heading takes the keyboard when a row has nothing left to offer. */
-export type FocusSection = "movements" | "bills" | "recurring";
+export type FocusSection = "movements" | "bills" | "recurring" | "now" | "later";
 
 export const sectionHeading = (section: FocusSection) =>
   document.querySelector<HTMLElement>(`[data-focus-heading="${section}"]`);

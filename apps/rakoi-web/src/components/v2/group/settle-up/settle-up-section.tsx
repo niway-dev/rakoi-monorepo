@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import type { BalancesData, GroupMember } from "@rakoi/api-contract";
+import { isValidCurrency } from "@rakoi/domain/constants";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button, Skeleton } from "@rakoi/web-ui/v2";
 import { PersonRow } from "../../primitives/person-row";
@@ -12,7 +13,13 @@ import { DisputeSheet } from "./dispute-sheet";
 import { PaymentHistory } from "./payment-history";
 import { PendingRow } from "./pending-row";
 import { RecordSheet } from "./record-sheet";
-import { buildSettleUp, type DebtRow, type PaymentEntry, type SettleUp } from "./settle-model";
+import {
+  buildSettleUp,
+  sameDebt,
+  type DebtRow,
+  type PaymentEntry,
+  type SettleUp,
+} from "./settle-model";
 
 const styles = stylex.create({
   root: {
@@ -58,9 +65,6 @@ export type SettleUpSectionProps = {
   status: "loading" | "ready" | "failed";
   onRetry: () => void;
 };
-
-const sameDebt = (a: DebtRow, b: DebtRow) =>
-  (Object.keys(a) as (keyof DebtRow)[]).every((field) => a[field] === b[field]);
 
 export function SettleUpSection({ data, status, onRetry, ...props }: SettleUpSectionProps) {
   const t = useTranslations("settleUp");
@@ -198,10 +202,10 @@ function Settling({
           debt={recorded}
           gone={recording.open && !live}
           name={nameOf(otherOf(recorded).id, otherOf(recorded).name)}
-          // The server words its reminders in soles, and only reaches members
-          // who are still in the group and have an account.
+          // The reminder endpoint takes soles and dollars, and only reaches
+          // members who are still in the group and have an account.
           canRemindInApp={
-            recorded.currency === "PEN" &&
+            isValidCurrency(recorded.currency) &&
             members.find((member) => member.id === recorded.fromId)?.isOffline === false
           }
           noAccount={hasNoAccount(recorded.toId)}

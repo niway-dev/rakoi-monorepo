@@ -181,10 +181,10 @@ describe("HomePage as a v2 screen", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("sends a signed-in visitor to the groups", () => {
+  it("sends a signed-in visitor to the inbox", () => {
     mockUseRouteContext.mockReturnValue({ isAuthenticated: true });
     renderHomePage();
-    expect(hrefs()).toEqual(["/groups", "/groups"]);
+    expect(hrefs()).toEqual(["/inbox", "/inbox"]);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

@@ -202,7 +202,7 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - `@rakoi/web-ui` has no `Separator` component — use `<hr className="border-border" />` instead
 - `@rakoi/web-ui` uses `@base-ui/react` (not Radix) — interactive components use `render` prop for custom triggers (e.g., `<DialogTrigger render={<Button />}>` or `render={<button className="..." />}` for non-Button triggers)
 - App brand name is "Rakoi" — use in UI copy, headers, and footer
-- Auth redirects after login/signup go to `/groups` (the main authenticated landing)
+- Auth redirects after login/signup go to `/inbox` (the main authenticated landing)
 - Server functions returning user names for display must also include user IDs, so the frontend can substitute "You" for `currentUserId`
 - Export TypeScript types from server functions (e.g., `export type ExpenseRow`) when frontend components need them for props
 - When a form is needed for both add and edit pages, extract a shared component in `apps/rakoi-web/src/components/` that owns all form state and calls `onSubmit(data)` — the parent page owns the mutation

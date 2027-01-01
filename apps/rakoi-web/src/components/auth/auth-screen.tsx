@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { colors, layout } from "@rakoi/web-ui/lib/tokens.stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
 
 interface AuthScreenProps {
   title: string;
@@ -10,6 +11,8 @@ interface AuthScreenProps {
   switchPrompt: string;
   switchLabel: string;
   switchTo: "/auth/login" | "/auth/signup";
+  /** Where this page would send the person, which the other one keeps. */
+  redirectTo: string | undefined;
   children: React.ReactNode;
 }
 
@@ -18,6 +21,7 @@ export function AuthScreen({
   switchPrompt,
   switchLabel,
   switchTo,
+  redirectTo,
   children,
 }: AuthScreenProps) {
   return (
@@ -26,7 +30,11 @@ export function AuthScreen({
       {children}
       <p {...stylex.props(styles.switch)}>
         {switchPrompt}{" "}
-        <Link to={switchTo} {...stylex.props(styles.link)}>
+        <Link
+          to={switchTo}
+          search={{ redirect: redirectTo ? safeRedirect(redirectTo) : undefined }}
+          {...stylex.props(styles.link)}
+        >
           {switchLabel}
         </Link>
       </p>

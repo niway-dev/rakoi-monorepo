@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const setLocale = vi.hoisted(() => vi.fn());
 vi.mock("@rakoi/i18n", async () => {
@@ -21,16 +20,21 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     to,
+    search,
     ...rest
-  }: { children?: React.ReactNode; to?: string } & Record<string, unknown>) => (
-    <a href={to} {...(rest as Record<string, string>)}>
+  }: {
+    children?: React.ReactNode;
+    to?: string;
+    search?: Record<string, string>;
+  } & Record<string, unknown>) => (
+    <a
+      href={search ? `${to}?${new URLSearchParams(search)}` : to}
+      {...(rest as Record<string, string>)}
+    >
       {children}
     </a>
   ),
 }));
-
-const getUnreadCount = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api-client", () => ({ api: { notifications: { getUnreadCount } } }));
 
 const setTheme = vi.hoisted(() => vi.fn());
 vi.mock("@/server-functions/set-theme", () => ({ setTheme }));
@@ -49,15 +53,13 @@ import { PublicHeader } from "../public-header";
 
 const renderHeader = (props: Partial<React.ComponentProps<typeof PublicHeader>> = {}) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <PublicHeader
-        isAuthenticated={false}
-        userName={undefined as never}
-        userEmail={undefined as never}
-        theme="dark"
-        {...props}
-      />
-    </QueryClientProvider>,
+    <PublicHeader
+      isAuthenticated={false}
+      userName={undefined as never}
+      userEmail={undefined as never}
+      theme="dark"
+      {...props}
+    />,
   );
 
 const signedIn = {
@@ -73,7 +75,6 @@ beforeEach(() => {
   toastError.mockReset();
   captureException.mockReset();
   router.invalidate.mockReset();
-  getUnreadCount.mockReset().mockResolvedValue({ data: { count: 3 }, error: null });
 });
 
 describe("<PublicHeader /> — signed out", () => {
@@ -82,8 +83,7 @@ describe("<PublicHeader /> — signed out", () => {
     expect(screen.getByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/auth/login");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /notifications/i })).not.toBeInTheDocument();
-    expect(getUnreadCount).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Inbox" })).not.toBeInTheDocument();
   });
 
   it("changes the language", async () => {
@@ -96,25 +96,17 @@ describe("<PublicHeader /> — signed out", () => {
 });
 
 describe("<PublicHeader /> — signed in", () => {
-  it("links the logo to the groups and shows wallet and splits", () => {
+  it("links the logo to the inbox and shows wallet and splits", () => {
     renderHeader(signedIn);
-    expect(screen.getByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/groups");
+    expect(screen.getByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/inbox");
     expect(screen.getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet");
     expect(screen.getByRole("link", { name: "Splits" })).toHaveAttribute("href", "/groups");
     expect(screen.queryByRole("link", { name: "Sign In" })).not.toBeInTheDocument();
   });
 
-  it("links to the notifications with the unread count", async () => {
+  it("links to the inbox", () => {
     renderHeader(signedIn);
-    const link = await screen.findByRole("link", { name: "Notifications, 3 unread" });
-    expect(link).toHaveAttribute("href", "/notifications");
-    expect(link).toHaveTextContent("3");
-  });
-
-  it("caps the unread badge at 99+", async () => {
-    getUnreadCount.mockResolvedValue({ data: { count: 120 }, error: null });
-    renderHeader(signedIn);
-    expect(await screen.findByText("99+")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/inbox");
   });
 
   it("offers the account actions", async () => {
@@ -124,7 +116,7 @@ describe("<PublicHeader /> — signed in", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Friends" })).toHaveAttribute(
       "href",
-      "/friends",
+      "/inbox?friends=list",
     );
     expect(screen.getByText("cristian@example.com")).toBeInTheDocument();
 

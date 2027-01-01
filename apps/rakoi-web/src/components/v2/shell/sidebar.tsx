@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Inbox, Wallet } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
@@ -7,8 +6,9 @@ import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { useGroups } from "@/hooks/use-groups";
 import { useWalletDashboard } from "@/hooks/use-wallet-dashboard";
-import { api } from "@/lib/api-client";
 import type { Theme } from "@/server-functions/get-theme";
+import { actionable } from "../inbox/inbox-model";
+import { useInbox } from "../inbox/use-inbox";
 import { NavRow } from "../primitives/nav-row";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { currencyTotals } from "../wallet/month-model";
@@ -103,19 +103,16 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
   // The wallet page reads the same month, so the two share one request.
   const { today } = useDays();
   const wallet = useWalletDashboard(today.slice(0, 7)).data?.data;
-  const { data: unreadResponse } = useQuery({
-    queryKey: ["unread-count"],
-    queryFn: () => api.notifications.getUnreadCount({}),
-    refetchInterval: 30000,
-  });
+  // The same rows the Inbox lists under "Your turn now". Best effort: a source
+  // that does not load leaves its rows out, and only the Inbox says so.
+  const waiting = actionable(useInbox({ unnamed: "" }).inbox.now);
 
   const groups = (groupsQuery.data?.data ?? []).filter((group) => !group.archivedAt);
-  const unread = unreadResponse?.data?.count ?? 0;
 
   return (
     <div {...stylex.props(styles.root)}>
       <div {...stylex.props(styles.brandRow)}>
-        <Link to="/groups" activeOptions={{ exact: true }} {...stylex.props(styles.brand)}>
+        <Link to="/inbox" {...stylex.props(styles.brand)}>
           <img src="/logo.svg" alt="" {...stylex.props(styles.logo)} />
           Rakoi
         </Link>
@@ -128,16 +125,16 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
 
       <nav aria-label={t("shell.navigation")} {...stylex.props(styles.nav)}>
         <NavRow
-          to="/notifications"
+          to="/inbox"
           icon={<Inbox size={22} />}
           trailing={
-            unread > 0 ? (
+            waiting > 0 ? (
               <>
                 <span aria-hidden="true" {...stylex.props(styles.badge)}>
-                  {unread > 99 ? "99+" : unread}
+                  {waiting > 99 ? "99+" : waiting}
                 </span>
                 <span {...stylex.props(visuallyHidden.root)}>
-                  {t("shell.unread", { count: String(unread) })}
+                  {t("shell.waiting", { count: String(waiting) })}
                 </span>
               </>
             ) : null

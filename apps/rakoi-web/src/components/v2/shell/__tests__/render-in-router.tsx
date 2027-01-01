@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import type { GroupSummary } from "@rakoi/api-contract";
 
 const PATHS = [
+  "/inbox",
   "/groups",
   "/groups/$groupId",
   "/groups/$groupId/expenses/new",
@@ -20,7 +21,6 @@ const PATHS = [
   "/groups/$groupId/recurring",
   "/wallet",
   "/wallet/bills",
-  "/notifications",
 ];
 
 /** Renders `ui` in a real router, so links, active states and params behave. */

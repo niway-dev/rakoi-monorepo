@@ -1,4 +1,4 @@
-const DEFAULT_REDIRECT = "/groups";
+const DEFAULT_REDIRECT = "/inbox";
 
 // Never resolves, so a target that changes the origin is visible.
 const PLACEHOLDER_ORIGIN = "https://rakoi.invalid";

@@ -133,3 +133,7 @@ export function buildSettleUp(
 
   return { debts, awaitingMe, history };
 }
+
+/** Whether an open sheet still shows the figures of the debt. */
+export const sameDebt = (a: DebtRow, b: DebtRow) =>
+  (Object.keys(a) as (keyof DebtRow)[]).every((field) => a[field] === b[field]);

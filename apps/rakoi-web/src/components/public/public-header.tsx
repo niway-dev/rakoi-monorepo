@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Bell, ChevronDown, Moon, Sun } from "lucide-react";
+import { ChevronDown, Inbox, Moon, Sun } from "lucide-react";
 import { AVAILABLE_LOCALES, useLocale, useTranslations } from "@rakoi/i18n";
 import {
   Avatar,
@@ -21,7 +20,6 @@ import {
 import { colors, layout, radius, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { useSignOut } from "@/hooks/use-session";
 import { captureException } from "@/lib/analytics";
-import { api } from "@/lib/api-client";
 import { setTheme } from "@/server-functions/set-theme";
 import type { Theme } from "@/server-functions/get-theme";
 import type { AuthSession } from "@/lib/auth/types";
@@ -42,7 +40,7 @@ export function PublicHeader({ isAuthenticated, userName, userEmail, theme }: Pu
 
   return (
     <header {...stylex.props(styles.bar)}>
-      <Link to={isAuthenticated ? "/groups" : "/"} {...stylex.props(styles.brand)}>
+      <Link to={isAuthenticated ? "/inbox" : "/"} {...stylex.props(styles.brand)}>
         <img src="/logo.svg" alt="Rakoi" {...stylex.props(styles.logo)} />
         <span
           aria-hidden="true"
@@ -63,7 +61,7 @@ export function PublicHeader({ isAuthenticated, userName, userEmail, theme }: Pu
             </Link>
           </nav>
         )}
-        {isAuthenticated && <NotificationsLink />}
+        {isAuthenticated && <InboxLink />}
         <LocaleMenu />
         {isAuthenticated ? (
           <AccountMenu userName={userName} userEmail={userEmail} theme={theme} />
@@ -82,24 +80,14 @@ export function PublicHeader({ isAuthenticated, userName, userEmail, theme }: Pu
   );
 }
 
-function NotificationsLink() {
+// No count here: it would take the balances of every group, and the sidebar of
+// the app already shows it.
+function InboxLink() {
   const t = useTranslations("publicPages");
-  // Same query as the app header's bell, so both share one cache entry.
-  const { data } = useQuery({
-    queryKey: ["unread-count"],
-    queryFn: () => api.notifications.getUnreadCount({}),
-    refetchInterval: 30000,
-  });
-  const count = data?.data?.count ?? 0;
 
   return (
-    <Link
-      to="/notifications"
-      aria-label={count > 0 ? t("notificationsCount", { count }) : t("notifications")}
-      {...stylex.props(styles.iconLink)}
-    >
-      <Bell size={18} aria-hidden="true" />
-      {count > 0 && <span {...stylex.props(styles.badge)}>{count > 99 ? "99+" : count}</span>}
+    <Link to="/inbox" aria-label={t("inbox")} {...stylex.props(styles.iconLink)}>
+      <Inbox size={18} aria-hidden="true" />
     </Link>
   );
 }
@@ -182,7 +170,10 @@ function AccountMenu({ userName, userEmail, theme }: Omit<PublicHeaderProps, "is
           <p {...stylex.props(styles.email)}>{userEmail}</p>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/friends" />} style={styles.menuItem}>
+        <DropdownMenuItem
+          render={<Link to="/inbox" search={{ friends: "list" }} />}
+          style={styles.menuItem}
+        >
           {t("friends")}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={toggleTheme} style={styles.menuItem}>
@@ -284,22 +275,7 @@ const styles = stylex.create({
     display: "inline-flex",
     height: 44,
     justifyContent: "center",
-    position: "relative",
     width: 44,
-  },
-  badge: {
-    backgroundColor: colors.destructive,
-    borderRadius: 999,
-    color: colors.background,
-    fontSize: 10,
-    fontWeight: 700,
-    lineHeight: "16px",
-    minWidth: 16,
-    paddingInline: 3,
-    position: "absolute",
-    right: 4,
-    textAlign: "center",
-    top: 4,
   },
   localeTrigger: {
     gap: layout.space1,

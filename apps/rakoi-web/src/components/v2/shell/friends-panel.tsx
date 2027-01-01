@@ -74,10 +74,12 @@ const friendsQueryOptions = () =>
     queryFn: () => api.friends.listFriends({}),
   });
 
-const pendingRequestsQueryOptions = () =>
+export const pendingRequestsQueryOptions = () =>
   queryOptions({
     queryKey: ["friend-requests"],
     queryFn: () => api.friends.listPendingRequests({}),
+    // The sheet and the Inbox both say when this fails.
+    meta: { reportsOwnErrors: true },
   });
 
 function Message({ title, children }: { title?: string; children: ReactNode }) {
@@ -224,10 +226,13 @@ function UserSearch() {
   );
 }
 
-function FriendRequests() {
+/** Accepting or rejecting a request, as the sheet and the Inbox both do it. */
+export function useAnswerFriendRequest() {
   const t = useTranslations("friends");
-  const { data, isPending, error } = useQuery(pendingRequestsQueryOptions());
   const queryClient = useQueryClient();
+  // Returned, so the buttons stay put until the answered request is gone.
+  const refresh = (...keys: string[]) =>
+    Promise.all(keys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 
   const accept = useMutation({
     mutationFn: async (friendshipId: string) => {
@@ -237,8 +242,7 @@ function FriendRequests() {
     },
     onSuccess: () => {
       toast.success(t("accepted"));
-      queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["friends"] });
+      return refresh("friend-requests", "friends");
     },
     onError: (error) => {
       captureException(error, { source: "accept_friend_request" });
@@ -254,13 +258,21 @@ function FriendRequests() {
     },
     onSuccess: () => {
       toast.success(t("rejected"));
-      queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
+      return refresh("friend-requests");
     },
     onError: (error) => {
       captureException(error, { source: "reject_friend_request" });
       toast.error(t("rejectFailed"));
     },
   });
+
+  return { accept, reject };
+}
+
+function FriendRequests() {
+  const t = useTranslations("friends");
+  const { data, isPending, error } = useQuery(pendingRequestsQueryOptions());
+  const { accept, reject } = useAnswerFriendRequest();
 
   if (isPending) return <Loading />;
   if (error || data?.error) return <Message>{t("loadRequestsFailed")}</Message>;

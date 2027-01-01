@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
+import type { JsonifiedValue } from "@orpc/openapi-client";
 
 const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({ data: dataSchema.nullable(), error: z.object({ message: z.string() }).nullable() });
@@ -19,6 +20,8 @@ const pendingReceivedSchema = z.object({
   image: z.string().nullable(),
   createdAt: z.coerce.date(),
 });
+
+export type FriendRequestRow = JsonifiedValue<z.infer<typeof pendingReceivedSchema>>;
 
 const pendingSentSchema = z.object({
   friendshipId: z.string(),

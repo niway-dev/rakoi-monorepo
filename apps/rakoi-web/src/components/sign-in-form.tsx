@@ -61,6 +61,7 @@ export default function SignInForm({ redirectTo }: { redirectTo?: string }) {
       switchPrompt={t("needAccount")}
       switchLabel={t("signUp")}
       switchTo="/auth/signup"
+      redirectTo={redirectTo}
     >
       <form
         method="POST"
