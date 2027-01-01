@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, Pin, PinOff } from "lucide-react";
@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rakoi/web-ui";
+import { isSettled } from "@/lib/groups/is-settled";
 import { InitialsAvatar } from "../primitives/initials-avatar";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { formatShellMoney } from "./money";
@@ -177,9 +178,10 @@ function byDirection(balances: readonly CurrencyBalance[]) {
 export type GroupRowProps = {
   group: GroupSummary;
   onTogglePin: (groupId: string) => void;
+  optionsRef?: RefObject<HTMLButtonElement | null>;
 };
 
-export function GroupRow({ group, onTogglePin }: GroupRowProps) {
+export function GroupRow({ group, onTogglePin, optionsRef }: GroupRowProps) {
   const t = useTranslations();
   const [menuOpen, setMenuOpen] = useState(false);
   const blocks = byDirection(group.userBalancesByCurrency);
@@ -203,7 +205,7 @@ export function GroupRow({ group, onTogglePin }: GroupRowProps) {
             </span>
           )}
         </span>
-        {blocks.length === 0 ? (
+        {isSettled(group) ? (
           <span {...stylex.props(styles.settled)}>{t("shell.settled")}</span>
         ) : (
           <span {...stylex.props(styles.balance, styles.blocks)}>
@@ -230,6 +232,7 @@ export function GroupRow({ group, onTogglePin }: GroupRowProps) {
       </Link>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
+          ref={optionsRef}
           aria-label={t("shell.groupOptions", { name: group.name })}
           {...stylex.props(styles.options, menuOpen && styles.optionsOpen)}
         >

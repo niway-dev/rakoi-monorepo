@@ -27,6 +27,8 @@ const I18N_KEY_MAP: Record<string, string> = {
   "shell.owed": "You're owed",
   "shell.owe": "You owe",
   "shell.settled": "Settled",
+  "shell.settledGroups": "Settled groups",
+  "shell.allSettled": "All your groups are settled",
   "shell.pinned": "Pinned",
   "shell.groupOptions": "Options for {name}",
   "shell.pin": "Pin group",

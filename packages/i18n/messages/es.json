@@ -329,6 +329,8 @@
     "owed": "Te deben",
     "owe": "Debes",
     "settled": "A mano",
+    "settledGroups": "Grupos a mano",
+    "allSettled": "Todos tus grupos están a mano",
     "pinned": "Fijado",
     "groupOptions": "Opciones de {name}",
     "pin": "Fijar grupo",

@@ -43,7 +43,9 @@ landing, sign-in, join and shared summary screens have their own header.
    `usesShell` holds that rule, and `__root.tsx` reads it to show `PublicHeader` everywhere else.
 2. The sidebar lists groups from `use-groups`, pinned first, with what you owe or are owed in each
    currency (`userBalancesByCurrency`): soles first, each amount on its own line, under "You owe" or
-   "You're owed". A row says "Settled" only when no currency has a balance.
+   "You're owed". A group is settled only when no currency has a balance (`lib/groups/is-settled.ts`).
+   Beside a screen only that list scrolls. Settled groups fold into "Settled groups" under it, which
+   starts open when the group on screen is one of them. A search looks through both at once.
 3. Below 888 px, `/groups` shows the sidebar as the whole screen. Other screens get a top bar whose
    menu button opens the sidebar in a sheet.
 4. Friends live in a sheet opened by `?friends=list|requests` on any signed-in address. `/friends`
@@ -123,6 +125,9 @@ landing, sign-in, join and shared summary screens have their own header.
   gets a phone navigation design.
 - **Group filters are gone.** Search and pinning replace them. _Rejected:_ keeping the filter badges
   in the sidebar. _Reopen when:_ people with many groups cannot find one.
+- **Settled groups fold away, pinned ones do not.** A pin says the group should stay at hand.
+  _Rejected:_ one list with a "Settled" label on the row, which buries the open debts. _Reopen when:_
+  people cannot find a group after settling it.
 - **`/join` stays outside the shell.** Its design is a single page that also greets new people.
   _Rejected:_ showing the sidebar around it. _Reopen when:_ joining moves into a dialog.
 
