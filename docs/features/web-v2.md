@@ -215,8 +215,9 @@ landing, sign-in, join and shared summary screens have their own header.
   small request after a change that did not affect the number. _Rejected:_ each mutation naming the
   count, which the next one added would forget.
 - **The group list keeps its two single figures and adds the per-currency ones.** The mobile app
-  reads `userBalance` and `totalExpenses`, which count only the group's currency. The web reads
-  `userBalancesByCurrency`. _Reopen when:_ mobile moves to the new fields.
+  and web read `userBalancesByCurrency`; `userBalance` and `totalExpenses`, which count only the
+  group's currency, stay for installed mobile versions. _Reopen when:_ no installed version reads
+  them.
 - **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
   read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
   sidebar badge counts what needs an answer instead. _Reopen when:_ people lose track of what is new.
