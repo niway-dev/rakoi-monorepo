@@ -6,29 +6,6 @@ import type { DatabaseClient } from "../client";
 export class BillingPeriodRepository implements IBillingPeriodRepository {
   constructor(private db: DatabaseClient) {}
 
-  async create(data: {
-    groupId: string;
-    periodStart: Date;
-    periodEnd: Date;
-    totalAmount: number;
-    expenseId?: string | null;
-    status?: string;
-  }) {
-    const [period] = await this.db
-      .insert(billingPeriodTable)
-      .values({
-        groupId: data.groupId,
-        periodStart: data.periodStart,
-        periodEnd: data.periodEnd,
-        totalAmount: data.totalAmount,
-        expenseId: data.expenseId ?? null,
-        status: data.status ?? "active",
-      })
-      .returning();
-    if (!period) throw new Error("Failed to create billing period");
-    return period;
-  }
-
   async findById(id: string) {
     const [period] = await this.db
       .select()
@@ -53,14 +30,17 @@ export class BillingPeriodRepository implements IBillingPeriodRepository {
       .orderBy(desc(billingPeriodTable.periodStart));
   }
 
-  async updateStatus(id: string, status: string) {
-    await this.db.update(billingPeriodTable).set({ status }).where(eq(billingPeriodTable.id, id));
+  async findLatestByConfigId(configId: string) {
+    const [period] = await this.db
+      .select()
+      .from(billingPeriodTable)
+      .where(eq(billingPeriodTable.recurringConfigId, configId))
+      .orderBy(desc(billingPeriodTable.periodStart))
+      .limit(1);
+    return period ?? null;
   }
 
-  async updateExpenseId(id: string, expenseId: string) {
-    await this.db
-      .update(billingPeriodTable)
-      .set({ expenseId })
-      .where(eq(billingPeriodTable.id, id));
+  async updateStatus(id: string, status: string) {
+    await this.db.update(billingPeriodTable).set({ status }).where(eq(billingPeriodTable.id, id));
   }
 }

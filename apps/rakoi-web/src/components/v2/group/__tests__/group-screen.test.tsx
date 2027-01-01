@@ -1,6 +1,7 @@
+import { ORPCError } from "@orpc/client";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ExpenseRow, GroupDetailResult } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({
@@ -180,6 +181,7 @@ const config = (id: string, name: string, amount: number, payerId: string, isAct
   memberIds: null,
   startDate: "2026-12-01",
   isActive,
+  nextDueDate: null,
   createdAt: "2026-12-01",
   updatedAt: "2026-12-01",
 });
@@ -772,6 +774,65 @@ describe("GroupScreen recurring", () => {
 
     expect(await screen.findByText("Every month, Diego pays · 2 in the split")).toBeInTheDocument();
     expect(screen.getByText("Every month, you pay")).toBeInTheDocument();
+  });
+
+  it("says when the next one is added, on the active ones that have a date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date("2027-01-01T15:00:00.000Z"));
+    getConfigs.mockResolvedValue(
+      ok([
+        { ...config("r1", "Internet", 8990, "diego"), nextDueDate: "2027-01-05T00:00:00.000Z" },
+        config("r2", "Netflix", 4490, "me"),
+        {
+          ...config("r3", "Agua", 1800, "diego", false),
+          nextDueDate: "2027-01-07T00:00:00.000Z",
+        },
+      ]) as never,
+    );
+    await renderScreen();
+
+    expect(await screen.findByText("Next: Jan 5")).toBeInTheDocument();
+    expect(screen.getAllByText(/^Next:/)).toHaveLength(1);
+  });
+
+  it.each([
+    ["ahead", "CONFLICT", "The next one, for Jan 5, was already added ahead of its date."],
+    ["today", "CONFLICT", "One was already added today. You can add the next one tomorrow."],
+    ["payer_left", "BAD_REQUEST", "Whoever paid it is no longer in the group."],
+    ["no_participants", "BAD_REQUEST", "Nobody who takes part is still in the group."],
+    ["split_mismatch", "BAD_REQUEST", "The custom split no longer adds up to the amount."],
+    ["invalid_schedule", "BAD_REQUEST", "Its schedule is not valid."],
+  ])("says in the person's language why it cannot generate: %s", async (reason, code, message) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date("2027-01-01T15:00:00.000Z"));
+    generate.mockRejectedValue(
+      new ORPCError(code, {
+        message: "Server words",
+        data: { reason, periodStart: "2027-01-05T00:00:00.000Z" },
+      }),
+    );
+    await renderScreen();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Options for Internet" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Generate Now" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+      source: "generate_billing_period",
+      groupId: "g-1",
+    });
+  });
+
+  it("shows what the server said for any other failure", async () => {
+    generate.mockRejectedValue(new ORPCError("INTERNAL_SERVER_ERROR", { message: "Boom" }));
+    await renderScreen();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Options for Internet" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Generate Now" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Boom"));
   });
 
   it("says when nothing repeats", async () => {

@@ -207,7 +207,15 @@
     "resumedToast": "Resumed",
     "updateFailed": "Failed to update",
     "generated": "Billing period generated",
-    "generateFailed": "Failed to generate"
+    "generateFailed": "Failed to generate",
+    "generateErrors": {
+      "ahead": "The next one, for {date}, was already added ahead of its date.",
+      "today": "One was already added today. You can add the next one tomorrow.",
+      "payer_left": "Whoever paid it is no longer in the group.",
+      "no_participants": "Nobody who takes part is still in the group.",
+      "split_mismatch": "The custom split no longer adds up to the amount.",
+      "invalid_schedule": "Its schedule is not valid."
+    }
   },
   "home": {
     "hero": {
@@ -389,6 +397,7 @@
     "memberPays": "{frequency}, {name} pays",
     "youPay": "{frequency}, you pay",
     "paused": "Paused",
+    "nextDue": "Next: {date}",
     "inSplit": "{count} in the split"
   },
   "peopleSettings": {
@@ -549,7 +558,7 @@
     "walletNote": "Goes to My wallet. Only you see it.",
     "billNote": "It shows up in My wallet as pending every month. Only you see it.",
     "billShortMonth": "In shorter months it falls on the last day.",
-    "recurringNote": "It is not added by itself: an admin adds each one from the group.",
+    "recurringNote": "The first one, for {date}, and the ones after it are added automatically.",
     "repeats": "Does it repeat?",
     "repeatNone": "No",
     "repeatWeekly": "Every week",

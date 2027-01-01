@@ -10,6 +10,7 @@ import type {
   IBalanceRepository,
   IBillingPeriodRepository,
   IRecurringConfigRepository,
+  IRecurringCycleRepository,
   ILedgerEntryRepository,
   IRecurringBillRepository,
   IFriendshipRepository,
@@ -54,6 +55,11 @@ export class RecurringConfigRepo extends Context.Service<
   RecurringConfigRepo,
   IRecurringConfigRepository
 >()("@rakoi/RecurringConfigRepo") {}
+
+export class RecurringCycleRepo extends Context.Service<
+  RecurringCycleRepo,
+  IRecurringCycleRepository
+>()("@rakoi/RecurringCycleRepo") {}
 
 export class LedgerEntryRepo extends Context.Service<LedgerEntryRepo, ILedgerEntryRepository>()(
   "@rakoi/LedgerEntryRepo",

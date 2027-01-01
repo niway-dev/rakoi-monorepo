@@ -44,7 +44,7 @@ import {
 import { formStyles } from "./form-styles";
 import type { AddSheetKey } from "./keys";
 import { PayerPicker } from "./payer-picker";
-import { buildRecurring, monthDayFor } from "./recurring-model";
+import { buildRecurring, firstAddedDay, monthDayFor } from "./recurring-model";
 import { RepeatField } from "./repeat-field";
 import { sheetStyles } from "./sheet-styles";
 import { SplitSection } from "./split-section";
@@ -522,7 +522,19 @@ export function AddForm({
           </p>
         ) : (
           <>
-            {repeatsInGroup && <p {...stylex.props(formStyles.note)}>{t("recurringNote")}</p>}
+            {repeatsInGroup && (
+              <p {...stylex.props(formStyles.note)}>
+                {t("recurringNote", {
+                  date: formatDay(
+                    firstAddedDay(
+                      { frequency: repeat, startDate: draft.day, monthDay: draft.monthDay },
+                      today(),
+                    ),
+                    locale,
+                  ),
+                })}
+              </p>
+            )}
             <SplitSection
               key={groupId}
               draft={draft}

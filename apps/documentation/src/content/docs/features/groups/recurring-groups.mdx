@@ -7,7 +7,9 @@ description: Automated expense generation on fixed schedules with billing period
 
 ## Architecture Overview
 
-- Domain: `packages/domain/src/constants/group-type.ts`, `recurring-frequency.ts`, `billing-period-status.ts`; `types/entities.ts` (Group, RecurringConfig, BillingPeriod); `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`
+- Domain: `packages/domain/src/constants/group-type.ts`, `recurring-frequency.ts`, `billing-period-status.ts`; `types/entities.ts` (Group, RecurringConfig, BillingPeriod); `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`, `recurring-cycle.repository.ts`; `recurring/schedule.ts` (due dates)
+- Application: `packages/application/src/recurring/` (`build-cycle.ts`, `run-due-recurring.ts`, `generate-billing-period.ts`)
+- Daily job: `apps/rakoi-api/src/cron/recurring-cron.ts`, 09:00 UTC (see [Billing Periods](billing-periods))
 - Infrastructure: `packages/infra-db/src/schema/recurring-config.ts`, `billing-period.ts`, `category.ts`; `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`
 - Web UI: the group screen's "Recurring" section (`apps/rakoi-web/src/components/v2/group/recurring-section.tsx`) lists, pauses and generates; the add sheet (`components/v2/add`) creates. `/groups/$groupId/recurring` only redirects to the group.
 - Web API client: `api.recurring.*` via `apps/rakoi-web/src/lib/api-client.ts` (migrated from server functions 2026-05-03)
@@ -32,7 +34,7 @@ description: Automated expense generation on fixed schedules with billing period
 ## Shared Gotchas
 
 - ⚠️ Group `recurring_*` fields are **deprecated** — config now lives in `recurring_config` table. Group fields flagged `@deprecated` in schema, pending removal.
-- ⚠️ `generateBillingPeriod` application use case takes `(configId, groupId, actorId)` — 3 arguments. The contract passes `configId` + `groupId` from input and `actorId` from `context.user.id`.
+- ⚠️ `generateBillingPeriod` application use case takes `(configId, groupId, actorId, now?)`. The contract passes `configId` + `groupId` from input and `actorId` from `context.user.id`.
 - ⚠️ `memberIds` on config is a JSON string (array of member IDs). Parse with try/catch, fall back to all active members on failure.
 - ⚠️ `getActiveMembers` does NOT return `role` — use `verifyActiveMembership` for admin checks.
-- ⚠️ Cron job infrastructure not yet implemented — `generateBillingPeriod` must be triggered manually via "Generate Now" button.
+- ⚠️ A change of frequency, billing day or start date recomputes the next date of an active item.

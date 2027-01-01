@@ -1,10 +1,11 @@
 import { RECURRING_FREQUENCIES, SPLIT_TYPES } from "@rakoi/domain/constants";
+import { firstChargeDate } from "@rakoi/domain/recurring";
 import { dayOfMonth } from "./days";
 import type { ExpensePayload } from "./expense-model";
 
 /*
- * A group expense that repeats. Nothing generates it on a schedule: an admin does
- * from the group, and the server then splits it the way `splitMode` says.
+ * A group expense that repeats. The server adds it by itself on each due date, or
+ * ahead of it when an admin asks from the group, split the way `splitMode` says.
  */
 
 export type RecurringOptions = {
@@ -35,6 +36,21 @@ export type RecurringPayload = {
  */
 export const monthDayFor = (startDate: string, chosen: number | null) =>
   Math.min(chosen ?? dayOfMonth(startDate), 28);
+
+/** "YYYY-MM-DD" of the first one the server adds. */
+export function firstAddedDay(
+  { frequency, startDate, monthDay }: Omit<RecurringOptions, "memberIds">,
+  asOf: string,
+): string {
+  const monthly = frequency === RECURRING_FREQUENCIES.MONTHLY;
+  const schedule = {
+    frequency,
+    billingDay: monthDayFor(startDate, monthly ? monthDay : null),
+    startDate: new Date(startDate),
+  };
+  // A date and a frequency the form offers always have a first due date.
+  return firstChargeDate(schedule, new Date(asOf))!.toISOString().slice(0, 10);
+}
 
 export function buildRecurring(
   expense: ExpensePayload,

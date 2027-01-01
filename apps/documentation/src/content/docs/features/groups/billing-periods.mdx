@@ -17,7 +17,7 @@ description: Automated billing period generation with auto-expenses, settlements
 
 ## What It Does
 
-When a recurring group's billing date arrives, the system generates a billing period record, an auto-generated expense, and individual settlements for each member toward the payer. Members can pay individual periods or use "Pay all"/"Pay latest" shortcuts to settle multiple outstanding debts at once.
+On each due date of a recurring item, a daily job generates a billing period record, an auto-generated expense, and individual settlements for each member toward the payer. An admin can also create the next one early with "Generate now". Members can pay individual periods or use "Pay all"/"Pay latest" shortcuts to settle multiple outstanding debts at once.
 
 ## Implementation
 
@@ -55,7 +55,65 @@ When a recurring group's billing date arrives, the system generates a billing pe
 
 ### Key Logic
 
-`createRecurringConfig` validates admin role, verifies payer is active member, creates a config row, and marks the group as `type: 'recurring'`. `generateBillingPeriod` reads the config by `configId`, determines participating members (from `memberIds` JSON or all active), creates an auto-expense with payers+splits inline, then individual settlements for each non-payer member. `payAllSettlements` finds all outstanding settlements where the caller is debtor and the target is creditor, creates `payment_submitted` payments for each, and sends a single notification to the creditor. The group screen's "Recurring" section lists the configs with admin actions (pause/resume, generate now); new ones are created in the add sheet (`components/v2/add`), weekly or monthly. Server-function paths in the table above describe the first version.
+`createRecurringConfig` validates admin role, verifies payer is active member, creates a config row, and marks the group as `type: 'recurring'`. `generateBillingPeriod` (Generate now) and `runDueRecurring` (the daily job) share `buildCycle`, which picks the participating members (from `memberIds` JSON or all active) and describes the expense, its payer and splits, one settlement per non-payer and the notifications. `RecurringCycleRepository.createCycle` writes all of it at once. `payAllSettlements` finds all outstanding settlements where the caller is debtor and the target is creditor, creates `payment_submitted` payments for each, and sends a single notification to the creditor. The group screen's "Recurring" section lists the configs with admin actions (pause/resume, generate now); new ones are created in the add sheet (`components/v2/add`), weekly or monthly. Server-function paths in the table above describe the first version.
+
+## Automatic creation
+
+The Worker's `scheduled()` handler runs `apps/rakoi-api/src/cron/recurring-cron.ts` every day at
+09:00 UTC, next to the [wallet billing cron](../wallet/billing-cron). It takes the active configs of
+groups that are not deleted whose `next_due_date` is today or earlier, creates that cycle with the
+due date as period start, and moves the date one cycle forward. After missed runs it catches up, one
+cycle per due date. A new config's first date is the first one on or after its start date.
+
+The date rules are in `packages/domain/src/recurring/schedule.ts`: weekly and biweekly items count
+from the start date; monthly and yearly ones fall on `billingDay`, or on the last day of a shorter
+month, without drifting (31, then Feb 28, then Mar 31). A yearly item uses the start date's month.
+The API takes `billingDay` up to 28, and the form sends 28 for a later start day: an item that
+starts on January 30 is first charged on February 28. The form shows that date before saving.
+
+The schema change (`src/migrations/0001_recurring_auto_cycles.sql`) only adds
+`recurring_config.next_due_date`, `billing_period.recurring_config_id` and a unique index on
+(config, period start). **Apply it to production by hand before merging**
+([how](https://github.com/niway-dev/rakoi-monorepo/blob/main/docs/features/database-migrations.md)):
+the new code reads both columns.
+
+### Decisions
+
+- **The next date is stored on the config.** _Rejected:_ deriving it from the last billing period,
+  which older periods cannot answer because they do not name their config. _Reopen when:_ a cycle
+  needs states of its own (skipped, postponed).
+- **A config that existed before gets its first date after today, and nothing is created for the
+  past.** Deploying never charges anyone. _Rejected:_ backfilling from the start date or the last
+  period. _Reopen when:_ an admin asks to bring a group's history up to date.
+- **A start date long past charges only the cycle in progress.** _Rejected:_ one charge per cycle
+  since then. _Reopen when:_ people want to record history through a recurring item.
+- **Pausing stops creation; resuming starts from today and never charges the paused time.** A cycle
+  already created ahead is not repeated. _Rejected:_ charging the missed cycles on resume.
+  _Reopen when:_ people pause to postpone and expect them later.
+- **"Generate now" creates the next cycle early, so the job later skips it.** Only admins can, on the
+  server too. It is refused while one
+  is already ahead, and on the day one was created, so two presses cannot charge two months.
+  _Rejected:_ an extra charge off schedule. _Reopen when:_ people need a one-off extra charge.
+- **A cycle is one atomic write that first claims the config.** `neon-http` runs it as one
+  transaction (`db.batch`): it locks the config row, and the billing period insert fails if the
+  config was paused or already moved, which rolls everything back. The unique index is the second
+  guard. A run that dies halfway leaves nothing, and the date stays due for the next run.
+  _Rejected:_ the WebSocket client's interactive transaction, not proven to run in the Worker, and
+  check-then-insert without a transaction. _Reopen when:_ the HTTP driver gets interactive
+  transactions.
+- **A cycle that cannot be right creates nothing and pauses the config.** The payer left, nobody
+  taking part is left, or the custom split no longer adds up to the cent. It is logged, and the group shows the
+  item as paused. A database error is not such a case and is retried the next day. _Rejected:_
+  splitting again among who remains, which changes what people agreed to. _Reopen when:_ admins
+  should be told by a notification.
+- **An archived group gets nothing, and its date keeps moving**, so unarchiving never charges for the
+  archived time. _Rejected:_ leaving the date, which would catch up on unarchive. _Reopen when:_
+  archiving should visibly pause the items.
+- **The expense's creator is the payer's account, or the group's creator when the payer has none.**
+  Everyone taking part who has an account is notified, the payer included. _Rejected:_ a system user.
+  _Reopen when:_ an expense can have no creator.
+- **Due dates are UTC days.** At 09:00 UTC it is the same calendar day in Lima. _Rejected:_ a time
+  zone per group. _Reopen when:_ groups live where 09:00 UTC is another day.
 
 ## Decisions
 
@@ -70,7 +128,12 @@ When a recurring group's billing date arrives, the system generates a billing pe
 
 - ⚠️ **Settlement schema has BOTH old and new columns** — `from_member_id`/`to_member_id`/`amount`/`method`/`note` (deprecated, nullable) coexist with `debtor_id`/`creditor_id`/`original_amount`/`remaining_amount`. Data migration must populate new columns before deploy.
 - ⚠️ **New settlement columns are `.notNull()`** — existing rows in DB don't have them yet. `db:push` will fail unless data migration runs first or columns are temporarily nullable in DB.
-- ⚠️ **No cron job yet** — `generateBillingPeriod` is a server function callable by admins. The automated Cloudflare Cron Trigger that runs it on schedule is not implemented.
+- ⚠️ **Periods created before the daily job do not name their config.** If an admin generated the
+  current cycle by hand just before the deploy, the job still charges on the next billing day. Check
+  those groups when deploying.
+- ⚠️ **A payment is booked on the newest open settlement of that debtor and creditor**, capped at its
+  amount, so someone several cycles behind records them one at a time. Balances come from expenses
+  and payments, so settlements do not count a debt twice.
 - ⚠️ **`recurringCustomSplits` is JSON stored as text** — parse with try/catch, fall back to equal split on parse failure.
 - ⚠️ **Pay-all sends ONE notification** — not one per payment. The notification `data` field contains an array of `payment_ids`.
 

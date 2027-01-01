@@ -10,6 +10,7 @@ import {
   BalanceRepo,
   BillingPeriodRepo,
   RecurringConfigRepo,
+  RecurringCycleRepo,
   LedgerEntryRepo,
   RecurringBillRepo,
   FriendshipRepo,
@@ -25,6 +26,7 @@ import {
   BalanceRepository,
   BillingPeriodRepository,
   RecurringConfigRepository,
+  RecurringCycleRepository,
   LedgerEntryRepository,
   RecurringBillRepository,
   FriendshipRepository,
@@ -60,6 +62,9 @@ export const BillingPeriodRepoLive = (db: DatabaseClient): Layer.Layer<BillingPe
 
 export const RecurringConfigRepoLive = (db: DatabaseClient): Layer.Layer<RecurringConfigRepo> =>
   Layer.succeed(RecurringConfigRepo, new RecurringConfigRepository(db));
+
+export const RecurringCycleRepoLive = (db: DatabaseClient): Layer.Layer<RecurringCycleRepo> =>
+  Layer.succeed(RecurringCycleRepo, new RecurringCycleRepository(db));
 
 export const LedgerEntryRepoLive = (db: DatabaseClient): Layer.Layer<LedgerEntryRepo> =>
   Layer.succeed(LedgerEntryRepo, new LedgerEntryRepository(db));

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Plus } from "lucide-react";
-import { useTranslations } from "@rakoi/i18n";
+import { useLocale, useTranslations } from "@rakoi/i18n";
 import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
 import {
@@ -20,9 +20,11 @@ import { groupKeys } from "@/hooks/use-groups";
 import { recurringKeys, recurringQueryOptions } from "@/hooks/use-recurring-configs";
 import { captureException, track } from "@/lib/analytics";
 import { api, orpc } from "@/lib/api-client";
+import { formatDay } from "../add/days";
 import { useAddSheet } from "../add/use-add-sheet";
 import { SectionHeader } from "../primitives/section-header";
 import { formatShellMoney } from "../shell/money";
+import { useDays } from "../wallet/use-days";
 import { LoadFailure } from "./load-failure";
 
 const styles = stylex.create({
@@ -93,6 +95,18 @@ type RecurringProps = {
   isAdmin: boolean;
 };
 
+/** The reasons the server gives for not generating, each with its own words. */
+const GENERATE_ERRORS = [
+  "ahead",
+  "today",
+  "payer_left",
+  "no_participants",
+  "split_mismatch",
+  "invalid_schedule",
+];
+
+type GenerateFailure = Error & { data?: { reason?: string; periodStart?: string } };
+
 /** How many members a config is limited to, or null when everyone takes part. */
 function countMembers(memberIds: string | null | undefined): number | null {
   if (!memberIds) return null;
@@ -151,6 +165,9 @@ function RecurringRow({
   isAdmin,
 }: RecurringProps & { config: Config }) {
   const t = useTranslations();
+  const { locale } = useLocale();
+  // The server renders this row too, so the year is decided by a day it agrees on.
+  const { today } = useDays();
   const queryClient = useQueryClient();
   const label = `${config.name}, ${formatShellMoney(config.amount, currencyCode)}`;
 
@@ -196,9 +213,16 @@ function RecurringRow({
         void queryClient.invalidateQueries({ queryKey });
       }
     },
-    onError: (error: Error) => {
+    onError: (error: GenerateFailure) => {
       captureException(error, { source: "generate_billing_period", groupId });
-      toast.error(error.message || t("recurring.generateFailed"));
+      const { reason, periodStart } = error.data ?? {};
+      toast.error(
+        reason && GENERATE_ERRORS.includes(reason)
+          ? t(`recurring.generateErrors.${reason}`, {
+              date: periodStart ? formatDay(periodStart.slice(0, 10), locale, today) : "",
+            })
+          : error.message || t("recurring.generateFailed"),
+      );
     },
   });
 
@@ -224,6 +248,13 @@ function RecurringRow({
       <span {...stylex.props(styles.text)}>
         <span {...stylex.props(styles.name)}>{label}</span>
         <span {...stylex.props(styles.detail)}>{detail}</span>
+        {config.isActive && config.nextDueDate && (
+          <span {...stylex.props(styles.detail)}>
+            {t("groupScreen.nextDue", {
+              date: formatDay(config.nextDueDate.slice(0, 10), locale, today),
+            })}
+          </span>
+        )}
       </span>
       {isAdmin && (
         <DropdownMenu>

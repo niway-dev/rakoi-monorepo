@@ -420,8 +420,11 @@ describe("<AddSheet /> — a repeating wallet expense", () => {
   });
 });
 
+const addedFrom = (date: string) =>
+  `The first one, for ${date}, and the ones after it are added automatically.`;
+
 describe("<AddSheet /> — a repeating group expense", () => {
-  it("offers every week and every month to an admin, and says nothing is added by itself", async () => {
+  it("offers every week and every month to an admin, and says when the first one is added", async () => {
     const { user } = await renderSheet("/groups/g-1?add=1");
     await loaded();
     expect(repeat("No")).toHaveAttribute("aria-selected", "true");
@@ -433,12 +436,15 @@ describe("<AddSheet /> — a repeating group expense", () => {
     expect(dayOfMonth()).toHaveValue("28");
     expect(daysOffered()).toHaveLength(28);
     expect(screen.getByRole("button", { name: "Starts today" })).toBeVisible();
-    expect(
-      screen.getByText("It is not added by itself: an admin adds each one from the group."),
-    ).toBeVisible();
+    // It starts on December 31, so the first 28th is the one in January.
+    expect(screen.getByText(addedFrom("Jan 28, 2027"))).toBeVisible();
+    await user.selectOptions(dayOfMonth(), "5");
+    expect(screen.getByText(addedFrom("Jan 5, 2027"))).toBeVisible();
 
     await user.click(repeat("Every week"));
     expect(screen.queryByRole("combobox", { name: "Day of the month" })).not.toBeInTheDocument();
+    // A weekly one counts from the day it starts.
+    expect(screen.getByText(addedFrom("Dec 31"))).toBeVisible();
   });
 
   it("creates a monthly item split equally among everyone", async () => {

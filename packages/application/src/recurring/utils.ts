@@ -1,23 +1,6 @@
 import type { RecurringConfig } from "@rakoi/domain/types";
 
-export function calculatePeriodEnd(start: Date, frequency: string): Date {
-  const end = new Date(start);
-  switch (frequency) {
-    case "weekly":
-      end.setDate(end.getDate() + 7);
-      break;
-    case "biweekly":
-      end.setDate(end.getDate() + 14);
-      break;
-    case "monthly":
-      end.setMonth(end.getMonth() + 1);
-      break;
-    case "yearly":
-      end.setFullYear(end.getFullYear() + 1);
-      break;
-  }
-  return end;
-}
+export const laterOf = (a: Date, b: Date): Date => (a > b ? a : b);
 
 export function calculateSplits(
   totalAmount: number,
@@ -42,7 +25,9 @@ export function calculateSplits(
 }
 
 export function formatPeriod(start: Date, end: Date): string {
-  const fmt = (d: Date) => d.toLocaleDateString("es-PE", { month: "short", day: "numeric" });
+  // Due dates are UTC days: without the zone a server west of it names the day before.
+  const fmt = (d: Date) =>
+    d.toLocaleDateString("es-PE", { month: "short", day: "numeric", timeZone: "UTC" });
   return `${fmt(start)} - ${fmt(end)}`;
 }
 
@@ -58,6 +43,7 @@ export function filterParticipatingMembers(
     const activeSet = new Set(activeMembers.map((m) => m.memberId));
     return configIds.filter((id) => activeSet.has(id));
   } catch {
-    return activeMembers.map((m) => m.memberId);
+    // Someone was left out on purpose: charging everyone would be wrong.
+    return [];
   }
 }

@@ -95,6 +95,8 @@ export type RecurringConfig = {
   memberIds: string | null;
   startDate: Date;
   isActive: boolean;
+  /** Day the next cycle is due (UTC midnight). Null while paused or not scheduled yet. */
+  nextDueDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -102,6 +104,8 @@ export type RecurringConfig = {
 export type BillingPeriod = {
   id: string;
   groupId: string;
+  /** The recurring item that created it. Null on periods older than that link. */
+  recurringConfigId: string | null;
   periodStart: Date;
   periodEnd: Date;
   totalAmount: number;

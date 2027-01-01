@@ -7,9 +7,7 @@ import {
   GroupRepoLive,
   RecurringConfigRepoLive,
   BillingPeriodRepoLive,
-  ExpenseRepoLive,
-  SettlementRepoLive,
-  NotificationRepoLive,
+  RecurringCycleRepoLive,
 } from "@rakoi/infra-db/layers";
 import {
   getRecurringConfigs,
@@ -24,6 +22,9 @@ import {
   PayerNotMember,
   ConfigNotFound,
   ConfigInactive,
+  CycleAlreadyCreated,
+  CycleNotPossible,
+  type CycleProblem,
 } from "@rakoi/application/errors";
 import { authMiddleware } from "../../middleware/auth";
 import { logError } from "../../utils/log";
@@ -36,10 +37,21 @@ const appLayer = Layer.mergeAll(
   GroupRepoLive(db),
   RecurringConfigRepoLive(db),
   BillingPeriodRepoLive(db),
-  ExpenseRepoLive(db),
-  SettlementRepoLive(db),
-  NotificationRepoLive(db),
+  RecurringCycleRepoLive(db),
 );
+
+// The web translates these by `data.reason`; the message is for other clients.
+const ALREADY_CREATED = {
+  ahead: "The next one has already been created ahead of its date",
+  today: "One was already created today. The next one can be generated tomorrow",
+} as const;
+
+const NOT_POSSIBLE: Record<CycleProblem, string> = {
+  payer_left: "The payer is no longer in the group",
+  no_participants: "Nobody who takes part is still in the group",
+  split_mismatch: "The custom split no longer adds up to the amount",
+  invalid_schedule: "The schedule of this recurring item is not valid",
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function run<T>(effect: Effect.Effect<T, any, never>): Promise<T> {
@@ -140,11 +152,26 @@ export const recurringRouter = impl.router({
         if (e instanceof NotMember) {
           throw new ORPCError("FORBIDDEN", { message: "Not a member of this group" });
         }
+        if (e instanceof NotAdmin) {
+          throw new ORPCError("FORBIDDEN", { message: "Only admins can generate billing periods" });
+        }
         if (e instanceof ConfigNotFound) {
           throw new ORPCError("NOT_FOUND", { message: "Recurring config not found" });
         }
         if (e instanceof ConfigInactive) {
           throw new ORPCError("BAD_REQUEST", { message: "Recurring config is inactive" });
+        }
+        if (e instanceof CycleAlreadyCreated) {
+          throw new ORPCError("CONFLICT", {
+            message: ALREADY_CREATED[e.reason],
+            data: { reason: e.reason, periodStart: e.periodStart.toISOString() },
+          });
+        }
+        if (e instanceof CycleNotPossible) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: NOT_POSSIBLE[e.reason],
+            data: { reason: e.reason },
+          });
         }
         logError("api:generateBillingPeriod", String(e), { actorId, groupId, configId });
         throw new ORPCError("INTERNAL_SERVER_ERROR", {

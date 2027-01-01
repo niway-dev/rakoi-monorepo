@@ -17,6 +17,8 @@ const recurringConfigSchema = z.object({
   memberIds: z.string().nullable(),
   startDate: z.coerce.date(),
   isActive: z.boolean(),
+  /** Day the next cycle is added by itself. Null while paused or not scheduled yet. */
+  nextDueDate: z.coerce.date().nullable(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });

@@ -5,6 +5,7 @@ vi.mock("../env", () => ({ env: { CORS_ORIGIN: ["https://rakoi.app"] } }));
 vi.mock("../lib/auth", () => ({ auth: { handler: () => new Response("auth") } }));
 vi.mock("../router", () => ({ appRouter: {} }));
 vi.mock("../cron/billing-cron", () => ({ handleScheduled: vi.fn() }));
+vi.mock("../cron/recurring-cron", () => ({ handleRecurringSchedule: vi.fn() }));
 
 const post = (path: string, origin: string) =>
   app.fetch(new Request(`https://rakoi.app${path}`, { method: "POST", headers: { origin } }));

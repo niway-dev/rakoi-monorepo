@@ -25,6 +25,8 @@ export const recurringConfigTable = createTable(
     memberIds: text("member_ids"),
     startDate: timestamp("start_date").notNull(),
     isActive: boolean("is_active").notNull().default(true),
+    // Null while paused, and on rows the daily job has not seen yet.
+    nextDueDate: timestamp("next_due_date"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()

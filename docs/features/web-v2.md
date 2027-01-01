@@ -79,7 +79,9 @@ landing, sign-in, join and shared summary screens have their own header.
     either tab stays there, since both list it. `?add` and `?edit` drop `?friends` and `?panel` from the
     address, so closing the sheet opens no other one.
 11. Creating and editing happen only in the sheet. `/groups/$groupId/recurring` redirects to the
-    group, whose "Recurring" section lists, pauses and generates.
+    group, whose "Recurring" section lists, pauses and generates, and shows the next date of each
+    active item. The server adds each one on its due date
+    ([how and why](../../apps/documentation/src/content/docs/features/groups/billing-periods.mdx)).
 12. `/wallet` (`components/v2/wallet`) reads the dashboard of the month in `?month=`.
     `month-model.ts` orders the server's totals per currency, the movements and the bills;
     `use-wallet-actions.ts` holds the changes. The sidebar shows the current month's amount, one line
@@ -168,8 +170,9 @@ landing, sign-in, join and shared summary screens have their own header.
   every year are no longer offered; items that already have them still display. _Rejected:_ four
   choices, which the design drops. _Reopen when:_ people ask for them.
 - **A weekly item's billing day is its start date's day, capped at 28, and is not asked.** The API
-  requires the field. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ the
-  server generates weekly items by itself and needs a chosen day.
+  requires the field, and the server ignores it for weekly items: they count seven days from the
+  start date. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ people want a
+  weekly item on another weekday than the one it starts on.
 - **A new bill is always active.** The old dialog could create it paused. _Rejected:_ an "Active"
   switch on a form that adds; pause it from the recurring tab. _Reopen when:_ people create paused bills.
 - **Income goes only to "My wallet" and cannot repeat.** The API has neither group income nor
@@ -327,10 +330,11 @@ landing, sign-in, join and shared summary screens have their own header.
   `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
 - TanStack Query puts a failed query with no data back to "pending" when it is asked again. Use
   `isFetched` to tell the first load from a retry.
-- An expense does not say which recurring item created it, so rows cannot be marked as repeating.
+- The API does not tell the web which recurring item created an expense, so rows cannot be marked as
+  repeating. A billing period records it, for periods created since the daily job exists.
 - A day past 28 chosen for a wallet bill stays in the form while it points at a group, which gets 28. The bill itself falls on the last day of shorter months.
-- A group recurring item is not charged by itself. The only cron handles wallet bills; a group
-  expense appears when an admin picks "Generate now". The sheet's hint says so.
+- A group recurring item is added by the daily 09:00 UTC job on its due date, so one created today
+  and due today appears at the next run. "Generate now" creates the next one early.
 - A recurring item has one payer, and the server accepts it from group admins only. The sheet
   disables repeating and says why in both cases.
 - An equal split omits `memberIds` when everyone takes part, so people who join later are included.

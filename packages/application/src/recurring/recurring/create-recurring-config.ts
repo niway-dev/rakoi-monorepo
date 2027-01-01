@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { firstChargeDate, utcDay } from "@rakoi/domain/recurring";
 import { MemberRepo, GroupRepo, RecurringConfigRepo } from "../../services";
 import { NotMember, InternalError } from "../../errors/payment.errors";
 import { NotAdmin } from "../../errors/groups.errors";
@@ -21,6 +22,7 @@ export type CreateRecurringConfigInput = {
 export const createRecurringConfig = (
   data: CreateRecurringConfigInput,
   actorId: string,
+  now: Date = new Date(),
 ): Effect.Effect<
   RecurringConfig,
   NotMember | NotAdmin | PayerNotMember | InternalError,
@@ -66,6 +68,7 @@ export const createRecurringConfig = (
       });
     }
 
+    const startDate = new Date(data.startDate);
     const config = yield* Effect.tryPromise({
       try: () =>
         configRepo.create({
@@ -78,7 +81,11 @@ export const createRecurringConfig = (
           customSplits: data.customSplits ?? null,
           payerId: data.payerId,
           memberIds: data.memberIds ? JSON.stringify(data.memberIds) : null,
-          startDate: new Date(data.startDate),
+          startDate,
+          nextDueDate: firstChargeDate(
+            { frequency: data.frequency, billingDay: data.billingDay, startDate },
+            utcDay(now),
+          ),
         }),
       catch: () => new InternalError({ operation: "createRecurringConfig:create" }),
     });
