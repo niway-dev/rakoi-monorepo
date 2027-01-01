@@ -10,11 +10,12 @@ const DESTRUCTIVE = [
   /\bRENAME\b/i,
   /\bSET\s+SCHEMA\b/i,
   /\bSET\s+DATA\s+TYPE\b/i,
-  /\bALTER\s+COLUMN\s+\S+\s+TYPE\b/i,
+  /\bALTER\s+(?:COLUMN\s+)?(?!COLUMN\b)\S+\s+TYPE\b/i,
 ];
 
-// Line comment, block comment, string, quoted name, $$ body, or end of statement.
-const TOKEN = /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\w*)\$[\s\S]*?\$\1\$|;/g;
+// Line comment, block comment, E'' string with backslash escapes, string, quoted name, $$ body, or end of statement.
+const TOKEN =
+  /--[^\n]*|\/\*[\s\S]*?\*\/|\b[eE]'(?:\\[\s\S]|[^'\\]|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\w*)\$[\s\S]*?\$\1\$|;/g;
 
 type Statement = { text: string; approved: boolean; destructive: boolean };
 
@@ -51,7 +52,7 @@ function parseStatements(sql: string): Statement[] {
     }
     text += token;
     // A $$ body is executable code, so it stays visible.
-    code += token.startsWith("'") || token.startsWith('"') ? '"_"' : token;
+    code += /^(?:E?'|")/i.test(token) ? '"_"' : token;
     if (token === ";") closeStatement();
   }
   text += sql.slice(position);

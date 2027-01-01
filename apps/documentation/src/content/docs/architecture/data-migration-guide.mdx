@@ -50,7 +50,13 @@ bun run db:generate --custom --name copy_debtor_id
 UPDATE "rakoi_settlement" SET "debtor_id" = "from_member_id" WHERE "debtor_id" IS NULL;
 ```
 
-Read from the old column and write to the new one. Do not change the old one. Then confirm that nothing was left behind:
+Read from the old column and write to the new one. Do not change the old one. Apply it before merging:
+
+```bash
+DATABASE_URL="<production url>" bun run db:migrate:ci
+```
+
+Then confirm that nothing was left behind:
 
 ```sql
 SELECT count(*) FROM "rakoi_settlement" WHERE "debtor_id" IS NULL AND "from_member_id" IS NOT NULL;

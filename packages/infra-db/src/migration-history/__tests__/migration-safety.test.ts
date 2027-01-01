@@ -28,6 +28,7 @@ describe("findUnapprovedDestructiveStatements", () => {
     `DELETE FROM "rakoi_group";`,
     `ALTER TABLE "rakoi_group" SET SCHEMA "archive";`,
     `ALTER TABLE "rakoi_group" ALTER COLUMN "full name" TYPE integer;`,
+    `ALTER TABLE "rakoi_group" ALTER "name" TYPE integer;`,
     `DO $$ BEGIN DROP TABLE "rakoi_group"; END $$;`,
   ])("reports %s", (statement) => {
     expect(findUnapprovedDestructiveStatements(statement)).toEqual([statement]);
@@ -40,6 +41,8 @@ describe("findUnapprovedDestructiveStatements", () => {
     `ALTER TABLE "a" ADD CONSTRAINT "a_fk" FOREIGN KEY ("b") REFERENCES "b"("id") ON DELETE cascade;`,
     `ALTER TABLE "a" ADD COLUMN "b" text DEFAULT 'drop table x; truncate y';`,
     `ALTER TABLE "a" ADD COLUMN "rename" text;`,
+    `ALTER TABLE a ALTER COLUMN type SET DEFAULT 'expense';`,
+    `UPDATE "a" SET "b" = E'it\\'s; DROP TABLE "x";';`,
     `-- this used to DROP TABLE "rakoi_group"\nCREATE TABLE "x" ("id" text);`,
   ])("allows %s", (statement) => {
     expect(findUnapprovedDestructiveStatements(statement)).toEqual([]);
@@ -47,6 +50,12 @@ describe("findUnapprovedDestructiveStatements", () => {
 
   it("finds the destructive statement among safe ones", () => {
     const sql = `CREATE TABLE "x" ("id" text);--> statement-breakpoint\nDROP TABLE "y";`;
+
+    expect(findUnapprovedDestructiveStatements(sql)).toEqual([`DROP TABLE "y";`]);
+  });
+
+  it("finds a destructive statement after a string with an escaped quote", () => {
+    const sql = `UPDATE "a" SET "b" = E'it\\'s';\nDROP TABLE "y";\nUPDATE "a" SET "b" = 'x';`;
 
     expect(findUnapprovedDestructiveStatements(sql)).toEqual([`DROP TABLE "y";`]);
   });
