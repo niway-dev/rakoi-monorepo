@@ -11,4 +11,8 @@ export interface IBalanceRepository {
   getBalancesForMembers(
     entries: { groupId: string; memberId: string }[],
   ): Promise<Record<string, MemberBalance & { byCurrency: CurrencySums[] }>>;
+  /** Every requested member's per-currency balance, across members of a group. */
+  getBalancesByCurrencyForMembers(
+    entries: { groupId: string; memberId: string }[],
+  ): Promise<{ groupId: string; memberId: string; currency: string; amountMinor: number }[]>;
 }

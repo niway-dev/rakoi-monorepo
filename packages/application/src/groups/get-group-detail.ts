@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { GroupRepo, MemberRepo, BalanceRepo, ExpenseRepo, GroupInviteRepo } from "../services";
 import { GroupNotFound, NotMember, InternalError } from "../errors";
+import type { CurrencyAmount } from "./list-groups";
 
 export type GroupDetail = {
   id: string;
@@ -12,9 +13,11 @@ export type GroupDetail = {
   inviteUseCount: number;
   inviteExpiresAt: Date | null;
   totalExpenses: number;
+  totalExpensesByCurrency: CurrencyAmount[];
   expenseCount: number;
   memberCount: number;
   userBalance: number;
+  balancesByCurrency: CurrencyAmount[];
   type: string;
   category: string;
   userPinnedAt: Date | null;
@@ -63,7 +66,7 @@ export const getGroupDetail = (
     });
     if (!group) yield* Effect.fail(new GroupNotFound());
 
-    const [stats, memberCount, userBalance, invite] = yield* Effect.all(
+    const [stats, memberCount, userBalance, balancesByCurrencyRows, invite] = yield* Effect.all(
       [
         Effect.tryPromise({
           try: () => expenseRepo.getStats(groupId),
@@ -76,6 +79,12 @@ export const getGroupDetail = (
         Effect.tryPromise({
           try: () => balanceRepo.getMemberBalance(groupId, membership!.id),
           catch: () => new InternalError({ operation: "getGroupDetail.getMemberBalance" }),
+        }),
+        Effect.tryPromise({
+          try: () =>
+            balanceRepo.getBalancesByCurrencyForMembers([{ groupId, memberId: membership!.id }]),
+          catch: () =>
+            new InternalError({ operation: "getGroupDetail.getBalancesByCurrencyForMembers" }),
         }),
         Effect.tryPromise({
           try: () => inviteRepo.findActiveByGroupId(groupId),
@@ -116,9 +125,13 @@ export const getGroupDetail = (
       inviteUseCount: invite?.useCount ?? 0,
       inviteExpiresAt: invite?.expiresAt ?? null,
       totalExpenses: stats.totalExpenses,
+      totalExpensesByCurrency: stats.totalsByCurrency,
       expenseCount: stats.expenseCount,
       memberCount,
       userBalance: userBalance.balance,
+      balancesByCurrency: balancesByCurrencyRows
+        .filter((row) => row.groupId === groupId && row.memberId === membership!.id)
+        .map((row) => ({ currency: row.currency, amountMinor: row.amountMinor })),
       type: group!.type,
       category: group!.category,
       userPinnedAt: membership!.pinnedAt,

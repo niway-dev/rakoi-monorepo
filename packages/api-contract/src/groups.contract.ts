@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
-import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
+import { MAX_MINOR_AMOUNT, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -132,7 +132,7 @@ const paymentSchema = z.object({
 const createPaymentInputSchema = z.object({
   groupId: z.string(),
   settlementId: z.string().min(1),
-  amount: z.number().int().positive(),
+  amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
   method: z.string().min(1),
   note: z.string().optional(),
 });
@@ -158,7 +158,7 @@ const createSettlementInputSchema = z.object({
   groupId: z.string().min(1),
   debtorId: z.string().min(1),
   creditorId: z.string().min(1),
-  amount: z.number().int().positive(),
+  amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
   // Multi-currency (doc 05, additive/optional). Same-currency: omit all →
   // implicit rate 1, existing flow unchanged. Cross-currency: send the three +
   // amountToMinor (server validates amountTo ≈ convert(amount, rate) ±1).
@@ -168,7 +168,7 @@ const createSettlementInputSchema = z.object({
     .string()
     .regex(/^\d+(\.\d{1,8})?$/)
     .optional(),
-  amountToMinor: z.number().int().positive().optional(),
+  amountToMinor: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
 });
 
 // --- Expense schemas ---
@@ -187,15 +187,22 @@ const expenseSchema = z.object({
 const createExpenseInputSchema = z.object({
   groupId: z.string().min(1),
   description: z.string().min(1).max(500),
-  amount: z.number().int().positive(),
+  amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
   splitType: z.enum(["even", "amounts", "extras"]).optional(),
-  payers: z.array(z.object({ memberId: z.string(), amount: z.number().int().positive() })).min(1),
+  payers: z
+    .array(
+      z.object({
+        memberId: z.string(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
+      }),
+    )
+    .min(1),
   splits: z
     .array(
       z.object({
         memberId: z.string(),
-        amount: z.number().int(),
-        extraAmount: z.number().int().optional(),
+        amount: z.number().int().min(0).max(MAX_MINOR_AMOUNT),
+        extraAmount: z.number().int().min(0).max(MAX_MINOR_AMOUNT).optional(),
       }),
     )
     .optional(),
@@ -244,9 +251,11 @@ const groupDetailSchema = z.object({
   inviteUseCount: z.number(),
   inviteExpiresAt: z.coerce.date().nullable(),
   totalExpenses: z.number(),
+  totalExpensesByCurrency: z.array(currencyAmountSchema).optional(),
   expenseCount: z.number(),
   memberCount: z.number(),
   userBalance: z.number(),
+  balancesByCurrency: z.array(currencyAmountSchema).optional(),
   type: z.string(),
   category: z.string(),
   userPinnedAt: z.coerce.date().nullable(),

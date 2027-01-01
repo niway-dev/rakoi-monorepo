@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
-import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
+import { MAX_MINOR_AMOUNT, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({ data: dataSchema.nullable(), error: z.object({ message: z.string() }).nullable() });
@@ -22,7 +22,7 @@ export const paymentsContract = {
       z.object({
         groupId: z.string().min(1),
         debtorMemberId: z.string().min(1),
-        amount: z.number().int().positive(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
         currency: z.enum(SUPPORTED_CURRENCIES).optional(),
       }),
     )

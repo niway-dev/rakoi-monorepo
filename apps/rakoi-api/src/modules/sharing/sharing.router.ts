@@ -1,13 +1,16 @@
 import { implement, ORPCError } from "@orpc/server";
-import { sharingContract } from "@rakoi/api-contract";
+import { sharingContract, shareSnapshotSchema } from "@rakoi/api-contract";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import {
   GroupRepository,
   GroupMemberRepository,
   BalanceRepository,
+  ExpenseRepository,
   ShareSummaryRepository,
 } from "@rakoi/infra-db/repositories";
 import { generateInviteCode } from "@rakoi/domain/constants";
+import { simplifyByCurrency } from "@rakoi/domain/balances";
+import type { CurrencyCode } from "@rakoi/domain/money";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
 
@@ -15,6 +18,7 @@ const db = createDatabaseClient(env.DATABASE_URL);
 const groupRepo = new GroupRepository(db);
 const memberRepo = new GroupMemberRepository(db);
 const balanceRepo = new BalanceRepository(db);
+const expenseRepo = new ExpenseRepository(db);
 const shareSummaryRepo = new ShareSummaryRepository(db);
 
 function generateSlug(groupName: string): string {
@@ -83,8 +87,16 @@ export const sharingRouter = impl.router({
 
       const activeMembers = await memberRepo.getActiveMembers(groupId);
       const memberIds = activeMembers.map((m) => m.memberId);
-      const balances = await balanceRepo.getAllMemberBalances(groupId, memberIds);
+      const [balances, currencyBalances, stats] = await Promise.all([
+        balanceRepo.getAllMemberBalances(groupId, memberIds),
+        balanceRepo.getBalancesByCurrencyForMembers(
+          activeMembers.map((m) => ({ groupId, memberId: m.memberId })),
+        ),
+        expenseRepo.getStats(groupId),
+      ]);
 
+      // Legacy fields count only the group's currency; the per-currency
+      // fields carry every currency separately.
       const memberSnapshots = activeMembers.map((m) => {
         const bal = balances[m.memberId]!;
         return {
@@ -99,16 +111,41 @@ export const sharingRouter = impl.router({
 
       const nameMap = Object.fromEntries(memberSnapshots.map((m) => [m.member_id, m.display_name]));
       const settlements = computeSimplifiedDebts(memberSnapshots, nameMap);
-      const totalExpenses = memberSnapshots.reduce((sum, m) => sum + m.total_paid, 0);
+      const totalExpenses = stats.totalExpenses;
 
-      const snapshot = JSON.stringify({
-        group_name: group.name,
-        currency: group.currencyCode,
-        total_expenses: totalExpenses,
-        members: memberSnapshots,
-        settlements,
-        generated_at: new Date().toISOString(),
-      });
+      const balancesByCurrency = currencyBalances.map((b) => ({
+        member_id: b.memberId,
+        currency: b.currency,
+        amountMinor: b.amountMinor,
+      }));
+      const simplifiedDebtsByCurrency = simplifyByCurrency(
+        currencyBalances.map((b) => ({
+          memberId: b.memberId,
+          currency: b.currency as CurrencyCode,
+          amountMinor: b.amountMinor,
+        })),
+      ).map((d) => ({
+        from_member_id: d.fromMemberId,
+        from_name: nameMap[d.fromMemberId] ?? "Unknown",
+        to_member_id: d.toMemberId,
+        to_name: nameMap[d.toMemberId] ?? "Unknown",
+        currency: d.currency,
+        amountMinor: d.amountMinor,
+      }));
+
+      const snapshot = JSON.stringify(
+        shareSnapshotSchema.parse({
+          group_name: group.name,
+          currency: group.currencyCode,
+          total_expenses: totalExpenses,
+          total_expenses_by_currency: stats.totalsByCurrency,
+          members: memberSnapshots,
+          settlements,
+          balances_by_currency: balancesByCurrency,
+          simplified_debts_by_currency: simplifiedDebtsByCurrency,
+          generated_at: new Date().toISOString(),
+        }),
+      );
 
       const existing = await shareSummaryRepo.findActiveByGroupId(groupId);
       if (existing) {

@@ -2,6 +2,7 @@ export {
   SUPPORTED_CURRENCIES,
   CURRENCY_EXPONENT,
   isSupportedCurrency,
+  MAX_MINOR_AMOUNT,
   type CurrencyCode,
 } from "./currency";
 export { CurrencyMismatchError } from "./errors";

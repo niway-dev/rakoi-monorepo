@@ -147,7 +147,7 @@ landing, sign-in, join and shared summary screens have their own header.
   when:_ the API accepts a currency outside the ten or reminders reach people without an account.
 - **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
   removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
-  adds currencies together. _Reopen when:_ people look for one person's total.
+  counts only the group's currency. _Reopen when:_ people look for one person's total.
 - **The group's category is folded under its name.** The design has no category, and this sheet is
   the only place to change it. _Rejected:_ dropping it, or six buttons always open. _Reopen when:_
   the app shows categories, or stops storing them.
@@ -215,7 +215,7 @@ landing, sign-in, join and shared summary screens have their own header.
   small request after a change that did not affect the number. _Rejected:_ each mutation naming the
   count, which the next one added would forget.
 - **The group list keeps its two single figures and adds the per-currency ones.** The mobile app
-  reads `userBalance` and `totalExpenses`, which add currencies together. The web reads
+  reads `userBalance` and `totalExpenses`, which count only the group's currency. The web reads
   `userBalancesByCurrency`. _Reopen when:_ mobile moves to the new fields.
 - **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
   read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
@@ -306,9 +306,12 @@ landing, sign-in, join and shared summary screens have their own header.
   (`noValidate`).
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
   the sentences are computed per currency.
-- The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
-  legacy `memberBreakdown` balance and the group list's `userBalance` and `totalExpenses` add
-  currencies together. Do not show them for a group that may hold two: use the per-currency fields.
+- The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. Legacy
+  fields (`memberBreakdown`, `simplifiedDebts`, `totalExpenses` and `userBalance`) count only the
+  group's currency, and a payment reduces a debt only in its settlement's currency (NULL means the
+  group's). The group list carries `userBalancesByCurrency` and `totalExpensesByCurrency`; the
+  group detail carries `balancesByCurrency` and `totalExpensesByCurrency`; the sidebar reads
+  `userBalancesByCurrency`.
 - The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
   hydration fails for people in other time zones.
 - The server books a payment on the newest open settlement of the pair in that currency and refuses
@@ -326,7 +329,8 @@ landing, sign-in, join and shared summary screens have their own header.
   (`formatMoneyForNotification`), using the settlement's `fromCurrency` or the group's currency
   when it is empty; the reminder uses the debt's. Rows written before that fix say "S/" whatever
   the currency, so the Inbox still rebuilds them from the payment.
-- A group's `userBalance` can be zero while there are open debts in two currencies, so the Inbox fetches the balances of every group, not only those with a balance.
+- `GroupSummary.userBalance` counts only the group's currency and can be zero while debts in another
+  currency are open, so the Inbox fetches the balances of every group, not only those with a balance.
 - A payment waiting for confirmation has no notification. It is only in
   `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
 - TanStack Query puts a failed query with no data back to "pending" when it is asked again. Use

@@ -3,6 +3,11 @@ import { netByCurrency } from "@rakoi/domain/balances";
 import { GroupRepo, MemberRepo, BalanceRepo, ExpenseRepo } from "../services";
 import { InternalError } from "../errors";
 
+export type CurrencyAmount = {
+  currency: string;
+  amountMinor: number;
+};
+
 export type MemberPreview = {
   memberId: string;
   displayName: string;
@@ -23,8 +28,8 @@ export type GroupSummary = {
    * `totalExpenses` and `userBalance` add currencies together. These keep them
    * apart; balances that come to zero are left out.
    */
-  totalExpensesByCurrency: { currency: string; amountMinor: number }[];
-  userBalancesByCurrency: { currency: string; amountMinor: number }[];
+  totalExpensesByCurrency: CurrencyAmount[];
+  userBalancesByCurrency: CurrencyAmount[];
   pinnedAt: Date | null;
   importantAt: Date | null;
   archivedAt: Date | null;
