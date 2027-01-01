@@ -126,6 +126,12 @@ const I18N_KEY_MAP: Record<string, string> = {
   "recurring.updateFailed": en.recurring.updateFailed,
   "recurring.generated": en.recurring.generated,
   "recurring.generateFailed": en.recurring.generateFailed,
+  ...Object.fromEntries(
+    Object.entries(en.recurring.generateErrors).map(([reason, message]) => [
+      `recurring.generateErrors.${reason}`,
+      message,
+    ]),
+  ),
 };
 
 function interpolate(template: string, params?: Record<string, string>): string {

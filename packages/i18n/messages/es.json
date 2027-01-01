@@ -207,7 +207,15 @@
     "resumedToast": "Reanudado",
     "updateFailed": "No se pudo actualizar",
     "generated": "Período de facturación generado",
-    "generateFailed": "No se pudo generar"
+    "generateFailed": "No se pudo generar",
+    "generateErrors": {
+      "ahead": "El siguiente, el del {date}, ya se agregó antes de su fecha.",
+      "today": "Hoy ya se agregó uno. Puedes agregar el siguiente mañana.",
+      "payer_left": "Quien lo pagaba ya no está en el grupo.",
+      "no_participants": "Ninguno de los participantes sigue en el grupo.",
+      "split_mismatch": "El reparto personalizado ya no suma el monto.",
+      "invalid_schedule": "Su programación no es válida."
+    }
   },
   "home": {
     "hero": {
@@ -389,6 +397,7 @@
     "memberPays": "{frequency}, paga {name}",
     "youPay": "{frequency}, pagas tú",
     "paused": "En pausa",
+    "nextDue": "Siguiente: {date}",
     "inSplit": "{count} en el reparto"
   },
   "peopleSettings": {
@@ -549,7 +558,7 @@
     "walletNote": "Entra a Mi billetera. Solo lo ves tú.",
     "billNote": "Cada mes aparece como pendiente en Mi billetera. Solo lo ves tú.",
     "billShortMonth": "En los meses más cortos cae el último día.",
-    "recurringNote": "No se agrega solo: un admin registra cada uno desde el grupo.",
+    "recurringNote": "Se agrega solo en cada fecha. El primero es el del {date}.",
     "repeats": "¿Se repite?",
     "repeatNone": "No",
     "repeatWeekly": "Cada semana",
