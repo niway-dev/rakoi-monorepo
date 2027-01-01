@@ -83,6 +83,7 @@ export function mockBalanceRepo(): IBalanceRepository {
     getMemberBalance: vi.fn(),
     getAllMemberBalances: vi.fn(),
     getBalancesForMembers: vi.fn(),
+    getBalancesByCurrencyForMembers: vi.fn(),
   } as unknown as IBalanceRepository;
 }
 

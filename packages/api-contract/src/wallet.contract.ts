@@ -2,7 +2,7 @@ import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
 import { LEDGER_ENTRY_TYPE_VALUES } from "@rakoi/domain/constants";
-import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
+import { MAX_MINOR_AMOUNT, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -150,7 +150,7 @@ export const walletContract = {
     .input(
       z.object({
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES),
-        amount: z.number().int().positive(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
         currency: z.enum(SUPPORTED_CURRENCIES),
         category: z.string(),
         description: z.string().min(1),
@@ -166,7 +166,7 @@ export const walletContract = {
     .input(
       z.object({
         id: z.string(),
-        amount: z.number().int().positive().optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
         note: z.string().optional(),
         receiptUrl: z.string().url().optional(),
       }),
@@ -192,7 +192,7 @@ export const walletContract = {
     .input(
       z.object({
         name: z.string().min(1),
-        amount: z.number().int().positive(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
         currency: z.enum(SUPPORTED_CURRENCIES),
         category: z.string(),
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
@@ -209,7 +209,7 @@ export const walletContract = {
       z.object({
         id: z.string(),
         name: z.string().min(1).optional(),
-        amount: z.number().int().positive().optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
         currency: z.enum(SUPPORTED_CURRENCIES).optional(),
         category: z.string().optional(),
         dueDayOfMonth: z.number().int().min(1).max(31).optional(),
@@ -244,7 +244,7 @@ export const walletContract = {
       z.object({
         id: z.string(),
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
-        amount: z.number().int().positive().optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
         currency: z.enum(SUPPORTED_CURRENCIES).optional(),
         category: z.string().optional(),
         description: z.string().min(1).optional(),
@@ -264,7 +264,7 @@ export const walletContract = {
     .input(
       z.object({
         id: z.string(),
-        amountOverride: z.number().int().positive().nullable(),
+        amountOverride: z.number().int().positive().max(MAX_MINOR_AMOUNT).nullable(),
         note: z.string().nullable(),
       }),
     )

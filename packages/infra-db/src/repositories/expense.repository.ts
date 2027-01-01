@@ -1,6 +1,12 @@
 import { eq, sql, desc, isNull, and, inArray } from "drizzle-orm";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
-import { expenseTable, expensePayerTable, expenseSplitTable, groupMemberTable } from "../schema";
+import {
+  expenseTable,
+  expensePayerTable,
+  expenseSplitTable,
+  groupMemberTable,
+  groupTable,
+} from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class ExpenseRepository implements IExpenseRepository {
@@ -190,17 +196,28 @@ export class ExpenseRepository implements IExpenseRepository {
   }
 
   async getStats(groupId: string) {
-    const [stats] = await this.db
+    const rows = await this.db
       .select({
-        totalExpenses: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)::int`,
+        currency: expenseTable.currencyCode,
+        groupCurrency: groupTable.currencyCode,
+        total: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)`.mapWith(Number),
         expenseCount: sql<number>`count(*)::int`,
       })
       .from(expenseTable)
-      .where(and(eq(expenseTable.groupId, groupId), isNull(expenseTable.deletedAt)));
-    return {
-      totalExpenses: stats?.totalExpenses ?? 0,
-      expenseCount: stats?.expenseCount ?? 0,
-    };
+      .innerJoin(groupTable, eq(expenseTable.groupId, groupTable.id))
+      .where(and(eq(expenseTable.groupId, groupId), isNull(expenseTable.deletedAt)))
+      .groupBy(expenseTable.currencyCode, groupTable.currencyCode);
+
+    let totalExpenses = 0;
+    let expenseCount = 0;
+    const totalsByCurrency: { currency: string; amountMinor: number }[] = [];
+    for (const row of rows) {
+      totalsByCurrency.push({ currency: row.currency, amountMinor: row.total });
+      expenseCount += row.expenseCount;
+      if (row.currency === row.groupCurrency) totalExpenses += row.total;
+    }
+    totalsByCurrency.sort((a, b) => a.currency.localeCompare(b.currency));
+    return { totalExpenses, expenseCount, totalsByCurrency };
   }
 
   async getStatsByGroupIds(groupIds: string[]) {
@@ -209,22 +226,35 @@ export class ExpenseRepository implements IExpenseRepository {
       .select({
         groupId: expenseTable.groupId,
         currency: expenseTable.currencyCode,
-        total: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)::int`,
-        count: sql<number>`count(*)::int`,
+        groupCurrency: groupTable.currencyCode,
+        total: sql<number>`COALESCE(sum(${expenseTable.amount}), 0)`.mapWith(Number),
+        expenseCount: sql<number>`count(*)::int`,
       })
       .from(expenseTable)
+      .innerJoin(groupTable, eq(expenseTable.groupId, groupTable.id))
       .where(and(inArray(expenseTable.groupId, groupIds), isNull(expenseTable.deletedAt)))
-      .groupBy(expenseTable.groupId, expenseTable.currencyCode);
-    const result: Awaited<ReturnType<IExpenseRepository["getStatsByGroupIds"]>> = {};
+      .groupBy(expenseTable.groupId, expenseTable.currencyCode, groupTable.currencyCode);
+    const result: Record<
+      string,
+      {
+        totalExpenses: number;
+        expenseCount: number;
+        totalsByCurrency: { currency: string; amountMinor: number }[];
+      }
+    > = {};
     for (const row of rows) {
-      const stats = (result[row.groupId] ??= {
+      const entry = result[row.groupId] ?? {
         totalExpenses: 0,
         expenseCount: 0,
         totalsByCurrency: [],
-      });
-      stats.totalExpenses += row.total;
-      stats.expenseCount += row.count;
-      stats.totalsByCurrency.push({ currency: row.currency, amountMinor: row.total });
+      };
+      entry.expenseCount += row.expenseCount;
+      entry.totalsByCurrency.push({ currency: row.currency, amountMinor: row.total });
+      if (row.currency === row.groupCurrency) entry.totalExpenses += row.total;
+      result[row.groupId] = entry;
+    }
+    for (const entry of Object.values(result)) {
+      entry.totalsByCurrency.sort((a, b) => a.currency.localeCompare(b.currency));
     }
     return result;
   }

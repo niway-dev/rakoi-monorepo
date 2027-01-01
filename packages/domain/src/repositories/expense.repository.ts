@@ -53,7 +53,11 @@ export interface IExpenseRepository {
     }[]
   >;
   getPayerNamesForExpense(expenseId: string): Promise<string[]>;
-  getStats(groupId: string): Promise<{ totalExpenses: number; expenseCount: number }>;
+  getStats(groupId: string): Promise<{
+    totalExpenses: number;
+    expenseCount: number;
+    totalsByCurrency: { currency: string; amountMinor: number }[];
+  }>;
   getStatsByGroupIds(groupIds: string[]): Promise<
     Record<
       string,

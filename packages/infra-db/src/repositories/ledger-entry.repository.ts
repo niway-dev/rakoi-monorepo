@@ -120,8 +120,14 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
 
     const [row] = await this.db
       .select({
-        totalIn: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'income' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
-        totalOut: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'expense' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
+        totalIn:
+          sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'income' then ${ledgerEntryTable.amount} else 0 end), 0)`.mapWith(
+            Number,
+          ),
+        totalOut:
+          sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'expense' then ${ledgerEntryTable.amount} else 0 end), 0)`.mapWith(
+            Number,
+          ),
       })
       .from(ledgerEntryTable)
       .where(
@@ -143,8 +149,14 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
     const rows = await this.db
       .select({
         currency: ledgerEntryTable.currency,
-        totalIn: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'income' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
-        totalOut: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'expense' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
+        totalIn:
+          sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'income' then ${ledgerEntryTable.amount} else 0 end), 0)`.mapWith(
+            Number,
+          ),
+        totalOut:
+          sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'expense' then ${ledgerEntryTable.amount} else 0 end), 0)`.mapWith(
+            Number,
+          ),
       })
       .from(ledgerEntryTable)
       .where(

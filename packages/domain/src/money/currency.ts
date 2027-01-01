@@ -40,3 +40,6 @@ export const CURRENCY_EXPONENT: Record<CurrencyCode, 0 | 2 | 3> = {
 export function isSupportedCurrency(value: string): value is CurrencyCode {
   return (SUPPORTED_CURRENCIES as readonly string[]).includes(value);
 }
+
+/** Largest value a PostgreSQL 32-bit integer column holds, in minor units. */
+export const MAX_MINOR_AMOUNT = 2_147_483_647;

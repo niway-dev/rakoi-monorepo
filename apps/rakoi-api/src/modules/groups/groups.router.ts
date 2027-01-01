@@ -227,7 +227,11 @@ export const groupsRouter = impl.router({
       }),
     );
 
-    const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
+    // Legacy total counts only the group's currency; per-currency totals live
+    // in `balancesByCurrency` and `simplifiedDebtsByCurrency`.
+    const totalExpenses = expensesRaw
+      .filter((e) => e.currencyCode === group.currencyCode)
+      .reduce((sum, e) => sum + e.amount, 0);
 
     // Multi-currency (doc 04): per-(member,currency) ledger + debts simplified
     // per currency. Additive — legacy fields above stay identical for

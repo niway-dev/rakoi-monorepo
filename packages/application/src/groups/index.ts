@@ -7,16 +7,6 @@ export type { GroupSummary, MemberPreview } from "./list-groups";
 export { getGroupDetail } from "./get-group-detail";
 export type { GroupDetail, GroupMember, GroupDetailResult } from "./get-group-detail";
 
-export { getGroupBalances } from "./get-group-balances";
-export type {
-  GroupBalancesResult,
-  ExpenseRow,
-  MemberBreakdown,
-  SimplifiedDebt,
-  SettlementRow,
-  PaymentRow,
-} from "./get-group-balances";
-
 export { addOfflineMember } from "./add-offline-member";
 export { removeGroupMember } from "./remove-group-member";
 export { toggleGroupPin } from "./toggle-group-pin";

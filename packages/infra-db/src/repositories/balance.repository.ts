@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { MemberBalance } from "@rakoi/domain/types";
 import type { IBalanceRepository } from "@rakoi/domain/repositories";
 import type { CurrencySums } from "@rakoi/domain/balances";
@@ -6,10 +6,13 @@ import {
   expenseTable,
   expensePayerTable,
   expenseSplitTable,
+  groupTable,
   settlementTable,
   paymentTable,
 } from "../schema";
 import type { DatabaseClient } from "../client";
+
+const sameAsGroupCurrency = sql`COALESCE(${settlementTable.fromCurrency}, ${groupTable.currencyCode}) = ${groupTable.currencyCode}`;
 
 export class BalanceRepository implements IBalanceRepository {
   constructor(private db: DatabaseClient) {}
@@ -25,48 +28,60 @@ export class BalanceRepository implements IBalanceRepository {
   ): Promise<Record<string, MemberBalance>> {
     if (memberIds.length === 0) return {};
 
+    const expenseScope = and(
+      eq(expenseTable.groupId, groupId),
+      isNull(expenseTable.deletedAt),
+      eq(expenseTable.currencyCode, groupTable.currencyCode),
+    );
+    const paymentScope = and(
+      eq(settlementTable.groupId, groupId),
+      eq(paymentTable.status, "confirmed"),
+      isNull(settlementTable.deletedAt),
+      sameAsGroupCurrency,
+    );
+
     const [paidRows, owedRows, sentRows, receivedRows] = await Promise.all([
       this.db
         .select({
           memberId: expensePayerTable.memberId,
-          total: sql<number>`COALESCE(sum(${expensePayerTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${expensePayerTable.amount}), 0)`.mapWith(Number),
         })
         .from(expensePayerTable)
         .innerJoin(expenseTable, eq(expensePayerTable.expenseId, expenseTable.id))
-        .where(sql`${expenseTable.groupId} = ${groupId} AND ${expenseTable.deletedAt} IS NULL`)
+        .innerJoin(groupTable, eq(expenseTable.groupId, groupTable.id))
+        .where(expenseScope)
         .groupBy(expensePayerTable.memberId),
       this.db
         .select({
           memberId: expenseSplitTable.memberId,
-          total: sql<number>`COALESCE(sum(${expenseSplitTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${expenseSplitTable.amount}), 0)`.mapWith(Number),
         })
         .from(expenseSplitTable)
         .innerJoin(expenseTable, eq(expenseSplitTable.expenseId, expenseTable.id))
-        .where(sql`${expenseTable.groupId} = ${groupId} AND ${expenseTable.deletedAt} IS NULL`)
+        .innerJoin(groupTable, eq(expenseTable.groupId, groupTable.id))
+        .where(expenseScope)
         .groupBy(expenseSplitTable.memberId),
       // totalSent: sum of confirmed payments where the member is the debtor
       this.db
         .select({
           memberId: settlementTable.debtorId,
-          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)`.mapWith(Number),
         })
         .from(paymentTable)
         .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
-        .where(
-          sql`${settlementTable.groupId} = ${groupId} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`,
-        )
+        .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+        .where(paymentScope)
         .groupBy(settlementTable.debtorId),
       // totalReceived: sum of confirmed payments where the member is the creditor
       this.db
         .select({
           memberId: settlementTable.creditorId,
-          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)`.mapWith(Number),
         })
         .from(paymentTable)
         .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
-        .where(
-          sql`${settlementTable.groupId} = ${groupId} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`,
-        )
+        .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+        .where(paymentScope)
         .groupBy(settlementTable.creditorId),
     ]);
 
@@ -96,58 +111,72 @@ export class BalanceRepository implements IBalanceRepository {
     return results;
   }
 
-  async getBalancesForMembers(entries: { groupId: string; memberId: string }[]) {
+  async getBalancesForMembers(
+    entries: { groupId: string; memberId: string }[],
+  ): Promise<Record<string, MemberBalance & { byCurrency: CurrencySums[] }>> {
     if (entries.length === 0) return {};
 
     const groupIds = [...new Set(entries.map((e) => e.groupId))];
-    const confirmed = sql`${settlementTable.groupId} IN ${groupIds} AND ${paymentTable.status} = 'confirmed' AND ${settlementTable.deletedAt} IS NULL`;
-    const spent = sql`${expenseTable.groupId} IN ${groupIds} AND ${expenseTable.deletedAt} IS NULL`;
 
-    const [paidRows, owedRows, sentRows, receivedRows] = await Promise.all([
+    const expenseScope = and(
+      inArray(expenseTable.groupId, groupIds),
+      isNull(expenseTable.deletedAt),
+    );
+    const paymentScope = and(
+      inArray(settlementTable.groupId, groupIds),
+      eq(paymentTable.status, "confirmed"),
+      isNull(settlementTable.deletedAt),
+    );
+
+    const [paidRows, owedRows, sentRows, receivedRows, groupRows] = await Promise.all([
       this.db
         .select({
           groupId: expenseTable.groupId,
           memberId: expensePayerTable.memberId,
           currency: expenseTable.currencyCode,
-          total: sql<number>`COALESCE(sum(${expensePayerTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${expensePayerTable.amount}), 0)`.mapWith(Number),
         })
         .from(expensePayerTable)
         .innerJoin(expenseTable, eq(expensePayerTable.expenseId, expenseTable.id))
-        .where(spent)
+        .where(expenseScope)
         .groupBy(expenseTable.groupId, expensePayerTable.memberId, expenseTable.currencyCode),
       this.db
         .select({
           groupId: expenseTable.groupId,
           memberId: expenseSplitTable.memberId,
           currency: expenseTable.currencyCode,
-          total: sql<number>`COALESCE(sum(${expenseSplitTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${expenseSplitTable.amount}), 0)`.mapWith(Number),
         })
         .from(expenseSplitTable)
         .innerJoin(expenseTable, eq(expenseSplitTable.expenseId, expenseTable.id))
-        .where(spent)
+        .where(expenseScope)
         .groupBy(expenseTable.groupId, expenseSplitTable.memberId, expenseTable.currencyCode),
       this.db
         .select({
           groupId: settlementTable.groupId,
           memberId: settlementTable.debtorId,
           currency: settlementTable.fromCurrency,
-          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)`.mapWith(Number),
         })
         .from(paymentTable)
         .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
-        .where(confirmed)
+        .where(paymentScope)
         .groupBy(settlementTable.groupId, settlementTable.debtorId, settlementTable.fromCurrency),
       this.db
         .select({
           groupId: settlementTable.groupId,
           memberId: settlementTable.creditorId,
           currency: settlementTable.fromCurrency,
-          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)::int`,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)`.mapWith(Number),
         })
         .from(paymentTable)
         .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
-        .where(confirmed)
+        .where(paymentScope)
         .groupBy(settlementTable.groupId, settlementTable.creditorId, settlementTable.fromCurrency),
+      this.db
+        .select({ id: groupTable.id, currencyCode: groupTable.currencyCode })
+        .from(groupTable)
+        .where(inArray(groupTable.id, groupIds)),
     ]);
 
     const sums = new Map<string, Map<string | null, CurrencySums>>();
@@ -175,11 +204,17 @@ export class BalanceRepository implements IBalanceRepository {
     add("totalSent", sentRows);
     add("totalReceived", receivedRows);
 
-    const results: Awaited<ReturnType<IBalanceRepository["getBalancesForMembers"]>> = {};
+    const groupCurrencies = new Map(groupRows.map((g) => [g.id, g.currencyCode]));
+
+    const results: Record<string, MemberBalance & { byCurrency: CurrencySums[] }> = {};
     for (const { groupId, memberId } of entries) {
       const byCurrency = [...(sums.get(`${groupId}:${memberId}`)?.values() ?? [])];
+      const groupCurrency = groupCurrencies.get(groupId);
+      const inGroupCurrency = byCurrency.filter(
+        (entry) => (entry.currency ?? groupCurrency) === groupCurrency,
+      );
       const total = (field: "totalPaid" | "totalOwed" | "totalSent" | "totalReceived") =>
-        byCurrency.reduce((sum, entry) => sum + entry[field], 0);
+        inGroupCurrency.reduce((sum, entry) => sum + entry[field], 0);
       const totalPaid = total("totalPaid");
       const totalOwed = total("totalOwed");
       const totalSent = total("totalSent");
@@ -195,5 +230,107 @@ export class BalanceRepository implements IBalanceRepository {
     }
 
     return results;
+  }
+
+  async getBalancesByCurrencyForMembers(
+    entries: { groupId: string; memberId: string }[],
+  ): Promise<{ groupId: string; memberId: string; currency: string; amountMinor: number }[]> {
+    if (entries.length === 0) return [];
+
+    const groupIds = [...new Set(entries.map((e) => e.groupId))];
+    const requested = new Set(entries.map((e) => `${e.groupId}\u0000${e.memberId}`));
+
+    const expenseScope = and(
+      inArray(expenseTable.groupId, groupIds),
+      isNull(expenseTable.deletedAt),
+    );
+    const paymentScope = and(
+      inArray(settlementTable.groupId, groupIds),
+      eq(paymentTable.status, "confirmed"),
+      isNull(settlementTable.deletedAt),
+    );
+    const settlementCurrency = sql<string>`COALESCE(${settlementTable.fromCurrency}, ${groupTable.currencyCode})`;
+
+    const [paidRows, owedRows, sentRows, receivedRows] = await Promise.all([
+      this.db
+        .select({
+          groupId: expenseTable.groupId,
+          memberId: expensePayerTable.memberId,
+          currency: expenseTable.currencyCode,
+          total: sql<number>`COALESCE(sum(${expensePayerTable.amount}), 0)`.mapWith(Number),
+        })
+        .from(expensePayerTable)
+        .innerJoin(expenseTable, eq(expensePayerTable.expenseId, expenseTable.id))
+        .where(expenseScope)
+        .groupBy(expenseTable.groupId, expenseTable.currencyCode, expensePayerTable.memberId),
+      this.db
+        .select({
+          groupId: expenseTable.groupId,
+          memberId: expenseSplitTable.memberId,
+          currency: expenseTable.currencyCode,
+          total: sql<number>`COALESCE(sum(${expenseSplitTable.amount}), 0)`.mapWith(Number),
+        })
+        .from(expenseSplitTable)
+        .innerJoin(expenseTable, eq(expenseSplitTable.expenseId, expenseTable.id))
+        .where(expenseScope)
+        .groupBy(expenseTable.groupId, expenseTable.currencyCode, expenseSplitTable.memberId),
+      this.db
+        .select({
+          groupId: settlementTable.groupId,
+          memberId: settlementTable.debtorId,
+          currency: settlementCurrency,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)`.mapWith(Number),
+        })
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+        .where(paymentScope)
+        .groupBy(
+          settlementTable.groupId,
+          settlementTable.debtorId,
+          sql`COALESCE(${settlementTable.fromCurrency}, ${groupTable.currencyCode})`,
+        ),
+      this.db
+        .select({
+          groupId: settlementTable.groupId,
+          memberId: settlementTable.creditorId,
+          currency: settlementCurrency,
+          total: sql<number>`COALESCE(sum(${paymentTable.amount}), 0)`.mapWith(Number),
+        })
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+        .where(paymentScope)
+        .groupBy(
+          settlementTable.groupId,
+          settlementTable.creditorId,
+          sql`COALESCE(${settlementTable.fromCurrency}, ${groupTable.currencyCode})`,
+        ),
+    ]);
+
+    const totals = new Map<
+      string,
+      { groupId: string; memberId: string; currency: string; amountMinor: number }
+    >();
+    const bump = (groupId: string, memberId: string, currency: string, delta: number) => {
+      const key = `${groupId}\u0000${memberId}\u0000${currency}`;
+      const existing = totals.get(key);
+      if (existing) existing.amountMinor += delta;
+      else totals.set(key, { groupId, memberId, currency, amountMinor: delta });
+    };
+
+    for (const r of paidRows) bump(r.groupId, r.memberId, r.currency, r.total);
+    for (const r of owedRows) bump(r.groupId, r.memberId, r.currency, -r.total);
+    for (const r of sentRows) bump(r.groupId, r.memberId, r.currency, r.total);
+    for (const r of receivedRows) bump(r.groupId, r.memberId, r.currency, -r.total);
+
+    return [...totals.values()]
+      .filter((b) => b.amountMinor !== 0 && requested.has(`${b.groupId}\u0000${b.memberId}`))
+      .sort(
+        (a, b) =>
+          a.groupId.localeCompare(b.groupId) ||
+          a.memberId.localeCompare(b.memberId) ||
+          a.currency.localeCompare(b.currency),
+      );
   }
 }
