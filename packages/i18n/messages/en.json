@@ -558,7 +558,7 @@
     "walletNote": "Goes to My wallet. Only you see it.",
     "billNote": "It shows up in My wallet as pending every month. Only you see it.",
     "billShortMonth": "In shorter months it falls on the last day.",
-    "recurringNote": "It is added automatically on each due date. The first one is for {date}.",
+    "recurringNote": "The first one, for {date}, and the ones after it are added automatically.",
     "repeats": "Does it repeat?",
     "repeatNone": "No",
     "repeatWeekly": "Every week",

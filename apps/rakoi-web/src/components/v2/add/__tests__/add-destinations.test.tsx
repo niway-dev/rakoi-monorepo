@@ -421,7 +421,7 @@ describe("<AddSheet /> — a repeating wallet expense", () => {
 });
 
 const addedFrom = (date: string) =>
-  `It is added automatically on each due date. The first one is for ${date}.`;
+  `The first one, for ${date}, and the ones after it are added automatically.`;
 
 describe("<AddSheet /> — a repeating group expense", () => {
   it("offers every week and every month to an admin, and says when the first one is added", async () => {

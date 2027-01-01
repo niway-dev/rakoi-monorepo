@@ -24,6 +24,7 @@ import { formatDay } from "../add/days";
 import { useAddSheet } from "../add/use-add-sheet";
 import { SectionHeader } from "../primitives/section-header";
 import { formatShellMoney } from "../shell/money";
+import { useDays } from "../wallet/use-days";
 import { LoadFailure } from "./load-failure";
 
 const styles = stylex.create({
@@ -165,6 +166,8 @@ function RecurringRow({
 }: RecurringProps & { config: Config }) {
   const t = useTranslations();
   const { locale } = useLocale();
+  // The server renders this row too, so the year is decided by a day it agrees on.
+  const { today } = useDays();
   const queryClient = useQueryClient();
   const label = `${config.name}, ${formatShellMoney(config.amount, currencyCode)}`;
 
@@ -216,7 +219,7 @@ function RecurringRow({
       toast.error(
         reason && GENERATE_ERRORS.includes(reason)
           ? t(`recurring.generateErrors.${reason}`, {
-              date: periodStart ? formatDay(periodStart.slice(0, 10), locale) : "",
+              date: periodStart ? formatDay(periodStart.slice(0, 10), locale, today) : "",
             })
           : error.message || t("recurring.generateFailed"),
       );
@@ -248,7 +251,7 @@ function RecurringRow({
         {config.isActive && config.nextDueDate && (
           <span {...stylex.props(styles.detail)}>
             {t("groupScreen.nextDue", {
-              date: formatDay(config.nextDueDate.slice(0, 10), locale),
+              date: formatDay(config.nextDueDate.slice(0, 10), locale, today),
             })}
           </span>
         )}

@@ -558,7 +558,7 @@
     "walletNote": "Entra a Mi billetera. Solo lo ves tú.",
     "billNote": "Cada mes aparece como pendiente en Mi billetera. Solo lo ves tú.",
     "billShortMonth": "En los meses más cortos cae el último día.",
-    "recurringNote": "Se agrega solo en cada fecha. El primero es el del {date}.",
+    "recurringNote": "El primero, el del {date}, y los siguientes se agregan solos.",
     "repeats": "¿Se repite?",
     "repeatNone": "No",
     "repeatWeekly": "Cada semana",
