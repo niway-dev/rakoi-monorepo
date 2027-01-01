@@ -28,4 +28,9 @@ Server functions: mock per test file with `vi.mock("@/server-functions/<name>")`
 
 ## React + `@rakoi/web-ui` dedup
 
-The `vitest.config.ts` in rakoi-web sets `resolve.conditions: ["development"]` and `dedupe: ["react", "react-dom", "@base-ui/react"]` so tests use the workspace React copy rather than the bundled `dist/` copy of `@rakoi/web-ui`. Without this, `@base-ui/react` hits "Invalid hook call" because two React instances coexist.
+`@rakoi/web-ui` ships TypeScript source and resolves its own copies of React and Base UI. The
+`vitest.config.ts` of rakoi-web sets `dedupe: ["react", "react-dom", "@base-ui/react"]` so tests load
+one copy. Without it, `@base-ui/react` fails with "Invalid hook call". Both vitest configs also run
+the StyleX Babel plugin, which the components need to compile.
+
+jsdom does not compute StyleX styles, so a component test asserts behaviour and roles, not looks.

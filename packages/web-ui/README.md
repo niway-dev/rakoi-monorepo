@@ -1,37 +1,65 @@
 # @rakoi/web-ui
 
-Shared UI component library for the rakoi monorepo. It holds two generations of
-components while the web app moves from one to the other.
+The shared UI components of the web app: [`@niway`](https://ui.niway.dev) registry components
+(StyleX on Base UI), copied into this package. There is no runtime dependency on the registry and no
+build step: the package exports its TypeScript source, and the web app compiles it.
 
-| Entry              | Source                                      | Styling                                                  | Shipped as                            |
-| ------------------ | ------------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
-| `@rakoi/web-ui`    | `src/legacy/`                               | Tailwind                                                 | Built library in `dist/`              |
-| `@rakoi/web-ui/v2` | `src/components/`, `src/lib/`, `src/hooks/` | StyleX ([niway-ui](https://github.com/csdev19/niway-ui)) | Source only, compiled by the consumer |
+Why it is built this way:
+[ADR 0003](../../apps/documentation/src/content/docs/architecture/decisions/0003-niway-registry-for-web-ui.mdx).
 
-New screens use `./v2`. Existing screens keep using the root entry until they are
-rebuilt.
-
-## Using v2
+## Usage
 
 ```tsx
-import { Button, Dialog } from "@rakoi/web-ui/v2";
-import "@rakoi/web-ui/v2/styles.css";
+import { Button, Card, Toaster, toast } from "@rakoi/web-ui";
 ```
 
-`v2/styles.css` is the Marea theme: the @niway defaults (`src/lib/tokens.css`)
-with the Rakoi palette and Geist over them (`src/lib/marea.css`). Dark values
-follow the `.dark` class on `<html>`, or the system setting when neither `.dark`
-nor `.light` is set. Set the class only there: a few variables refer to others and
-resolve on `<html>`, so a nested `.dark` block would keep their light values.
+```css
+/* the app's src/index.css */
+@layer reset;
 
-- The variables are global, so dialogs and menus rendered into `<body>` get them.
-- The page styles (font, background, borders, `color-scheme`) apply only while an
-  element with `data-ui="v2"` is in the document. Put it on the root of a v2
-  screen. They sit in a `v2` cascade layer, which the app orders between `base`
-  and `components`.
-- Legacy Tailwind keeps its `--font-sans`, `--font-mono` and `--radius-*` values
-  in `@theme inline`, so it emits none of the names the v2 theme sets.
-- Colors that have no @niway name, and the money and title text styles:
+@import "@rakoi/web-ui/styles.css";
+
+@stylex;
+```
+
+Override a component with `style`, a StyleX style. Components take no `className`, and spreading
+`{...stylex.props(...)}` onto one silently replaces its own classes.
+
+```tsx
+const styles = stylex.create({ wide: { width: "100%" } });
+
+<Button style={styles.wide}>Save</Button>;
+```
+
+A component sets `paddingBlock` and `paddingInline`, so override those two. `padding` has no effect
+on it. Controls that take a trigger use Base UI's `render` prop: `<DialogTrigger render={<Button />}>`.
+
+A web app needs, next to the stylesheet above:
+
+- the StyleX Babel and PostCSS plugins, with `@rakoi/web-ui/*` in `aliases`;
+- a PostCSS `include` that covers `packages/web-ui/src/**/*.{ts,tsx}`. A file outside the globs
+  renders unstyled while build and type-check stay green;
+- `react`, `react-dom` and `@base-ui/react` in Vite's `resolve.dedupe`.
+
+`apps/rakoi-web` has all three (`stylex.options.cjs`, `postcss.config.cjs`, `vite.config.ts`).
+
+## Global CSS and the theme
+
+`src/styles.css` is the only stylesheet of the package an app imports:
+
+- `src/lib/tokens.css`: the `@niway` default values;
+- `src/lib/marea.css`: Marea, the Rakoi palette and Geist over them;
+- `src/lib/reset.css`: the browser defaults the components and screens are drawn against;
+- the page rules: font, background, borders and focus rings.
+
+Every global rule is in `@layer reset`, which the app declares before StyleX's layers. A rule outside
+a layer beats every component style.
+
+Dark values follow the `.dark` class on `<html>`, or the system setting when neither `.dark` nor
+`.light` is set. Set the class only there: a few variables refer to others and resolve on `<html>`,
+so a nested `.dark` block would keep their light values.
+
+Colors that have no `@niway` name, and the money and title text styles:
 
 ```ts
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
@@ -40,44 +68,44 @@ import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 
 Cyan fills only the amount card; violet is a small accent.
 
-Override a component's styles with its `style` prop, never with `className`.
+## Adding and updating components
 
-The consumer compiles this source with StyleX, so it needs:
-
-- the StyleX Babel and PostCSS plugins, with `@rakoi/web-ui/*` in `aliases`;
-- a PostCSS `include` that covers `packages/web-ui/src/**/*.{ts,tsx}`.
-
-`apps/rakoi-web` has both (`stylex.options.cjs`, `postcss.config.cjs`).
-
-## Adding or updating a v2 component
+From this folder:
 
 ```bash
-cd packages/web-ui
 bunx shadcn@4.24.1 add @niway/<name>
 ```
 
-Then:
+Then export it from `src/index.ts`, and put back any `catalog:` entries the CLI replaced with a
+version range in `package.json`.
 
-1. Answer **no** when the CLI asks to overwrite a file that already exists,
-   unless updating that file is the point of the change.
-2. Put the `catalog:` entries back in `package.json`: the CLI replaces them with
-   version ranges.
-3. Export the new component from `src/v2.ts`.
+The files copied from the registry are excluded from `oxfmt` (see `.oxfmtrc.json`), so they stay as
+the CLI wrote them and it skips the ones it finds unchanged. A new shared file in `src/lib` needs its
+own entry there.
 
-Files copied from the registry are excluded from the formatter in
-`.oxfmtrc.json`, so `bunx shadcn@4.24.1 add @niway/<name> --diff` only shows
-real upstream changes. `sidebar.tsx` and `markdown-content.tsx` are not in the
-registry; they come from monorepo-template. `sidebar.tsx` also reads two
-variables of ours, `--sidebar-background` and `--sidebar-active-background`; keep
-them when updating it.
+The CLI still asks to overwrite a file that differs: one with local edits, or one the registry has
+changed since it was copied. **Answer no**, then merge that file by hand. Run `add` in a terminal:
+without one, the question cannot be answered, and the command exits 0 having created nothing.
+
+Do not pass `--overwrite` for `@niway/theme` or a theme: those files hold brand values. To update a
+component, preview with `--diff` first and merge by hand if the file has local changes.
+
+`components.json` still has a Tailwind block because the CLI rejects the file without it. Nothing in
+this repository uses Tailwind.
+
+## What is not from the registry
+
+- `src/components/ui/sidebar.tsx`: the registry has no sidebar. It comes from monorepo-template and
+  reads two variables of ours, `--sidebar-background` and `--sidebar-active-background`; keep them
+  when updating it.
+- `src/components/markdown-content.tsx`: renders Markdown with its own CSS. No app screen uses it
+  today.
 
 ## Development
 
 ```bash
-bun run build         # builds the legacy library into dist/
-bun run build:watch   # the same, watching
+bun run check-types
 bun run test          # Vitest, with the StyleX Babel plugin
 ```
 
-Only the legacy library has a build output: `dist/index.es.js`, its type
-declarations and `dist/index.css`.
+Licenses are in [NOTICE](NOTICE).
