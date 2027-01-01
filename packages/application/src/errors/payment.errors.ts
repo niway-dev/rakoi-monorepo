@@ -22,4 +22,5 @@ export class SettlementOverpaid extends Data.TaggedError("SettlementOverpaid")<{
 
 export class InternalError extends Data.TaggedError("InternalError")<{
   operation: string;
+  cause?: unknown;
 }> {}

@@ -8,7 +8,12 @@ export async function runScheduledJobs(jobs: readonly ScheduledJob[]): Promise<v
   const results = await Promise.allSettled(jobs.map(async (job) => job.run()));
   results.forEach((result, index) => {
     if (result.status === "rejected") {
-      console.error(`[cron] ${jobs[index]!.name} job failed:`, result.reason);
+      const { reason } = result;
+      if (reason instanceof Error && reason.cause !== undefined) {
+        console.error(`[cron] ${jobs[index]!.name} job failed:`, reason, "cause:", reason.cause);
+      } else {
+        console.error(`[cron] ${jobs[index]!.name} job failed:`, reason);
+      }
     }
   });
 }

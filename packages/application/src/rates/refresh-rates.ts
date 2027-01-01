@@ -17,6 +17,8 @@ export interface RefreshExchangeRatesResult {
 
 const BASE_CURRENCY = "USD";
 const MAX_MOVE_FACTOR = 10n;
+// numeric(18,8) stores at most 18 total digits, i.e. 10 integer digits.
+const MAX_STORED_RATE_SCALED = 10n ** 18n;
 
 export const refreshExchangeRates = (
   now: Date = new Date(),
@@ -27,12 +29,12 @@ export const refreshExchangeRates = (
 
     const quotes = yield* Effect.tryPromise({
       try: () => source.fetchRates(),
-      catch: () => new InternalError({ operation: "refreshExchangeRates:fetch" }),
+      catch: (cause) => new InternalError({ operation: "refreshExchangeRates:fetch", cause }),
     });
 
     const latest = yield* Effect.tryPromise({
       try: () => repo.getLatestAll(BASE_CURRENCY),
-      catch: () => new InternalError({ operation: "refreshExchangeRates:getLatest" }),
+      catch: (cause) => new InternalError({ operation: "refreshExchangeRates:getLatest", cause }),
     });
     const latestByQuote = new Map(latest.map((rate) => [rate.quoteCurrency, rate]));
 
@@ -55,6 +57,11 @@ export const refreshExchangeRates = (
         scaled = parseRateToScaled(quote.rate);
       } catch (err) {
         reject(err instanceof Error ? err.message : "invalid rate");
+        continue;
+      }
+
+      if (scaled >= MAX_STORED_RATE_SCALED) {
+        reject(`rate ${quote.rate} does not fit numeric(18,8)`);
         continue;
       }
 
@@ -88,7 +95,7 @@ export const refreshExchangeRates = (
     if (accepted.length > 0) {
       yield* Effect.tryPromise({
         try: () => repo.upsertMany(accepted),
-        catch: () => new InternalError({ operation: "refreshExchangeRates:upsert" }),
+        catch: (cause) => new InternalError({ operation: "refreshExchangeRates:upsert", cause }),
       });
     }
 

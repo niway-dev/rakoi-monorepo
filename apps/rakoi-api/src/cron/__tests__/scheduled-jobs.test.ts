@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { InternalError } from "@rakoi/application/errors";
 import { runScheduledJobs } from "../scheduled-jobs";
 
 describe("runScheduledJobs", () => {
@@ -49,5 +50,15 @@ describe("runScheduledJobs", () => {
     ]);
 
     expect(error).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs the underlying cause of a failed job", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cause = new Error("The operation was aborted due to timeout");
+    const failure = new InternalError({ operation: "refreshExchangeRates:fetch", cause });
+
+    await runScheduledJobs([{ name: "rates", run: vi.fn().mockRejectedValue(failure) }]);
+
+    expect(error).toHaveBeenCalledWith("[cron] rates job failed:", failure, "cause:", cause);
   });
 });

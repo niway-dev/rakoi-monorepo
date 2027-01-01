@@ -154,6 +154,53 @@ describe("refreshExchangeRates", () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
+  it("accepts a rate exactly 10 times down from the last stored rate", async () => {
+    const { layer, repo } = makeLayer({
+      source: mockRateSource([
+        { quoteCurrency: "EUR", rate: "0.10000000", rateDate: "2027-01-02" },
+      ]),
+    });
+    vi.mocked(repo.getLatestAll).mockResolvedValue([
+      storedRate({ quoteCurrency: "EUR", rate: "1.00000000" }),
+    ]);
+    vi.mocked(repo.upsertMany).mockResolvedValue({ inserted: 1, updated: 0 });
+
+    const result = await run(layer);
+
+    expect(result).toEqual({ saved: 1, rejected: [] });
+    expect(repo.upsertMany).toHaveBeenCalledWith([
+      expect.objectContaining({ quoteCurrency: "EUR", rate: "0.10000000" }),
+    ]);
+  });
+
+  it("rejects a rate that does not fit numeric(18,8) and saves the others", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { layer, repo } = makeLayer({
+      source: mockRateSource([
+        { quoteCurrency: "PEN", rate: "10000000000.00000000", rateDate: "2027-01-01" },
+        { quoteCurrency: "EUR", rate: "0.94306000", rateDate: "2027-01-02" },
+        { quoteCurrency: "GBP", rate: "9999999999.99999999", rateDate: "2027-01-02" },
+      ]),
+    });
+    vi.mocked(repo.getLatestAll).mockResolvedValue([]);
+    vi.mocked(repo.upsertMany).mockResolvedValue({ inserted: 2, updated: 0 });
+
+    const result = await run(layer);
+
+    expect(result.saved).toBe(2);
+    expect(result.rejected).toEqual([
+      expect.objectContaining({
+        quoteCurrency: "PEN",
+        reason: expect.stringMatching(/numeric\(18,8\)/),
+      }),
+    ]);
+    expect(repo.upsertMany).toHaveBeenCalledWith([
+      expect.objectContaining({ quoteCurrency: "EUR" }),
+      expect.objectContaining({ quoteCurrency: "GBP", rate: "9999999999.99999999" }),
+    ]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("PEN"));
+  });
+
   it("saves missing currencies' accepted rows and leaves the rest untouched", async () => {
     const { layer, repo } = makeLayer({
       source: mockRateSource([
@@ -173,23 +220,52 @@ describe("refreshExchangeRates", () => {
     ]);
   });
 
-  it("does not upsert anything when the source times out or fails", async () => {
+  it("does not upsert anything when the source times out or fails, keeping the cause", async () => {
+    const failure = new Error("The operation was aborted due to timeout");
     const source: IRateSource = {
       source: "frankfurter",
-      fetchRates: vi.fn().mockRejectedValue(new Error("The operation was aborted due to timeout")),
+      fetchRates: vi.fn().mockRejectedValue(failure),
     };
     const { layer, repo } = makeLayer({ source });
 
-    await expect(run(layer)).rejects.toBeInstanceOf(InternalError);
+    const error = await run(layer).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(error).toBeInstanceOf(InternalError);
+    expect((error as InternalError).operation).toBe("refreshExchangeRates:fetch");
+    expect((error as InternalError).cause).toBe(failure);
     expect(repo.getLatestAll).not.toHaveBeenCalled();
     expect(repo.upsertMany).not.toHaveBeenCalled();
   });
 
-  it("fails with InternalError when the repository upsert fails", async () => {
+  it("fails with InternalError and keeps the cause when loading stored rates fails", async () => {
+    const failure = new Error("db select failed");
+    const { layer, repo } = makeLayer();
+    vi.mocked(repo.getLatestAll).mockRejectedValue(failure);
+
+    const error = await run(layer).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(error).toBeInstanceOf(InternalError);
+    expect((error as InternalError).operation).toBe("refreshExchangeRates:getLatest");
+    expect((error as InternalError).cause).toBe(failure);
+    expect(repo.upsertMany).not.toHaveBeenCalled();
+  });
+
+  it("fails with InternalError and keeps the cause when the repository upsert fails", async () => {
+    const failure = new Error("db down");
     const { layer, repo } = makeLayer();
     vi.mocked(repo.getLatestAll).mockResolvedValue([]);
-    vi.mocked(repo.upsertMany).mockRejectedValue(new Error("db down"));
+    vi.mocked(repo.upsertMany).mockRejectedValue(failure);
 
-    await expect(run(layer)).rejects.toBeInstanceOf(InternalError);
+    const error = await run(layer).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(error).toBeInstanceOf(InternalError);
+    expect((error as InternalError).operation).toBe("refreshExchangeRates:upsert");
+    expect((error as InternalError).cause).toBe(failure);
   });
 });

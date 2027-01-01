@@ -66,7 +66,7 @@ export class FrankfurterRateSource implements IRateSource {
   private readonly timeoutMs: number;
 
   constructor(options: FrankfurterRateSourceOptions = {}) {
-    this.fetchFn = options.fetch ?? fetch;
+    this.fetchFn = options.fetch ?? ((input, init) => fetch(input, init));
     this.timeoutMs = options.timeoutMs ?? FRANKFURTER_TIMEOUT_MS;
   }
 
@@ -76,6 +76,7 @@ export class FrankfurterRateSource implements IRateSource {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) {
+      await response.body?.cancel();
       throw new Error(`Frankfurter responded ${response.status}`);
     }
     const rows = frankfurterResponseSchema.parse(await response.json());

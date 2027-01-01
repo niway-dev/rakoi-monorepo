@@ -66,6 +66,24 @@ describe("FrankfurterRateSource", () => {
     await expect(source.fetchRates()).rejects.toThrow();
   });
 
+  it("calls the default global fetch without the source as receiver", async () => {
+    const fetchSpy = vi.fn(function (this: unknown) {
+      if (this !== undefined) {
+        throw new TypeError("Illegal invocation");
+      }
+      return Promise.resolve(jsonResponse(fixture));
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      const source = new FrankfurterRateSource();
+
+      await expect(source.fetchRates()).resolves.toHaveLength(9);
+      expect(fetchSpy).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("rejects a non-OK HTTP response", async () => {
     const fetchMock = vi
       .fn<FetchFn>()
@@ -73,6 +91,16 @@ describe("FrankfurterRateSource", () => {
     const source = new FrankfurterRateSource({ fetch: fetchMock });
 
     await expect(source.fetchRates()).rejects.toThrow(/503/);
+  });
+
+  it("cancels the response body before throwing on a non-OK response", async () => {
+    const response = jsonResponse({ error: "unavailable" }, 503);
+    const cancel = vi.spyOn(response.body!, "cancel");
+    const fetchMock = vi.fn<FetchFn>().mockResolvedValue(response);
+    const source = new FrankfurterRateSource({ fetch: fetchMock });
+
+    await expect(source.fetchRates()).rejects.toThrow(/503/);
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it("aborts after the timeout", async () => {
