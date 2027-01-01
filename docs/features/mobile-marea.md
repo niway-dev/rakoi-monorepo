@@ -66,6 +66,15 @@ dark. The copy is Spanish and English; the code is English.
     The payment sheet reads the live debt from the loaded data and closes if it is gone. If one
     source fails the rest still show and a notice says something is missing. A handled row stays in
     place as "Listo" until the screen reloads, refreshes or loses focus; only bills offer "Deshacer".
+14. Billetera is scoped to one month. The header steps back and forward, stops at the current
+    month going forward and keeps the month on screen until the next one loads. The card reads
+    `totalsByCurrency`: the main currency carries the net, in and out figures, and each other
+    currency gets one line of its own. "Cuentas del mes" shows paid over countable bills (skipped
+    bills stay out of the total) with a progress bar; rows put unpaid bills first, then bills
+    paid today, then skipped bills, and only paid and skipped rows are undone from there. It hides
+    itself when the month has no bills and nothing skipped. Movimientos filters by Todo, Entró and
+    Salió, with its own empty copy for each filter. The "Este mes | Fijos" switcher is not drawn
+    until the Fijos screen exists.
 
 ## Decisions
 
@@ -83,6 +92,15 @@ dark. The copy is Spanish and English; the code is English.
   nothing. _Reopen when:_ the API accepts an expense date.
 - **Home shows the currency the person uses most,** and names the others in one line each.
   _Rejected:_ adding amounts of different currencies. _Reopen when:_ the API converts currencies.
+- **Billetera puts the currency with the most movement on the card,** soles win ties, and names
+  each other currency in one line of its own. _Rejected:_ adding amounts of different currencies
+  or ordering them by currency code, which rarely puts the currency the person uses first.
+  _Reopen when:_ the currency preference of Ajustes lands and replaces this choice.
+- **Billetera counts skipped bills out of the month's progress and hides "Cuentas del mes" when
+  there is nothing to show.** Skipped bills still appear as rows so they can be brought back;
+  with no countable bills the section shows no "0 de 0" bar. _Rejected:_ counting skipped bills
+  as unpaid, which would make the month look unfinished. _Reopen when:_ skipping removes the bill
+  entry from the dashboard instead of marking it skipped.
 - **Actividad says who paid, not who added an expense.** The API returns the payer only.
   _Reopen when:_ expenses expose their author.
 - **A payment stops at the open settlement of the pair.** When new expenses raise a debt, the API

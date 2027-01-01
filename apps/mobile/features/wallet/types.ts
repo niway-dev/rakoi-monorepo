@@ -22,12 +22,32 @@ export interface LedgerEntry {
   date: string;
 }
 
+export interface PaidBill {
+  /** Ledger entry to undo; null when the bill has none for this month. */
+  entryId: string | null;
+  billEntryId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  dueDate: string;
+  /** When the bill was marked as paid. */
+  paidAt: string;
+}
+
+export interface CurrencyTotal {
+  currency: string;
+  totalIn: number;
+  totalOut: number;
+}
+
 export interface WalletDashboard {
   month: string;
   totalIn: number;
   totalOut: number;
   netBalance: number;
   pendingBills: PendingBill[];
+  paidBills: PaidBill[];
+  totalsByCurrency: CurrencyTotal[];
   recentEntries: LedgerEntry[];
 }
 

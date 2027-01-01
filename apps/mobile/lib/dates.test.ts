@@ -5,7 +5,10 @@ import {
   formatDay,
   isoDay,
   monthKey,
+  monthLabel,
   monthName,
+  monthNameFor,
+  nextMonthKey,
   previousMonthKey,
   relativeDay,
   timeAgo,
@@ -118,5 +121,23 @@ describe("months and days", () => {
   it("steps back to the previous month key across the year", () => {
     expect(previousMonthKey("2026-12")).toBe("2026-11");
     expect(previousMonthKey("2026-01")).toBe("2025-12");
+  });
+
+  it("steps forward to the next month key across the year", () => {
+    expect(nextMonthKey("2026-01")).toBe("2026-02");
+    expect(nextMonthKey("2026-12")).toBe("2027-01");
+  });
+
+  it("writes the short month label with the year", () => {
+    expect(monthLabel("2026-12", "es")).toBe("Dic. 2026");
+    expect(monthLabel("2026-01", "es")).toBe("Ene. 2026");
+    expect(monthLabel("2026-09", "es")).toBe("Set. 2026");
+    expect(monthLabel("2026-12", "en")).toBe("Dec 2026");
+  });
+
+  it("names a month from its key", () => {
+    expect(monthNameFor("2026-12", "es")).toBe("diciembre");
+    expect(monthNameFor("2026-01", "es")).toBe("enero");
+    expect(monthNameFor("2026-01", "en")).toBe("January");
   });
 });

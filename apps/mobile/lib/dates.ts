@@ -141,8 +141,27 @@ export function previousMonthKey(month: string): string {
   return monthKey(new Date(year!, monthNumber! - 2, 1));
 }
 
+/** The month after a month key, e.g. "2026-01" for "2025-12". */
+export function nextMonthKey(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return monthKey(new Date(year!, monthNumber!, 1));
+}
+
+/** Short month and year for the month switcher: "Dic. 2026" / "Dec 2026". */
+export function monthLabel(month: string, locale: Locale): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const short = SHORT_MONTHS[locale][monthNumber! - 1]!;
+  return `${short.charAt(0).toUpperCase()}${short.slice(1)} ${year}`;
+}
+
 export function monthName(locale: Locale, date = new Date()): string {
   return MONTHS[locale][date.getMonth()]!;
+}
+
+/** Long month name of a month key, e.g. "diciembre" for "2026-12". */
+export function monthNameFor(month: string, locale: Locale): string {
+  const [, monthNumber] = month.split("-").map(Number);
+  return MONTHS[locale][monthNumber! - 1]!;
 }
 
 /** The device's calendar day as the date-only value the API stores (UTC midnight). */

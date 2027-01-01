@@ -6,7 +6,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AmountInput } from "@/components/marea/amount-input";
-import { Cta } from "@/components/marea/buttons";
+import { Cta, TextButton } from "@/components/marea/buttons";
 import { Field, FormError } from "@/components/marea/field";
 import { useI18n } from "@/components/marea/i18n";
 import { Icon } from "@/components/marea/icon";
@@ -199,6 +199,16 @@ export default function AddScreen() {
         footer={
           <>
             <FormError>{displayedError}</FormError>
+            {detailError ? (
+              <TextButton
+                label={t.common.retry}
+                disabled={detail.isFetching}
+                onPress={() => {
+                  setError(null);
+                  void detail.refetch();
+                }}
+              />
+            ) : null}
             <Cta
               quiet
               label={t.add.submit}
