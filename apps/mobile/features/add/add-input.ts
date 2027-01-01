@@ -142,9 +142,10 @@ export function buildGroupExpenseInput(
   };
 }
 
-/** Payload of a monthly wallet expense: a recurring bill created already paid. */
+/** Payload of a monthly wallet item: a recurring bill or income created already paid. */
 export function buildMonthlyBillInput(
   i: {
+    type: LedgerEntryType;
     description: string;
     amount: string;
     currency: string;
@@ -164,6 +165,7 @@ export function buildMonthlyBillInput(
       amount,
       currency: i.currency,
       category: i.category,
+      type: i.type,
       dueDayOfMonth: dayOfMonth(i.date),
       paidOn: i.date,
     },

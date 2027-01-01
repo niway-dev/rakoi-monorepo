@@ -6,7 +6,7 @@ import { es } from "@/i18n/es";
 import type { RatesSnapshot } from "@/features/rates/convert-totals";
 
 import { buildWalletMonth, errorInMonth, monthNav, walletMonthState } from "./month-view";
-import type { CurrencyTotal, LedgerEntry, PaidBill, PendingBill } from "./types";
+import type { CurrencyTotal, IncomeCard, LedgerEntry, PaidBill, PendingBill } from "./types";
 
 const rates = (rows: { quote: string; rate: string; rateDate?: string }[]): RatesSnapshot => ({
   base: "USD",
@@ -40,6 +40,18 @@ const paidBill = (overrides: Partial<PaidBill> = {}): PaidBill => ({
   currency: "PEN",
   dueDate: "2026-12-12T00:00:00.000Z",
   paidAt: new Date(2026, 11, 30, 10, 0).toISOString(),
+  ...overrides,
+});
+
+const incomeCard = (overrides: Partial<IncomeCard> = {}): IncomeCard => ({
+  entryId: "le-inc",
+  billEntryId: "be-inc",
+  name: "Sueldo",
+  amount: 420000,
+  currency: "PEN",
+  dueDate: "2026-12-28T00:00:00.000Z",
+  status: "pending",
+  paidAt: null,
   ...overrides,
 });
 
@@ -336,6 +348,28 @@ describe("buildWalletMonth bills", () => {
     expect(view.bills.rows[0]!.kind).toBe("skipped");
   });
 
+  it("keeps the section and its progress bar when every bill was paid on an earlier day", () => {
+    const view = build({
+      paidBills: [
+        paidBill({
+          entryId: "le-alq",
+          billEntryId: "be-alq",
+          name: "Alquiler",
+          amount: 145000,
+          paidAt: new Date(2026, 11, 28, 9, 0).toISOString(),
+        }),
+      ],
+    });
+    expect(view.bills).toMatchObject({
+      visible: true,
+      paid: 1,
+      total: 1,
+      percent: 100,
+      progressLabel: "1 de 1 pagadas",
+      rows: [],
+    });
+  });
+
   it("hides the section when the month has no bills", () => {
     const view = build({});
     expect(view.bills).toEqual({
@@ -346,6 +380,110 @@ describe("buildWalletMonth bills", () => {
       progressLabel: null,
       rows: [],
     });
+  });
+
+  it("lists unconfirmed income after the bills and leaves it out of the paid progress", () => {
+    const view = build({
+      pendingBills: [pendingBill({ entryId: "le-luz", billEntryId: "be-luz", name: "Luz" })],
+      paidBills: [
+        paidBill({
+          entryId: "le-cel",
+          billEntryId: "be-cel",
+          name: "Celular",
+          paidAt: new Date(2026, 11, 30, 11, 0).toISOString(),
+        }),
+      ],
+      expectedIncome: [incomeCard()],
+    });
+
+    expect(view.bills.paid).toBe(1);
+    expect(view.bills.total).toBe(2);
+    expect(view.bills.percent).toBe(50);
+    expect(view.bills.progressLabel).toBe("1 de 2 pagadas");
+    expect(view.bills.rows.map((row) => row.kind)).toEqual(["unpaid", "paidToday", "income"]);
+    expect(view.bills.rows[2]).toEqual({
+      key: "income:be-inc",
+      kind: "income",
+      entryId: "le-inc",
+      title: "Sueldo, S/ 4,200.00",
+      caption: "Entra el día 28",
+      action: "confirm",
+      actionLabel: "Ya entró",
+      actionAccessibilityLabel: "Ya entró Sueldo",
+    });
+  });
+
+  it("shows income confirmed today with Undo and hides income confirmed earlier", () => {
+    const view = build({
+      expectedIncome: [
+        incomeCard({
+          entryId: "le-early",
+          billEntryId: "be-early",
+          name: "Bono",
+          paidAt: new Date(2026, 11, 29, 10, 0).toISOString(),
+          status: "confirmed",
+        }),
+        incomeCard({
+          entryId: "le-today",
+          billEntryId: "be-today",
+          name: "Sueldo",
+          paidAt: new Date(2026, 11, 30, 9, 0).toISOString(),
+          status: "confirmed",
+        }),
+      ],
+    });
+
+    expect(view.bills.rows).toEqual([
+      {
+        key: "incomeToday:be-today",
+        kind: "incomeToday",
+        entryId: "le-today",
+        title: "Sueldo, S/ 4,200.00",
+        caption: "Entró hoy",
+        action: "unconfirm",
+        actionLabel: "Deshacer",
+        actionAccessibilityLabel: "Deshacer Sueldo",
+      },
+    ]);
+    expect(view.bills).toMatchObject({ paid: 0, total: 0, progressLabel: null, visible: true });
+  });
+
+  it("shows the section for income alone and leaves an income without entry without action", () => {
+    const view = build({
+      expectedIncome: [incomeCard({ entryId: null, status: "pending", paidAt: null })],
+    });
+    expect(view.bills).toMatchObject({
+      visible: true,
+      paid: 0,
+      total: 0,
+      percent: 0,
+      progressLabel: null,
+    });
+    expect(view.bills.rows).toHaveLength(1);
+    expect(view.bills.rows[0]).toMatchObject({ action: null, actionLabel: null });
+  });
+
+  it("speaks English for income rows", () => {
+    const view = build({
+      expectedIncome: [
+        incomeCard({ status: "pending", paidAt: null }),
+        incomeCard({
+          entryId: "le-today",
+          billEntryId: "be-today",
+          name: "Bono",
+          dueDate: "2026-12-30T00:00:00.000Z",
+          paidAt: new Date(2026, 11, 30, 9, 0).toISOString(),
+          status: "confirmed",
+        }),
+      ],
+      locale: "en",
+      t: en,
+    });
+    expect(view.bills.rows.map((row) => [row.caption, row.actionLabel])).toEqual([
+      ["Comes in on day 28", "It came in"],
+      ["Came in today", "Undo"],
+    ]);
+    expect(view.bills.rows[0]!.actionAccessibilityLabel).toBe("Sueldo came in");
   });
 
   it("speaks English and uses the month in skipped bills", () => {

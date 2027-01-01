@@ -22,7 +22,7 @@ import { errorMessage } from "@/lib/error-message";
 
 import { clearFailedBillToggles, isBillPending } from "./bill-toggle";
 import type { UpdateBillVariables } from "./bill-toggle";
-import { useBills, useGroupRecurring, useUpdateBill } from "./hooks";
+import { useBills, useGroupRecurring, useIncomeBills, useUpdateBill } from "./hooks";
 import { walletKeys } from "./query-keys";
 import { buildRecurringView } from "./recurring-view";
 
@@ -34,6 +34,7 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
   const rates = useRatesLatest();
   const qc = useQueryClient();
   const bills = useBills();
+  const incomeBills = useIncomeBills();
   const groupRecurring = useGroupRecurring();
   const updateBill = useUpdateBill();
   const pendingIds = new Set(
@@ -54,7 +55,11 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
   const hasData = bills.data !== undefined && groupRecurring.data !== undefined;
   const loadError = bills.error ?? groupRecurring.error;
   const loadErrorMessage = loadError ? errorMessage(loadError, t.wallet.fixedLoadError, t) : null;
-  const ready = hasData && !bills.isError && !groupRecurring.isError;
+  const billsReady = hasData && !bills.isError && !groupRecurring.isError;
+  const incomeReady = incomeBills.data !== undefined && !incomeBills.isError;
+  const incomeLoadErrorMessage = incomeBills.isError
+    ? errorMessage(incomeBills.error, t.wallet.fixedIncomeLoadError, t)
+    : null;
   const header = <TabHeader title={t.tabs.wallet} />;
   const fab = (
     <Fab
@@ -66,7 +71,7 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
   function retry() {
     clearFailedBillToggles(qc);
     return refreshWithRates(
-      () => Promise.all([bills.refetch(), groupRecurring.refetch()]),
+      () => Promise.all([bills.refetch(), incomeBills.refetch(), groupRecurring.refetch()]),
       () => rates.refetch(),
     );
   }
@@ -88,13 +93,16 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
 
   const view = buildRecurringView({
     bills: bills.data,
+    incomeBills: incomeBills.data ?? [],
     groupRecurring: groupRecurring.data,
     t,
     preferredCurrency,
     rates: rates.data,
     locale,
+    incomeReady,
   });
-  function toggle(id: string, active: boolean) {
+  function toggle(id: string, active: boolean, kind: "bill" | "income") {
+    const ready = kind === "income" ? incomeReady : billsReady;
     if (!ready || pendingIds.has(id) || isBillPending(qc, id)) return;
     clearFailedBillToggles(qc);
     updateBill.mutate({ id, active: !active });
@@ -128,14 +136,55 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
           </Caption>
         ))
       )}
+      {view.free ? (
+        <>
+          <Row title={view.free.label} minHeight={56} right={<Figure>{view.free.amount}</Figure>} />
+          {view.free.rateNote && view.free.rateNote !== view.card.rateNote ? (
+            <Caption style={styles.other}>{view.free.rateNote}</Caption>
+          ) : (
+            view.free.others.map((other) => (
+              <Caption key={other.currency} style={styles.other}>
+                {other.label}
+              </Caption>
+            ))
+          )}
+        </>
+      ) : null}
+      {incomeLoadErrorMessage ? (
+        <Notice action={t.common.retry} onAction={retry}>
+          {incomeLoadErrorMessage}
+        </Notice>
+      ) : null}
       {toggleErrorMessage ? <FormError>{toggleErrorMessage}</FormError> : null}
       {view.empty ? (
         <Notice>{t.wallet.fixedEmpty}</Notice>
       ) : (
         <>
-          {view.bills.length > 0 ? (
+          {view.bills.length > 0 || view.income.length > 0 ? (
             <Caption style={styles.note}>{t.wallet.fixedInactiveNote}</Caption>
           ) : null}
+          {view.income.map((row, i) => (
+            <Row
+              key={`income:${row.id}`}
+              title={row.title}
+              caption={row.caption}
+              minHeight={64}
+              last={
+                i === view.income.length - 1 && view.bills.length === 0 && view.groups.length === 0
+              }
+              right={
+                <View style={styles.billRight}>
+                  <Figure color={colors.accentText}>{row.amount}</Figure>
+                  <Switch
+                    checked={row.active}
+                    label={row.toggleLabel}
+                    disabled={!incomeReady || pendingIds.has(row.id)}
+                    onValueChange={() => toggle(row.id, row.active, "income")}
+                  />
+                </View>
+              }
+            />
+          ))}
           {view.bills.map((row, i) => (
             <Row
               key={row.id}
@@ -149,8 +198,8 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
                   <Switch
                     checked={row.active}
                     label={row.toggleLabel}
-                    disabled={!ready || pendingIds.has(row.id)}
-                    onValueChange={() => toggle(row.id, row.active)}
+                    disabled={!billsReady || pendingIds.has(row.id)}
+                    onValueChange={() => toggle(row.id, row.active, "bill")}
                   />
                 </View>
               }

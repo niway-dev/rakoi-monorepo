@@ -42,9 +42,22 @@ const groupItem = (overrides: Partial<GroupRecurring> = {}): GroupRecurring => (
   ...overrides,
 });
 
+const incomeBill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({
+  id: "i1",
+  name: "Sueldo",
+  amount: 420000,
+  currency: "PEN",
+  category: "salary",
+  type: "income",
+  dueDayOfMonth: 28,
+  active: true,
+  ...overrides,
+});
+
 const build = (overrides: Partial<Parameters<typeof buildRecurringView>[0]> = {}) =>
   buildRecurringView({
     bills: [],
+    incomeBills: [],
     groupRecurring: [],
     t: es,
     ...overrides,
@@ -138,6 +151,21 @@ describe("buildRecurringView card", () => {
     expect(view.bills).toEqual([]);
     expect(view.groups).toEqual([]);
     expect(view.empty).toBe(true);
+  });
+
+  it("waits for recurring income before showing the empty state", () => {
+    expect(build({ incomeReady: false }).empty).toBe(false);
+    expect(build({ incomeReady: true }).empty).toBe(true);
+  });
+
+  it("keeps expense rows and the card when recurring income fails", () => {
+    const view = build({
+      bills: [bill()],
+      incomeReady: false,
+    });
+    expect(view.empty).toBe(false);
+    expect(view.bills).toHaveLength(1);
+    expect(view.card.monthly).toBe(145000);
   });
 
   it("puts the preferred currency on the card and lists the others apart, never adding them", () => {
@@ -381,6 +409,161 @@ describe("buildRecurringView rows", () => {
       caption: "Your share of Flat · Every week",
       amount: "CLP$ 3,000",
     });
+  });
+});
+
+describe("buildRecurringView income and free monthly", () => {
+  it("lists income rows signed, leaves them out of Tus fijos al mes and shows what is left", () => {
+    const view = build({
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 145000 })],
+      incomeBills: [
+        incomeBill(),
+        incomeBill({
+          id: "i2",
+          name: "Renta extra",
+          amount: 50000,
+          category: "freelance",
+          dueDayOfMonth: 15,
+          active: false,
+        }),
+      ],
+    });
+
+    expect(view.card).toEqual({
+      title: "Tus fijos al mes",
+      currency: "PEN",
+      monthly: 145000,
+      yearlyLabel: "Al año S/ 17,400.00",
+      activeLabel: "1 activo",
+      rateNote: null,
+      others: [],
+    });
+    expect(view.income).toEqual([
+      {
+        id: "i1",
+        title: "Sueldo",
+        caption: "Entra el día 28",
+        amount: "+ S/ 4,200.00",
+        active: true,
+        toggleLabel: "Sueldo activo",
+      },
+      {
+        id: "i2",
+        title: "Renta extra",
+        caption: "Entra el día 15",
+        amount: "+ S/ 500.00",
+        active: false,
+        toggleLabel: "Renta extra activo",
+      },
+    ]);
+    expect(view.free).toEqual({
+      label: "Te queda libre al mes",
+      currency: "PEN",
+      monthly: 275000,
+      amount: "S/ 2,750.00",
+      rateNote: null,
+      others: [],
+    });
+  });
+
+  it("subtracts active group shares as monthly expenses", () => {
+    const view = build({
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 145000 })],
+      incomeBills: [incomeBill()],
+      groupRecurring: [groupItem()],
+    });
+    expect(view.free?.monthly).toBe(272003);
+    expect(view.free?.amount).toBe("S/ 2,720.03");
+  });
+
+  it("hides what is left when there is no active recurring income", () => {
+    const view = build({
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 145000 })],
+      incomeBills: [incomeBill({ active: false })],
+    });
+    expect(view.free).toBeNull();
+  });
+
+  it("shows a negative remainder and never subtracts income of another currency without a rate", () => {
+    const view = build({
+      bills: [bill({ id: "b1", name: "Renta", amount: 20000, currency: "USD" })],
+      incomeBills: [incomeBill()],
+    });
+
+    expect(view.free).toEqual({
+      label: "Te queda libre al mes",
+      currency: "PEN",
+      monthly: 420000,
+      amount: "S/ 4,200.00",
+      rateNote: null,
+      others: [{ currency: "USD", monthly: -20000, label: "Otra moneda: − US$ 200.00 al mes" }],
+    });
+
+    const negative = build({
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 500000 })],
+      incomeBills: [incomeBill()],
+    });
+    expect(negative.free?.amount).toBe("− S/ 800.00");
+  });
+
+  it("converts the remainder only when every needed rate exists, noting the rate date", () => {
+    const converted = build({
+      preferredCurrency: "USD",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 150000 })],
+      incomeBills: [incomeBill()],
+    });
+    expect(converted.free).toEqual({
+      label: "Te queda libre al mes",
+      currency: "USD",
+      monthly: 72000,
+      amount: "US$ 720.00",
+      rateNote: "Convertido con el cambio del 29 dic.",
+      others: [],
+    });
+
+    const unconverted = build({
+      preferredCurrency: "USD",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 150000 })],
+      incomeBills: [incomeBill(), incomeBill({ id: "i2", currency: "EUR", amount: 10000 })],
+    });
+    expect(unconverted.free).toMatchObject({
+      currency: "PEN",
+      monthly: 270000,
+      rateNote: null,
+      others: [{ currency: "EUR", monthly: 10000, label: "Otra moneda: € 100.00 al mes" }],
+    });
+  });
+
+  it("does not let a zero currency win over a real amount", () => {
+    const view = build({
+      preferredCurrency: "PEN",
+      incomeBills: [
+        incomeBill({ id: "i1", name: "Sueldo", amount: 100000, currency: "PEN" }),
+        incomeBill({ id: "i2", name: "Bono", amount: 50000, currency: "USD" }),
+      ],
+      bills: [bill({ id: "b1", name: "Alquiler", amount: 100000, currency: "PEN" })],
+    });
+    expect(view.free).toMatchObject({
+      currency: "USD",
+      monthly: 50000,
+      amount: "US$ 500.00",
+      others: [],
+    });
+  });
+
+  it("speaks English and counts income rows in empty", () => {
+    const view = build({
+      incomeBills: [incomeBill({ name: "Salary" })],
+      t: en,
+    });
+    expect(view.income[0]).toMatchObject({
+      caption: "Comes in on day 28",
+      amount: "+ S/ 4,200.00",
+    });
+    expect(view.free?.label).toBe("Left over per month");
+    expect(view.empty).toBe(false);
   });
 });
 

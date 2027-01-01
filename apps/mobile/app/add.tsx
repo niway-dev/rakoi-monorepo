@@ -83,7 +83,7 @@ export default function AddScreen() {
     : currency;
   const memberCount = groupDetail ? groupDetail.members.length : null;
   const groupLoading = groupSelected && (!groupDetail || detail.isFetching);
-  const showRepeat = isExpense && !groupSelected;
+  const showRepeat = !groupSelected;
   const showCategory = !groupSelected;
   // Before the stored preference loads, a wallet entry waits unless the person picked a currency.
   const waitingForCurrency = !groupSelected && !currencyReady && currencyChoice === null;
@@ -163,8 +163,11 @@ export default function AddScreen() {
       return;
     }
 
-    if (isExpense && monthly) {
-      const result = buildMonthlyBillInput({ description, amount, currency, category, date }, t);
+    if (monthly) {
+      const result = buildMonthlyBillInput(
+        { type, description, amount, currency, category, date },
+        t,
+      );
       if (!result.input) return setError(result.error);
       inFlight.current = true;
       createBill.mutate(result.input, {

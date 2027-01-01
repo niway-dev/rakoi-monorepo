@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -19,6 +20,7 @@ import { Caption, Figure, Txt } from "@/components/marea/text";
 import { useRatesLatest } from "@/features/rates/hooks";
 import { refreshWithRates } from "@/features/rates/refresh";
 import { FixedCostsScreen } from "@/features/wallet/recurring-list";
+import { isEntryActionPending } from "@/features/wallet/entry-actions";
 import {
   useConfirmEntry,
   useUnconfirmEntry,
@@ -31,6 +33,7 @@ import {
   errorInMonth,
   walletMonthState,
 } from "@/features/wallet/month-view";
+import { walletKeys } from "@/features/wallet/query-keys";
 import type { BillRowView, MonthError, WalletFilter } from "@/features/wallet/month-view";
 import { monthKey, monthLabel } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
@@ -93,14 +96,33 @@ function MonthScreen({
   const [error, setError] = useState<MonthError | null>(null);
   const inFlight = useRef(false);
 
+  const qc = useQueryClient();
   const dashboard = useWalletDashboard(month);
   const confirmEntry = useConfirmEntry();
   const unconfirmEntry = useUnconfirmEntry();
   const unskipEntry = useUnskipEntry();
+  const pendingConfirm = useMutationState({
+    filters: { mutationKey: walletKeys.confirmEntry, status: "pending" },
+    select: (mutation) => mutation.state.variables as string | undefined,
+  }).filter((id): id is string => typeof id === "string");
+  const pendingUnconfirm = useMutationState({
+    filters: { mutationKey: walletKeys.unconfirmEntry, status: "pending" },
+    select: (mutation) => mutation.state.variables as string | undefined,
+  }).filter((id): id is string => typeof id === "string");
+  const pendingUnskip = useMutationState({
+    filters: { mutationKey: walletKeys.unskipEntry, status: "pending" },
+    select: (mutation) => mutation.state.variables as string | undefined,
+  }).filter((id): id is string => typeof id === "string");
 
   const state = walletMonthState(month, dashboard.data?.month);
   const nav = state.nav;
-  const busy = confirmEntry.isPending || unconfirmEntry.isPending || unskipEntry.isPending;
+  const busy =
+    pendingConfirm.length > 0 ||
+    pendingUnconfirm.length > 0 ||
+    pendingUnskip.length > 0 ||
+    confirmEntry.isPending ||
+    unconfirmEntry.isPending ||
+    unskipEntry.isPending;
   const billError = errorInMonth(error, month);
 
   function changeMonth(next: string) {
@@ -164,6 +186,7 @@ function MonthScreen({
     month: data.month,
     pendingBills: data.pendingBills,
     paidBills: data.paidBills,
+    expectedIncome: data.expectedIncome ?? [],
     totalsByCurrency: data.totalsByCurrency,
     recentEntries: data.recentEntries,
     filter,
@@ -176,24 +199,40 @@ function MonthScreen({
   function rowPending(row: BillRowView): boolean {
     if (!row.entryId) return false;
     if (row.action === "confirm") {
-      return confirmEntry.isPending && confirmEntry.variables === row.entryId;
+      return (
+        pendingConfirm.includes(row.entryId) ||
+        (confirmEntry.isPending && confirmEntry.variables === row.entryId)
+      );
     }
     if (row.action === "unconfirm") {
-      return unconfirmEntry.isPending && unconfirmEntry.variables === row.entryId;
+      return (
+        pendingUnconfirm.includes(row.entryId) ||
+        (unconfirmEntry.isPending && unconfirmEntry.variables === row.entryId)
+      );
     }
     if (row.action === "unskip") {
-      return unskipEntry.isPending && unskipEntry.variables === row.entryId;
+      return (
+        pendingUnskip.includes(row.entryId) ||
+        (unskipEntry.isPending && unskipEntry.variables === row.entryId)
+      );
     }
     return false;
   }
 
   function runBillAction(row: BillRowView) {
     if (!row.entryId || !row.action || inFlight.current || !state.ready) return;
+    if (isEntryActionPending(qc, row.action, row.entryId)) return;
     inFlight.current = true;
     setError(null);
     const entryId = row.entryId;
     const actionMonth = month;
-    const fallback = row.action === "confirm" ? t.wallet.confirmError : t.wallet.undoError;
+    const isIncome = row.kind === "income" || row.kind === "incomeToday";
+    const fallback =
+      row.action === "confirm"
+        ? isIncome
+          ? t.wallet.incomeConfirmError
+          : t.wallet.confirmError
+        : t.wallet.undoError;
     const callbacks = {
       onError: (e: unknown) =>
         setError({ month: actionMonth, message: errorMessage(e, fallback, t) }),
@@ -274,7 +313,13 @@ function MonthScreen({
               key={row.key}
               title={row.title}
               caption={row.caption}
-              captionColor={row.kind === "unpaid" ? undefined : colors.winkText}
+              captionColor={
+                row.kind === "unpaid"
+                  ? undefined
+                  : row.kind === "income" || row.kind === "incomeToday"
+                    ? colors.accentText
+                    : colors.winkText
+              }
               minHeight={68}
               last={i === view.bills.rows.length - 1}
               right={
