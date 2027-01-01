@@ -17,7 +17,7 @@ const I18N_KEY_MAP: Record<string, string> = {
   "shell.menuTitle": "Menu",
   "shell.add": "Add",
   "shell.inbox": "Inbox",
-  "shell.unread": "{count} unread",
+  "shell.waiting": "{count} waiting",
   "shell.myWallet": "My wallet",
   "shell.groups": "Groups",
   "shell.searchGroups": "Search groups",
@@ -144,6 +144,7 @@ const REAL_NAMESPACES = [
   "walletMonth",
   "walletRecurring",
   "wallet",
+  "inbox",
 ];
 
 function realMessage(namespace: string, key: string): string {
