@@ -109,6 +109,56 @@ describe("<ShareSummaryView />", () => {
     expect(screen.queryByText("Want the full picture?")).not.toBeInTheDocument();
   });
 
+  it("shows totals, balances and debts in every currency apart", () => {
+    renderView(false, {
+      ...summary,
+      total_expenses: 250000,
+      total_expenses_by_currency: [
+        { currency: "PEN", amountMinor: 100000 },
+        { currency: "USD", amountMinor: 50000 },
+        { currency: "JPY", amountMinor: 100000 },
+      ],
+      balances_by_currency: [
+        { member_id: "m1", currency: "PEN", amountMinor: -5000 },
+        { member_id: "m1", currency: "JPY", amountMinor: 5000 },
+        { member_id: "m2", currency: "USD", amountMinor: 2500 },
+      ],
+      simplified_debts_by_currency: [
+        {
+          from_member_id: "m1",
+          from_name: "Ana",
+          to_member_id: "m2",
+          to_name: "Beto",
+          currency: "USD",
+          amountMinor: 2500,
+        },
+      ],
+    });
+
+    const total = screen.getByText("Total Expenses").parentElement!;
+    expect(total).toHaveTextContent("S/1,000.00");
+    expect(total).toHaveTextContent("US$500.00");
+    expect(total).toHaveTextContent("¥100,000");
+    expect(total).not.toHaveTextContent("S/2,500.00");
+
+    expect(screen.getByRole("heading", { name: "Balances" })).toBeInTheDocument();
+    const balances = screen.getByTestId("share-balances");
+    expect(balances).toHaveTextContent(/Ana.*−S\/50\.00.*\+¥5,000/);
+    expect(balances).toHaveTextContent(/Beto.*\+US\$25\.00/);
+
+    const debts = screen.getByTestId("share-settlements");
+    expect(debts).toHaveTextContent(/US\$25\.00/);
+    expect(debts).not.toHaveTextContent(/S\/25\.00/);
+  });
+
+  it("keeps rendering an old snapshot without the per-currency fields", () => {
+    renderView();
+    expect(screen.getByText("Total Expenses").parentElement).toHaveTextContent("S/1,840.50");
+    expect(screen.getByTestId("share-balances")).toHaveTextContent(/Ana/);
+    expect(screen.getByTestId("share-balances")).toHaveTextContent(/−S\/0\.10/);
+    expect(screen.getByTestId("share-settlements")).toHaveTextContent(/S\/60\.00/);
+  });
+
   it("announces that it is loading", () => {
     render(<ShareSummaryLoading />);
     expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();

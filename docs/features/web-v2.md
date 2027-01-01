@@ -311,8 +311,10 @@ landing, sign-in, join and shared summary screens have their own header.
   fields (`memberBreakdown`, `simplifiedDebts`, `totalExpenses` and `userBalance`) count only the
   group's currency, and a payment reduces a debt only in its settlement's currency (NULL means the
   group's). The group list carries `userBalancesByCurrency` and `totalExpensesByCurrency`; the
-  group detail carries `balancesByCurrency` and `totalExpensesByCurrency`; the sidebar reads
-  `userBalancesByCurrency`.
+  group detail carries `balancesByCurrency` and `totalExpensesByCurrency`; the sidebar shows one
+  line per currency and counts a group as settled only when every currency is zero. The share page
+  renders totals, member balances and debts per currency from the snapshot's optional fields and
+  falls back to the legacy fields for old snapshots.
 - The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
   hydration fails for people in other time zones.
 - The server books a payment on the newest open settlement of the pair in that currency and refuses

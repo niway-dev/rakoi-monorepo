@@ -230,6 +230,19 @@ describe("buildInbox", () => {
     ]);
   });
 
+  it("adds up yen debts and totals apart from soles", () => {
+    const tokyo = inboxGroup("g-tokyo", "Viaje a Tokio", {
+      debts: [
+        [MATEO, ME, 5000, "JPY"],
+        [ME, RENZO, 300, "JPY"],
+      ],
+    });
+    const built = build({ groups: [tokyo] });
+
+    expect(built.totals).toEqual([{ currency: "JPY", net: 4700, owed: 4700, owe: 0 }]);
+    expect(lines(built.later)).toEqual(["owe Renzo JPY 300", "owed Mateo JPY 5000"]);
+  });
+
   it("does not depend on the order the members arrive in", () => {
     const debts: [typeof ME, typeof ME, number][] = [
       [MATEO, ME, 100],
