@@ -70,6 +70,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() })
 
 import { renderInRouter, groupSummary } from "@/components/v2/shell/__tests__/render-in-router";
 import { captureException, track } from "@/lib/analytics";
+import { formatShellMoney } from "../../shell/money";
 import { billRow, dashboard, pendingRow } from "../../wallet/__tests__/fixtures";
 import { InboxScreen } from "../inbox-screen";
 import type { InboxGroup } from "../inbox-model";
@@ -470,6 +471,25 @@ describe("InboxScreen", () => {
         debtorMemberId: "mateo",
         amount: 1200,
         currency: "USD",
+      });
+    });
+
+    it("shows a yen debt as whole yen and reminds in JPY", async () => {
+      serve([inboxGroup("g-tokyo", "Viaje a Tokio", { debts: [[MATEO, ME, 5000, "JPY"]] })]);
+      api.payments.sendReminder.mockResolvedValue(ok({ success: true }));
+      const user = userEvent.setup();
+      await show();
+
+      const row = rowWith(await later(), /Mateo owes you/);
+      expect(row).toHaveTextContent(formatShellMoney(5000, "JPY").replace(/\u00a0/g, " "));
+      expect(row).not.toHaveTextContent("50.00");
+      await user.click(within(row).getByRole("button", { name: "Remind Mateo" }));
+
+      expect(api.payments.sendReminder).toHaveBeenCalledWith({
+        groupId: "g-tokyo",
+        debtorMemberId: "mateo",
+        amount: 5000,
+        currency: "JPY",
       });
     });
 

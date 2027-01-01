@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { formatAmount } from "@/lib/format";
 import { ShareSummaryLoading, ShareSummaryView } from "@/components/share-page/share-summary-view";
-import type { ShareSummaryData } from "@/components/share-page/share-summary-view";
+import { shareTotals, type ShareSummaryData } from "@/components/share-page/share-model";
 
 const shareSummaryQueryOptions = (slug: string) =>
   queryOptions({
@@ -36,8 +36,10 @@ export const Route = createFileRoute("/s/$slug")({
     if (!data) {
       return { meta: [{ title: "Rakoi — Summary not found" }] };
     }
-    const total = formatAmount(data.total_expenses, data.currency);
-    const description = `${data.members.length} members · Total: ${total} · ${data.settlements.length} settlement${data.settlements.length !== 1 ? "s" : ""} pending`;
+    const totals = shareTotals(data)
+      .map(({ currency, amountMinor }) => formatAmount(amountMinor, currency))
+      .join(" + ");
+    const description = `${data.members.length} members · Total: ${totals} · ${data.settlements.length} settlement${data.settlements.length !== 1 ? "s" : ""} pending`;
 
     return {
       meta: [

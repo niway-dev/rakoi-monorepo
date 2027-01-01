@@ -20,32 +20,13 @@ import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatNet } from "@/lib/format";
 import { ExpenseBreakdownTeaser } from "./expense-teaser";
+import { shareBalances, shareDebts, shareTotals } from "./share-model";
+import type { ShareSummaryData } from "./share-model";
 import { SettlementsNeeded } from "./settlements-needed";
 
-export interface ShareSummaryData {
-  group_name: string;
-  currency: string;
-  total_expenses: number;
-  members: Array<{
-    member_id: string;
-    display_name: string;
-    is_offline: boolean;
-    total_paid: number;
-    total_owed: number;
-    balance: number;
-  }>;
-  settlements: Array<{
-    from_member_id: string;
-    from_name: string;
-    to_member_id: string;
-    to_name: string;
-    amount: number;
-  }>;
-  generated_at: string;
-  view_count: number;
-}
+export type { ShareSummaryData } from "./share-model";
 
 interface ShareSummaryViewProps {
   /** `null` when the link expired or never existed. */
@@ -83,6 +64,9 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
   }
 
   const memberCount = data.members.length;
+  const totals = shareTotals(data);
+  const balances = shareBalances(data);
+  const debts = shareDebts(data);
 
   return (
     <div {...stylex.props(styles.page)}>
@@ -97,7 +81,14 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
       <Card style={styles.totalCard}>
         <CardContent style={styles.totalContent}>
           <p {...stylex.props(styles.eyebrow)}>{t("totalExpenses")}</p>
-          <Total amount={data.total_expenses} currency={data.currency} />
+          {totals.map(({ currency, amountMinor }) => (
+            <Total
+              key={currency}
+              amount={amountMinor}
+              currency={currency}
+              compact={totals.length > 1}
+            />
+          ))}
           <p {...stylex.props(styles.totalMembers)}>
             {t(memberCount === 1 ? "memberCountOne" : "memberCountMany", { count: memberCount })}
           </p>
@@ -110,7 +101,31 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
         redirectPath={redirectPath}
       />
 
-      <SettlementsNeeded settlements={data.settlements} currency={data.currency} />
+      <section {...stylex.props(styles.section)}>
+        <h2 {...stylex.props(text.title, styles.heading)}>{t("balancesTitle")}</h2>
+        <Card>
+          <ul data-testid="share-balances" {...stylex.props(styles.balanceList)}>
+            {balances.map((member) => (
+              <li key={member.member_id} {...stylex.props(styles.balanceRow)}>
+                <span {...stylex.props(styles.balanceName)}>{member.display_name}</span>
+                <span {...stylex.props(styles.balanceAmounts)}>
+                  {member.balances.length === 0 ? (
+                    <span {...stylex.props(styles.muted)}>{t("memberSettled")}</span>
+                  ) : (
+                    member.balances.map(({ currency, amountMinor }) => (
+                      <span key={currency} {...stylex.props(text.figure)}>
+                        {formatNet(amountMinor, currency)}
+                      </span>
+                    ))
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </section>
+
+      <SettlementsNeeded settlements={debts} currency={data.currency} />
 
       {!isAuthenticated && <SignupCard redirectPath={redirectPath} />}
 
@@ -136,12 +151,20 @@ export function ShareSummaryView({ data, isAuthenticated, redirectPath }: ShareS
 }
 
 /** The currency sign smaller than the number, as on every amount card. */
-function Total({ amount, currency }: { amount: number; currency: string }) {
+function Total({
+  amount,
+  currency,
+  compact,
+}: {
+  amount: number;
+  currency: string;
+  compact: boolean;
+}) {
   const formatted = formatAmount(amount, currency);
   const symbol = CURRENCY_INFO[currency as Currency]?.symbol ?? "";
 
   return (
-    <p {...stylex.props(text.amount, styles.total)}>
+    <p {...stylex.props(text.amount, styles.total, compact && styles.totalCompact)}>
       {symbol && <span {...stylex.props(text.amountUnit)}>{symbol}</span>}
       {formatted.slice(symbol.length)}
     </p>
@@ -315,10 +338,48 @@ const styles = stylex.create({
     fontSize: 40,
     margin: 0,
   },
+  totalCompact: {
+    fontSize: 28,
+  },
   totalMembers: {
     fontSize: 13,
     margin: 0,
     marginTop: layout.space2,
+  },
+  section: {
+    marginBottom: layout.space6,
+  },
+  heading: {
+    fontSize: 16,
+    marginBottom: layout.space3,
+  },
+  balanceList: {
+    listStyleType: "none",
+    margin: 0,
+    padding: 0,
+  },
+  balanceRow: {
+    alignItems: "baseline",
+    borderBottomColor: colors.border,
+    borderBottomStyle: "solid",
+    borderBottomWidth: 1,
+    display: "flex",
+    gap: layout.space3,
+    justifyContent: "space-between",
+    paddingBlock: 10,
+    paddingInline: layout.space4,
+  },
+  balanceName: {
+    fontSize: 13,
+    fontWeight: 500,
+    overflowWrap: "anywhere",
+  },
+  balanceAmounts: {
+    alignItems: "flex-end",
+    display: "flex",
+    flexDirection: "column",
+    fontSize: 14,
+    gap: 2,
   },
   footer: {
     borderTopColor: colors.border,

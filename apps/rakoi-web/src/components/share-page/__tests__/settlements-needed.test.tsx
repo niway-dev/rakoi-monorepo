@@ -23,6 +23,20 @@ describe("<SettlementsNeeded />", () => {
     expect(cards).toHaveLength(1);
   });
 
+  it("formats each debt in its own currency", () => {
+    render(
+      <SettlementsNeeded
+        currency="PEN"
+        settlements={[
+          { ...settlements[0]!, amount: 1000 },
+          { ...settlements[1]!, amount: 500, currency: "JPY" },
+        ]}
+      />,
+    );
+    expect(screen.getByText("S/10.00")).toBeInTheDocument();
+    expect(screen.getByText("¥500")).toBeInTheDocument();
+  });
+
   it("shows 'All settled!' when settlements list is empty", () => {
     render(<SettlementsNeeded settlements={[]} currency="PEN" />);
     expect(screen.getByText(/all settled/i)).toBeInTheDocument();

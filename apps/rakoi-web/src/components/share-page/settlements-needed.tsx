@@ -12,7 +12,9 @@ interface ShareSettlement {
   from_name: string;
   to_member_id: string;
   to_name: string;
-  amount: number;
+  amount?: number;
+  amountMinor?: number;
+  currency?: string;
 }
 
 interface SettlementsNeededProps {
@@ -24,7 +26,7 @@ export function SettlementsNeeded({ settlements, currency }: SettlementsNeededPr
   const t = useTranslations("publicPages");
 
   return (
-    <section {...stylex.props(styles.section)}>
+    <section data-testid="share-settlements" {...stylex.props(styles.section)}>
       <h2 {...stylex.props(text.title, styles.heading)}>{t("settlementsTitle")}</h2>
       <Card>
         {settlements.length === 0 ? (
@@ -38,7 +40,7 @@ export function SettlementsNeeded({ settlements, currency }: SettlementsNeededPr
                 <span {...stylex.props(styles.srOnly)}>{t("pays")}</span>
                 <Party name={s.to_name} tone={styles.creditor} />
                 <span {...stylex.props(text.figure, styles.amount)}>
-                  {formatAmount(s.amount, currency)}
+                  {formatAmount(s.amountMinor ?? s.amount ?? 0, s.currency ?? currency)}
                 </span>
               </li>
             ))}
