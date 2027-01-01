@@ -47,7 +47,7 @@ describe("the stylesheet", () => {
     );
   });
 
-  // tokens.css and marea.css set it for light and dark.
+  // tokens.css sets it for light and dark.
   it("leaves the color scheme to the theme", () => {
     const declared: string[] = [];
     for (const root of [reset, sheet]) {
