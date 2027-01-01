@@ -12,7 +12,13 @@ import { DisputeSheet } from "./dispute-sheet";
 import { PaymentHistory } from "./payment-history";
 import { PendingRow } from "./pending-row";
 import { RecordSheet } from "./record-sheet";
-import { buildSettleUp, type DebtRow, type PaymentEntry, type SettleUp } from "./settle-model";
+import {
+  buildSettleUp,
+  sameDebt,
+  type DebtRow,
+  type PaymentEntry,
+  type SettleUp,
+} from "./settle-model";
 
 const styles = stylex.create({
   root: {
@@ -58,9 +64,6 @@ export type SettleUpSectionProps = {
   status: "loading" | "ready" | "failed";
   onRetry: () => void;
 };
-
-const sameDebt = (a: DebtRow, b: DebtRow) =>
-  (Object.keys(a) as (keyof DebtRow)[]).every((field) => a[field] === b[field]);
 
 export function SettleUpSection({ data, status, onRetry, ...props }: SettleUpSectionProps) {
   const t = useTranslations("settleUp");
