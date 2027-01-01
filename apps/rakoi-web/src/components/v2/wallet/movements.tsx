@@ -238,7 +238,7 @@ function MovementRow({
                 {name}
                 <Ellipsis size={16} aria-hidden="true" {...stylex.props(styles.more)} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent>
+              <DropdownMenuContent align="start">
                 {manual && (
                   <>
                     <DropdownMenuItem
