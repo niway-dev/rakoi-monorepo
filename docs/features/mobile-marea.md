@@ -41,6 +41,9 @@ dark. The copy is Spanish and English; the code is English.
 10. The wallet API serves the app's month view: paid bills with their ledger entry (so a payment can
     be undone), totals per currency, a bill that is created already paid in one request
     (`createBill.paidOn`) and the person's share of group recurrences (`/wallet/group-recurring`).
+11. Every visible string, accessibility label and form error lives in `i18n/{es,en}.ts`; a test
+    fails when a `.tsx` under `app/`, `components/` or `features/` holds a string with Spanish
+    accents or `¿¡` (`i18n/source-copy.test.ts`). Pure helpers take the catalog (`t`) as an argument.
 
 ## Decisions
 

@@ -24,7 +24,7 @@ export default function SpendingScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos traer los gastos.", t) : null}
+        error={error ? errorMessage(error, t.spending.loadError, t) : null}
         onRetry={refresh}
       />
     );
@@ -37,12 +37,12 @@ export default function SpendingScreen() {
 
   return (
     <Screen header={<StackHeader />} onRefresh={refresh}>
-      <PageTitle subtitle={group.name}>En qué se fue</PageTitle>
+      <PageTitle subtitle={group.name}>{t.spending.title}</PageTitle>
       <MoneyCard
         amount={total}
         currency={currency}
-        label="Tu parte"
-        footer={<CardFact>{`Total del grupo · ${formatAmount(totalExpenses, currency)}`}</CardFact>}
+        label={t.spending.yourShare}
+        footer={<CardFact>{t.group.total(formatAmount(totalExpenses, currency))}</CardFact>}
       />
       <View style={styles.list}>
         {items.map((item, i) => (
@@ -55,7 +55,7 @@ export default function SpendingScreen() {
           />
         ))}
       </View>
-      {items.length === 0 ? <Notice>Todavía no te toca ningún gasto.</Notice> : null}
+      {items.length === 0 ? <Notice>{t.spending.empty}</Notice> : null}
     </Screen>
   );
 }

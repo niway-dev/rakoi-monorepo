@@ -5,6 +5,7 @@ import { StyleSheet, TextInput, View } from "react-native";
 import { Cta } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { fonts } from "@/constants/marea";
@@ -13,13 +14,14 @@ import { extractInviteCode } from "@/features/invites/invite-code";
 /** Enter (or paste) an invite code or link, then go to the invitation. */
 export default function JoinByCodeScreen() {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   function handleContinue() {
     const code = extractInviteCode(input);
     if (!code) {
-      setError("Código inválido. Son 8 caracteres (o pega el enlace de invitación).");
+      setError(t.join.invalid);
       return;
     }
     setError(null);
@@ -32,16 +34,16 @@ export default function JoinByCodeScreen() {
       footer={
         <>
           <FormError>{error}</FormError>
-          <Cta label="Continuar" onPress={handleContinue} />
+          <Cta label={t.join.continue} onPress={handleContinue} />
         </>
       }
     >
-      <PageTitle gap={8}>¿Tienes un código?</PageTitle>
+      <PageTitle gap={8}>{t.join.title}</PageTitle>
       <Txt color={colors.text2} style={styles.intro}>
-        Escríbelo o pega el enlace que te mandaron.
+        {t.join.intro}
       </Txt>
       <View style={[styles.code, { borderBottomColor: colors.borderAccent }]}>
-        <Caption>Código</Caption>
+        <Caption>{t.join.code}</Caption>
         <TextInput
           value={input}
           onChangeText={(text) => {
@@ -49,7 +51,7 @@ export default function JoinByCodeScreen() {
             setInput(extractInviteCode(text) ?? text);
             setError(null);
           }}
-          accessibilityLabel="Código"
+          accessibilityLabel={t.join.code}
           placeholder="ABCD2345"
           placeholderTextColor={colors.text2}
           selectionColor={colors.borderAccent}

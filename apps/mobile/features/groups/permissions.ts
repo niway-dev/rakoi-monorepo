@@ -1,3 +1,5 @@
+import type { Catalog } from "@/i18n";
+
 /** The parts of a member the group rules look at. */
 interface Member {
   id: string;
@@ -25,8 +27,12 @@ export function canRemoveMember(
 }
 
 /** What to say when the API does not remove someone. It gives no reason of its own. */
-export function removeMemberFailure(members: Member[], currentMemberId: string): string {
+export function removeMemberFailure(
+  members: Member[],
+  currentMemberId: string,
+  t: Catalog,
+): string {
   return isGroupAdmin(members, currentMemberId)
-    ? "No pudimos quitar a esa persona. Inténtalo otra vez."
-    : "No pudimos quitar a esa persona. Si ya tiene gastos, solo un admin puede hacerlo.";
+    ? t.members.removeFailure
+    : t.members.removeFailureMember;
 }

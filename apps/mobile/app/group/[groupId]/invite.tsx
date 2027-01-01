@@ -21,7 +21,7 @@ import { errorMessage } from "@/lib/error-message";
 export default function GroupInviteScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const { colors } = useMarea();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const narrowPhone = useIsNarrowPhone();
   const detail = useGroupDetail(groupId);
   const regenerate = useRegenerateInvite(groupId);
@@ -32,7 +32,7 @@ export default function GroupInviteScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={detail.isError ? errorMessage(detail.error, "No pudimos traer el código.", t) : null}
+        error={detail.isError ? errorMessage(detail.error, t.invite.loadError, t) : null}
         onRetry={detail.refetch}
       />
     );
@@ -40,7 +40,7 @@ export default function GroupInviteScreen() {
 
   const { group, members, currentMemberId } = detail.data;
   const code = group.inviteCode;
-  const limits = inviteLimits(group);
+  const limits = inviteLimits(group, locale, t);
   const isCopied = code !== null && copied === code;
 
   async function handleCopy() {
@@ -52,7 +52,7 @@ export default function GroupInviteScreen() {
   function handleShare() {
     if (!code) return;
     // Rejects when the person closes the share panel; there is nothing to fix.
-    Share.share({ message: buildInviteMessage(group.name, code) }).catch(() => {});
+    Share.share({ message: buildInviteMessage(group.name, code, t) }).catch(() => {});
   }
 
   return (
@@ -60,24 +60,18 @@ export default function GroupInviteScreen() {
       <Screen
         header={<StackHeader />}
         footer={
-          <Cta
-            quiet
-            icon={Share2}
-            label="Compartir invitación"
-            disabled={!code}
-            onPress={handleShare}
-          />
+          <Cta quiet icon={Share2} label={t.invite.share} disabled={!code} onPress={handleShare} />
         }
       >
-        <PageTitle subtitle={group.name}>Invita a tu grupo</PageTitle>
+        <PageTitle subtitle={group.name}>{t.invite.title}</PageTitle>
         <NumberCard
           wide
-          label="Código"
+          label={t.invite.code}
           footer={
             <>
-              <CardFact>Se escribe en Grupos</CardFact>
+              <CardFact>{t.invite.writtenInGroups}</CardFact>
               <CardLink
-                label={isCopied ? "Copiado" : "Copiar"}
+                label={isCopied ? t.invite.copied : t.invite.copy}
                 icon={isCopied ? Check : Copy}
                 disabled={!code}
                 onPress={handleCopy}
@@ -99,13 +93,13 @@ export default function GroupInviteScreen() {
           </Txt>
         </NumberCard>
         <Txt color={colors.text2} style={styles.help}>
-          Tus amigos entran con el enlace o escribiendo este código.
+          {t.invite.help}
         </Txt>
         {limits ? <Caption>{limits}</Caption> : null}
         {isGroupAdmin(members, currentMemberId) ? (
           <TextButton
             icon={RefreshCw}
-            label="Generar otro código"
+            label={t.invite.regenerate}
             onPress={() => {
               regenerate.reset();
               setConfirming(true);
@@ -116,14 +110,12 @@ export default function GroupInviteScreen() {
 
       {confirming ? (
         <ConfirmSheet
-          title="¿Generar otro código?"
-          body="El código de ahora dejará de funcionar, también en las invitaciones que ya mandaste."
-          confirm="Generar otro código"
+          title={t.invite.regenerateTitle}
+          body={t.invite.regenerateBody}
+          confirm={t.invite.regenerate}
           loading={regenerate.isPending}
           error={
-            regenerate.isError
-              ? errorMessage(regenerate.error, "No pudimos generar otro código.", t)
-              : null
+            regenerate.isError ? errorMessage(regenerate.error, t.invite.regenerateError, t) : null
           }
           onConfirm={() => regenerate.mutate(undefined, { onSuccess: () => setConfirming(false) })}
           onClose={() => setConfirming(false)}

@@ -22,7 +22,7 @@ export function FeedRow({
   onPress: () => void;
 }) {
   const { colors } = useMarea();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   return (
     <View style={!last && { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle }}>
       <Pressable
@@ -40,7 +40,7 @@ export function FeedRow({
           {item.unread ? (
             <View
               accessible
-              accessibilityLabel="Sin leer"
+              accessibilityLabel={t.activity.unread}
               style={[styles.dot, { backgroundColor: colors.winkText }]}
             />
           ) : null}

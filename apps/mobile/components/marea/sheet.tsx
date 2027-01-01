@@ -7,6 +7,7 @@ import { Cta, TextButton } from "./buttons";
 import { FormError } from "./field";
 import { Icon } from "./icon";
 import { ValueRow } from "./row";
+import { useI18n } from "./i18n";
 import { useTightBottomSpace } from "./screen";
 import { useMarea } from "./theme";
 import { Title, Txt } from "./text";
@@ -22,6 +23,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const bottom = useTightBottomSpace();
   return (
     <Modal
@@ -35,7 +37,7 @@ export function Sheet({
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Cerrar"
+          accessibilityLabel={t.common.close}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.veil }]}
         />
@@ -57,14 +59,9 @@ export function Sheet({
 }
 
 /** "Cancelar" under the main action of a sheet. */
-export function SheetCancel({
-  label = "Cancelar",
-  onPress,
-}: {
-  label?: string;
-  onPress: () => void;
-}) {
-  return <TextButton label={label} onPress={onPress} style={styles.cancel} />;
+export function SheetCancel({ label, onPress }: { label?: string; onPress: () => void }) {
+  const { t } = useI18n();
+  return <TextButton label={label ?? t.common.cancel} onPress={onPress} style={styles.cancel} />;
 }
 
 interface SheetOption<T extends string> {

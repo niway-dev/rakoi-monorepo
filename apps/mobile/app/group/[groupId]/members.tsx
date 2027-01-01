@@ -11,15 +11,16 @@ import { Row } from "@/components/marea/row";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { ConfirmSheet } from "@/components/marea/sheet";
 import { PendingScreen } from "@/components/marea/states";
+import type { Catalog } from "@/i18n";
 import { useAddOfflineMember, useGroupDetail, useRemoveMember } from "@/features/expenses/hooks";
 import type { GroupMember } from "@/features/expenses/types";
 import { canRemoveMember, removeMemberFailure } from "@/features/groups/permissions";
 import { errorMessage } from "@/lib/error-message";
 import { initials } from "@/lib/names";
 
-function memberCaption(member: GroupMember, currentMemberId: string): string | null {
-  if (member.id === currentMemberId) return "Tú";
-  return member.isOffline ? "Sin cuenta todavía" : member.email;
+function memberCaption(member: GroupMember, currentMemberId: string, t: Catalog): string | null {
+  if (member.id === currentMemberId) return t.common.you;
+  return member.isOffline ? t.members.offline : member.email;
 }
 
 export default function GroupMembersScreen() {
@@ -35,9 +36,7 @@ export default function GroupMembersScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={
-          detail.isError ? errorMessage(detail.error, "No pudimos traer los miembros.", t) : null
-        }
+        error={detail.isError ? errorMessage(detail.error, t.members.loadError, t) : null}
         onRetry={detail.refetch}
       />
     );
@@ -62,18 +61,18 @@ export default function GroupMembersScreen() {
         footer={
           <Cta
             icon={UserPlus}
-            label="Invitar con enlace"
+            label={t.members.inviteWithLink}
             onPress={() => router.push(`/group/${groupId}/invite`)}
           />
         }
         onRefresh={detail.refetch}
       >
-        <PageTitle gap={20}>Miembros</PageTitle>
+        <PageTitle gap={20}>{t.group.members}</PageTitle>
         <View style={styles.add}>
           <View style={styles.name}>
             <Field
-              label="Agregar por nombre"
-              placeholder="Sofía Ríos"
+              label={t.members.addByName}
+              placeholder={t.members.namePlaceholder}
               value={name}
               onChangeText={setName}
               returnKeyType="done"
@@ -81,32 +80,26 @@ export default function GroupMembersScreen() {
             />
           </View>
           <SmallButton
-            label="Agregar"
+            label={t.members.add}
             disabled={!name.trim()}
             loading={addMember.isPending}
             onPress={handleAdd}
           />
         </View>
         {addMember.isError ? (
-          <FormError>
-            {errorMessage(
-              addMember.error,
-              "No pudimos agregar a esa persona. Inténtalo otra vez.",
-              t,
-            )}
-          </FormError>
+          <FormError>{errorMessage(addMember.error, t.members.addError, t)}</FormError>
         ) : null}
         {members.map((member, i) => (
           <Row
             key={member.id}
             left={<Avatar letters={initials(member.displayName)} />}
             title={member.displayName}
-            caption={memberCaption(member, currentMemberId)}
+            caption={memberCaption(member, currentMemberId, t)}
             right={
               canRemoveMember(members, currentMemberId, member) ? (
                 <IconButton
                   icon={X}
-                  label={`Quitar a ${member.displayName}`}
+                  label={t.members.removeLabel(member.displayName)}
                   onPress={() => askToRemove(member)}
                 />
               ) : null
@@ -118,13 +111,17 @@ export default function GroupMembersScreen() {
 
       {removing ? (
         <ConfirmSheet
-          title={`¿Quitar a ${removing.displayName}?`}
-          body="Saldrá de la lista de miembros y ya no podrás sumarle gastos."
-          confirm="Quitar del grupo"
+          title={t.members.removeTitle(removing.displayName)}
+          body={t.members.removeBody}
+          confirm={t.members.removeConfirm}
           loading={removeMember.isPending}
           error={
             removeMember.isError
-              ? errorMessage(removeMember.error, removeMemberFailure(members, currentMemberId), t)
+              ? errorMessage(
+                  removeMember.error,
+                  removeMemberFailure(members, currentMemberId, t),
+                  t,
+                )
               : null
           }
           onConfirm={() => removeMember.mutate(removing.id, { onSuccess: () => setRemoving(null) })}

@@ -13,7 +13,7 @@ import { errorMessage } from "@/lib/error-message";
 import { centsToInput, formatAmount, parseAmountToCents } from "@/lib/format";
 import { settleHint, settleTitle } from "./expense-view";
 import { useSettleDebt } from "./hooks";
-import { PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS } from "./payment-methods";
+import { PAYMENT_METHOD_OPTIONS, paymentMethodLabel } from "./payment-methods";
 import type { SimplifiedDebt } from "./types";
 
 /** Records a payment towards a debt between you and someone else. */
@@ -61,11 +61,11 @@ export function SettleSheet({
   function handleConfirm() {
     const payAmount = parseAmountToCents(amount);
     if (payAmount === null || payAmount <= 0) {
-      setError("Ingresa un monto válido.");
+      setError(t.settle.invalidAmount);
       return;
     }
     if (payAmount > payable) {
-      setError(`Por ahora puedes registrar hasta ${formatAmount(payable, currency)}.`);
+      setError(t.settle.limit(formatAmount(payable, currency)));
       return;
     }
     setError(null);
@@ -81,20 +81,28 @@ export function SettleSheet({
       },
       {
         onSuccess: onClose,
-        onError: (e) =>
-          setError(errorMessage(e, "No pudimos registrar el pago. Inténtalo otra vez.", t)),
+        onError: (e) => setError(errorMessage(e, t.settle.error, t)),
       },
     );
   }
 
   return (
-    <Sheet label="Registrar pago" onClose={onClose}>
+    <Sheet label={t.settle.sheetLabel} onClose={onClose}>
       <Txt weight={500} style={styles.title}>
         {settleTitle(debt, names, currentMemberId, t)}
       </Txt>
-      <AmountInput label="Monto a pagar" value={amount} onChange={setAmount} currency={currency} />
+      <AmountInput
+        label={t.settle.amount}
+        value={amount}
+        onChange={setAmount}
+        currency={currency}
+      />
       {hint ? <Caption style={styles.hint}>{hint}</Caption> : null}
-      <View accessibilityRole="radiogroup" accessibilityLabel="Método" style={styles.methods}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t.settle.method}
+        style={styles.methods}
+      >
         {PAYMENT_METHOD_OPTIONS.map((option) => {
           const selected = option === method;
           return (
@@ -109,21 +117,21 @@ export function SettleSheet({
               ]}
             >
               <Txt weight={600} color={selected ? colors.page : colors.text}>
-                {PAYMENT_METHOD_LABELS[option]}
+                {paymentMethodLabel(option, t)}
               </Txt>
             </Pressable>
           );
         })}
       </View>
       <Field
-        label="Nota (opcional)"
-        placeholder="Primera parte, último saldo"
+        label={t.settle.note}
+        placeholder={t.settle.notePlaceholder}
         value={note}
         onChangeText={setNote}
       />
       <View style={styles.space} />
       <FormError>{error}</FormError>
-      <Cta label="Registrar pago" loading={settle.isPending} onPress={handleConfirm} />
+      <Cta label={t.settle.submit} loading={settle.isPending} onPress={handleConfirm} />
       <SheetCancel onPress={onClose} />
     </Sheet>
   );

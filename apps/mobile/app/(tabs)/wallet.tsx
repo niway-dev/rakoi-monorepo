@@ -21,17 +21,13 @@ export default function WalletScreen() {
   const dashboard = useWalletDashboard(monthKey());
   const confirmEntry = useConfirmEntry();
   const [adding, setAdding] = useState(false);
-  const header = <TabHeader title="Billetera" />;
+  const header = <TabHeader title={t.tabs.wallet} />;
 
   if (!dashboard.data) {
     return (
       <PendingScreen
         header={header}
-        error={
-          dashboard.isError
-            ? errorMessage(dashboard.error, "No pudimos traer tu billetera.", t)
-            : null
-        }
+        error={dashboard.isError ? errorMessage(dashboard.error, t.wallet.loadError, t) : null}
         onRetry={dashboard.refetch}
       />
     );
@@ -45,27 +41,27 @@ export default function WalletScreen() {
       <Screen
         header={header}
         onRefresh={dashboard.refetch}
-        fab={<Fab label="Agregar gasto" onPress={() => setAdding(true)} />}
+        fab={<Fab label={t.common.addExpense} onPress={() => setAdding(true)} />}
       >
         <MoneyCard
           amount={left}
           currency={CURRENCIES.PEN}
-          label={`${netBalance < 0 ? "Te pasaste" : "Te queda"} en ${monthName(locale)}`}
+          label={
+            netBalance < 0 ? t.wallet.over(monthName(locale)) : t.wallet.left(monthName(locale))
+          }
           footer={
             <>
-              <CardFact>{`Entró ${formatAmount(totalIn, CURRENCIES.PEN)}`}</CardFact>
-              <CardFact>{`Salió ${formatAmount(totalOut, CURRENCIES.PEN)}`}</CardFact>
+              <CardFact>{t.wallet.in(formatAmount(totalIn, CURRENCIES.PEN))}</CardFact>
+              <CardFact>{t.wallet.out(formatAmount(totalOut, CURRENCIES.PEN))}</CardFact>
             </>
           }
         />
 
         {pendingBills.length > 0 ? (
           <>
-            <SectionHeading>Por pagar</SectionHeading>
+            <SectionHeading>{t.wallet.pending}</SectionHeading>
             {confirmEntry.isError ? (
-              <FormError>
-                {errorMessage(confirmEntry.error, "No pudimos marcarlo como pagado.", t)}
-              </FormError>
+              <FormError>{errorMessage(confirmEntry.error, t.wallet.confirmError, t)}</FormError>
             ) : null}
             {pendingBills.map((bill, i) => {
               const { entryId } = bill;
@@ -77,8 +73,8 @@ export default function WalletScreen() {
                   right={
                     entryId ? (
                       <SmallButton
-                        label="Ya pagué"
-                        accessibilityLabel={`Ya pagué ${bill.name}`}
+                        label={t.wallet.paid}
+                        accessibilityLabel={t.wallet.paidLabel(bill.name)}
                         loading={confirmEntry.isPending && confirmEntry.variables === entryId}
                         disabled={confirmEntry.isPending}
                         onPress={() => confirmEntry.mutate(entryId)}
@@ -92,7 +88,7 @@ export default function WalletScreen() {
           </>
         ) : null}
 
-        <SectionHeading>Movimientos</SectionHeading>
+        <SectionHeading>{t.wallet.movements}</SectionHeading>
         {recentEntries.map((entry, i) => (
           <Row
             key={entry.id}
@@ -110,9 +106,7 @@ export default function WalletScreen() {
             last={i === recentEntries.length - 1}
           />
         ))}
-        {recentEntries.length === 0 ? (
-          <Notice>Anota lo que entra y lo que sale para saber cuánto te queda.</Notice>
-        ) : null}
+        {recentEntries.length === 0 ? <Notice>{t.wallet.empty}</Notice> : null}
       </Screen>
       {adding ? <EntrySheet onClose={() => setAdding(false)} /> : null}
     </>

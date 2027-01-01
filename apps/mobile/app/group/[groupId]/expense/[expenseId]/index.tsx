@@ -29,14 +29,14 @@ export default function ExpenseScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos abrir el gasto.", t) : null}
+        error={error ? errorMessage(error, t.expense.loadError, t) : null}
         onRetry={refresh}
       />
     );
   }
   const expense = balances.data.expenses.find((e) => e.id === expenseId);
   if (!expense) {
-    return <PendingScreen header={<StackHeader />} error="Este gasto ya no existe." />;
+    return <PendingScreen header={<StackHeader />} error={t.expense.gone} />;
   }
 
   const { group, members, currentMemberId } = detail.data;
@@ -51,10 +51,14 @@ export default function ExpenseScreen() {
           <StackHeader>
             <IconButton
               icon={Pencil}
-              label="Editar gasto"
+              label={t.common.editExpense}
               onPress={() => router.push(`/group/${groupId}/expense/${expenseId}/edit`)}
             />
-            <IconButton icon={Trash2} label="Eliminar gasto" onPress={() => setDeleting(true)} />
+            <IconButton
+              icon={Trash2}
+              label={t.common.deleteExpense}
+              onPress={() => setDeleting(true)}
+            />
           </StackHeader>
         }
         onRefresh={refresh}
@@ -65,24 +69,26 @@ export default function ExpenseScreen() {
         <MoneyCard
           amount={expense.amount}
           currency={currency}
-          label="Costó"
+          label={t.expense.cost}
           footer={
             <>
               <CardFact>{paidBySentence(expense.paidBy, names, currentMemberId, t)}</CardFact>
               <CardFact>
-                {mine > 0 ? `Tu parte · ${formatAmount(mine, currency)}` : "No te toca"}
+                {mine > 0
+                  ? t.expense.yourShare(formatAmount(mine, currency))
+                  : t.group.notYourShare}
               </CardFact>
             </>
           }
         />
 
-        <SectionHeading>Quién pone qué</SectionHeading>
+        <SectionHeading>{t.expense.whoPutsIn}</SectionHeading>
         {expenseShares(expense, currentMemberId).map((share) => (
           <BarRow
             key={share.memberId}
             name={names[share.memberId] ?? share.displayName}
             caption={
-              share.extra > 0 ? `con ${formatAmount(share.extra, currency)} de extra` : undefined
+              share.extra > 0 ? t.expense.extra(formatAmount(share.extra, currency)) : undefined
             }
             amount={formatAmount(share.amount, currency)}
             ratio={share.ratio}

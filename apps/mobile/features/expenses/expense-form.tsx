@@ -28,18 +28,6 @@ import {
 import { assignedHint, extrasSentence, paidBySentence, payerLabel } from "./expense-view";
 import type { CreateExpenseInput, ExpenseRow, GroupDetailResult } from "./types";
 
-const SPLIT_OPTIONS: { value: SplitType; label: string }[] = [
-  { value: SPLIT_TYPES.EVEN, label: "Partes iguales" },
-  { value: SPLIT_TYPES.AMOUNTS, label: "Montos exactos" },
-  { value: SPLIT_TYPES.EXTRAS, label: "Extras de cada uno" },
-];
-
-const SPLIT_HEADINGS: Record<SplitType, string> = {
-  [SPLIT_TYPES.EVEN]: "Reparto",
-  [SPLIT_TYPES.AMOUNTS]: "Montos",
-  [SPLIT_TYPES.EXTRAS]: "Extras",
-};
-
 /** Typed amounts per member id, in céntimos. */
 function toCents(inputs: Record<string, string>, memberIds: string[]): Record<string, number> {
   return Object.fromEntries(memberIds.map((id) => [id, parseAmountToCents(inputs[id] ?? "") ?? 0]));
@@ -70,6 +58,11 @@ export function ExpenseForm({
 }) {
   const { colors } = useMarea();
   const { locale, t } = useI18n();
+  const splitOptions: { value: SplitType; label: string }[] = [
+    { value: SPLIT_TYPES.EVEN, label: t.expenseForm.splitOptions.even },
+    { value: SPLIT_TYPES.AMOUNTS, label: t.expenseForm.splitOptions.amounts },
+    { value: SPLIT_TYPES.EXTRAS, label: t.expenseForm.splitOptions.extras },
+  ];
   const { group, members, currentMemberId } = detail;
   const currency = group.currencyCode;
   const memberIds = members.map((m) => m.id);
@@ -146,13 +139,11 @@ export function ExpenseForm({
 
   function handleSubmit() {
     const trimmed = description.trim();
-    if (!check.valid) return setError(check.message ?? "Revisa el reparto.");
-    if (!trimmed) return setError("Ponle una descripción al gasto.");
+    if (!check.valid) return setError(check.message ?? t.expenseForm.errors.reviewSplit);
+    if (!trimmed) return setError(t.expenseForm.errors.description);
     const payers = buildPayers({ cents, payerId, initial: initial?.paidBy });
     if (!payers) {
-      return setError(
-        "Este gasto lo pagaron varias personas. Elige quién pagó para cambiar el monto.",
-      );
+      return setError(t.expenseForm.errors.multiplePayers);
     }
     setError(null);
     onSubmit({
@@ -177,9 +168,9 @@ export function ExpenseForm({
     <>
       <Screen
         header={
-          <StackHeader close title={initial ? "Editar gasto" : "Nuevo gasto"}>
+          <StackHeader close title={initial ? t.common.editExpense : t.common.newExpense}>
             {onDelete ? (
-              <IconButton icon={Trash2} label="Eliminar gasto" onPress={onDelete} />
+              <IconButton icon={Trash2} label={t.common.deleteExpense} onPress={onDelete} />
             ) : null}
           </StackHeader>
         }
@@ -188,7 +179,7 @@ export function ExpenseForm({
             <FormError>{error ?? submitError}</FormError>
             <Cta
               quiet
-              label={initial ? "Guardar cambios" : "Agregar gasto"}
+              label={initial ? t.expenseForm.saveChanges : t.common.addExpense}
               loading={submitting}
               disabled={refreshing}
               onPress={handleSubmit}
@@ -198,7 +189,7 @@ export function ExpenseForm({
       >
         <NumberCard
           wide={isLongFigure(amount)}
-          label={initial ? "Costó" : "¿Cuánto fue?"}
+          label={initial ? t.expenseForm.cost : t.expenseForm.howMuch}
           footer={
             initial ? (
               <>
@@ -208,13 +199,13 @@ export function ExpenseForm({
             ) : (
               <>
                 <CardFact>{group.name}</CardFact>
-                <CardFact>{`Entre ${count}`}</CardFact>
+                <CardFact>{t.expenseForm.between(count)}</CardFact>
               </>
             )
           }
         >
           <AmountInput
-            label="Monto total"
+            label={t.expenseForm.totalAmount}
             value={amount}
             onChange={setAmount}
             currency={currency}
@@ -225,8 +216,8 @@ export function ExpenseForm({
 
         <View style={styles.description}>
           <Field
-            label="¿En qué?"
-            placeholder="Cena, taxi, mercado"
+            label={t.expenseForm.whatFor}
+            placeholder={t.expenseForm.whatForPlaceholder}
             size={20}
             value={description}
             onChangeText={setDescription}
@@ -234,7 +225,7 @@ export function ExpenseForm({
         </View>
         {initial ? null : (
           <ValueRow
-            label="Pagó"
+            label={t.expenseForm.paidBy}
             value={payer}
             strong="value"
             after={<Icon icon={ChevronRight} color={colors.text2} />}
@@ -246,12 +237,14 @@ export function ExpenseForm({
           top={16}
           action={
             <TextButton
-              label={splitMode === SPLIT_TYPES.EVEN ? "Partes iguales" : "Cambiar reparto"}
+              label={
+                splitMode === SPLIT_TYPES.EVEN ? t.expenseForm.sameSplit : t.expenseForm.changeSplit
+              }
               onPress={() => setChoosing("split")}
             />
           }
         >
-          {SPLIT_HEADINGS[splitMode]}
+          {t.expenseForm.splitHeadings[splitMode]}
         </SectionHeading>
         {splitMode === SPLIT_TYPES.EVEN
           ? members.map((member) => (
@@ -280,7 +273,7 @@ export function ExpenseForm({
                   {names[member.id]}
                 </Txt>
                 <RowAmountInput
-                  label={`Monto de ${names[member.id]}`}
+                  label={t.expenseForm.amountLabel(names[member.id] ?? member.displayName)}
                   value={amounts[member.id] ?? ""}
                   onChange={(value) => setAmounts((all) => ({ ...all, [member.id]: value }))}
                 />
@@ -308,12 +301,14 @@ export function ExpenseForm({
                 <View style={styles.fill}>
                   <Txt weight={500}>{names[member.id]}</Txt>
                   {check.valid ? (
-                    <Caption>{`paga ${formatAmount(parts[member.id] ?? 0, currency)}`}</Caption>
+                    <Caption>
+                      {t.expenseForm.pays(formatAmount(parts[member.id] ?? 0, currency))}
+                    </Caption>
                   ) : null}
                 </View>
                 <RowAmountInput
                   prefix="+"
-                  label={`Extra de ${names[member.id]}`}
+                  label={t.expenseForm.extraLabel(names[member.id] ?? member.displayName)}
                   value={extras[member.id] ?? ""}
                   onChange={(value) => setExtras((all) => ({ ...all, [member.id]: value }))}
                 />
@@ -325,7 +320,7 @@ export function ExpenseForm({
 
       {choosing === "payer" ? (
         <OptionSheet
-          title="¿Quién pagó?"
+          title={t.expenseForm.whoPaid}
           options={members.map((m) => ({ value: m.id, label: names[m.id]! }))}
           selected={payerId ?? undefined}
           onSelect={setPayerId}
@@ -334,8 +329,8 @@ export function ExpenseForm({
       ) : null}
       {choosing === "split" ? (
         <OptionSheet
-          title="¿Cómo se reparte?"
-          options={SPLIT_OPTIONS}
+          title={t.expenseForm.howSplit}
+          options={splitOptions}
           selected={splitMode}
           onSelect={setSplitMode}
           onClose={() => setChoosing(null)}
@@ -357,6 +352,7 @@ function SelectableMember({
   onPress: () => void;
 }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -378,7 +374,9 @@ function SelectableMember({
       <Txt weight={500} color={selected ? colors.text : colors.text2} style={styles.fill}>
         {name}
       </Txt>
-      <Figure color={selected ? colors.text : colors.text2}>{selected ? part : "no va"}</Figure>
+      <Figure color={selected ? colors.text : colors.text2}>
+        {selected ? part : t.expenseForm.noShare}
+      </Figure>
     </Pressable>
   );
 }

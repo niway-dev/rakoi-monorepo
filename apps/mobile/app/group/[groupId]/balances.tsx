@@ -39,7 +39,7 @@ export default function BalancesScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos traer las cuentas.", t) : null}
+        error={error ? errorMessage(error, t.balances.loadError, t) : null}
         onRetry={refresh}
       />
     );
@@ -60,20 +60,20 @@ export default function BalancesScreen() {
   return (
     <>
       <Screen header={<StackHeader />} onRefresh={refresh}>
-        <PageTitle subtitle={group.name}>Cuentas</PageTitle>
+        <PageTitle subtitle={group.name}>{t.balances.title}</PageTitle>
         <MoneyCard
           amount={amount}
           currency={currency}
-          label={balance === 0 ? netLabel(0) : balanceLabel(balance)}
+          label={balance === 0 ? netLabel(0, t) : balanceLabel(balance, t)}
           footer={
             <>
-              <CardFact>{`Pagaste ${formatAmount(me?.totalPaid ?? 0, currency)}`}</CardFact>
-              <CardFact>{`Tu parte ${formatAmount(me?.totalOwed ?? 0, currency)}`}</CardFact>
+              <CardFact>{t.balances.paid(formatAmount(me?.totalPaid ?? 0, currency))}</CardFact>
+              <CardFact>{t.balances.share(formatAmount(me?.totalOwed ?? 0, currency))}</CardFact>
             </>
           }
         />
 
-        <SectionHeading>Quién le paga a quién</SectionHeading>
+        <SectionHeading>{t.balances.whoPaysWhom}</SectionHeading>
         {simplifiedDebts.map((debt, i) => {
           const pending = pendingForDebt(debt, settlements, currency);
           const payable = payableForDebt(debt, settlements, currency);
@@ -86,21 +86,25 @@ export default function BalancesScreen() {
               key={`${debt.fromMemberId}-${debt.toMemberId}`}
               left={<Avatar letters={initials(debt.fromName)} />}
               title={debtLabel(debt, names, currentMemberId, t)}
-              caption={pending > 0 ? `${formatAmount(pending, currency)} por confirmar` : null}
+              caption={pending > 0 ? t.balances.pending(formatAmount(pending, currency)) : null}
               right={
                 <>
                   <Figure>{formatAmount(debt.amount, currency)}</Figure>
                   {toConfirm ? (
                     <SmallButton
-                      label="Revisar"
-                      accessibilityLabel={`Revisar pago: ${debtLabel(debt, names, currentMemberId, t)}`}
+                      label={t.balances.review}
+                      accessibilityLabel={t.balances.reviewLabel(
+                        debtLabel(debt, names, currentMemberId, t),
+                      )}
                       onPress={() => router.push("/activity")}
                     />
                   ) : null}
                   {isMine && !toConfirm && payable > 0 ? (
                     <SmallButton
-                      label="Registrar"
-                      accessibilityLabel={`Registrar pago: ${debtLabel(debt, names, currentMemberId, t)}`}
+                      label={t.balances.register}
+                      accessibilityLabel={t.balances.registerLabel(
+                        debtLabel(debt, names, currentMemberId, t),
+                      )}
                       onPress={() => setSettling(debt)}
                     />
                   ) : null}
@@ -116,7 +120,7 @@ export default function BalancesScreen() {
           </Txt>
         ) : null}
 
-        <SectionHeading>Cómo va cada uno</SectionHeading>
+        <SectionHeading>{t.balances.everyone}</SectionHeading>
         {everyone.map((member) => (
           <View key={member.memberId} style={styles.member}>
             <Txt numberOfLines={1} style={styles.name}>

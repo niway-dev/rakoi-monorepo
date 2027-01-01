@@ -25,29 +25,29 @@ export function FriendRequestSheet({
     answer.mutate({ friendshipId, accept }, { onSuccess: onAnswered });
 
   return (
-    <Sheet label="Solicitud de amistad" onClose={onClose}>
-      <Title size={20} style={styles.title}>{`${who} quiere agregarte a sus amigos`}</Title>
+    <Sheet label={t.activity.friendRequestLabel} onClose={onClose}>
+      <Title size={20} style={styles.title}>
+        {t.activity.friendRequestTitle(who)}
+      </Title>
       <FormError>
-        {answer.isError
-          ? errorMessage(answer.error, "No pudimos enviar tu respuesta. Inténtalo otra vez.", t)
-          : null}
+        {answer.isError ? errorMessage(answer.error, t.activity.friendAnswerError, t) : null}
       </FormError>
       <View style={styles.actions}>
         <Cta
-          label="Aceptar"
+          label={t.activity.accept}
           loading={answer.isPending && answer.variables.accept}
           disabled={answer.isPending}
           onPress={() => respond(true)}
         />
         <Cta
           quiet
-          label="Rechazar"
+          label={t.activity.reject}
           loading={answer.isPending && !answer.variables.accept}
           disabled={answer.isPending}
           onPress={() => respond(false)}
         />
       </View>
-      <SheetCancel label="Ahora no" onPress={onClose} />
+      <SheetCancel label={t.activity.notNow} onPress={onClose} />
     </Sheet>
   );
 }

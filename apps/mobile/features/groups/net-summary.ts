@@ -1,5 +1,7 @@
 import { CURRENCIES } from "@rakoi/domain/constants";
 
+import type { Catalog } from "@/i18n";
+
 export interface CurrencyNet {
   currency: string;
   net: number;
@@ -40,13 +42,13 @@ export function netByCurrency(
 }
 
 /** Label of the total across groups. */
-export function netLabel(net: number): string {
-  if (net > 0) return "A tu favor";
-  return net < 0 ? "En contra" : "Estás a mano";
+export function netLabel(net: number, t: Catalog): string {
+  if (net > 0) return t.common.balance.inFavor;
+  return net < 0 ? t.common.balance.against : t.common.balance.settled;
 }
 
 /** Label of your balance inside one group. */
-export function balanceLabel(balance: number): string {
-  if (balance > 0) return "Te deben";
-  return balance < 0 ? "Debes" : "A mano";
+export function balanceLabel(balance: number, t: Catalog): string {
+  if (balance > 0) return t.common.balance.owed;
+  return balance < 0 ? t.common.balance.owes : t.common.balance.even;
 }

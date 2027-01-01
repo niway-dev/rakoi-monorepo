@@ -14,13 +14,12 @@ import { errorMessage } from "@/lib/error-message";
 import { buildEntryInput } from "./entry-input";
 import { useCreateEntry } from "./hooks";
 
-const TYPE_OPTIONS: { value: LedgerEntryType; label: string }[] = [
-  { value: LEDGER_ENTRY_TYPE.EXPENSE, label: "Salió" },
-  { value: LEDGER_ENTRY_TYPE.INCOME, label: "Entró" },
-];
-
 export function EntrySheet({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
+  const typeOptions: { value: LedgerEntryType; label: string }[] = [
+    { value: LEDGER_ENTRY_TYPE.EXPENSE, label: t.wallet.sheet.expense },
+    { value: LEDGER_ENTRY_TYPE.INCOME, label: t.wallet.sheet.income },
+  ];
   const [type, setType] = useState<LedgerEntryType>(LEDGER_ENTRY_TYPE.EXPENSE);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -28,25 +27,29 @@ export function EntrySheet({ onClose }: { onClose: () => void }) {
   const createEntry = useCreateEntry();
 
   function handleSave() {
-    const result = buildEntryInput({ type, amount, description });
+    const result = buildEntryInput({ type, amount, description }, t);
     if (!result.input) return setError(result.error);
     setError(null);
     createEntry.mutate(result.input, {
       onSuccess: onClose,
-      onError: (e) =>
-        setError(errorMessage(e, "No pudimos guardar el movimiento. Inténtalo otra vez.", t)),
+      onError: (e) => setError(errorMessage(e, t.wallet.sheet.saveError, t)),
     });
   }
 
   return (
-    <Sheet label="Nuevo movimiento" onClose={onClose}>
+    <Sheet label={t.wallet.sheet.label} onClose={onClose}>
       <Title size={20} style={styles.title}>
-        Nuevo movimiento
+        {t.wallet.sheet.title}
       </Title>
-      <Segmented label="Tipo" options={TYPE_OPTIONS} value={type} onChange={setType} />
+      <Segmented
+        label={t.wallet.sheet.type}
+        options={typeOptions}
+        value={type}
+        onChange={setType}
+      />
       <View style={styles.amount}>
         <AmountInput
-          label="Monto"
+          label={t.wallet.sheet.amount}
           value={amount}
           onChange={setAmount}
           currency={CURRENCIES.PEN}
@@ -54,14 +57,18 @@ export function EntrySheet({ onClose }: { onClose: () => void }) {
         />
       </View>
       <Field
-        label="¿En qué?"
-        placeholder={type === LEDGER_ENTRY_TYPE.INCOME ? "Sueldo, venta" : "Mercado, pasajes"}
+        label={t.wallet.sheet.whatFor}
+        placeholder={
+          type === LEDGER_ENTRY_TYPE.INCOME
+            ? t.wallet.sheet.incomePlaceholder
+            : t.wallet.sheet.expensePlaceholder
+        }
         value={description}
         onChangeText={setDescription}
       />
       <View style={styles.space} />
       <FormError>{error}</FormError>
-      <Cta label="Guardar movimiento" loading={createEntry.isPending} onPress={handleSave} />
+      <Cta label={t.wallet.sheet.save} loading={createEntry.isPending} onPress={handleSave} />
       <SheetCancel onPress={onClose} />
     </Sheet>
   );

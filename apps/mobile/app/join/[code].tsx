@@ -35,10 +35,10 @@ export default function InvitationScreen() {
 
   if (!code || !preview.data) {
     let error: string | null = null;
-    if (!code) error = "El enlace de invitación no es válido.";
+    if (!code) error = t.join.invalidLink;
     else if (preview.isError) {
-      error = errorMessage(preview.error, "No pudimos abrir la invitación.", t, {
-        "Not found": "Ese código no existe o ya venció.",
+      error = errorMessage(preview.error, t.join.openError, t, {
+        "Not found": t.errors.api.inviteNotFound,
       });
     }
     return (
@@ -65,27 +65,25 @@ export default function InvitationScreen() {
       wavesHeight={380}
       header={
         <View style={styles.close}>
-          <IconButton icon={X} label="Cerrar" onPress={goBack} />
+          <IconButton icon={X} label={t.common.close} onPress={goBack} />
         </View>
       }
       hero={
         <>
           <Txt weight={500} color={colors.text2}>
-            Te invitaron a
+            {t.join.invitedTo}
           </Txt>
           <Title size={44} style={styles.name}>
             {group.name}
           </Title>
-          <Txt style={styles.intro}>{groupIntro(group)}</Txt>
+          <Txt style={styles.intro}>{groupIntro(group, t)}</Txt>
         </>
       }
     >
       {!alreadyMember && offlineMembers.length > 0 ? (
         <View style={styles.claim} accessibilityRole="radiogroup">
-          <SectionHeading top={0}>¿Ya te habían agregado?</SectionHeading>
-          <Caption style={styles.hint}>
-            Elige tu nombre y conservas tus gastos. Es opcional.
-          </Caption>
+          <SectionHeading top={0}>{t.join.claimTitle}</SectionHeading>
+          <Caption style={styles.hint}>{t.join.claimHint}</Caption>
           {offlineMembers.map((member, i) => {
             const selected = member.id === claimId;
             const last = i === offlineMembers.length - 1;
@@ -94,7 +92,7 @@ export default function InvitationScreen() {
                 key={member.id}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
-                accessibilityLabel={`Soy ${member.displayName}`}
+                accessibilityLabel={t.join.claimLabel(member.displayName)}
                 onPress={() => setClaimId(selected ? undefined : member.id)}
                 style={[
                   styles.member,
@@ -110,22 +108,18 @@ export default function InvitationScreen() {
                   weight={selected ? 600 : 400}
                   color={selected ? colors.accentText : colors.text2}
                 >
-                  Soy yo
+                  {t.join.thisIsMe}
                 </Caption>
               </Pressable>
             );
           })}
         </View>
       ) : null}
-      {join.isError ? (
-        <FormError>
-          {errorMessage(join.error, "No pudimos unirte al grupo. Inténtalo otra vez.", t)}
-        </FormError>
-      ) : null}
+      {join.isError ? <FormError>{errorMessage(join.error, t.join.joinError, t)}</FormError> : null}
       {alreadyMember ? (
-        <Cta label="Abrir grupo" onPress={() => router.replace(`/group/${group.id}`)} />
+        <Cta label={t.join.openGroup} onPress={() => router.replace(`/group/${group.id}`)} />
       ) : (
-        <Cta label="Unirme al grupo" loading={join.isPending} onPress={handleJoin} />
+        <Cta label={t.join.joinGroup} loading={join.isPending} onPress={handleJoin} />
       )}
     </HeroScreen>
   );

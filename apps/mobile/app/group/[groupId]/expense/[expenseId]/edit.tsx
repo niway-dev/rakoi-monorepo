@@ -16,20 +16,20 @@ export default function EditExpenseScreen() {
   const balances = useGroupExpenses(groupId);
   const updateExpense = useUpdateExpense(groupId);
   const [deleting, setDeleting] = useState(false);
-  const header = <StackHeader close title="Editar gasto" />;
+  const header = <StackHeader close title={t.common.editExpense} />;
 
   if (!detail.data || !balances.data) {
     const error = detail.error ?? balances.error;
     return (
       <PendingScreen
         header={header}
-        error={error ? errorMessage(error, "No pudimos abrir el gasto.", t) : null}
+        error={error ? errorMessage(error, t.expense.loadError, t) : null}
         onRetry={() => Promise.all([detail.refetch(), balances.refetch()])}
       />
     );
   }
   const expense = balances.data.expenses.find((e) => e.id === expenseId);
-  if (!expense) return <PendingScreen header={header} error="Este gasto ya no existe." />;
+  if (!expense) return <PendingScreen header={header} error={t.expense.gone} />;
 
   return (
     <>
@@ -38,13 +38,7 @@ export default function EditExpenseScreen() {
         initial={expense}
         submitting={updateExpense.isPending}
         submitError={
-          updateExpense.isError
-            ? errorMessage(
-                updateExpense.error,
-                "No pudimos guardar los cambios. Inténtalo otra vez.",
-                t,
-              )
-            : null
+          updateExpense.isError ? errorMessage(updateExpense.error, t.expense.updateError, t) : null
         }
         onSubmit={(input) => updateExpense.mutate({ ...input, expenseId }, { onSuccess: goBack })}
         onDelete={() => setDeleting(true)}

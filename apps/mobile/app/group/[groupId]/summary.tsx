@@ -32,14 +32,14 @@ export default function SummaryScreen() {
   const share = useShareSummary(groupId);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const header = <StackHeader close title="Compartir resumen" />;
+  const header = <StackHeader close title={t.summary.title} />;
 
   if (!detail.data || !balances.data) {
     const failure = detail.error ?? balances.error;
     return (
       <PendingScreen
         header={header}
-        error={failure ? errorMessage(failure, "No pudimos armar el resumen.", t) : null}
+        error={failure ? errorMessage(failure, t.summary.loadError, t) : null}
         onRetry={() => Promise.all([detail.refetch(), balances.refetch()])}
       />
     );
@@ -57,7 +57,7 @@ export default function SummaryScreen() {
     try {
       await send(await share.mutateAsync());
     } catch (e) {
-      setError(errorMessage(e, "No pudimos compartir el resumen. Inténtalo otra vez.", t));
+      setError(errorMessage(e, t.summary.shareError, t));
     }
   }
 
@@ -70,15 +70,17 @@ export default function SummaryScreen() {
           <Cta
             quiet
             icon={MessageCircle}
-            label="Enviar por WhatsApp"
+            label={t.summary.sendWhatsapp}
             loading={share.isPending}
             onPress={() =>
-              withLink((url) => Linking.openURL(whatsappUrl(buildSummaryMessage(group.name, url))))
+              withLink((url) =>
+                Linking.openURL(whatsappUrl(buildSummaryMessage(group.name, url, t))),
+              )
             }
           />
           <TextButton
             icon={copied ? Check : Copy}
-            label={copied ? "Enlace copiado" : "Copiar enlace"}
+            label={copied ? t.summary.linkCopied : t.summary.copyLink}
             disabled={share.isPending}
             style={styles.copy}
             onPress={() =>
@@ -115,7 +117,7 @@ export default function SummaryScreen() {
           currency={currency}
           // The card is narrower here than on the other screens.
           maxSize={52}
-          label="Gastaron"
+          label={t.summary.spent}
           footer={
             <>
               <CardFact>{plural(members.length, t.nouns.people)}</CardFact>
@@ -136,7 +138,10 @@ export default function SummaryScreen() {
               ]}
             >
               <Txt weight={500} style={styles.debtText}>
-                {`${nameOf(debt.fromMemberId, debt.fromName)} le paga a ${nameOf(debt.toMemberId, debt.toName)}`}
+                {t.summary.pays(
+                  nameOf(debt.fromMemberId, debt.fromName),
+                  nameOf(debt.toMemberId, debt.toName),
+                )}
               </Txt>
               <Figure>{formatAmount(debt.amount, currency)}</Figure>
             </View>

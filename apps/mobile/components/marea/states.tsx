@@ -2,15 +2,17 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { SmallButton } from "./buttons";
+import { useI18n } from "./i18n";
 import { Screen } from "./screen";
 import { useMarea } from "./theme";
 import { Txt } from "./text";
 
 export function Loading() {
   const { colors } = useMarea();
+  const { t } = useI18n();
   return (
     <View style={styles.center}>
-      <ActivityIndicator color={colors.accentText} accessibilityLabel="Cargando" />
+      <ActivityIndicator color={colors.accentText} accessibilityLabel={t.common.loading} />
     </View>
   );
 }
@@ -47,11 +49,12 @@ export function PendingScreen({
   error?: string | null;
   onRetry?: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <Screen header={header}>
       {error ? (
         <View style={styles.center}>
-          <Notice action={onRetry ? "Reintentar" : undefined} onAction={onRetry}>
+          <Notice action={onRetry ? t.common.retry : undefined} onAction={onRetry}>
             {error}
           </Notice>
         </View>
