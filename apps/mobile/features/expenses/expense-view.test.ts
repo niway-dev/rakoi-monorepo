@@ -4,8 +4,13 @@ import { es } from "@/i18n/es";
 import {
   assignedHint,
   debtLabel,
+  debtsByCurrency,
+  expenseCurrency,
   expenseShares,
+  expenseTotalsByCurrency,
   extrasSentence,
+  formatCurrencyAmounts,
+  memberCurrencyBalances,
   myShare,
   paidBySentence,
   paymentsSentence,
@@ -44,6 +49,17 @@ const taxi: ExpenseRow = {
   splits: [split("a", 13500)],
 };
 const debt = { fromMemberId: "m", fromName: "Mateo", toMemberId: "a", toName: "A", amount: 32300 };
+
+const balancesLike = (overrides: Partial<BalancesData> = {}): BalancesData => ({
+  currentMemberId: "a",
+  currencyCode: "PEN",
+  totalExpenses: 0,
+  expenses: [],
+  memberBreakdown: [],
+  simplifiedDebts: [],
+  settlements: [],
+  ...overrides,
+});
 
 describe("expense shares", () => {
   it("finds your part, or zero when you are not in the split", () => {
@@ -89,14 +105,204 @@ describe("expense shares", () => {
   });
 });
 
+describe("expense currency", () => {
+  it("uses the expense currency and falls back to the group currency", () => {
+    expect(expenseCurrency({ currencyCode: "USD" }, "PEN")).toBe("USD");
+    expect(expenseCurrency({}, "PEN")).toBe("PEN");
+  });
+});
+
+describe("debtsByCurrency", () => {
+  it("returns one debt per currency from the per-currency fields", () => {
+    const data = balancesLike({
+      simplifiedDebts: [
+        {
+          fromMemberId: "m",
+          fromName: "Mateo",
+          toMemberId: "a",
+          toName: "A",
+          amount: 99999,
+        },
+      ],
+      simplifiedDebtsByCurrency: [
+        {
+          fromMemberId: "m",
+          fromName: "Mateo",
+          toMemberId: "a",
+          toName: "A",
+          currency: "PEN",
+          amountMinor: 18540,
+        },
+        {
+          fromMemberId: "m",
+          fromName: "Mateo",
+          toMemberId: "a",
+          toName: "A",
+          currency: "USD",
+          amountMinor: 2215,
+        },
+      ],
+    });
+    expect(debtsByCurrency(data, "PEN")).toEqual([
+      {
+        fromMemberId: "m",
+        fromName: "Mateo",
+        toMemberId: "a",
+        toName: "A",
+        currency: "PEN",
+        amount: 18540,
+      },
+      {
+        fromMemberId: "m",
+        fromName: "Mateo",
+        toMemberId: "a",
+        toName: "A",
+        currency: "USD",
+        amount: 2215,
+      },
+    ]);
+  });
+
+  it("keeps rendering the legacy debts in the group currency when the new field is absent", () => {
+    const data = balancesLike({
+      simplifiedDebts: [
+        { fromMemberId: "m", fromName: "Mateo", toMemberId: "a", toName: "A", amount: 32300 },
+      ],
+    });
+    expect(debtsByCurrency(data, "PEN")).toEqual([
+      {
+        fromMemberId: "m",
+        fromName: "Mateo",
+        toMemberId: "a",
+        toName: "A",
+        currency: "PEN",
+        amount: 32300,
+      },
+    ]);
+  });
+});
+
+describe("memberCurrencyBalances", () => {
+  it("lists each currency of a member, the group currency first, and leaves out zeros", () => {
+    const data = {
+      memberBreakdown: [
+        {
+          memberId: "a",
+          displayName: "A",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 9999,
+        },
+      ],
+      balancesByCurrency: [
+        { memberId: "a", currency: "USD", amountMinor: 1000 },
+        { memberId: "a", currency: "PEN", amountMinor: 500 },
+        { memberId: "a", currency: "JPY", amountMinor: 0 },
+        { memberId: "b", currency: "PEN", amountMinor: 200 },
+      ],
+    } as unknown as BalancesData;
+    expect(memberCurrencyBalances(data, "a", "PEN")).toEqual([
+      { currency: "PEN", amountMinor: 500 },
+      { currency: "USD", amountMinor: 1000 },
+    ]);
+  });
+
+  it("falls back to the legacy member balance in the group currency", () => {
+    const data = balancesLike({
+      memberBreakdown: [
+        {
+          memberId: "a",
+          displayName: "A",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 36500,
+        },
+      ],
+    });
+    expect(memberCurrencyBalances(data, "a", "PEN")).toEqual([
+      { currency: "PEN", amountMinor: 36500 },
+    ]);
+  });
+
+  it("shows zero in the group currency when every per-currency balance is zero", () => {
+    const data = balancesLike({ balancesByCurrency: [] });
+    expect(memberCurrencyBalances(data, "a", "PEN")).toEqual([{ currency: "PEN", amountMinor: 0 }]);
+  });
+});
+
+describe("expenseTotalsByCurrency", () => {
+  it("uses the per-currency totals when present and formats JPY without decimals", () => {
+    const totals = expenseTotalsByCurrency(
+      [
+        { currency: "USD", amountMinor: 2000 },
+        { currency: "JPY", amountMinor: 1500 },
+        { currency: "PEN", amountMinor: 1000 },
+      ],
+      "PEN",
+      99999,
+    );
+    expect(totals).toEqual([
+      { currency: "PEN", amountMinor: 1000 },
+      { currency: "JPY", amountMinor: 1500 },
+      { currency: "USD", amountMinor: 2000 },
+    ]);
+    expect(formatCurrencyAmounts(totals)).toBe("S/ 10.00 + ¥ 1,500 + US$ 20.00");
+  });
+
+  it("falls back to the legacy total in the group currency", () => {
+    const totals = expenseTotalsByCurrency(undefined, "PEN", 5000);
+    expect(totals).toEqual([{ currency: "PEN", amountMinor: 5000 }]);
+    expect(formatCurrencyAmounts(totals)).toBe("S/ 50.00");
+  });
+
+  it("shows zero in the group currency when there are no expenses", () => {
+    expect(expenseTotalsByCurrency([], "PEN", 9999)).toEqual([{ currency: "PEN", amountMinor: 0 }]);
+  });
+});
+
 describe("spendingByExpense", () => {
   it("orders your parts from largest to smallest and skips expenses you are not in", () => {
-    const rows = spendingByExpense([dinner, taxi, { ...taxi, id: "e3", splits: [] }], "a");
-    expect(rows.total).toBe(18000);
-    expect(rows.items.map((r) => [r.id, r.amount, r.ratio])).toEqual([
+    const rows = spendingByExpense([dinner, taxi, { ...taxi, id: "e3", splits: [] }], "a", "PEN");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.currency).toBe("PEN");
+    expect(rows[0]!.total).toBe(18000);
+    expect(rows[0]!.items.map((r) => [r.id, r.amount, r.ratio])).toEqual([
       ["e2", 13500, 0.75],
       ["e1", 4500, 0.25],
     ]);
+  });
+
+  it("calculates totals and percentages inside one currency", () => {
+    const usdDinner = {
+      ...dinner,
+      id: "e4",
+      amount: 1000,
+      currencyCode: "USD",
+      splits: [split("a", 1000)],
+    };
+    const yenTaxi = {
+      ...taxi,
+      id: "e5",
+      amount: 1500,
+      currencyCode: "JPY",
+      splits: [split("a", 1500)],
+    };
+    const rows = spendingByExpense([dinner, usdDinner, yenTaxi], "a", "PEN");
+    expect(rows.map((r) => [r.currency, r.total])).toEqual([
+      ["PEN", 4500],
+      ["JPY", 1500],
+      ["USD", 1000],
+    ]);
+    expect(rows.map((r) => r.items.map((i) => [i.id, i.ratio]))).toEqual([
+      [["e1", 1]],
+      [["e5", 1]],
+      [["e4", 1]],
+    ]);
+    expect(
+      formatCurrencyAmounts(rows.map((r) => ({ currency: r.currency, amountMinor: r.total }))),
+    ).toBe("S/ 45.00 + ¥ 1,500 + US$ 10.00");
   });
 });
 
@@ -420,6 +626,14 @@ describe("payments waiting for confirmation", () => {
     const dollars = { ...settlement, id: "s3", fromCurrency: "USD" };
     expect(pendingForDebt(lucia, [settlement, dollars], "PEN")).toBe(5000);
     expect(payableForDebt({ ...lucia, amount: 9200 }, [dollars], "PEN")).toBe(9200);
+  });
+
+  it("does not treat a legacy null-currency payment as a foreign debt's payment", () => {
+    const legacyPesos = { ...settlement, id: "s1", fromCurrency: null };
+    const dollars = { ...settlement, id: "s2", fromCurrency: "USD" };
+    expect(pendingForDebt(lucia, [legacyPesos, dollars], "USD", "PEN")).toBe(5000);
+    expect(pendingForDebt(lucia, [legacyPesos], "USD", "PEN")).toBe(0);
+    expect(payableForDebt({ ...lucia, amount: 9200 }, [legacyPesos], "USD", "PEN")).toBe(9200);
   });
 
   it("lets you pay a debt minus what waits for confirmation", () => {

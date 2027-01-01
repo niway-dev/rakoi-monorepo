@@ -12,7 +12,11 @@ import { Screen, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure, Title, Txt } from "@/components/marea/text";
-import { paymentsSentence } from "@/features/expenses/expense-view";
+import {
+  debtsByCurrency,
+  expenseTotalsByCurrency,
+  paymentsSentence,
+} from "@/features/expenses/expense-view";
 import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
 import { useShareSummary } from "@/features/sharing/hooks";
 import { buildSummaryMessage, whatsappUrl } from "@/features/sharing/share-message";
@@ -46,11 +50,15 @@ export default function SummaryScreen() {
   }
 
   const { group, members } = detail.data;
-  const { expenses, totalExpenses, simplifiedDebts } = balances.data;
+  const { expenses, totalExpenses } = balances.data;
   const currency = group.currencyCode;
   // Other people read this one, so nobody is "Tú".
   const names = shortNames(members, "", t);
   const nameOf = (id: string, fallback: string) => names[id] ?? fallback;
+  const totals = expenseTotalsByCurrency(group.totalExpensesByCurrency, currency, totalExpenses);
+  const primaryTotal = totals[0]!;
+  const otherTotals = totals.slice(1);
+  const debts = debtsByCurrency(balances.data, currency);
 
   async function withLink(send: (url: string) => Promise<unknown>) {
     setError(null);
@@ -113,11 +121,16 @@ export default function SummaryScreen() {
           ) : null}
         </View>
         <MoneyCard
-          amount={totalExpenses}
-          currency={currency}
+          amount={primaryTotal.amountMinor}
+          currency={primaryTotal.currency}
           // The card is narrower here than on the other screens.
           maxSize={52}
           label={t.summary.spent}
+          more={otherTotals.map((total) => ({
+            label: "",
+            amount: total.amountMinor,
+            currency: total.currency,
+          }))}
           footer={
             <>
               <CardFact>{plural(members.length, t.nouns.people)}</CardFact>
@@ -126,12 +139,12 @@ export default function SummaryScreen() {
           }
         />
         <View style={[styles.inner, styles.debts]}>
-          {simplifiedDebts.map((debt, i) => (
+          {debts.map((debt, i) => (
             <View
-              key={`${debt.fromMemberId}-${debt.toMemberId}`}
+              key={`${debt.fromMemberId}-${debt.toMemberId}-${debt.currency}`}
               style={[
                 styles.debt,
-                i < simplifiedDebts.length - 1 && {
+                i < debts.length - 1 && {
                   borderBottomWidth: 1,
                   borderBottomColor: colors.borderSubtle,
                 },
@@ -143,11 +156,11 @@ export default function SummaryScreen() {
                   nameOf(debt.toMemberId, debt.toName),
                 )}
               </Txt>
-              <Figure>{formatAmount(debt.amount, currency)}</Figure>
+              <Figure>{formatAmount(debt.amount, debt.currency)}</Figure>
             </View>
           ))}
           <Txt weight={600} color={colors.winkText} style={styles.outcome}>
-            {paymentsSentence(simplifiedDebts.length, t)}
+            {paymentsSentence(debts.length, t)}
           </Txt>
         </View>
       </View>

@@ -11,7 +11,14 @@ import { Row, RowFigure } from "@/components/marea/row";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { OptionSheet } from "@/components/marea/sheet";
 import { Notice, PendingScreen } from "@/components/marea/states";
-import { myShare, payerLabel } from "@/features/expenses/expense-view";
+import {
+  expenseCurrency,
+  expenseTotalsByCurrency,
+  formatCurrencyAmounts,
+  memberCurrencyBalances,
+  myShare,
+  payerLabel,
+} from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { balanceLabel, netLabel } from "@/features/groups/net-summary";
 import { formatDay } from "@/lib/dates";
@@ -43,11 +50,17 @@ export default function GroupScreen() {
   }
 
   const { group, members, currentMemberId } = detail.data;
-  const { expenses, totalExpenses, memberBreakdown } = balances.data;
+  const { expenses, totalExpenses } = balances.data;
   const currency = group.currencyCode;
   const names = shortNames(members, currentMemberId, t);
-  const balance = memberBreakdown.find((m) => m.memberId === currentMemberId)?.balance ?? 0;
-  const amount = Math.abs(balance);
+  const ownBalances = memberCurrencyBalances(balances.data, currentMemberId, currency);
+  const primaryBalance = ownBalances[0]!;
+  const otherBalances = ownBalances.slice(1);
+  const totalLabel = formatCurrencyAmounts(
+    expenseTotalsByCurrency(group.totalExpensesByCurrency, currency, totalExpenses),
+  );
+  const balanceLabelOf = (amount: number) =>
+    amount === 0 ? netLabel(0, t) : balanceLabel(amount, t);
 
   return (
     <>
@@ -81,12 +94,17 @@ export default function GroupScreen() {
           {group.name}
         </PageTitle>
         <MoneyCard
-          amount={amount}
-          currency={currency}
-          label={balance === 0 ? netLabel(0, t) : balanceLabel(balance, t)}
+          amount={Math.abs(primaryBalance.amountMinor)}
+          currency={primaryBalance.currency}
+          label={balanceLabelOf(primaryBalance.amountMinor)}
+          more={otherBalances.map((balance) => ({
+            label: balanceLabelOf(balance.amountMinor),
+            amount: Math.abs(balance.amountMinor),
+            currency: balance.currency,
+          }))}
           footer={
             <>
-              <CardFact>{t.group.total(formatAmount(totalExpenses, currency))}</CardFact>
+              <CardFact>{t.group.total(totalLabel)}</CardFact>
               <CardLink
                 label={t.group.accounts}
                 onPress={() => router.push(`/group/${groupId}/balances`)}
@@ -110,6 +128,7 @@ export default function GroupScreen() {
         </SectionHeading>
         {expenses.map((expense, i) => {
           const share = myShare(expense, currentMemberId);
+          const rowCurrency = expenseCurrency(expense, currency);
           return (
             <Row
               key={expense.id}
@@ -120,11 +139,11 @@ export default function GroupScreen() {
                 <RowFigure
                   caption={
                     share > 0
-                      ? t.group.yourShare(splitAmount(share, currency).value)
+                      ? t.group.yourShare(splitAmount(share, rowCurrency).value)
                       : t.group.notYourShare
                   }
                 >
-                  {formatAmount(expense.amount, currency)}
+                  {formatAmount(expense.amount, rowCurrency)}
                 </RowFigure>
               }
               last={i === expenses.length - 1}

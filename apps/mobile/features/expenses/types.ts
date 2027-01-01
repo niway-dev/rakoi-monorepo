@@ -5,6 +5,11 @@
  * Amounts are always integer céntimos.
  */
 
+export interface CurrencyAmount {
+  currency: string;
+  amountMinor: number;
+}
+
 export interface GroupSummary {
   id: string;
   name: string;
@@ -13,8 +18,10 @@ export interface GroupSummary {
   category: string;
   memberCount: number;
   totalExpenses: number;
+  totalExpensesByCurrency?: CurrencyAmount[];
   expenseCount: number;
   userBalance: number;
+  balancesByCurrency?: CurrencyAmount[];
 }
 
 export interface GroupMember {
@@ -35,6 +42,10 @@ export interface GroupDetail {
   inviteMaxUses: number | null;
   inviteUseCount: number;
   inviteExpiresAt: string | null;
+  totalExpenses?: number;
+  totalExpensesByCurrency?: CurrencyAmount[];
+  userBalance?: number;
+  balancesByCurrency?: CurrencyAmount[];
 }
 
 export interface GroupDetailResult {
@@ -47,6 +58,8 @@ export interface ExpenseRow {
   id: string;
   description: string;
   amount: number;
+  /** The currency the expense was recorded in; absent means the group currency. */
+  currencyCode?: string;
   splitType: string;
   createdAt: string;
   paidBy: { memberId: string; displayName: string; amount: number }[];
@@ -73,6 +86,21 @@ export interface SimplifiedDebt {
   amount: number;
 }
 
+export interface SimplifiedDebtByCurrency {
+  fromMemberId: string;
+  fromName: string;
+  toMemberId: string;
+  toName: string;
+  currency: string;
+  amountMinor: number;
+}
+
+export interface MemberCurrencyBalance {
+  memberId: string;
+  currency: string;
+  amountMinor: number;
+}
+
 export interface BalancesData {
   currentMemberId: string;
   currencyCode: string;
@@ -81,6 +109,8 @@ export interface BalancesData {
   memberBreakdown: MemberBreakdown[];
   simplifiedDebts: SimplifiedDebt[];
   settlements: SettlementRow[];
+  balancesByCurrency?: MemberCurrencyBalance[];
+  simplifiedDebtsByCurrency?: SimplifiedDebtByCurrency[];
 }
 
 export interface PaymentRow {
@@ -113,10 +143,12 @@ export interface SettleDebtInput {
   groupId: string;
   debtorId: string;
   creditorId: string;
-  /** Full debt amount (used to open the settlement), in céntimos. */
+  /** Full debt amount (used to open the settlement), in the debt currency. */
   debtAmount: number;
-  /** Amount actually paid now (≤ debtAmount, partial allowed), in céntimos. */
+  /** Amount actually paid now (≤ debtAmount, partial allowed), in the debt currency. */
   payAmount: number;
+  /** The debt's currency; a legacy settlement without one uses the group currency. */
+  fromCurrency: string;
   method: string;
   note?: string;
 }
@@ -127,6 +159,7 @@ export interface CreateExpenseInput {
   groupId: string;
   description: string;
   amount: number;
+  currencyCode?: string;
   splitType?: SplitType;
   payers: { memberId: string; amount: number }[];
   splits?: { memberId: string; amount: number; extraAmount?: number }[];

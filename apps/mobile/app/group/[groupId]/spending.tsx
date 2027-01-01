@@ -6,7 +6,12 @@ import { useI18n } from "@/components/marea/i18n";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
-import { spendingByExpense } from "@/features/expenses/expense-view";
+import { Caption } from "@/components/marea/text";
+import {
+  expenseTotalsByCurrency,
+  formatCurrencyAmounts,
+  spendingByExpense,
+} from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { errorMessage } from "@/lib/error-message";
 import { formatAmount } from "@/lib/format";
@@ -33,31 +38,58 @@ export default function SpendingScreen() {
   const { group, currentMemberId } = detail.data;
   const { expenses, totalExpenses } = balances.data;
   const currency = group.currencyCode;
-  const { total, items } = spendingByExpense(expenses, currentMemberId);
+  const spending = spendingByExpense(expenses, currentMemberId, currency);
+  const cardTotals =
+    spending.length > 0
+      ? spending.map((section) => ({
+          currency: section.currency,
+          amountMinor: section.total,
+        }))
+      : [{ currency, amountMinor: 0 }];
+  const [primary, ...others] = cardTotals;
+  const totalLabel = formatCurrencyAmounts(
+    expenseTotalsByCurrency(group.totalExpensesByCurrency, currency, totalExpenses),
+  );
 
   return (
     <Screen header={<StackHeader />} onRefresh={refresh}>
       <PageTitle subtitle={group.name}>{t.spending.title}</PageTitle>
       <MoneyCard
-        amount={total}
-        currency={currency}
+        amount={primary!.amountMinor}
+        currency={primary!.currency}
         label={t.spending.yourShare}
-        footer={<CardFact>{t.group.total(formatAmount(totalExpenses, currency))}</CardFact>}
+        more={others.map((other) => ({
+          label: "",
+          amount: other.amountMinor,
+          currency: other.currency,
+        }))}
+        footer={<CardFact>{t.group.total(totalLabel)}</CardFact>}
       />
       <View style={styles.list}>
-        {items.map((item, i) => (
-          <BarRow
-            key={item.id}
-            name={item.description}
-            amount={formatAmount(item.amount, currency)}
-            ratio={item.ratio}
-            highlight={i === 0}
-          />
+        {spending.map((section, sectionIndex) => (
+          <View key={section.currency} style={sectionIndex > 0 ? styles.nextCurrency : undefined}>
+            {spending.length > 1 ? (
+              <Caption style={styles.currency}>{section.currency}</Caption>
+            ) : null}
+            {section.items.map((item, i) => (
+              <BarRow
+                key={item.id}
+                name={item.description}
+                amount={formatAmount(item.amount, section.currency)}
+                ratio={item.ratio}
+                highlight={i === 0}
+              />
+            ))}
+          </View>
         ))}
       </View>
-      {items.length === 0 ? <Notice>{t.spending.empty}</Notice> : null}
+      {spending.length === 0 ? <Notice>{t.spending.empty}</Notice> : null}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ list: { paddingTop: 16 } });
+const styles = StyleSheet.create({
+  list: { paddingTop: 16 },
+  nextCurrency: { paddingTop: 12 },
+  currency: { paddingBottom: 4 },
+});

@@ -16,7 +16,7 @@ import { Caption, Txt } from "@/components/marea/text";
 import { useGroups } from "@/features/expenses/hooks";
 import type { GroupSummary } from "@/features/expenses/types";
 import { filterGroups } from "@/features/groups/filter-groups";
-import { balanceLabel, netByCurrency } from "@/features/groups/net-summary";
+import { balanceLabel, groupBalanceLines, netByCurrency } from "@/features/groups/net-summary";
 import { formatAmount } from "@/lib/format";
 import { groupInitials } from "@/lib/names";
 import { plural } from "@/lib/plural";
@@ -24,7 +24,8 @@ import { plural } from "@/lib/plural";
 function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
   const { colors } = useMarea();
   const { t } = useI18n();
-  const { userBalance: balance } = group;
+  const balances = groupBalanceLines(group);
+  const settled = balances.every((balance) => balance.amountMinor === 0);
   return (
     <Row
       minHeight={74}
@@ -32,14 +33,18 @@ function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
       title={group.name}
       caption={plural(group.memberCount, t.nouns.people)}
       right={
-        balance === 0 ? (
+        settled ? (
           <Caption weight={600} color={colors.winkText}>
             {balanceLabel(0, t)}
           </Caption>
         ) : (
-          <RowFigure caption={balanceLabel(balance, t)}>
-            {formatAmount(Math.abs(balance), group.currencyCode)}
-          </RowFigure>
+          <View style={styles.balances}>
+            {balances.map((balance) => (
+              <RowFigure key={balance.currency} caption={balanceLabel(balance.amountMinor, t)}>
+                {formatAmount(Math.abs(balance.amountMinor), balance.currency)}
+              </RowFigure>
+            ))}
+          </View>
         )
       }
       last={last}
@@ -134,5 +139,6 @@ const styles = StyleSheet.create({
   search: { paddingBottom: 12 },
   totals: { gap: 2, paddingBottom: 8 },
   totalsLine: { flexDirection: "row", flexWrap: "wrap", gap: 20 },
+  balances: { alignItems: "flex-end", gap: 2 },
   join: { paddingTop: 8 },
 });
