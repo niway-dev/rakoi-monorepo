@@ -20,7 +20,8 @@ const again = (queries: UseQueryResult<{ error: unknown } | undefined>[]) => () 
 
 /**
  * Everything the Inbox is made from, and what of it did not load. The sidebar
- * badge reads it too, so both count the same rows.
+ * badge counts the same rows on the server (`getPendingCount`), so a change to
+ * what is listed as waiting has to be made in both.
  *
  * It asks for the balances of every group that is not archived: a group's own
  * balance adds currencies together, so a zero there can still hide a debt or a

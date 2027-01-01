@@ -12,6 +12,7 @@ import type {
   IRecurringConfigRepository,
   ILedgerEntryRepository,
   IRecurringBillRepository,
+  IFriendshipRepository,
 } from "@rakoi/domain/repositories";
 
 export function mockGroupRepo(): IGroupRepository {
@@ -91,6 +92,7 @@ export function mockPaymentRepo(): IPaymentRepository {
     findBySettlementId: vi.fn(),
     updateStatus: vi.fn(),
     findPendingForCreditor: vi.fn(),
+    countAwaitingConfirmation: vi.fn(),
   } as unknown as IPaymentRepository;
 }
 
@@ -180,4 +182,18 @@ export function mockRecurringBillRepo(): IRecurringBillRepository {
     softDeleteBillEntries: vi.fn(),
     findAllActiveUserIds: vi.fn(),
   } as unknown as IRecurringBillRepository;
+}
+
+export function mockFriendshipRepo(): IFriendshipRepository {
+  return {
+    create: vi.fn(),
+    findBetweenUsers: vi.fn(),
+    findById: vi.fn(),
+    updateStatus: vi.fn(),
+    delete: vi.fn(),
+    getAcceptedFriends: vi.fn(),
+    getPendingReceived: vi.fn(),
+    getPendingSent: vi.fn(),
+    searchUsers: vi.fn(),
+  } as unknown as IFriendshipRepository;
 }

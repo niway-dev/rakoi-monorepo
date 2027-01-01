@@ -10,6 +10,7 @@ export default defineConfig({
     services: "src/services.ts",
     errors: "src/errors/index.ts",
     wallet: "src/wallet/index.ts",
+    inbox: "src/inbox/index.ts",
   },
 
   exports: {

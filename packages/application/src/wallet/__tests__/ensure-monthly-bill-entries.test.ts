@@ -292,4 +292,55 @@ describe("ensureMonthlyBillEntries and the month the bill was created", () => {
     expect(await entriesFor("2026-05-31T09:59:00Z", "2026-05", options)).toBe(1);
     expect(await entriesFor("2026-05-31T10:00:00Z", "2026-05", options)).toBe(0);
   });
+
+  // The sidebar's count and the wallet ask for the same month at the same time.
+  it("carries on when another request created the entry first", async () => {
+    const billRepo = mockRecurringBillRepo();
+    const ledgerRepo = mockLedgerEntryRepo();
+    vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([
+      activeBill,
+      { ...activeBill, id: "bill-2" },
+    ]);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([createdBillEntry]);
+    vi.mocked(billRepo.createEntry)
+      .mockRejectedValueOnce(new Error("duplicate key value violates unique constraint"))
+      .mockResolvedValue({ ...createdBillEntry, id: "bill-entry-2", recurringBillId: "bill-2" });
+    vi.mocked(ledgerRepo.create).mockResolvedValue(createdLedgerEntry);
+
+    const created = await Effect.runPromise(
+      ensureMonthlyBillEntries("user-1", "2026-05").pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.succeed(RecurringBillRepo, billRepo),
+            Layer.succeed(LedgerEntryRepo, ledgerRepo),
+          ),
+        ),
+      ),
+    );
+
+    expect(created.map((entry) => entry.recurringBillId)).toEqual(["bill-2"]);
+    expect(ledgerRepo.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails when an entry cannot be written and nobody else wrote it", async () => {
+    const billRepo = mockRecurringBillRepo();
+    vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([activeBill]);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.createEntry).mockRejectedValue(new Error("connection lost"));
+
+    const result = await Effect.runPromiseExit(
+      ensureMonthlyBillEntries("user-1", "2026-05").pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.succeed(RecurringBillRepo, billRepo),
+            Layer.succeed(LedgerEntryRepo, mockLedgerEntryRepo()),
+          ),
+        ),
+      ),
+    );
+
+    expect(result._tag).toBe("Failure");
+  });
 });

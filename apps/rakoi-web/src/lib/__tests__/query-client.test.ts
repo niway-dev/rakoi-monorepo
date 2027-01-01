@@ -4,6 +4,7 @@ vi.mock("@rakoi/web-ui", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/api-client", () => ({
   api: { groups: { listGroups: vi.fn().mockRejectedValue(new Error("down")) } },
+  orpc: { inbox: { getPendingCount: { key: () => ["pending-count"] } } },
 }));
 
 import { toast } from "@rakoi/web-ui";
@@ -48,5 +49,24 @@ describe("createQueryClient", () => {
 
     expect(toast.error).not.toHaveBeenCalled();
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), expect.anything());
+  });
+
+  // Confirming a payment, paying a bill, answering a request: any of them can
+  // change the sidebar's number, so none has to remember to say so.
+  it.each([
+    ["succeeds", () => Promise.resolve("done")],
+    ["fails", () => Promise.reject(new Error("down"))],
+  ])("counts what is waiting again when a mutation %s", async (_, mutationFn) => {
+    const client = createQueryClient();
+    const key = ["pending-count", { today: "2026-12-15" }];
+    client.setQueryData(key, { data: { count: 2 }, error: null });
+
+    await client
+      .getMutationCache()
+      .build(client, { mutationFn })
+      .execute(undefined)
+      .catch(() => {});
+
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 });

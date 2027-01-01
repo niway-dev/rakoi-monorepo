@@ -61,16 +61,26 @@ export const ensureMonthlyBillEntries = (
 
       const dueDate = getDueDate(year, mon, bill.dueDayOfMonth);
 
+      // The wallet and the sidebar's count ask for the same month at the same
+      // time: one entry per bill and month is allowed, so the later write fails.
       const billEntry = yield* Effect.tryPromise({
-        try: () =>
-          billRepo.createEntry({
-            recurringBillId: bill.id,
-            userId,
-            month,
-            dueDate,
-          }),
+        try: async () => {
+          try {
+            return await billRepo.createEntry({
+              recurringBillId: bill.id,
+              userId,
+              month,
+              dueDate,
+            });
+          } catch (error) {
+            const now = await billRepo.findEntriesByUserIdAndMonth(userId, month);
+            if (now.some((entry) => entry.recurringBillId === bill.id)) return null;
+            throw error;
+          }
+        },
         catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:createEntry" }),
       });
+      if (!billEntry) continue;
 
       yield* Effect.tryPromise({
         try: () =>

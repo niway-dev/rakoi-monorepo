@@ -8,6 +8,9 @@ const month = vi.hoisted(() => ({
   asked: [] as unknown[],
 }));
 
+// What the server says is waiting on the person.
+const pending = vi.hoisted(() => ({ ask: vi.fn() }));
+
 // The server and the browser's first paint have not hydrated yet.
 const page = vi.hoisted(() => ({ hydrated: true }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -27,6 +30,15 @@ vi.mock("@/lib/api-client", () => ({
     friends: { listPendingRequests: vi.fn() },
   },
   orpc: {
+    inbox: {
+      getPendingCount: {
+        key: () => ["pending-count"],
+        queryOptions: ({ input }: { input: { today: string } }) => ({
+          queryKey: ["pending-count", input],
+          queryFn: () => pending.ask(input),
+        }),
+      },
+    },
     wallet: {
       listBills: {
         queryOptions: () => ({
@@ -60,7 +72,6 @@ vi.mock("@rakoi/web-ui", async (importOriginal) => {
 import { toast } from "@rakoi/web-ui";
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
-import { inboxGroup, LUCIA, ME, request } from "../../inbox/__tests__/fixtures";
 import { Sidebar } from "../sidebar";
 import { groupSummary, renderInRouter } from "./render-in-router";
 
@@ -85,17 +96,7 @@ function renderSidebar(path = "/groups") {
 
 const groupLink = (name: RegExp) => screen.findByRole("link", { name });
 
-/** A group where someone says they paid me. */
-const waiting = inboxGroup("g-owed", "Viaje a Cusco", {
-  debts: [[LUCIA, ME, 5000]],
-  payments: [{ from: LUCIA, to: ME, amount: 5000 }],
-});
-
-const requests = (count: number) =>
-  vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
-    data: { received: Array.from({ length: count }, (_, i) => request(`f-${i}`)), sent: [] },
-    error: null,
-  });
+const waiting = (count: number) => pending.ask.mockResolvedValue({ data: { count }, error: null });
 
 const soles = { currency: "PEN", totalIn: 208086, totalOut: 0 };
 
@@ -105,11 +106,8 @@ beforeEach(() => {
   page.hydrated = true;
   vi.clearAllMocks();
   vi.mocked(api.groups.listGroups).mockResolvedValue({ data: GROUPS, error: null });
-  vi.mocked(api.groups.getBalances).mockImplementation(async ({ groupId }) => ({
-    data: (groupId === "g-owed" ? waiting : inboxGroup(groupId, "Quiet")).balances!,
-    error: null,
-  }));
-  requests(1);
+  pending.ask.mockReset();
+  waiting(2);
 });
 
 describe("Sidebar groups", () => {
@@ -265,27 +263,77 @@ describe("Sidebar groups", () => {
 
 describe("Sidebar navigation", () => {
   it("counts on Inbox what is waiting on me", async () => {
+    vi.stubEnv("TZ", "America/Lima");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Already the 1st in UTC.
+    vi.setSystemTime(new Date("2027-01-01T01:00:00.000Z"));
     await renderSidebar();
 
-    // One payment to confirm and one friend request.
     const inbox = await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
     expect(inbox).toHaveAttribute("href", "/inbox");
+    expect(pending.ask).toHaveBeenCalledWith({ today: "2026-12-31" });
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  // It used to fetch every group's balances, on every screen, for this number.
+  it("asks for the number alone", async () => {
+    await renderSidebar();
+    await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
+
+    expect(api.groups.getBalances).not.toHaveBeenCalled();
+    expect(api.friends.listPendingRequests).not.toHaveBeenCalled();
   });
 
   it("drops the badge when nothing is waiting", async () => {
     const { queryClient } = await renderSidebar();
     await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
 
-    requests(0);
-    vi.mocked(api.groups.getBalances).mockImplementation(async ({ groupId }) => ({
-      data: inboxGroup(groupId, "Quiet").balances!,
-      error: null,
-    }));
+    waiting(0);
     await act(() => queryClient.invalidateQueries());
 
     await waitFor(() =>
       expect(screen.getByRole("link", { name: /Inbox/ })).not.toHaveTextContent("waiting"),
     );
+  });
+
+  it("shows no number while it is being counted", async () => {
+    pending.ask.mockReturnValue(new Promise(() => {}));
+    await renderSidebar();
+    await groupLink(/Viaje a Cusco/);
+
+    expect(screen.getByRole("link", { name: /Inbox/ })).toHaveTextContent(/^Inbox$/);
+  });
+
+  it.each([
+    ["the request fails", () => pending.ask.mockRejectedValue(new Error("down"))],
+    [
+      "the server cannot count",
+      () => pending.ask.mockResolvedValue({ data: null, error: { message: "down" } }),
+    ],
+  ])("takes the number away when %s, rather than keep an old one", async (_, breakIt) => {
+    const { queryClient } = await renderSidebar();
+    await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
+
+    breakIt();
+    await act(() => queryClient.invalidateQueries());
+
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: /Inbox/ })).toHaveTextContent(/^Inbox$/),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("counts again every two minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderSidebar();
+    await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
+
+    waiting(5);
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+
+    expect(await screen.findByRole("link", { name: /Inbox.*5 waiting/ })).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("takes the brand name home, to the inbox", async () => {
@@ -295,7 +343,7 @@ describe("Sidebar navigation", () => {
   });
 
   it("stops the badge at 99+", async () => {
-    requests(119);
+    waiting(120);
     await renderSidebar();
 
     expect(await screen.findByRole("link", { name: /Inbox.*120 waiting/ })).toHaveTextContent(
@@ -447,18 +495,24 @@ describe("Sidebar wallet month", () => {
     vi.unstubAllEnvs();
   });
 
-  // The month before is for the badge: its unpaid bills are still waiting.
   it.each([
-    ["the server's until the page takes over", false, ["2026-12", "2027-01"]],
-    ["the person's once it has", true, ["2026-11", "2026-12"]],
+    ["the server's month until the page takes over", false, "2027-01"],
+    ["the person's once it has", true, "2026-12"],
   ])("asks for %s", async (_, hydrated, asked) => {
     page.hydrated = hydrated;
     await renderSidebar();
 
     await waitFor(() =>
-      expect((month.asked as { month: string }[]).map((input) => input.month).sort()).toEqual(
-        asked,
-      ),
+      expect((month.asked as { month: string }[]).map((input) => input.month)).toEqual([asked]),
     );
+  });
+
+  // The server's day is the UTC one: bills of "tomorrow" would be counted.
+  it("does not count before it knows the person's day", async () => {
+    page.hydrated = false;
+    await renderSidebar();
+    await groupLink(/Viaje a Cusco/);
+
+    expect(pending.ask).not.toHaveBeenCalled();
   });
 });

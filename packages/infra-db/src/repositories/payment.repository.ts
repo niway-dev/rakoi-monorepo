@@ -1,4 +1,5 @@
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, inArray, isNull, sql } from "drizzle-orm";
+import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import type { IPaymentRepository } from "@rakoi/domain/repositories";
 import { paymentTable, settlementTable } from "../schema";
 import type { DatabaseClient } from "../client";
@@ -61,6 +62,22 @@ export class PaymentRepository implements IPaymentRepository {
         ...(extra?.disputeReason !== undefined ? { disputeReason: extra.disputeReason } : {}),
       })
       .where(eq(paymentTable.id, paymentId));
+  }
+
+  async countAwaitingConfirmation(creditorMemberIds: string[]) {
+    if (creditorMemberIds.length === 0) return 0;
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(paymentTable)
+      .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+      .where(
+        and(
+          inArray(settlementTable.creditorId, creditorMemberIds),
+          isNull(settlementTable.deletedAt),
+          eq(paymentTable.status, PAYMENT_STATUSES.PAYMENT_SUBMITTED),
+        ),
+      );
+    return row?.count ?? 0;
   }
 
   async findPendingForCreditor(creditorMemberId: string) {

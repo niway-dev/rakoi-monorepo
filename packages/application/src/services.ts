@@ -12,6 +12,7 @@ import type {
   IRecurringConfigRepository,
   ILedgerEntryRepository,
   IRecurringBillRepository,
+  IFriendshipRepository,
 } from "@rakoi/domain/repositories";
 
 export class MemberRepo extends Context.Service<MemberRepo, IGroupMemberRepository>()(
@@ -62,3 +63,7 @@ export class RecurringBillRepo extends Context.Service<
   RecurringBillRepo,
   IRecurringBillRepository
 >()("@rakoi/RecurringBillRepo") {}
+
+export class FriendshipRepo extends Context.Service<FriendshipRepo, IFriendshipRepository>()(
+  "@rakoi/FriendshipRepo",
+) {}
