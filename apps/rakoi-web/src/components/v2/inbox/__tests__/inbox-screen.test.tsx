@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationRow } from "@rakoi/api-contract";
@@ -135,7 +135,10 @@ function serve(groups: InboxGroup[] = [cusco(), depa()]) {
     ok({ received: server.requests, sent: [] }),
   );
   api.notifications.getNotifications.mockImplementation(async () => ok(server.news));
-  api.notifications.markAllAsRead.mockResolvedValue(ok({ success: true }));
+  api.notifications.markAllAsRead.mockImplementation(async () => {
+    server.news = server.news.map((row) => ({ ...row, isRead: true }));
+    return ok({ success: true });
+  });
   wallet.getDashboard.mockImplementation(async ({ month }: { month: string }) =>
     ok(
       dashboard({
@@ -160,13 +163,20 @@ const rowWith = (section: HTMLElement, text: RegExp) => {
   return row;
 };
 
+// The day on screen is the person's own, so the machine's zone must not pick it.
+const zone = process.env.TZ;
+
 beforeEach(() => {
+  process.env.TZ = "America/Lima";
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-31T15:00:00.000Z"));
   serve();
 });
 
 afterEach(() => {
+  if (zone === undefined) delete process.env.TZ;
+  else process.env.TZ = zone;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -267,6 +277,32 @@ describe("InboxScreen", () => {
         groupId: "g-cusco",
       });
       expect(screen.getByTestId("pending-payment")).toBeInTheDocument();
+    });
+
+    it("says on each button which payment it acts on", async () => {
+      serve([
+        inboxGroup("g-cusco", "Viaje a Cusco", {
+          debts: [
+            [LUCIA, ME, 5000],
+            [MATEO, ME, 1200],
+          ],
+          payments: [
+            { from: LUCIA, to: ME, id: "p-1", amount: 5000 },
+            { from: MATEO, to: ME, id: "p-2", amount: 1200 },
+          ],
+        }),
+      ]);
+      await show();
+
+      const [lucia, mateo] = await within(await now()).findAllByTestId("pending-payment");
+      for (const name of ["Yes, I got it", "Dispute"]) {
+        expect(within(lucia!).getByRole("button", { name })).toHaveAccessibleDescription(
+          /Lucía says they paid you S\/\s50\.00/,
+        );
+        expect(within(mateo!).getByRole("button", { name })).toHaveAccessibleDescription(
+          /Mateo says they paid you S\/\s12\.00/,
+        );
+      }
     });
 
     it("can be disputed", async () => {
@@ -492,6 +528,30 @@ describe("InboxScreen", () => {
       await waitFor(() => expect(api.notifications.markAllAsRead).toHaveBeenCalledTimes(1));
     });
 
+    it("leaves it unread while the Friends sheet covers it", async () => {
+      const { router } = await renderInRouter(<InboxScreen />, "/inbox?friends=list");
+      await within(await region("News")).findByRole("link");
+      expect(api.notifications.markAllAsRead).not.toHaveBeenCalled();
+
+      await act(() => router.navigate({ to: "/inbox" }));
+
+      await waitFor(() => expect(api.notifications.markAllAsRead).toHaveBeenCalledTimes(1));
+    });
+
+    it("sends nothing on a later visit", async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const first = await show(client);
+      await waitFor(() => expect(api.notifications.markAllAsRead).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      first.unmount();
+
+      await show(client);
+      await within(await region("News")).findByRole("link");
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+
+      expect(api.notifications.markAllAsRead).toHaveBeenCalledTimes(1);
+    });
+
     it("does not mark anything when all of it was read", async () => {
       server.news = [notification({ isRead: true })];
       await show();
@@ -522,8 +582,14 @@ describe("InboxScreen", () => {
       const news = await region("News");
       await within(news).findAllByRole("link");
       expect(rows(news)).toHaveLength(5);
-      await user.click(within(news).getByRole("button", { name: "See 2 more" }));
+      const more = within(news).getByRole("button", { name: "See 2 more" });
+      expect(more).toHaveAttribute("aria-expanded", "false");
+      await user.click(more);
       expect(rows(news)).toHaveLength(7);
+      expect(within(news).getByRole("button", { name: "See less" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
     });
 
     it("can be tried again when it does not load", async () => {
@@ -538,6 +604,81 @@ describe("InboxScreen", () => {
 
       expect(await within(news).findByRole("link")).toBeInTheDocument();
     });
+  });
+
+  describe("once the last row is answered", () => {
+    const nothingElse = () => {
+      server.paid = true;
+      wallet.listBills.mockResolvedValue(ok([]));
+    };
+    const accepting = () =>
+      api.friends.acceptFriendRequest.mockImplementation(async () => {
+        server.requests = [];
+        return ok({ success: true });
+      });
+    const focused = (name: string, level: number) =>
+      waitFor(() => expect(screen.getByRole("heading", { level, name })).toHaveFocus());
+
+    it("moves the keyboard to where it says there is nothing left", async () => {
+      serve([
+        inboxGroup("g-cusco", "Viaje a Cusco", {
+          debts: [[LUCIA, ME, 5000]],
+          payments: [{ from: LUCIA, to: ME, id: "p-1", amount: 5000 }],
+        }),
+      ]);
+      server.requests = [];
+      nothingElse();
+      api.payments.confirmPayment.mockImplementation(async () => {
+        server.groups = [inboxGroup("g-cusco", "Viaje a Cusco")];
+        return ok({ success: true });
+      });
+      const user = userEvent.setup();
+      await show();
+
+      await user.click(await screen.findByRole("button", { name: "Yes, I got it" }));
+
+      await focused("Nothing to sort out", 2);
+    });
+
+    it("moves it to the first-group offer for someone with no group", async () => {
+      serve([]);
+      nothingElse();
+      accepting();
+      const user = userEvent.setup();
+      await show();
+
+      await user.click(await screen.findByRole("button", { name: "Accept Carla Vega" }));
+
+      await focused("You're not in a group yet", 2);
+    });
+
+    it("moves it to the page title when a load failure leaves no section", async () => {
+      serve([inboxGroup("g-cusco", "Viaje a Cusco")]);
+      wallet.getDashboard.mockResolvedValue(refused("down"));
+      wallet.listBills.mockResolvedValue(ok([]));
+      accepting();
+      const user = userEvent.setup();
+      await show();
+
+      await user.click(await screen.findByRole("button", { name: "Accept Carla Vega" }));
+
+      await focused("Inbox", 1);
+    });
+  });
+
+  it("asks for friend requests again while it stays open", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-31T15:00:00.000Z"));
+    server.requests = [];
+    await show();
+    await now();
+    expect(screen.queryByText(/sent you a friend request/)).not.toBeInTheDocument();
+
+    server.requests = [request("f-2", { name: "Diego Rojas" })];
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+
+    expect(await screen.findByText("Diego Rojas sent you a friend request")).toBeInTheDocument();
   });
 
   describe("states", () => {
@@ -597,7 +738,9 @@ describe("InboxScreen", () => {
       await show();
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("Couldn't load Depa en Miraflores.");
+      expect(alert).toHaveTextContent(
+        "Couldn't load Depa en Miraflores. Debts and payments there are missing.",
+      );
       expect(screen.getByTestId("pending-payment")).toBeInTheDocument();
       expect(screen.queryByRole("group", { name: "In your favor" })).not.toBeInTheDocument();
       expect(screen.queryByRole("group", { name: "You owe overall" })).not.toBeInTheDocument();

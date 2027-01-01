@@ -765,7 +765,7 @@
     "remindFor": "Recordarle a {name}",
     "remindWhatsappFor": "Recordarle a {name} por WhatsApp",
     "reminderSent": "Recordatorio enviado",
-    "balancesFailed": "No se pudo cargar {groups}. Falta lo que se debe ahí.",
+    "balancesFailed": "No se pudo cargar {groups}. Faltan las deudas y los pagos de ahí.",
     "groupsFailed": "No se pudieron cargar tus grupos.",
     "billsFailed": "No se pudieron cargar tus gastos.",
     "newsFailed": "No se pudieron cargar las novedades.",

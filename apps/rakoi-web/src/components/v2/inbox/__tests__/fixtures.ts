@@ -77,7 +77,13 @@ export function inboxGroup(
         debtorName: from.displayName,
         creditorName: to.displayName,
         fromCurrency: currency,
-        payments: [payment(row.id ?? `p-${id}-${index}`, row)],
+        payments: [
+          payment(row.id ?? `p-${id}-${index}`, {
+            submittedBy: from.id,
+            submitterName: from.displayName,
+            ...row,
+          }),
+        ],
       }),
     ),
   });

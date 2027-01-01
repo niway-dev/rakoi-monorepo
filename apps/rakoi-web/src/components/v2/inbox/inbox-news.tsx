@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button, Skeleton, toast } from "@rakoi/web-ui/v2";
@@ -70,18 +70,22 @@ const styles = stylex.create({
   },
 });
 
-const notificationsQueryOptions = () => ({
-  queryKey: ["notifications"],
-  queryFn: () => api.notifications.getNotifications({ limit: 50, offset: 0 }),
-  meta: { reportsOwnErrors: true },
-});
+const notificationsQueryOptions = () =>
+  queryOptions({
+    queryKey: ["notifications"],
+    queryFn: () => api.notifications.getNotifications({ limit: 50, offset: 0 }),
+    meta: { reportsOwnErrors: true },
+  });
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What others did, in words. Seeing it marks it as read. */
 export function InboxNews({ groups }: { groups: InboxGroup[] }) {
   const t = useTranslations("inbox");
+  const queryClient = useQueryClient();
   const query = useQuery(notificationsQueryOptions());
+  // The Friends sheet opens over the screen: nothing under it has been seen.
+  const covered = useSearch({ strict: false, select: (search) => search.friends !== undefined });
   const [expanded, setExpanded] = useState(false);
   const rows = query.data?.data ?? [];
   const failed = query.isError || !!query.data?.error || (!query.data && query.isFetched);
@@ -91,6 +95,11 @@ export function InboxNews({ groups }: { groups: InboxGroup[] }) {
       const result = await api.notifications.markAllAsRead({});
       if (result.error) throw new Error(result.error.message);
     },
+    // So a later visit, which starts from the cache, does not send it again.
+    onSuccess: () =>
+      queryClient.setQueryData(notificationsQueryOptions().queryKey, (old) =>
+        old?.data ? { ...old, data: old.data.map((row) => ({ ...row, isRead: true })) } : old,
+      ),
     onError: (error: Error) => {
       captureException(error, { source: "mark_all_notifications_read" });
       toast.error(t("markReadFailed"));
@@ -101,10 +110,10 @@ export function InboxNews({ groups }: { groups: InboxGroup[] }) {
   const marked = useRef(false);
   const { mutate } = markRead;
   useEffect(() => {
-    if (!unread || marked.current) return;
+    if (!unread || covered || marked.current) return;
     marked.current = true;
     mutate();
-  }, [unread, mutate]);
+  }, [unread, covered, mutate]);
 
   const items = parseNews(rows, groups);
   const shown = expanded ? items : items.slice(0, SHOWN);
@@ -127,7 +136,12 @@ export function InboxNews({ groups }: { groups: InboxGroup[] }) {
         </ul>
       )}
       {items.length > SHOWN && (
-        <Button variant="link" style={styles.more} onClick={() => setExpanded(!expanded)}>
+        <Button
+          variant="link"
+          style={styles.more}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
           {expanded ? t("seeLess") : t("seeMore", { n: String(items.length - SHOWN) })}
         </Button>
       )}

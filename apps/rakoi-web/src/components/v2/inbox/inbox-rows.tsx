@@ -98,6 +98,8 @@ export function PaymentRow({ item, onDispute }: { item: PaymentItem; onDispute: 
   const t = useTranslations("inbox");
   const tSettle = useTranslations("settleUp");
   const { payment } = item;
+  // With two payments waiting, each button has to say which one it answers.
+  const nameId = useId();
   const confirm = useConfirmPayment(item.groupId, payment.id);
   const method = METHOD_KEYS[payment.method];
   const via = t("via", {
@@ -110,14 +112,19 @@ export function PaymentRow({ item, onDispute }: { item: PaymentItem; onDispute: 
       rowKey={item.key}
       testId="pending-payment"
       avatarName={item.fullName}
-      name={tSettle("says", {
-        name: item.name,
-        amount: formatShellMoney(payment.amount, payment.currency),
-      })}
+      name={
+        <span id={nameId}>
+          {tSettle("says", {
+            name: item.name,
+            amount: formatShellMoney(payment.amount, payment.currency),
+          })}
+        </span>
+      }
       secondary={payment.note ? `${via} · “${payment.note}”` : via}
     >
       <Button
         style={styles.button}
+        aria-describedby={nameId}
         disabled={confirm.isPending}
         onClick={() => {
           const settle = keepFocus("now", item.key);
@@ -132,6 +139,7 @@ export function PaymentRow({ item, onDispute }: { item: PaymentItem; onDispute: 
       <Button
         variant="ghost"
         style={styles.button}
+        aria-describedby={nameId}
         disabled={confirm.isPending}
         onClick={onDispute}
       >

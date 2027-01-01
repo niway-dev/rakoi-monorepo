@@ -88,6 +88,13 @@ const styles = stylex.create({
   },
 });
 
+/*
+ * Answering the last row waiting takes its section along, so the keyboard goes
+ * to whatever stands in its place.
+ */
+const standIn = (here: boolean) =>
+  here ? { tabIndex: -1, "data-focus-heading": "now" satisfies FocusSection } : undefined;
+
 /** "Jueves 31 de diciembre", for the day the person is in. */
 function longDay(day: string, locale: string) {
   const words = new Intl.DateTimeFormat(dateLocale(locale), {
@@ -233,7 +240,13 @@ export function InboxScreen() {
   return (
     <div {...stylex.props(pageStyles.root)}>
       <header {...stylex.props(styles.header)}>
-        <h1 {...stylex.props(text.title, styles.title)}>{t("title")}</h1>
+        <h1
+          {...stylex.props(text.title, styles.title)}
+          // A load failure leaves an empty section out, with nothing in its place.
+          {...standIn(anyFailed && inbox.now.length === 0)}
+        >
+          {t("title")}
+        </h1>
         <p {...stylex.props(styles.date)}>{longDay(today, locale)}</p>
       </header>
 
@@ -274,7 +287,7 @@ export function InboxScreen() {
             <div {...stylex.props(pageStyles.main, styles.sections)}>
               {noGroups && (
                 <div {...stylex.props(styles.callout)}>
-                  <h2 {...stylex.props(text.title, styles.calloutTitle)}>
+                  <h2 {...stylex.props(text.title, styles.calloutTitle)} {...standIn(nothing)}>
                     {tRoot("shell.emptyTitle")}
                   </h2>
                   <p {...stylex.props(styles.note)}>{tRoot("shell.emptyDescription")}</p>
@@ -295,7 +308,9 @@ export function InboxScreen() {
               {nothing ? (
                 !noGroups && (
                   <div {...stylex.props(styles.callout)}>
-                    <h2 {...stylex.props(text.title, styles.calloutTitle)}>{t("emptyTitle")}</h2>
+                    <h2 {...stylex.props(text.title, styles.calloutTitle)} {...standIn(true)}>
+                      {t("emptyTitle")}
+                    </h2>
                     <p {...stylex.props(styles.note)}>{t("emptyDesc")}</p>
                   </div>
                 )

@@ -7,7 +7,7 @@ import { shiftMonth } from "../wallet/month-model";
 import { useDays } from "../wallet/use-days";
 import { buildInbox, type BillItem, type InboxGroup } from "./inbox-model";
 
-/** How often the balances are asked again, for what others do meanwhile. */
+/** How often the balances and friend requests are asked again, for what others do. */
 const REFRESH_MS = 120_000;
 
 /** A first load that never got there still counts while it is tried again. */
@@ -42,7 +42,7 @@ export function useInbox({ unnamed, kept }: { unnamed: string; kept?: BillItem[]
   const thisMonth = useQuery(walletMonthOptions(month));
   const lastMonth = useQuery(walletMonthOptions(shiftMonth(month, -1)));
   const bills = useQuery(walletBillsOptions());
-  const requests = useQuery(pendingRequestsQueryOptions());
+  const requests = useQuery({ ...pendingRequestsQueryOptions(), refetchInterval: REFRESH_MS });
 
   const groups: InboxGroup[] = active.map((group, index) => ({
     id: group.id,
