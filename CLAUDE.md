@@ -161,7 +161,8 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 
 ## Common Commands
 
-- `bun run db:push` — Push Drizzle schema to DB (run from monorepo root, NOT from packages/infra-db/)
+- `bun run db:generate --name <change>` — Write the SQL migration for a schema change (run from monorepo root). Every schema change needs one; tests fail without it
+- `bun run db:migrate` — Apply pending migrations. `db:push` is only for disposable databases, never production. Read `docs/features/database-migrations.md` before removing or renaming anything
 - `bun run db:studio` — Open Drizzle Studio to inspect DB
 - `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json` — Type-check the web app
 - `bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json` — Type-check the API app
