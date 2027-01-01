@@ -28,9 +28,9 @@ import {
   SettlementOverpaid,
 } from "@rakoi/application/errors";
 import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { formatMoneyForNotification } from "@rakoi/domain/money";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
-import { formatMoneyForNotification } from "./format-money";
 
 const db = createDatabaseClient(env.DATABASE_URL);
 

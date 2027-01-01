@@ -1,5 +1,5 @@
-import { CURRENCY_INFO, type Currency } from "@rakoi/domain/constants";
-import { CURRENCY_EXPONENT, isSupportedCurrency } from "@rakoi/domain/money";
+import { CURRENCY_INFO, type Currency } from "../constants";
+import { CURRENCY_EXPONENT, isSupportedCurrency } from "./currency";
 
 /**
  * Formats integer minor units for notification copy using the currency symbol

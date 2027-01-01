@@ -204,4 +204,38 @@ describe("disputePayment", () => {
       expect.objectContaining({ body: "Reason: Incorrect amount" }),
     );
   });
+
+  describe("currency of the amount in the title", () => {
+    async function titleFor(fromCurrency: string | null, groupCurrency: string) {
+      const settlementRepo = mockSettlementRepo();
+      vi.mocked(settlementRepo.findById).mockResolvedValue(
+        makeSettlement({ ...testSettlement, fromCurrency }),
+      );
+      vi.mocked(settlementRepo.updateRemainingAmount).mockResolvedValue(undefined);
+      const groupRepo = mockGroupRepo();
+      vi.mocked(groupRepo.findById).mockResolvedValue(
+        makeGroup({ ...testGroup, currencyCode: groupCurrency }),
+      );
+      const notificationRepo = mockNotificationRepo();
+      const layer = makeLayer({ settlementRepo, groupRepo, notificationRepo });
+      await run(disputePayment(paymentId, undefined, creditorUserId), layer);
+      return vi.mocked(notificationRepo.create).mock.calls[0]![0].title;
+    }
+
+    it("uses the currency the debt is in, not the group's", async () => {
+      expect(await titleFor("USD", "PEN")).toBe("Creditor User disputed your $50.00 payment");
+    });
+
+    it("uses the group's currency when the settlement has none", async () => {
+      expect(await titleFor(null, "USD")).toBe("Creditor User disputed your $50.00 payment");
+    });
+
+    it("uses the currency's own number of decimals", async () => {
+      expect(await titleFor("JPY", "PEN")).toBe("Creditor User disputed your JPY 5000 payment");
+    });
+
+    it("still writes soles as S/", async () => {
+      expect(await titleFor(null, "PEN")).toBe("Creditor User disputed your S/50.00 payment");
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoneyForNotification } from "../format-money";
+import { formatMoneyForNotification } from "../format";
 
 describe("formatMoneyForNotification", () => {
   it("formats PEN with its symbol and two decimals", () => {
