@@ -119,27 +119,31 @@ export function useDeleteExpense(groupId: string) {
 export const useGroupBalances = useGroupExpenses;
 
 /**
- * Settle a debt = open a settlement for the full debt, then record the payment
- * (partial allowed) — mirroring the web's two-step flow.
+ * Settle a debt = open a settlement for the full debt in the debt's currency,
+ * then record the payment (partial allowed) — mirroring the web's two-step flow.
  */
+export async function settleDebt(groupId: string, input: SettleDebtInput) {
+  const settlement = await createSettlement({
+    groupId,
+    debtorId: input.debtorId,
+    creditorId: input.creditorId,
+    amount: input.debtAmount,
+    fromCurrency: input.fromCurrency,
+  });
+  return createPayment({
+    groupId,
+    settlementId: settlement.id,
+    amount: input.payAmount,
+    method: input.method,
+    note: input.note,
+  });
+}
+
+/** Settle a debt from a component; the request itself lives in `settleDebt`. */
 export function useSettleDebt(groupId: string) {
   const invalidate = useInvalidateGroup(groupId);
   return useMutation({
-    mutationFn: async (input: SettleDebtInput) => {
-      const settlement = await createSettlement({
-        groupId,
-        debtorId: input.debtorId,
-        creditorId: input.creditorId,
-        amount: input.debtAmount,
-      });
-      return createPayment({
-        groupId,
-        settlementId: settlement.id,
-        amount: input.payAmount,
-        method: input.method,
-        note: input.note,
-      });
-    },
+    mutationFn: (input: SettleDebtInput) => settleDebt(groupId, input),
     onSuccess: invalidate,
   });
 }

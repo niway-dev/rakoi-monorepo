@@ -10,19 +10,21 @@ vi.mock("@rakoi/infra-db/client", () => ({
 
 vi.mock("@rakoi/infra-db/layers", async () => {
   const { Layer } = await import("effect");
-  const { MemberRepo, PaymentRepo, SettlementRepo, GroupRepo, NotificationRepo } =
+  const { MemberRepo, PaymentRepo, SettlementRepo, GroupRepo, NotificationRepo, ExpenseRepo } =
     await import("@rakoi/application/services");
   const stubMemberRepo = {} as unknown as InstanceType<typeof MemberRepo>;
   const stubPaymentRepo = {} as unknown as InstanceType<typeof PaymentRepo>;
   const stubSettlementRepo = {} as unknown as InstanceType<typeof SettlementRepo>;
   const stubGroupRepo = {} as unknown as InstanceType<typeof GroupRepo>;
   const stubNotificationRepo = {} as unknown as InstanceType<typeof NotificationRepo>;
+  const stubExpenseRepo = {} as unknown as InstanceType<typeof ExpenseRepo>;
   return {
     MemberRepoLive: vi.fn(() => Layer.succeed(MemberRepo, stubMemberRepo)),
     PaymentRepoLive: vi.fn(() => Layer.succeed(PaymentRepo, stubPaymentRepo)),
     SettlementRepoLive: vi.fn(() => Layer.succeed(SettlementRepo, stubSettlementRepo)),
     GroupRepoLive: vi.fn(() => Layer.succeed(GroupRepo, stubGroupRepo)),
     NotificationRepoLive: vi.fn(() => Layer.succeed(NotificationRepo, stubNotificationRepo)),
+    ExpenseRepoLive: vi.fn(() => Layer.succeed(ExpenseRepo, stubExpenseRepo)),
   };
 });
 
@@ -107,9 +109,108 @@ describe("paymentsRouter sendReminder", () => {
 
     expect(notificationRepoMock.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Ana reminds you: $12.50",
-        body: "You owe $12.50 in Depa",
+        title: "Ana reminds you: US$12.50",
+        body: "You owe US$12.50 in Depa",
       }),
     );
+  });
+
+  it("stores the reminder's currency in the notification data", async () => {
+    await callHandler(paymentsRouter.sendReminder as never, {
+      input: baseInput,
+      context: ctx,
+    });
+    await callHandler(paymentsRouter.sendReminder as never, {
+      input: { ...baseInput, currency: "USD" },
+      context: ctx,
+    });
+
+    const datas = notificationRepoMock.create.mock.calls.map(
+      (call) => JSON.parse((call[0] as { data: string }).data) as { currency?: string },
+    );
+    expect(datas.map((data) => data.currency)).toEqual(["PEN", "USD"]);
+  });
+
+  it("allows a USD reminder after a PEN one in the same group", async () => {
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1", currency: "PEN" }) },
+    ]);
+
+    const result = await callHandler(paymentsRouter.sendReminder as never, {
+      input: { ...baseInput, currency: "USD" },
+      context: ctx,
+    });
+
+    expect(result).toEqual({ data: { success: true }, error: null });
+    expect(notificationRepoMock.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks a second USD reminder after a USD one", async () => {
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1", currency: "USD" }) },
+    ]);
+
+    await expect(
+      callHandler(paymentsRouter.sendReminder as never, {
+        input: { ...baseInput, currency: "USD" },
+        context: ctx,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    expect(notificationRepoMock.create).not.toHaveBeenCalled();
+  });
+
+  it("counts a stored reminder without currency as the group's currency", async () => {
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1" }) },
+    ]);
+
+    await expect(
+      callHandler(paymentsRouter.sendReminder as never, {
+        input: baseInput,
+        context: ctx,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+
+    const result = await callHandler(paymentsRouter.sendReminder as never, {
+      input: { ...baseInput, currency: "USD" },
+      context: ctx,
+    });
+    expect(result).toEqual({ data: { success: true }, error: null });
+  });
+
+  it("counts a stored reminder without currency as a non-PEN group's currency", async () => {
+    groupRepoMock.findById.mockResolvedValue({
+      id: "g_1",
+      name: "Depa",
+      currencyCode: "USD",
+    });
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1" }) },
+    ]);
+
+    await expect(
+      callHandler(paymentsRouter.sendReminder as never, {
+        input: baseInput,
+        context: ctx,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  });
+
+  it("treats an empty stored currency as the group's currency", async () => {
+    groupRepoMock.findById.mockResolvedValue({
+      id: "g_1",
+      name: "Depa",
+      currencyCode: "USD",
+    });
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1", currency: "" }) },
+    ]);
+
+    await expect(
+      callHandler(paymentsRouter.sendReminder as never, {
+        input: baseInput,
+        context: ctx,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 });

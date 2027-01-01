@@ -47,6 +47,7 @@ export async function createSettlement(input: {
   debtorId: string;
   creditorId: string;
   amount: number;
+  fromCurrency?: string;
 }): Promise<{ id: string }> {
   const { groupId, ...body } = input;
   return unwrap(

@@ -2,14 +2,22 @@ import { Effect, Layer } from "effect";
 import { inArray } from "drizzle-orm";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
 import { RecurringBillRepository } from "@rakoi/infra-db/repositories";
-import { LedgerEntryRepoLive, RecurringBillRepoLive } from "@rakoi/infra-db/layers";
+import {
+  ExchangeRateRepoLive,
+  LedgerEntryRepoLive,
+  RecurringBillRepoLive,
+} from "@rakoi/infra-db/layers";
 import { userTable } from "@rakoi/infra-db/schemas";
 import { ensureMonthlyBillEntries } from "@rakoi/application/wallet";
+import { refreshExchangeRates } from "@rakoi/application/rates";
+import { RateSource } from "@rakoi/application/services";
 import { EmailService, ResendEmailProvider, EMAIL_TEMPLATE_VALUES } from "@rakoi/infra-email";
 import type { EmailTemplate, TemplateDataMap } from "@rakoi/infra-email";
+import { FrankfurterRateSource } from "@rakoi/infra-rates";
 import type { IRecurringBillRepository } from "@rakoi/domain/repositories";
 import { LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
 import { env } from "../env";
+import { runScheduledJobs } from "./scheduled-jobs";
 
 export interface CronDeps {
   now: Date;
@@ -74,7 +82,13 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
           type: LEDGER_ENTRY_TYPE.EXPENSE,
         });
         if (activeBills.length === 0) continue;
-        const totalAmount = activeBills.reduce((sum, b) => sum + b.amount, 0);
+        const totalsByCurrency = new Map<string, number>();
+        for (const bill of activeBills) {
+          totalsByCurrency.set(
+            bill.currency,
+            (totalsByCurrency.get(bill.currency) ?? 0) + bill.amount,
+          );
+        }
         await sendEmail(EMAIL_TEMPLATE_VALUES.BILLING_BEGINNING, user.email, {
           userName: user.name,
           month: label,
@@ -84,8 +98,7 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
             currency: b.currency,
             dueDay: b.dueDayOfMonth,
           })),
-          totalAmount,
-          currency: activeBills[0]!.currency,
+          totals: [...totalsByCurrency].map(([currency, amount]) => ({ currency, amount })),
           appUrl,
         });
       } catch (err) {
@@ -144,32 +157,46 @@ export async function handleScheduled(): Promise<void> {
   const db = createDatabaseClient(env.DATABASE_URL);
   const billRepo = new RecurringBillRepository(db);
   const appLayer = Layer.mergeAll(LedgerEntryRepoLive(db), RecurringBillRepoLive(db));
+  const ratesLayer = Layer.mergeAll(
+    ExchangeRateRepoLive(db),
+    Layer.succeed(RateSource, new FrankfurterRateSource()),
+  );
   const emailService = new EmailService(
     new ResendEmailProvider(env.RESEND_API_KEY),
     env.RESEND_FROM_EMAIL,
   );
 
-  await runBillingCron({
-    now: new Date(),
-    billRepo,
-    fetchUsers: async (userIds) => {
-      const rows = await db
-        .select({
-          id: userTable.id,
-          name: userTable.name,
-          email: userTable.email,
-          emailVerified: userTable.emailVerified,
-        })
-        .from(userTable)
-        .where(inArray(userTable.id, userIds));
-      return rows
-        .filter((r) => r.emailVerified)
-        .map(({ id, name, email }) => ({ id, name, email }));
+  await runScheduledJobs([
+    {
+      name: "billing",
+      run: () =>
+        runBillingCron({
+          now: new Date(),
+          billRepo,
+          fetchUsers: async (userIds) => {
+            const rows = await db
+              .select({
+                id: userTable.id,
+                name: userTable.name,
+                email: userTable.email,
+                emailVerified: userTable.emailVerified,
+              })
+              .from(userTable)
+              .where(inArray(userTable.id, userIds));
+            return rows
+              .filter((r) => r.emailVerified)
+              .map(({ id, name, email }) => ({ id, name, email }));
+          },
+          sendEmail: emailService.sendEmail.bind(emailService),
+          ensureEntries: async (userId, month) => {
+            await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer)));
+          },
+          appUrl: env.APP_URL,
+        }),
     },
-    sendEmail: emailService.sendEmail.bind(emailService),
-    ensureEntries: async (userId, month) => {
-      await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer)));
+    {
+      name: "rates",
+      run: () => run(refreshExchangeRates().pipe(Effect.provide(ratesLayer))),
     },
-    appUrl: env.APP_URL,
-  });
+  ]);
 }

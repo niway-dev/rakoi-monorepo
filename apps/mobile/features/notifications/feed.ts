@@ -1,4 +1,4 @@
-import { myShare, pendingPayments } from "@/features/expenses/expense-view";
+import { expenseCurrency, myShare, pendingPayments } from "@/features/expenses/expense-view";
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { BalancesData } from "@/features/expenses/types";
 import type { Catalog } from "@/i18n";
@@ -50,11 +50,10 @@ function expenseItems({ group, balances }: GroupBalances, now: Date, t: Catalog)
     .filter((e) => !e.paidBy.some((p) => p.memberId === currentMemberId))
     .filter((e) => now.getTime() - new Date(e.createdAt).getTime() < EXPENSE_WINDOW_MS)
     .map((e) => {
+      const currency = expenseCurrency(e, currencyCode);
       const share = myShare(e, currentMemberId);
       const part =
-        share > 0
-          ? t.activity.yourShare(splitAmount(share, currencyCode).value)
-          : t.activity.noShare;
+        share > 0 ? t.activity.yourShare(splitAmount(share, currency).value) : t.activity.noShare;
       return {
         kind: "expense",
         id: e.id,
@@ -67,7 +66,7 @@ function expenseItems({ group, balances }: GroupBalances, now: Date, t: Catalog)
           ),
           e.description,
         ),
-        detail: `${formatAmount(e.amount, currencyCode)}, ${part}`,
+        detail: `${formatAmount(e.amount, currency)}, ${part}`,
         createdAt: e.createdAt,
         unread: false,
       };

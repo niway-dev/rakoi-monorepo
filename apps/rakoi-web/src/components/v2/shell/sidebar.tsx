@@ -5,10 +5,9 @@ import { useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { useGroups } from "@/hooks/use-groups";
+import { usePendingCount } from "@/hooks/use-pending-count";
 import { useWalletDashboard } from "@/hooks/use-wallet-dashboard";
 import type { Theme } from "@/server-functions/get-theme";
-import { actionable } from "../inbox/inbox-model";
-import { useInbox } from "../inbox/use-inbox";
 import { NavRow } from "../primitives/nav-row";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { currencyTotals } from "../wallet/month-model";
@@ -112,9 +111,8 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
   // The wallet page reads the same month, so the two share one request.
   const { today } = useDays();
   const wallet = useWalletDashboard(today.slice(0, 7)).data?.data;
-  // The same rows the Inbox lists under "Your turn now". Best effort: a source
-  // that does not load leaves its rows out, and only the Inbox says so.
-  const waiting = actionable(useInbox({ unnamed: "" }).inbox.now);
+  // As many as the rows the Inbox lists under "Your turn now".
+  const waiting = usePendingCount();
 
   const groups = (groupsQuery.data?.data ?? []).filter((group) => !group.archivedAt);
 

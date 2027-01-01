@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
+import { MAX_MINOR_AMOUNT, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -77,6 +78,11 @@ const settlementRowSchema = z.object({
   // Multi-currency (doc 05): the debt's currency. NULL/absent = group currency
   // (legacy same-currency). Amounts above are always in this currency.
   fromCurrency: z.string().nullable().optional(),
+  // Cross-settlement audit metadata: what was paid in `toCurrency` and at
+  // which frozen rate. NULL/absent on same-currency rows.
+  toCurrency: z.string().nullable().optional(),
+  rate: z.string().nullable().optional(),
+  toAmount: z.number().nullable().optional(),
   createdAt: z.coerce.date(),
   payments: z.array(paymentRowSchema),
 });
@@ -131,7 +137,7 @@ const paymentSchema = z.object({
 const createPaymentInputSchema = z.object({
   groupId: z.string(),
   settlementId: z.string().min(1),
-  amount: z.number().int().positive(),
+  amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
   method: z.string().min(1),
   note: z.string().optional(),
 });
@@ -147,6 +153,11 @@ const settlementSchema = z.object({
   remainingAmount: z.number(),
   overpaymentAmount: z.number(),
   status: z.string(),
+  fromCurrency: z.string().nullable().optional(),
+  toCurrency: z.string().nullable().optional(),
+  rate: z.string().nullable().optional(),
+  rateSource: z.string().nullable().optional(),
+  toAmount: z.number().nullable().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
   resolvedAt: z.coerce.date().nullable(),
@@ -157,7 +168,7 @@ const createSettlementInputSchema = z.object({
   groupId: z.string().min(1),
   debtorId: z.string().min(1),
   creditorId: z.string().min(1),
-  amount: z.number().int().positive(),
+  amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
   // Multi-currency (doc 05, additive/optional). Same-currency: omit all →
   // implicit rate 1, existing flow unchanged. Cross-currency: send the three +
   // amountToMinor (server validates amountTo ≈ convert(amount, rate) ±1).
@@ -167,7 +178,7 @@ const createSettlementInputSchema = z.object({
     .string()
     .regex(/^\d+(\.\d{1,8})?$/)
     .optional(),
-  amountToMinor: z.number().int().positive().optional(),
+  amountToMinor: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
 });
 
 // --- Expense schemas ---
@@ -186,19 +197,29 @@ const expenseSchema = z.object({
 const createExpenseInputSchema = z.object({
   groupId: z.string().min(1),
   description: z.string().min(1).max(500),
-  amount: z.number().int().positive(),
+  amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
   splitType: z.enum(["even", "amounts", "extras"]).optional(),
-  payers: z.array(z.object({ memberId: z.string(), amount: z.number().int().positive() })).min(1),
+  payers: z
+    .array(
+      z.object({
+        memberId: z.string(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
+      }),
+    )
+    .min(1),
   splits: z
     .array(
       z.object({
         memberId: z.string(),
-        amount: z.number().int(),
-        extraAmount: z.number().int().optional(),
+        amount: z.number().int().min(0).max(MAX_MINOR_AMOUNT),
+        extraAmount: z.number().int().min(0).max(MAX_MINOR_AMOUNT).optional(),
       }),
     )
     .optional(),
   imageUrl: z.string().url().optional(),
+  // Optional so installed clients keep working: omitted means the group's
+  // currency on create and the expense's current currency on update.
+  currencyCode: z.enum(SUPPORTED_CURRENCIES).optional(),
 });
 
 // --- Group summary schema ---
@@ -208,6 +229,8 @@ const memberPreviewSchema = z.object({
   displayName: z.string(),
   initials: z.string(),
 });
+
+const currencyAmountSchema = z.object({ currency: z.string(), amountMinor: z.number() });
 
 const groupSummarySchema = z.object({
   id: z.string(),
@@ -219,6 +242,10 @@ const groupSummarySchema = z.object({
   totalExpenses: z.number(),
   expenseCount: z.number(),
   userBalance: z.number(),
+  // `totalExpenses` and `userBalance` add currencies together; kept for the
+  // mobile app. Balances that come to zero are left out.
+  totalExpensesByCurrency: z.array(currencyAmountSchema),
+  userBalancesByCurrency: z.array(currencyAmountSchema),
   pinnedAt: z.coerce.date().nullable(),
   importantAt: z.coerce.date().nullable(),
   archivedAt: z.coerce.date().nullable(),
@@ -237,9 +264,11 @@ const groupDetailSchema = z.object({
   inviteUseCount: z.number(),
   inviteExpiresAt: z.coerce.date().nullable(),
   totalExpenses: z.number(),
+  totalExpensesByCurrency: z.array(currencyAmountSchema).optional(),
   expenseCount: z.number(),
   memberCount: z.number(),
   userBalance: z.number(),
+  balancesByCurrency: z.array(currencyAmountSchema).optional(),
   type: z.string(),
   category: z.string(),
   userPinnedAt: z.coerce.date().nullable(),
@@ -276,7 +305,7 @@ const groupSchema = z.object({
 const createGroupInputSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  currencyCode: z.string().optional(),
+  currencyCode: z.enum(SUPPORTED_CURRENCIES).optional(),
 });
 
 // --- New schemas for expanded routes ---

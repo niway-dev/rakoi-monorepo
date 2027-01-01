@@ -9,7 +9,12 @@ import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
 import { DeleteExpenseSheet } from "@/features/expenses/delete-expense-sheet";
-import { expenseShares, myShare, paidBySentence } from "@/features/expenses/expense-view";
+import {
+  expenseCurrency,
+  expenseShares,
+  myShare,
+  paidBySentence,
+} from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
 import { formatDay } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
@@ -40,7 +45,7 @@ export default function ExpenseScreen() {
   }
 
   const { group, members, currentMemberId } = detail.data;
-  const currency = group.currencyCode;
+  const currency = expenseCurrency(expense, group.currencyCode);
   const names = shortNames(members, currentMemberId, t);
   const mine = myShare(expense, currentMemberId);
 

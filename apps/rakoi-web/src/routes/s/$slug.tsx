@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
 import { api } from "@/lib/api-client";
+import { formatAmount } from "@/lib/format";
 import { ShareSummaryLoading, ShareSummaryView } from "@/components/share-page/share-summary-view";
-import type { ShareSummaryData } from "@/components/share-page/share-summary-view";
+import {
+  shareDebts,
+  shareTotals,
+  type ShareSummaryData,
+} from "@/components/share-page/share-model";
 
 const shareSummaryQueryOptions = (slug: string) =>
   queryOptions({
@@ -37,11 +40,11 @@ export const Route = createFileRoute("/s/$slug")({
     if (!data) {
       return { meta: [{ title: "Rakoi — Summary not found" }] };
     }
-    const info = CURRENCY_INFO[data.currency as Currency];
-    const total = info
-      ? `${info.symbol}${(data.total_expenses / 100).toFixed(info.decimalPlaces)}`
-      : `${data.total_expenses}`;
-    const description = `${data.members.length} members · Total: ${total} · ${data.settlements.length} settlement${data.settlements.length !== 1 ? "s" : ""} pending`;
+    const totals = shareTotals(data)
+      .map(({ currency, amountMinor }) => formatAmount(amountMinor, currency))
+      .join(" + ");
+    const pendingSettlements = shareDebts(data).length;
+    const description = `${data.members.length} members · Total: ${totals} · ${pendingSettlements} settlement${pendingSettlements !== 1 ? "s" : ""} pending`;
 
     return {
       meta: [

@@ -41,10 +41,11 @@ landing, sign-in, join and shared summary screens have their own header.
 
 1. `routes/_authenticated.tsx` wraps every signed-in screen in `AppShell`, except `/join/$inviteCode`.
    `usesShell` holds that rule, and `__root.tsx` reads it to show `PublicHeader` everywhere else.
-2. The sidebar lists groups from `use-groups`, pinned first, with what you owe or are owed.
-   Beside a screen only that list scrolls. Groups where nobody owes you and you owe nobody
-   (`lib/groups/is-settled.ts`) fold into "Settled groups" under it, which starts open when the group
-   on screen is one of them. A search looks through both at once.
+2. The sidebar lists groups from `use-groups`, pinned first, with what you owe or are owed in each
+   currency (`userBalancesByCurrency`): soles first, each amount on its own line, under "You owe" or
+   "You're owed". A group is settled only when no currency has a balance (`lib/groups/is-settled.ts`).
+   Beside a screen only that list scrolls. Settled groups fold into "Settled groups" under it, which
+   starts open when the group on screen is one of them. A search looks through both at once.
 3. Below 888 px, `/groups` shows the sidebar as the whole screen. Other screens get a top bar whose
    menu button opens the sidebar in a sheet.
 4. Friends live in a sheet opened by `?friends=list|requests` on any signed-in address. `/friends`
@@ -80,7 +81,9 @@ landing, sign-in, join and shared summary screens have their own header.
     either tab stays there, since both list it. `?add` and `?edit` drop `?friends` and `?panel` from the
     address, so closing the sheet opens no other one.
 11. Creating and editing happen only in the sheet. `/groups/$groupId/recurring` redirects to the
-    group, whose "Recurring" section lists, pauses and generates.
+    group, whose "Recurring" section lists, pauses and generates, and shows the next date of each
+    active item. The server adds each one on its due date
+    ([how and why](../../apps/documentation/src/content/docs/features/groups/billing-periods.mdx)).
 12. `/wallet` (`components/v2/wallet`) reads the dashboard of the month in `?month=`.
     `month-model.ts` orders the server's totals per currency, the movements and the bills;
     `use-wallet-actions.ts` holds the changes. The sidebar shows the current month's amount, one line
@@ -94,12 +97,17 @@ landing, sign-in, join and shared summary screens have their own header.
 14. `/inbox` (`components/v2/inbox`) has no endpoint of its own. `use-inbox.ts` reads the group list,
     the balances of every group that is not archived, the wallet dashboard of this month and the one
     before, the recurring bills and the pending friend requests. `inbox-model.ts` (`buildInbox`) turns
-    them into the two lists and the totals per currency. The sidebar badge runs the same hook and
-    counts "Your turn now". With N groups that is N + 5 requests on any signed-in screen, and the
+    them into the two lists and the totals per currency. With N groups that is N + 5 requests, and the
     balances and friend requests are asked again every two minutes; the screen adds one for the
-    notifications. The badge is best effort: a source that does not load leaves its rows out of the
-    count, and only the Inbox itself says something is missing.
-15. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
+    notifications.
+15. The sidebar's Inbox badge is one request, `GET /api/v1/inbox/pending-count?today=YYYY-MM-DD`
+    (`usePendingCount`, application use case `getPendingCount`). It returns as many as the rows under
+    "Your turn now": payments waiting for your confirmation in groups that are not archived, unpaid
+    expense bills of this month and the last due by `today`, and friend requests received. Like the
+    wallet dashboard, it first creates the month's missing bill entries. The browser sends its own
+    day, so nothing is asked before hydration. It is asked again every two minutes and after every
+    mutation (`createQueryClient`). While it loads or fails, the badge shows no number.
+16. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
     in the reader's language and falls back to the server's English title. Opening the Inbox marks
     them all read, once the Friends sheet is not covering it. `/notifications` redirects to the
     Inbox.
@@ -137,13 +145,14 @@ landing, sign-in, join and shared summary screens have their own header.
 - **One simplified list of debts replaces the other debt views.** The pair-by-pair cards, their
   expense chains, the consolidation summary and the view switch are gone. _Rejected:_ keeping them
   behind a toggle, which the design drops. _Reopen when:_ people cannot tell why they owe someone.
-- **In-app reminders are for debts in soles or dollars.** The endpoint takes no other currency,
-  though the API accepts any string as a group's currency. Other currencies on the group screen,
-  and people without an account, get the WhatsApp reminder. _Reopen when:_ the apps offer another
-  currency.
+- **In-app reminders are offered for debts in any of the ten supported currencies.** The endpoint
+  takes only those currencies and reaches only members still in the group with an account; other
+  debts and people without an account get the WhatsApp reminder. _Rejected:_ keeping in-app
+  reminders to soles and dollars now that the endpoint accepts every supported currency. _Reopen
+  when:_ the API accepts a currency outside the ten or reminders reach people without an account.
 - **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
   removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
-  adds currencies together. _Reopen when:_ people look for one person's total.
+  counts only the group's currency. _Reopen when:_ people look for one person's total.
 - **The group's category is folded under its name.** The design has no category, and this sheet is
   the only place to change it. _Rejected:_ dropping it, or six buttons always open. _Reopen when:_
   the app shows categories, or stops storing them.
@@ -167,8 +176,9 @@ landing, sign-in, join and shared summary screens have their own header.
   every year are no longer offered; items that already have them still display. _Rejected:_ four
   choices, which the design drops. _Reopen when:_ people ask for them.
 - **A weekly item's billing day is its start date's day, capped at 28, and is not asked.** The API
-  requires the field. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ the
-  server generates weekly items by itself and needs a chosen day.
+  requires the field, and the server ignores it for weekly items: they count seven days from the
+  start date. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ people want a
+  weekly item on another weekday than the one it starts on.
 - **A new bill is always active.** The old dialog could create it paused. _Rejected:_ an "Active"
   switch on a form that adds; pause it from the recurring tab. _Reopen when:_ people create paused bills.
 - **Income goes only to "My wallet" and cannot repeat.** The API has neither group income nor
@@ -202,8 +212,17 @@ landing, sign-in, join and shared summary screens have their own header.
   stepper. _Rejected:_ the design's stepper above the tabs, which moves them between tabs.
   _Reopen when:_ the recurring tab has a month too.
 
-- **The Inbox is composed in the browser.** _Rejected:_ a new endpoint, left out to keep this change
-  on the web. _Reopen when:_ the N + 5 requests are slow or costly.
+- **The Inbox is composed in the browser; only its badge is counted on the server.** The badge is on
+  every signed-in screen, so it must not cost a request per group. _Rejected:_ building the badge
+  from the Inbox's own requests, and an endpoint for the whole Inbox. _Reopen when:_ the screen's
+  N + 5 requests are slow or costly.
+- **Every finished mutation refreshes the badge.** One `MutationCache` handler, at the price of one
+  small request after a change that did not affect the number. _Rejected:_ each mutation naming the
+  count, which the next one added would forget.
+- **The group list keeps its two single figures and adds the per-currency ones.** The mobile app
+  and web read `userBalancesByCurrency`; `userBalance` and `totalExpenses`, which count only the
+  group's currency, stay for installed mobile versions. _Reopen when:_ no installed version reads
+  them.
 - **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
   read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
   sidebar badge counts what needs an answer instead. _Reopen when:_ people lose track of what is new.
@@ -227,11 +246,17 @@ landing, sign-in, join and shared summary screens have their own header.
   day is midnight UTC. Read the first in local time and the second in UTC.
 - Bill entries are created when the month asked for is the current one in any time zone. The month
   filter still cuts at UTC midnight.
-- **Server follow-up: a new bill can show as overdue last month.** On the first day of a month, while
-  some time zone is still in the previous one, reading that month's dashboard creates its entries
-  (`isMonthCurrentInAnyTimezone`, then `ensureMonthlyBillEntries`, which ignores when a bill was
-  created). The Inbox reads the previous month from every signed-in screen, so a bill added in those
-  hours can appear under "Your turn now" as overdue.
+- A bill gets no entry for a month before it was created. `createdAt` is UTC and the server does not
+  know the person's time zone, so around a month change it could be either month. For the month the
+  person is in, the earlier one is believed, so a bill added on the evening of the 31st is not lost.
+  For a month before it, which needs the caller to say which month they are in (`currentMonth` on
+  the dashboard, `today` on the pending count), the later one is believed, so a bill added in the
+  first hours of the 1st is not overdue in the month before. A caller that does not say, as the
+  mobile app does not, gets the first rule for every month: a bill added in the first 12 hours (UTC)
+  of a month can still get an entry in the month before there. The web's server render does not know
+  either, so it leaves an earlier month in the address to the browser.
+- One bill has at most one entry per month (a unique index). The wallet and the pending count ask at
+  the same time, so `ensureMonthlyBillEntries` carries on when the other request wrote it first.
 - The wallet's recurring entries are bills when money goes out and recurring income when it comes
   in. The web does not show recurring income that has not been received (`expectedIncome`).
 - `updateBill` gives an unpaid bill of the current month the new amount, unless that month has its
@@ -258,7 +283,10 @@ landing, sign-in, join and shared summary screens have their own header.
   A screen that wants them sets them.
 - Mounting a second `Toaster` shows every toast twice.
 - A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
-  shows old numbers for up to 30 seconds.
+  shows old numbers for up to 30 seconds. The Inbox badge needs nothing: any `useMutation` on the
+  app's query client refreshes it. A write made outside `useMutation` would not.
+- What counts as "Your turn now" is written twice: `buildInbox` for the screen and
+  `getPendingCount` for the badge. Change both.
 - The `_authenticated` loader runs on entering the layout, not between signed-in screens.
 - End-to-end specs find the people sheet by its `people-panel` test id, and a person by their row:
   the "added" toast repeats the name.
@@ -273,9 +301,10 @@ landing, sign-in, join and shared summary screens have their own header.
 - Updating the summary keeps the same link: `generateShareSummary` reuses the slug.
 - The server stores the splits the client sends and allows their sum to be one smallest unit off.
   Equal parts give the leftover to the first people in the list: you first, then by name. The API
-  returns members in no fixed order, so the form sorts them.
-- A new expense takes the group's currency; an edited one keeps its own. Some currencies have no
-  minor unit: convert with the currency's exponent, never by 100.
+  returns members in the order they joined; the form sorts them its own way.
+- A new expense takes the group's currency and an edited one keeps its own unless the API client
+  sends `currencyCode`; the web form still sends none. Some currencies have no minor unit: convert
+  with the currency's exponent, never by 100.
 - A new expense cannot be saved while the group is being refetched, so a person added a moment ago
   is not left out of the split.
 - End-to-end specs find the add sheet by its `add-sheet` test id. Its people are listed by short
@@ -284,9 +313,14 @@ landing, sign-in, join and shared summary screens have their own header.
   (`noValidate`).
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
   the sentences are computed per currency.
-- The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
-  legacy `memberBreakdown` balance adds currencies together, and so does the `userBalance` the
-  group list and the sidebar show, which can disagree with the card in a group with two currencies.
+- The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. Legacy
+  fields (`memberBreakdown`, `simplifiedDebts`, `totalExpenses` and `userBalance`) count only the
+  group's currency, and a payment reduces a debt only in its settlement's currency (NULL means the
+  group's). The group list carries `userBalancesByCurrency` and `totalExpensesByCurrency`; the
+  group detail carries `balancesByCurrency` and `totalExpensesByCurrency`; the sidebar shows one
+  line per currency and counts a group as settled only when every currency is zero. The share page
+  renders totals, member balances and debts per currency from the snapshot's optional fields and
+  falls back to the legacy fields for old snapshots.
 - The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
   hydration fails for people in other time zones.
 - The server books a payment on the newest open settlement of the pair in that currency and refuses
@@ -300,18 +334,21 @@ landing, sign-in, join and shared summary screens have their own header.
   only the creditor can confirm it.
 - A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
   means the group's currency.
-- "Payment confirmed" and "payment disputed" notifications written by the server say "S/" whatever
-  the currency; the reminder uses the debt's. The Inbox rebuilds them from the payment.
-- `GroupSummary.userBalance` can be zero in a group with open debts in two currencies, so the Inbox
-  fetches the balances of every group, not only those with a balance.
+- The server writes "Payment confirmed" and "payment disputed" titles in the debt's currency
+  (`formatMoneyForNotification`), using the settlement's `fromCurrency` or the group's currency
+  when it is empty; the reminder uses the debt's. Rows written before that fix say "S/" whatever
+  the currency, so the Inbox still rebuilds them from the payment.
+- `GroupSummary.userBalance` counts only the group's currency and can be zero while debts in another
+  currency are open, so the Inbox fetches the balances of every group, not only those with a balance.
 - A payment waiting for confirmation has no notification. It is only in
   `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
 - TanStack Query puts a failed query with no data back to "pending" when it is asked again. Use
   `isFetched` to tell the first load from a retry.
-- An expense does not say which recurring item created it, so rows cannot be marked as repeating.
+- The API does not tell the web which recurring item created an expense, so rows cannot be marked as
+  repeating. A billing period records it, for periods created since the daily job exists.
 - A day past 28 chosen for a wallet bill stays in the form while it points at a group, which gets 28. The bill itself falls on the last day of shorter months.
-- A group recurring item is not charged by itself. The only cron handles wallet bills; a group
-  expense appears when an admin picks "Generate now". The sheet's hint says so.
+- A group recurring item is added by the daily 09:00 UTC job on its due date, so one created today
+  and due today appears at the next run. "Generate now" creates the next one early.
 - A recurring item has one payer, and the server accepts it from group admins only. The sheet
   disables repeating and says why in both cases.
 - An equal split omits `memberIds` when everyone takes part, so people who join later are included.

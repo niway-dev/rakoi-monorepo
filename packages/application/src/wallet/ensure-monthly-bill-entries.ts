@@ -7,6 +7,7 @@ import {
 import type { RecurringBillEntry } from "@rakoi/domain/types";
 import { LedgerEntryRepo, RecurringBillRepo } from "../services";
 import { InternalError } from "../errors";
+import { earliestMonthAt, latestMonthAt } from "./month";
 
 function getDueDate(year: number, month: number, dueDayOfMonth: number): Date {
   const lastDay = new Date(year, month, 0).getDate();
@@ -14,9 +15,20 @@ function getDueDate(year: number, month: number, dueDayOfMonth: number): Date {
   return new Date(year, month - 1, day);
 }
 
+/**
+ * Gives every active bill its entry for `month`, never for a month before the
+ * bill was created. `createdAt` does not say which month the person was in, so
+ * around a month change it can be either of two:
+ *
+ * - The month they are in, or one nobody told us about: take the earlier one, so
+ *   a bill created on the evening of the 31st keeps that month's entry.
+ * - A month before `currentMonth`, the one the caller is in: take the later one,
+ *   so a bill created in the first hours of a month is not overdue in the last.
+ */
 export const ensureMonthlyBillEntries = (
   userId: string,
   month: string,
+  { currentMonth }: { currentMonth?: string } = {},
 ): Effect.Effect<RecurringBillEntry[], InternalError, LedgerEntryRepo | RecurringBillRepo> =>
   Effect.gen(function* () {
     const ledgerRepo = yield* LedgerEntryRepo;
@@ -41,22 +53,34 @@ export const ensureMonthlyBillEntries = (
     const withEntry = new Set(existing.map((entry) => entry.recurringBillId));
 
     const created: RecurringBillEntry[] = [];
+    const isPast = currentMonth !== undefined && month < currentMonth;
+    const creationMonthOf = isPast ? latestMonthAt : earliestMonthAt;
 
     for (const bill of activeBills) {
-      if (withEntry.has(bill.id)) continue;
+      if (withEntry.has(bill.id) || month < creationMonthOf(bill.createdAt)) continue;
 
       const dueDate = getDueDate(year, mon, bill.dueDayOfMonth);
 
+      // The wallet and the sidebar's count ask for the same month at the same
+      // time: one entry per bill and month is allowed, so the later write fails.
       const billEntry = yield* Effect.tryPromise({
-        try: () =>
-          billRepo.createEntry({
-            recurringBillId: bill.id,
-            userId,
-            month,
-            dueDate,
-          }),
+        try: async () => {
+          try {
+            return await billRepo.createEntry({
+              recurringBillId: bill.id,
+              userId,
+              month,
+              dueDate,
+            });
+          } catch (error) {
+            const now = await billRepo.findEntriesByUserIdAndMonth(userId, month);
+            if (now.some((entry) => entry.recurringBillId === bill.id)) return null;
+            throw error;
+          }
+        },
         catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:createEntry" }),
       });
+      if (!billEntry) continue;
 
       yield* Effect.tryPromise({
         try: () =>

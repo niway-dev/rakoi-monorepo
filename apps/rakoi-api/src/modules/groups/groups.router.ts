@@ -58,6 +58,8 @@ import {
   InvalidPayers,
   InvalidSplits,
   InvalidExtras,
+  CurrencyLockedBySettlements,
+  CurrencyChangedConcurrently,
   SettlementNotFound,
   SettlementOverpaid,
   AlreadySettled,
@@ -209,6 +211,9 @@ export const groupsRouter = impl.router({
           remainingAmount: s.remainingAmount,
           status: s.status,
           fromCurrency: s.fromCurrency,
+          toCurrency: s.toCurrency,
+          rate: s.rate,
+          toAmount: s.toAmount,
           createdAt: s.createdAt,
           payments: payments.map((p) => ({
             id: p.id,
@@ -227,7 +232,11 @@ export const groupsRouter = impl.router({
       }),
     );
 
-    const totalExpenses = expensesRaw.reduce((sum, e) => sum + e.amount, 0);
+    // Legacy total counts only the group's currency; per-currency expense totals
+    // live in `totalExpensesByCurrency` on listGroups and getGroupDetail.
+    const totalExpenses = expensesRaw
+      .filter((e) => e.currencyCode === group.currencyCode)
+      .reduce((sum, e) => sum + e.amount, 0);
 
     // Multi-currency (doc 04): per-(member,currency) ledger + debts simplified
     // per currency. Additive — legacy fields above stay identical for
@@ -398,6 +407,18 @@ export const groupsRouter = impl.router({
       }
       if (e instanceof InvalidPayers || e instanceof InvalidSplits || e instanceof InvalidExtras) {
         throw new ORPCError("BAD_REQUEST", { message: String(e) });
+      }
+      if (e instanceof CurrencyLockedBySettlements) {
+        throw new ORPCError("CURRENCY_LOCKED_BY_SETTLEMENTS", {
+          status: 409,
+          message: "Cannot change the currency after payments were made in it",
+        });
+      }
+      if (e instanceof CurrencyChangedConcurrently) {
+        throw new ORPCError("CURRENCY_CHANGED_CONCURRENTLY", {
+          status: 409,
+          message: "The expense's currency changed while it was being updated",
+        });
       }
       logError("api:updateExpense", String(e), { userId });
       throw new ORPCError("BAD_REQUEST", { message: "Failed to update expense" });

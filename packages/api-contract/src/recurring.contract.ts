@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
+import { MAX_MINOR_AMOUNT } from "@rakoi/domain/money";
 
 const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({ data: dataSchema.nullable(), error: z.object({ message: z.string() }).nullable() });
@@ -17,6 +18,8 @@ const recurringConfigSchema = z.object({
   memberIds: z.string().nullable(),
   startDate: z.coerce.date(),
   isActive: z.boolean(),
+  /** Day the next cycle is added by itself. Null while paused or not scheduled yet. */
+  nextDueDate: z.coerce.date().nullable(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -58,7 +61,7 @@ export const recurringContract = {
       z.object({
         groupId: z.string().min(1),
         name: z.string().min(1),
-        amount: z.number().int().positive(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
         frequency: z.string().min(1),
         billingDay: z.number().int().min(1).max(28),
         splitMode: z.string().min(1),
@@ -114,7 +117,7 @@ export const recurringContract = {
         groupId: z.string().min(1),
         configId: z.string().min(1),
         name: z.string().min(1).optional(),
-        amount: z.number().int().positive().optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
         frequency: z.string().min(1).optional(),
         billingDay: z.number().int().min(1).max(28).optional(),
         splitMode: z.string().min(1).optional(),

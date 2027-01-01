@@ -30,26 +30,32 @@ const groupExpenseEntry = {
 };
 
 describe("syncLedgerEntry", () => {
-  it("updates amount and marks syncStatus as SYNCED", async () => {
+  it("updates amount, copies the currency and marks syncStatus as SYNCED", async () => {
     const repo = mockLedgerEntryRepo();
     vi.mocked(repo.findById).mockResolvedValue(groupExpenseEntry);
     vi.mocked(repo.update).mockResolvedValue({
       ...groupExpenseEntry,
       amount: 15000,
+      currency: "USD",
       syncStatus: LEDGER_SYNC_STATUS.SYNCED,
     });
 
     const result = await Effect.runPromise(
-      syncLedgerEntry({ entryId: "entry-1", newAmount: 15000 }, "user-1").pipe(
+      syncLedgerEntry({ entryId: "entry-1", newAmount: 15000, currency: "USD" }, "user-1").pipe(
         Effect.provide(Layer.succeed(LedgerEntryRepo, repo)),
       ),
     );
 
     expect(result.amount).toBe(15000);
+    expect(result.currency).toBe("USD");
     expect(result.syncStatus).toBe(LEDGER_SYNC_STATUS.SYNCED);
     expect(repo.update).toHaveBeenCalledWith(
       "entry-1",
-      expect.objectContaining({ amount: 15000, syncStatus: LEDGER_SYNC_STATUS.SYNCED }),
+      expect.objectContaining({
+        amount: 15000,
+        currency: "USD",
+        syncStatus: LEDGER_SYNC_STATUS.SYNCED,
+      }),
     );
   });
 
@@ -59,7 +65,7 @@ describe("syncLedgerEntry", () => {
 
     await expect(
       Effect.runPromise(
-        syncLedgerEntry({ entryId: "missing", newAmount: 10000 }, "user-1").pipe(
+        syncLedgerEntry({ entryId: "missing", newAmount: 10000, currency: "PEN" }, "user-1").pipe(
           Effect.provide(Layer.succeed(LedgerEntryRepo, repo)),
         ),
       ),
@@ -72,7 +78,7 @@ describe("syncLedgerEntry", () => {
 
     await expect(
       Effect.runPromise(
-        syncLedgerEntry({ entryId: "entry-1", newAmount: 10000 }, "user-1").pipe(
+        syncLedgerEntry({ entryId: "entry-1", newAmount: 10000, currency: "PEN" }, "user-1").pipe(
           Effect.provide(Layer.succeed(LedgerEntryRepo, repo)),
         ),
       ),
@@ -88,7 +94,7 @@ describe("syncLedgerEntry", () => {
 
     await expect(
       Effect.runPromise(
-        syncLedgerEntry({ entryId: "entry-1", newAmount: 10000 }, "user-1").pipe(
+        syncLedgerEntry({ entryId: "entry-1", newAmount: 10000, currency: "PEN" }, "user-1").pipe(
           Effect.provide(Layer.succeed(LedgerEntryRepo, repo)),
         ),
       ),

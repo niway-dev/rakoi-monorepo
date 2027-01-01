@@ -26,7 +26,7 @@ import { SettleSheet } from "@/features/expenses/settle-sheet";
 import { netByCurrency } from "@/features/groups/net-summary";
 import { useHomeTodo, useRemindDebt } from "@/features/home/hooks";
 import { buildHomeSummary } from "@/features/home/summary";
-import { withHandled } from "@/features/home/todo";
+import { isRemindPending, withHandled } from "@/features/home/todo";
 import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
 import { useRatesLatest } from "@/features/rates/hooks";
 import { refreshWithRates } from "@/features/rates/refresh";
@@ -297,11 +297,7 @@ export default function HomeScreen() {
       return acceptFriend.isPending && acceptFriend.variables?.friendshipId === action.friendshipId;
     }
     if (action.kind === "remind") {
-      return (
-        remind.isPending &&
-        remind.variables?.groupId === action.groupId &&
-        remind.variables?.debtorMemberId === action.debtorMemberId
-      );
+      return remind.isPending && isRemindPending(remind.variables, action);
     }
     return false;
   }

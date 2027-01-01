@@ -1,4 +1,5 @@
 import { groupKeys } from "@/hooks/use-groups";
+import { pendingCountKey } from "@/hooks/use-pending-count";
 import { authClient } from "@/lib/auth/auth-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -47,6 +48,7 @@ export const useSignOut = () => {
       reset();
       // The next person to sign in on this tab must not be shown these.
       queryClient.removeQueries({ queryKey: groupKeys.all });
+      queryClient.removeQueries({ queryKey: pendingCountKey() });
       // Clear session cache
       queryClient.setQueryData(sessionKeys.session(), null);
       queryClient.invalidateQueries({ queryKey: sessionKeys.all });

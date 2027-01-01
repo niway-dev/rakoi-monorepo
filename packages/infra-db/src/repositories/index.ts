@@ -13,3 +13,4 @@ export { BillingPeriodRepository } from "./billing-period.repository";
 export { RecurringConfigRepository } from "./recurring-config.repository";
 export { LedgerEntryRepository } from "./ledger-entry.repository";
 export { RecurringBillRepository } from "./recurring-bill.repository";
+export { RecurringCycleRepository, type Atomically } from "./recurring-cycle.repository";

@@ -3,19 +3,26 @@ title: Continuous Integration
 slug: testing/ci
 ---
 
-CI runs on every PR to `main` via `.github/workflows/pr-validation.yml`. Two jobs run in parallel, both bound to the `testing` GitHub environment.
+An ordinary pull request to `main` runs the fast checks only. The full checks run on the release pull request once it is marked ready, and on every merge to `main`. When each one runs, and why, is in `docs/features/ci-and-releases.md`.
 
 ## Jobs
 
-**`validate`** — lint, format check, build packages, type check, unit + component tests, then push schema to the test branch, run the API integration suite, and build all apps.
+**Fast checks** (`.github/workflows/fast-checks.yml`) use no database and no secret:
 
-**`e2e`** — install, build packages, push schema, write `.env` files for both dev servers, install Chromium, run Playwright, upload the report artifact.
+- `quality`: lint, format check, build packages, type check.
+- `tests`: unit + component tests, split into two parallel jobs.
+
+**Full checks** (`.github/workflows/full-checks.yml`) run in the `testing` GitHub environment:
+
+- `integration`: push the schema to the test branch and run the API integration suite.
+- `builds`: build the API, the web app and the docs.
+- `e2e`: push the schema, write `.env` files for both dev servers, install Chromium, run Playwright, upload the report artifact.
 
 A weekly job (`.github/workflows/reset-test-db.yml`, Mondays + manual) truncates and re-syncs the shared branch.
 
 ## Shared test branch
 
-There is one permanent Neon branch for tests (not an ephemeral branch per PR). Both jobs push the PR's schema to it and run against it. Tests isolate themselves with unique data, so parallel runs don't collide. This keeps CI fast and needs only one secret.
+There is one permanent Neon branch for tests (not an ephemeral branch per PR). The `integration` and `e2e` jobs push the schema of their commit to it and run against it. Within one run they don't collide, because tests isolate themselves with unique data. Two runs could hold different schemas, so full checks and the weekly reset wait for each other in the `test-database` queue.
 
 ## Runners
 
@@ -28,9 +35,9 @@ Every workflow runs on GitHub-hosted runners (`ubuntu-24.04`). Each job starts o
 
 ## Pull requests from forks
 
-GitHub gives no secrets to a pull request from a fork, and its token can only read. Those pull requests run lint, format check, builds, type check and the unit and component tests. They skip the schema push, the API integration tests, the E2E job and the schema reminder comment.
+GitHub gives no secrets to a pull request from a fork, and its token can only read. Those pull requests run the same fast checks as any other, which need no secret. They skip only the schema reminder comment.
 
-Before you merge one that touches the API, the database or a flow covered by E2E, read the change, push it to a branch of this repository and open a pull request from there, so the skipped checks run.
+Read the change before you merge one: after the merge, the full checks run its code with the secrets of the `testing` environment.
 
 ## Secrets
 
@@ -46,7 +53,7 @@ Everything else the workflow needs (test auth secret, Resend placeholders, PostH
 
 ## Two `db:push` runs are intentional
 
-Both jobs run `db:push:ci` because they execute on separate runners and each needs the schema present before its tests. They target the same branch, so the second push is an idempotent no-op. This branch is disposable and shared by unmerged pull requests, so it has no migration history; the `infra-db` tests apply the migrations to an in-memory Postgres instead. Serializing the jobs to push once would cost more wall-clock time than it saves.
+The `integration` and `e2e` jobs both run `db:push:ci` because they execute on separate runners and each needs the schema present before its tests. They target the same branch, so the second push is an idempotent no-op. This branch is disposable and shared by `main` and the release pull request, so it has no migration history; the `infra-db` tests apply the migrations to an in-memory Postgres instead. Serializing the jobs to push once would cost more wall-clock time than it saves.
 
 ## Gotcha: schema drift on the shared branch
 

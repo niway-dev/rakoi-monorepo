@@ -92,6 +92,23 @@ describe("buildFeed", () => {
     });
   });
 
+  it("shows an expense in its own currency, not the group's", () => {
+    const data = balances({
+      expenses: [
+        {
+          ...expense("e1", "lucia", "2026-12-30T15:00:00.000Z"),
+          amount: 1500,
+          currencyCode: "JPY",
+          paidBy: [{ memberId: "lucia", displayName: "Lucía Torres", amount: 1500 }],
+          splits: [{ memberId: "me", displayName: "Andrea Salas", amount: 1500, extraAmount: 0 }],
+        },
+      ],
+    });
+    expect(buildFeed([{ group, balances: data }], [], null, es, now)[0]).toMatchObject({
+      detail: "¥ 1,500, tu parte 1,500",
+    });
+  });
+
   it("leaves out your own expenses and those older than 30 days", () => {
     const data = balances({
       expenses: [

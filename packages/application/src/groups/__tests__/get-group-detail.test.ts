@@ -60,9 +60,14 @@ function setupDefaults(overrides: ReturnType<typeof makeLayer>) {
   const { member, group, balance, expense, invite } = overrides;
   vi.mocked(member.verifyActiveMembership).mockResolvedValue(defaultMembership);
   vi.mocked(group.findById).mockResolvedValue(defaultGroup);
-  vi.mocked(expense.getStats).mockResolvedValue({ totalExpenses: 0, expenseCount: 0 });
+  vi.mocked(expense.getStats).mockResolvedValue({
+    totalExpenses: 0,
+    expenseCount: 0,
+    totalsByCurrency: [],
+  });
   vi.mocked(member.getActiveMemberCount).mockResolvedValue(1);
   vi.mocked(balance.getMemberBalance).mockResolvedValue(makeMemberBalance({ balance: 0 }));
+  vi.mocked(balance.getBalancesByCurrencyForMembers).mockResolvedValue([]);
   vi.mocked(invite.findActiveByGroupId).mockResolvedValue(null);
   vi.mocked(member.getActiveMembersWithUserInfo).mockResolvedValue([]);
   vi.mocked(balance.getAllMemberBalances).mockResolvedValue({});
@@ -125,6 +130,7 @@ describe("getGroupDetail", () => {
     vi.mocked(overrides.expense.getStats).mockResolvedValue({
       totalExpenses: 5000,
       expenseCount: 3,
+      totalsByCurrency: [{ currency: "PEN", amountMinor: 5000 }],
     });
     vi.mocked(overrides.member.getActiveMemberCount).mockResolvedValue(4);
     vi.mocked(overrides.balance.getMemberBalance).mockResolvedValue(
@@ -151,6 +157,42 @@ describe("getGroupDetail", () => {
     expect(result.group.inviteCode).toBe("INV123");
     expect(result.group.inviteMaxUses).toBe(10);
     expect(result.group.inviteUseCount).toBe(2);
+  });
+
+  it("keeps totalExpenses and userBalance in the group currency and exposes every currency", async () => {
+    const overrides = makeLayer();
+    setupDefaults(overrides);
+    vi.mocked(overrides.expense.getStats).mockResolvedValue({
+      totalExpenses: 1000,
+      expenseCount: 2,
+      totalsByCurrency: [
+        { currency: "PEN", amountMinor: 1000 },
+        { currency: "USD", amountMinor: 2000 },
+      ],
+    });
+    vi.mocked(overrides.balance.getMemberBalance).mockResolvedValue(
+      makeMemberBalance({ balance: 500 }),
+    );
+    vi.mocked(overrides.balance.getBalancesByCurrencyForMembers).mockResolvedValue([
+      { groupId, memberId: membershipId, currency: "PEN", amountMinor: 500 },
+      { groupId, memberId: membershipId, currency: "USD", amountMinor: 1000 },
+    ]);
+
+    const result = await run(getGroupDetail(groupId, userId), overrides.layer);
+
+    expect(result.group.totalExpenses).toBe(1000);
+    expect(result.group.userBalance).toBe(500);
+    expect(result.group.balancesByCurrency).toEqual([
+      { currency: "PEN", amountMinor: 500 },
+      { currency: "USD", amountMinor: 1000 },
+    ]);
+    expect(result.group.totalExpensesByCurrency).toEqual([
+      { currency: "PEN", amountMinor: 1000 },
+      { currency: "USD", amountMinor: 2000 },
+    ]);
+    expect(overrides.balance.getBalancesByCurrencyForMembers).toHaveBeenCalledWith([
+      { groupId, memberId: membershipId },
+    ]);
   });
 
   it("returns members with their balances", async () => {

@@ -11,27 +11,58 @@ export interface CurrencyNet {
   owes: number;
 }
 
+export interface GroupCurrencyBalance {
+  currency: string;
+  amountMinor: number;
+}
+
+export interface GroupBalanceSource {
+  currencyCode: string;
+  userBalance: number;
+  userBalancesByCurrency?: GroupCurrencyBalance[];
+}
+
+/** Every currency a group holds for you, group currency first; legacy answers fall back. */
+export function groupCurrencyBalances(group: GroupBalanceSource): GroupCurrencyBalance[] {
+  const entries = group.userBalancesByCurrency
+    ? group.userBalancesByCurrency.length > 0
+      ? group.userBalancesByCurrency
+      : [{ currency: group.currencyCode, amountMinor: 0 }]
+    : [{ currency: group.currencyCode, amountMinor: group.userBalance }];
+  return [...entries].sort(
+    (a, b) =>
+      Number(b.currency === group.currencyCode) - Number(a.currency === group.currencyCode) ||
+      a.currency.localeCompare(b.currency),
+  );
+}
+
+/** What a group row shows: each non-zero currency, or one settled line. */
+export function groupBalanceLines(group: GroupBalanceSource): GroupCurrencyBalance[] {
+  const nonZero = groupCurrencyBalances(group).filter((entry) => entry.amountMinor !== 0);
+  return nonZero.length > 0 ? nonZero : [{ currency: group.currencyCode, amountMinor: 0 }];
+}
+
 /**
  * Your position across groups, one entry per currency: adding soles to dollars
  * would show a figure nobody owes. The currency of most groups goes first.
  */
-export function netByCurrency(
-  groups: { currencyCode: string; userBalance: number }[],
-): CurrencyNet[] {
+export function netByCurrency(groups: GroupBalanceSource[]): CurrencyNet[] {
   const totals = new Map<string, CurrencyNet & { groups: number }>();
-  for (const { currencyCode, userBalance } of groups) {
-    const t = totals.get(currencyCode) ?? {
-      currency: currencyCode,
-      net: 0,
-      owed: 0,
-      owes: 0,
-      groups: 0,
-    };
-    t.net += userBalance;
-    if (userBalance > 0) t.owed += userBalance;
-    else t.owes -= userBalance;
-    t.groups += 1;
-    totals.set(currencyCode, t);
+  for (const group of groups) {
+    for (const { currency, amountMinor: userBalance } of groupCurrencyBalances(group)) {
+      const t = totals.get(currency) ?? {
+        currency,
+        net: 0,
+        owed: 0,
+        owes: 0,
+        groups: 0,
+      };
+      t.net += userBalance;
+      if (userBalance > 0) t.owed += userBalance;
+      else t.owes -= userBalance;
+      t.groups += 1;
+      totals.set(currency, t);
+    }
   }
   if (totals.size === 0) return [{ currency: CURRENCIES.PEN, net: 0, owed: 0, owes: 0 }];
 

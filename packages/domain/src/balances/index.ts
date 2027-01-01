@@ -10,6 +10,8 @@ export {
 export { pendingCurrencies, canLeaveGroup } from "./membership";
 export {
   computeCurrencyBalances,
+  netByCurrency,
+  type CurrencySums,
   type ExpenseContribution,
   type SettlementContribution,
 } from "./currency-balances";

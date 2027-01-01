@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import type { CURRENCY_VALUES } from "@rakoi/domain/constants";
+import { isValidCurrency, type Currency } from "@rakoi/domain/constants";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, radius } from "@rakoi/web-ui/lib/tokens.stylex";
@@ -364,13 +364,12 @@ function Reminder({ item, amountMinor }: { item: DebtItem; amountMinor: number }
   const { groupId, name, debt } = item;
 
   const remind = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (currency: Currency) => {
       const result = await api.payments.sendReminder({
         groupId,
         debtorMemberId: debt.fromId,
         amount: amountMinor,
-        // Debts only exist in the currencies an expense can have.
-        currency: debt.currency as (typeof CURRENCY_VALUES)[number],
+        currency,
       });
       if (result.error) throw new Error(result.error.message);
     },
@@ -401,8 +400,11 @@ function Reminder({ item, amountMinor }: { item: DebtItem; amountMinor: number }
     <Button
       style={styles.button}
       aria-label={t(item.offline ? "remindWhatsappFor" : "remindFor", { name })}
-      disabled={remind.isPending}
-      onClick={() => (item.offline ? openWhatsApp() : remind.mutate())}
+      disabled={remind.isPending || !isValidCurrency(debt.currency)}
+      onClick={() => {
+        if (item.offline) openWhatsApp();
+        else if (isValidCurrency(debt.currency)) remind.mutate(debt.currency);
+      }}
     >
       {t("remind")}
     </Button>

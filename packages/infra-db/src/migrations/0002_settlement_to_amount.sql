@@ -1,0 +1,1 @@
+ALTER TABLE "rakoi_settlement" ADD COLUMN "to_amount" integer;

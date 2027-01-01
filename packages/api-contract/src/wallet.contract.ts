@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
-import { LEDGER_ENTRY_TYPE_VALUES, CURRENCY_VALUES } from "@rakoi/domain/constants";
+import { LEDGER_ENTRY_TYPE_VALUES } from "@rakoi/domain/constants";
+import { MAX_MINOR_AMOUNT, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -115,7 +116,17 @@ const walletDashboardSchema = z.object({
 export const walletContract = {
   getDashboard: oc
     .route({ method: "GET", path: "/wallet/dashboard" })
-    .input(z.object({ month: z.string().optional() }))
+    .input(
+      z.object({
+        month: z.string().optional(),
+        // The month the caller is in, sent when `month` is an earlier one: a
+        // bill created since then must not get an entry in it.
+        currentMonth: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+          .optional(),
+      }),
+    )
     .output(apiResponseSchema(walletDashboardSchema)),
 
   getGroupRecurring: oc
@@ -139,8 +150,8 @@ export const walletContract = {
     .input(
       z.object({
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES),
-        amount: z.number().int().positive(),
-        currency: z.string(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
+        currency: z.enum(SUPPORTED_CURRENCIES),
         category: z.string(),
         description: z.string().min(1),
         date: z.coerce.date(),
@@ -155,7 +166,7 @@ export const walletContract = {
     .input(
       z.object({
         id: z.string(),
-        amount: z.number().int().positive().optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
         note: z.string().optional(),
         receiptUrl: z.string().url().optional(),
       }),
@@ -181,8 +192,8 @@ export const walletContract = {
     .input(
       z.object({
         name: z.string().min(1),
-        amount: z.number().int().positive(),
-        currency: z.string(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT),
+        currency: z.enum(SUPPORTED_CURRENCIES),
         category: z.string(),
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
         dueDayOfMonth: z.number().int().min(1).max(31),
@@ -198,8 +209,8 @@ export const walletContract = {
       z.object({
         id: z.string(),
         name: z.string().min(1).optional(),
-        amount: z.number().int().positive().optional(),
-        currency: z.string().optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
+        currency: z.enum(SUPPORTED_CURRENCIES).optional(),
         category: z.string().optional(),
         dueDayOfMonth: z.number().int().min(1).max(31).optional(),
         active: z.boolean().optional(),
@@ -233,8 +244,8 @@ export const walletContract = {
       z.object({
         id: z.string(),
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
-        amount: z.number().int().positive().optional(),
-        currency: z.enum(CURRENCY_VALUES).optional(),
+        amount: z.number().int().positive().max(MAX_MINOR_AMOUNT).optional(),
+        currency: z.enum(SUPPORTED_CURRENCIES).optional(),
         category: z.string().optional(),
         description: z.string().min(1).optional(),
         date: z.coerce.date().optional(),
@@ -253,7 +264,7 @@ export const walletContract = {
     .input(
       z.object({
         id: z.string(),
-        amountOverride: z.number().int().positive().nullable(),
+        amountOverride: z.number().int().positive().max(MAX_MINOR_AMOUNT).nullable(),
         note: z.string().nullable(),
       }),
     )

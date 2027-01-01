@@ -59,6 +59,8 @@ export type Settlement = {
   toCurrency: string | null;
   rate: string | null;
   rateSource: string | null;
+  // What was actually paid in `toCurrency` for a cross settlement.
+  toAmount: number | null;
   createdAt: Date;
   updatedAt: Date;
   resolvedAt: Date | null;
@@ -95,6 +97,8 @@ export type RecurringConfig = {
   memberIds: string | null;
   startDate: Date;
   isActive: boolean;
+  /** Day the next cycle is due (UTC midnight). Null while paused or not scheduled yet. */
+  nextDueDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -102,6 +106,8 @@ export type RecurringConfig = {
 export type BillingPeriod = {
   id: string;
   groupId: string;
+  /** The recurring item that created it. Null on periods older than that link. */
+  recurringConfigId: string | null;
   periodStart: Date;
   periodEnd: Date;
   totalAmount: number;

@@ -42,27 +42,56 @@ export function NumberCard({ label, children, footer, wide }: NumberCardProps) {
   );
 }
 
-/** The card with an amount of money, sized to fit. */
+/** A further figure on the card, such as the balance in another currency. */
+export interface MoneyFigure {
+  label: string;
+  amount: number;
+  currency: string;
+}
+
+/** The card with an amount of money, sized to fit. `more` stacks other currencies below. */
 export function MoneyCard({
   amount,
   currency,
   maxSize = Infinity,
+  more = [],
   ...props
 }: Pick<NumberCardProps, "label" | "footer"> & {
   amount: number;
   currency: string;
   maxSize?: number;
+  more?: MoneyFigure[];
 }) {
   const { colors } = useMarea();
   const { value } = splitAmount(amount, currency);
+  const wide =
+    isLongFigure(value) || more.some((f) => isLongFigure(splitAmount(f.amount, f.currency).value));
   return (
-    <NumberCard wide={isLongFigure(value)} {...props}>
+    <NumberCard wide={wide} {...props}>
       <Money
         amount={amount}
         currency={currency}
         size={Math.min(maxSize, amountFontSize(value))}
         color={colors.ink}
       />
+      {more.map((figure) => {
+        const otherValue = splitAmount(figure.amount, figure.currency).value;
+        return (
+          <View key={`${figure.currency}-${figure.amount}`} style={styles.more}>
+            {figure.label ? (
+              <Txt weight={500} leading={1.3} color={colors.ink} style={styles.moreLabel}>
+                {figure.label}
+              </Txt>
+            ) : null}
+            <Money
+              amount={figure.amount}
+              currency={figure.currency}
+              size={Math.min(maxSize, amountFontSize(otherValue), 44)}
+              color={colors.ink}
+            />
+          </View>
+        );
+      })}
     </NumberCard>
   );
 }
@@ -70,7 +99,7 @@ export function MoneyCard({
 export function CardFact({ children }: { children: ReactNode }) {
   const { colors } = useMarea();
   return (
-    <Txt size={15} weight={500} color={colors.ink} numberOfLines={1} style={styles.fact}>
+    <Txt size={15} weight={500} color={colors.ink} numberOfLines={2} style={styles.fact}>
       {children}
     </Txt>
   );
@@ -115,8 +144,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+    paddingVertical: 6,
   },
-  fact: { flexShrink: 1 },
-  link: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, flexShrink: 1 },
+  fact: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
+  link: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, flexShrink: 0 },
   pressed: { opacity: 0.6 },
+  more: { paddingTop: 12 },
+  moreLabel: { paddingBottom: 2 },
 });

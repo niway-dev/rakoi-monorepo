@@ -48,6 +48,11 @@ export type Settlement = {
   originalAmount: number;
   remainingAmount: number;
   status: string;
+  fromCurrency?: string | null;
+  toCurrency?: string | null;
+  rate?: string | null;
+  rateSource?: string | null;
+  toAmount?: number | null;
 };
 
 export type Payment = {
@@ -110,11 +115,16 @@ export async function createGroup(
   cookie: AuthCookie,
   name = uniqueName("Group"),
   description?: string,
+  currencyCode?: string,
 ): Promise<Group> {
   const { status, body } = await api<Group>(cookie, "/groups", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, description }),
+    body: JSON.stringify({
+      name,
+      description,
+      ...(currencyCode !== undefined ? { currencyCode } : {}),
+    }),
   });
   if (status !== 201 || !body.data) {
     throw new Error(`createGroup failed: ${status} ${JSON.stringify(body)}`);

@@ -174,7 +174,7 @@ function RecordForm({
         groupId,
         debtorMemberId: debt.fromId,
         amount: outstandingMinor,
-        // `canRemindInApp` holds the button back for any other currency.
+        // `canRemindInApp` holds the button back when the debtor cannot be reached.
         currency: currency as Currency,
       });
       if (result.error) throw new Error(result.error.message);

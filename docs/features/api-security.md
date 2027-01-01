@@ -64,9 +64,10 @@ The web app cannot be framed by another page, and signing in never sends anyone 
   _Rejected:_ rejecting members who left. _Reopen when:_ leaving a group requires settling first.
 - **No mark-as-paid route.** It had no caller in `apps/`, so it was removed instead of hardened.
   _Rejected:_ keeping it with the added checks. _Reopen when:_ a client needs that flow.
-- **No amount cap on a settlement without a currency.** The cap belongs to the path that knows
-  the currency's balance. _Rejected:_ comparing against a balance that mixes currencies.
-  _Reopen when:_ every settlement carries a currency.
+- **No balance cap on a settlement without a currency.** Every amount input is capped at the
+  32-bit column limit (2,147,483,647 minor units); a cap tied to a balance belongs to the path
+  that knows the currency's balance. _Rejected:_ comparing against a balance that mixes
+  currencies. _Reopen when:_ every settlement carries a currency.
 - **Headers are set in a custom server entry.** It sees every response the Worker returns.
   _Rejected:_ Start request middleware, which sees a redirect before it is resolved and never sees
   some early responses. _Reopen when:_ Start gives middleware the final response.

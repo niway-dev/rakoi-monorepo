@@ -494,20 +494,20 @@ describe("recording a payment I received", () => {
     });
   });
 
-  // The reminder endpoint takes soles and dollars only.
-  it("offers only WhatsApp for a currency the reminder does not take", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+  it("offers a reminder for any supported currency", async () => {
     renderSection({ simplifiedDebtsByCurrency: [debt("lucia", "me", 4000, "EUR")] });
 
     await userEvent.click(record(/^Record payment/));
     const dialog = await sheet();
-    expect(within(dialog).queryByRole("button", { name: "Send reminder" })).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Remind on WhatsApp" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send reminder" }));
 
-    const url = open.mock.calls[0]![0] as string;
-    expect(plain(decodeURIComponent(url))).toContain(
-      `Hey Lucía, you owe ${plain(formatShellMoney(4000, "EUR"))} on Rakoi.`,
-    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reminder sent"));
+    expect(sendReminder).toHaveBeenCalledWith({
+      groupId: "g-1",
+      debtorMemberId: "lucia",
+      amount: 4000,
+      currency: "EUR",
+    });
   });
 
   // They have no account to notify.

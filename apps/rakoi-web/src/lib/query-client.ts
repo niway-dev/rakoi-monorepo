@@ -1,7 +1,8 @@
-import { QueryCache, QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { createElement } from "react";
 import { toast } from "@rakoi/web-ui";
 import { CommonMessage } from "@/components/common-message";
+import { pendingCountKey } from "@/hooks/use-pending-count";
 import { captureException } from "@/lib/analytics";
 
 // Create a new QueryClient per request (required for SSR)
@@ -17,6 +18,13 @@ export function createQueryClient() {
         enabled: typeof document !== "undefined",
       },
     },
+    mutationCache: new MutationCache({
+      // Whatever was just done may have changed what is waiting on the person.
+      // A failed one too: it may have done part of its work.
+      onSettled: () => {
+        void queryClient.invalidateQueries({ queryKey: pendingCountKey() });
+      },
+    }),
     queryCache: new QueryCache({
       onError: (error, query) => {
         captureException(error, {

@@ -45,7 +45,7 @@ import {
 } from "@rakoi/application/wallet";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
-import { LEDGER_ENTRY_TYPE, type LedgerCategory } from "@rakoi/domain/constants";
+import { LEDGER_ENTRY_TYPE, type Currency, type LedgerCategory } from "@rakoi/domain/constants";
 import { currentMonth, isMonthCurrentInAnyTimezone } from "./month";
 
 const db = createDatabaseClient(env.DATABASE_URL);
@@ -89,11 +89,18 @@ export const walletRouter = impl.router({
     const month = input.month ?? currentMonth();
     try {
       if (isMonthCurrentInAnyTimezone(month, new Date())) {
-        await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer))).catch(
-          (e) => {
-            logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
-          },
-        );
+        // Only believed when some time zone is in it.
+        const callerMonth =
+          input.currentMonth && isMonthCurrentInAnyTimezone(input.currentMonth, new Date())
+            ? input.currentMonth
+            : undefined;
+        await run(
+          ensureMonthlyBillEntries(userId, month, { currentMonth: callerMonth }).pipe(
+            Effect.provide(appLayer),
+          ),
+        ).catch((e) => {
+          logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
+        });
       }
 
       const dashboard = await run(getWalletDashboard(userId, month).pipe(Effect.provide(appLayer)));
@@ -196,10 +203,17 @@ export const walletRouter = impl.router({
       // Get the current split amount for this member
       const splits = await expenseRepo.getSplitsForExpense(entry.sourceId);
       const splitRow = splits.find((s) => s.memberId === membership.id);
+      // Amount and currency must travel together: without a split row the
+      // entry keeps its own amount and currency instead of taking the expense's.
       const newAmount = splitRow?.amount ?? entry.amount;
+      const currency = splitRow
+        ? (expenseRow.currencyCode as Currency)
+        : (entry.currency as Currency);
 
       const updated = await run(
-        syncLedgerEntry({ entryId: id, newAmount }, userId).pipe(Effect.provide(appLayer)),
+        syncLedgerEntry({ entryId: id, newAmount, currency }, userId).pipe(
+          Effect.provide(appLayer),
+        ),
       );
       return { data: updated, error: null };
     } catch (e) {

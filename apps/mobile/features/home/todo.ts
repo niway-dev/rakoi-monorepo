@@ -1,4 +1,9 @@
-import { payableForDebt, pendingForDebt, pendingPayments } from "@/features/expenses/expense-view";
+import {
+  debtsByCurrency,
+  payableForDebt,
+  pendingForDebt,
+  pendingPayments,
+} from "@/features/expenses/expense-view";
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { SimplifiedDebt } from "@/features/expenses/types";
 import type { GroupBalances } from "@/features/notifications/feed";
@@ -42,6 +47,18 @@ export type TodoAction =
       currentMemberId: string;
       currency: string;
     };
+
+/** Whether an in-flight remind request belongs to this row, not just its pair. */
+export function isRemindPending(
+  variables: { groupId: string; debtorMemberId: string; currency: string } | undefined,
+  action: { groupId: string; debtorMemberId: string; currency: string },
+): boolean {
+  return (
+    variables?.groupId === action.groupId &&
+    variables?.debtorMemberId === action.debtorMemberId &&
+    variables?.currency === action.currency
+  );
+}
 
 export interface TodoItem {
   /** Stable key across refreshes. */
@@ -162,7 +179,7 @@ function friendItems(friends: PendingFriend[], t: Catalog): TodoItem[] {
 
 function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
   const { group, balances: data } = balances;
-  const { currentMemberId, currencyCode, memberBreakdown, simplifiedDebts, settlements } = data;
+  const { currentMemberId, currencyCode: groupCurrency, memberBreakdown, settlements } = data;
   const names = shortNames(
     memberBreakdown.map((m) => ({ id: m.memberId, displayName: m.displayName })),
     currentMemberId,
@@ -171,22 +188,24 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
   const isOffline = (memberId: string) =>
     memberBreakdown.some((m) => m.memberId === memberId && m.isOffline);
 
-  return simplifiedDebts
+  return debtsByCurrency(data, groupCurrency)
     .filter((debt) => debt.amount > 0)
     .flatMap((debt): TodoItem[] => {
+      const currency = debt.currency;
+      const id = `debt:${group.id}:${debt.fromMemberId}:${debt.toMemberId}:${currency}`;
       if (debt.fromMemberId === currentMemberId) {
-        const payable = payableForDebt(debt, settlements, currencyCode);
-        const pending = pendingForDebt(debt, settlements, currencyCode);
+        const payable = payableForDebt(debt, settlements, currency, groupCurrency);
+        const pending = pendingForDebt(debt, settlements, currency, groupCurrency);
         const waiting = payable === 0;
         const to = names[debt.toMemberId] ?? firstName(debt.toName);
         return [
           {
-            id: `debt:${group.id}:${debt.fromMemberId}:${debt.toMemberId}:${currencyCode}`,
+            id,
             kind: "owe",
             who: debt.toName,
-            title: t.home.oweDebt(to, formatAmount(debt.amount, currencyCode)),
+            title: t.home.oweDebt(to, formatAmount(debt.amount, currency)),
             detail: waiting
-              ? `${group.name}, ${t.balances.pending(formatAmount(pending, currencyCode))}`
+              ? `${group.name}, ${t.balances.pending(formatAmount(pending, currency))}`
               : group.name,
             actionLabel: waiting ? null : t.home.pay,
             action: waiting
@@ -200,7 +219,7 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
                   creditorIsOffline: isOffline(debt.toMemberId),
                   names,
                   currentMemberId,
-                  currency: currencyCode,
+                  currency,
                 },
             undo: false,
             groupId: group.id,
@@ -208,7 +227,7 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
         ];
       }
       if (debt.toMemberId === currentMemberId) {
-        const pending = pendingForDebt(debt, settlements, currencyCode);
+        const pending = pendingForDebt(debt, settlements, currency, groupCurrency);
         const remaining = debt.amount - pending;
         // The payment waiting for confirmation is already a row in "Te toca ahora".
         if (remaining <= 0) return [];
@@ -216,10 +235,10 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
         const from = names[debt.fromMemberId] ?? firstName(debt.fromName);
         return [
           {
-            id: `debt:${group.id}:${debt.fromMemberId}:${debt.toMemberId}:${currencyCode}`,
+            id,
             kind: "owed",
             who: debt.fromName,
-            title: t.home.owedToYou(from, formatAmount(remaining, currencyCode)),
+            title: t.home.owedToYou(from, formatAmount(remaining, currency)),
             detail: group.name,
             actionLabel: offline ? null : t.home.remind,
             action: offline
@@ -229,7 +248,7 @@ function debtItems(balances: GroupBalances, t: Catalog): TodoItem[] {
                   groupId: group.id,
                   debtorMemberId: debt.fromMemberId,
                   amount: remaining,
-                  currency: currencyCode,
+                  currency,
                 },
             undo: false,
             groupId: group.id,

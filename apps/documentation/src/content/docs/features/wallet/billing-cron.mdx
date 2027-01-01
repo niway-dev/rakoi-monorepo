@@ -25,12 +25,13 @@ A Cloudflare Worker `scheduled()` handler fires once daily and performs three ti
 | Day 15       | For users with at least one unpaid bill, sends a **Mid-Month Reminder** showing how many bills are still pending.                                                                                        |
 | Last day − 3 | For users with any pending bills, sends an **End of Month Alert** with a `daysLeft` countdown.                                                                                                           |
 
-On all other days the cron returns immediately without doing any work.
+On all other days this wallet job returns immediately. The same trigger also runs the
+[recurring group items](../groups/billing-periods), every day.
 
 ## Architecture
 
 ```
-wrangler.jsonc  →  scheduled trigger ("0 13 * * *" — 08:00 AM Peru / 13:00 UTC)
+wrangler.jsonc  →  scheduled trigger ("0 9 * * *" — 04:00 AM Peru / 09:00 UTC)
          │
          ▼
 apps/rakoi-api/src/index.ts  — exports { fetch, scheduled }
@@ -64,7 +65,7 @@ All date comparisons use UTC methods (`getUTCDate()`, `getUTCFullYear()`, `getUT
 
 ### Idempotency
 
-`ensureMonthlyBillEntries` checks for an existing `(billId, month)` pair in `recurring_bill_entries` before inserting. Running the cron multiple times on the same day is safe — no duplicate rows are created.
+`ensureMonthlyBillEntries` checks for an existing `(billId, month)` pair in `recurring_bill_entries` before inserting, and a unique index on that pair stops a second writer: the use case carries on when another request created the entry first. Running the cron multiple times on the same day is safe — no duplicate rows are created. No entry is created for a month before the bill was.
 
 ### Per-user error isolation
 
@@ -90,7 +91,7 @@ Email is sent via `ResendEmailProvider` using the official `resend` SDK. `RESEND
 | `apps/rakoi-api/src/cron/__tests__/billing-cron.test.ts` | 43 unit tests covering all three days and edge cases        |
 | `apps/rakoi-api/src/index.ts`                            | Changed from `export default app` to `{ fetch, scheduled }` |
 | `apps/rakoi-api/.env.example`                            | Added `RESEND_FROM_EMAIL`, `APP_URL`                        |
-| `apps/rakoi-api/wrangler.jsonc`                          | `triggers.crons` already set to `"0 13 * * *"`              |
+| `apps/rakoi-api/wrangler.jsonc`                          | `triggers.crons` set to `"0 9 * * *"`                       |
 
 ## Env Vars
 

@@ -21,12 +21,16 @@ export const Route = createFileRoute("/_authenticated/wallet/")({
   loaderDeps: ({ search }) => ({ month: search.month, tab: search.tab }),
   // Only the server waits for the data, to render it. In the browser the screen
   // fetches it, so a new month or tab shows at once and is asked for once. A
-  // failure is left to the page, which offers to try again.
+  // failure is left to the page, which offers to try again. An earlier month is
+  // left to the browser too: only it knows which month the person is in, and
+  // asking without saying it can put a new bill in a month before it existed.
   loader: ({ context, deps }) => {
     if (typeof document !== "undefined") return undefined;
     const prefetch = context.queryClient;
     if (deps.tab !== "recurring") {
-      return prefetch.prefetchQuery(walletMonthOptions(deps.month ?? monthNow()));
+      const month = deps.month ?? monthNow();
+      if (month < monthNow()) return undefined;
+      return prefetch.prefetchQuery(walletMonthOptions(month));
     }
     return Promise.all([
       prefetch.prefetchQuery(walletBillsOptions()),

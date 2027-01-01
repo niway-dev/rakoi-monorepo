@@ -6,7 +6,7 @@ import type { IncomeCard, PendingBill, WalletDashboard } from "@/features/wallet
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
-import { buildTodo, withHandled } from "./todo";
+import { buildTodo, isRemindPending, withHandled } from "./todo";
 import type { HandledEntry } from "./todo";
 
 const now = new Date(2026, 11, 30, 12, 0);
@@ -618,8 +618,148 @@ describe("buildTodo", () => {
     ]);
   });
 
+  it("lists one debt row per currency from the per-currency fields", () => {
+    const group = inGroup({
+      memberBreakdown: [
+        {
+          memberId: "me",
+          displayName: "Andrea Salas",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+        {
+          memberId: "m2",
+          displayName: "Renzo Paz",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+        {
+          memberId: "m3",
+          displayName: "Mateo Ruiz",
+          isOffline: false,
+          totalPaid: 0,
+          totalOwed: 0,
+          balance: 0,
+        },
+      ],
+      simplifiedDebts: [
+        {
+          fromMemberId: "me",
+          fromName: "Andrea Salas",
+          toMemberId: "m2",
+          toName: "Renzo Paz",
+          amount: 99999,
+        },
+      ],
+      simplifiedDebtsByCurrency: [
+        {
+          fromMemberId: "me",
+          fromName: "Andrea Salas",
+          toMemberId: "m2",
+          toName: "Renzo Paz",
+          currency: "PEN",
+          amountMinor: 18540,
+        },
+        {
+          fromMemberId: "m3",
+          fromName: "Mateo Ruiz",
+          toMemberId: "me",
+          toName: "Andrea Salas",
+          currency: "USD",
+          amountMinor: 2215,
+        },
+      ],
+      settlements: [
+        settlement({
+          debtorId: "me",
+          debtorName: "Andrea Salas",
+          creditorId: "m2",
+          creditorName: "Renzo Paz",
+          fromCurrency: null,
+          originalAmount: 18540,
+          remainingAmount: 18540,
+          payments: [payment({ amount: 1000 })],
+        }),
+        settlement({
+          id: "s2",
+          debtorId: "m3",
+          debtorName: "Mateo Ruiz",
+          creditorId: "me",
+          creditorName: "Andrea Salas",
+          fromCurrency: "USD",
+          originalAmount: 2215,
+          remainingAmount: 2215,
+          payments: [payment({ id: "p2", amount: 500 })],
+        }),
+      ],
+    });
+    const [pesos, dollars] = build({ balances: [group] }).later;
+    expect(pesos).toMatchObject({
+      id: "debt:g1:me:m2:PEN",
+      kind: "owe",
+      title: "Le debes S/ 185.40 a Renzo",
+      detail: "Viaje a Cusco",
+      action: {
+        kind: "settle",
+        currency: "PEN",
+        pending: 1000,
+        payable: 17540,
+      },
+    });
+    expect(dollars).toMatchObject({
+      id: "debt:g1:m3:me:USD",
+      kind: "owed",
+      title: "Mateo te debe US$ 17.15",
+      action: {
+        kind: "remind",
+        debtorMemberId: "m3",
+        amount: 1715,
+        currency: "USD",
+      },
+    });
+  });
+
+  it("shows a yen debt without decimals", () => {
+    const group = inGroup({
+      balancesByCurrency: [],
+      simplifiedDebtsByCurrency: [
+        {
+          fromMemberId: "m3",
+          fromName: "Mateo Ruiz",
+          toMemberId: "me",
+          toName: "Andrea Salas",
+          currency: "JPY",
+          amountMinor: 1500,
+        },
+      ],
+    });
+    const [item] = build({ balances: [group] }).later;
+    expect(item).toMatchObject({
+      id: "debt:g1:m3:me:JPY",
+      title: "Mateo te debe ¥ 1,500",
+      action: { kind: "remind", amount: 1500, currency: "JPY" },
+    });
+  });
+
   it("returns two empty lists when there is nothing to do", () => {
     expect(build({})).toEqual({ now: [], later: [] });
+  });
+});
+
+describe("isRemindPending", () => {
+  const action = { groupId: "g1", debtorMemberId: "m3", currency: "PEN" };
+
+  it("binds the pending remind to its row's currency", () => {
+    const pending = { ...action, amount: 32300 };
+    expect(isRemindPending(pending, action)).toBe(true);
+    expect(isRemindPending(pending, { ...action, currency: "USD" })).toBe(false);
+    expect(isRemindPending(pending, { ...action, debtorMemberId: "m4" })).toBe(false);
+    expect(isRemindPending(pending, { ...action, groupId: "g2" })).toBe(false);
+    expect(isRemindPending(undefined, action)).toBe(false);
   });
 });
 

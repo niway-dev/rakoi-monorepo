@@ -202,8 +202,8 @@ function Settling({
           debt={recorded}
           gone={recording.open && !live}
           name={nameOf(otherOf(recorded).id, otherOf(recorded).name)}
-          // The reminder endpoint takes soles and dollars, and only reaches
-          // members who are still in the group and have an account.
+          // The reminder endpoint takes the supported currencies, and only
+          // reaches members who are still in the group and have an account.
           canRemindInApp={
             isValidCurrency(recorded.currency) &&
             members.find((member) => member.id === recorded.fromId)?.isOffline === false

@@ -94,6 +94,7 @@
         "@rakoi/infra-db": "workspace:*",
         "@rakoi/infra-email": "workspace:*",
         "@rakoi/infra-env": "workspace:*",
+        "@rakoi/infra-rates": "workspace:*",
         "better-auth": "catalog:",
         "drizzle-orm": "^0.45.4",
         "effect": "catalog:",
@@ -277,6 +278,7 @@
     "packages/infra-email": {
       "name": "@rakoi/infra-email",
       "dependencies": {
+        "@rakoi/domain": "workspace:*",
         "@react-email/components": "^0.0.36",
         "@react-email/render": "^1.0.5",
         "react": "^19.0.0",
@@ -300,6 +302,19 @@
         "@rakoi/config": "workspace:*",
         "tsdown": "catalog:",
         "typescript": "catalog:",
+      },
+    },
+    "packages/infra-rates": {
+      "name": "@rakoi/infra-rates",
+      "dependencies": {
+        "@rakoi/domain": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@rakoi/config": "workspace:*",
+        "tsdown": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "^2.1.0",
       },
     },
     "packages/web-ui": {
@@ -1134,6 +1149,8 @@
     "@rakoi/infra-email": ["@rakoi/infra-email@workspace:packages/infra-email"],
 
     "@rakoi/infra-env": ["@rakoi/infra-env@workspace:packages/infra-env"],
+
+    "@rakoi/infra-rates": ["@rakoi/infra-rates@workspace:packages/infra-rates"],
 
     "@rakoi/web-ui": ["@rakoi/web-ui@workspace:packages/web-ui"],
 

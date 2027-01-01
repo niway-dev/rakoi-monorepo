@@ -1,10 +1,6 @@
 export { generateBillingPeriod } from "./generate-billing-period";
-export {
-  calculatePeriodEnd,
-  calculateSplits,
-  formatPeriod,
-  filterParticipatingMembers,
-} from "./utils";
+export { runDueRecurring, type RecurringRunSummary } from "./run-due-recurring";
+export { calculateSplits, formatPeriod, filterParticipatingMembers } from "./utils";
 
 export { createRecurringConfig } from "./recurring/create-recurring-config";
 export type { CreateRecurringConfigInput } from "./recurring/create-recurring-config";

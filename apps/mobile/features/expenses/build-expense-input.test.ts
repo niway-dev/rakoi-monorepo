@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { es } from "@/i18n/es";
+import { centsToInput, currencyExponent, parseAmountToCents } from "@/lib/format";
 import {
   buildPayers,
   buildSplits,
   evenSplitMembers,
   expenseDraftFromParams,
+  expenseFormCurrency,
   parseMemberAmounts,
   resolveSplitMode,
   validateSplit,
@@ -210,5 +212,29 @@ describe("expenseDraftFromParams", () => {
     expect(expenseDraftFromParams({ amount: ["10", "20"], description: ["Taxi", "Cena"] })).toEqual(
       { amount: "10", description: "Taxi" },
     );
+  });
+});
+
+describe("expenseFormCurrency", () => {
+  it("edits a yen expense in a sol group as yen without decimals", () => {
+    const currency = expenseFormCurrency({ currencyCode: "JPY" }, "PEN");
+    expect(currency).toBe("JPY");
+    const decimals = currencyExponent(currency);
+    const prefilled = centsToInput(1500, decimals);
+    expect(prefilled).toBe("1500");
+    expect(parseAmountToCents(prefilled, decimals)).toBe(1500);
+  });
+
+  it("edits a dollar expense in a yen group with two decimals", () => {
+    const currency = expenseFormCurrency({ currencyCode: "USD" }, "JPY");
+    expect(currency).toBe("USD");
+    const decimals = currencyExponent(currency);
+    const prefilled = centsToInput(2000, decimals);
+    expect(prefilled).toBe("20.00");
+    expect(parseAmountToCents(prefilled, decimals)).toBe(2000);
+  });
+
+  it("uses the group currency for a new expense", () => {
+    expect(expenseFormCurrency(undefined, "JPY")).toBe("JPY");
   });
 });

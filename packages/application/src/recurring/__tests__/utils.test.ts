@@ -1,42 +1,5 @@
-import { describe, it, expect } from "vitest";
-import {
-  calculatePeriodEnd,
-  calculateSplits,
-  formatPeriod,
-  filterParticipatingMembers,
-} from "../utils";
-
-describe("calculatePeriodEnd", () => {
-  const start = new Date(2026, 0, 15); // Jan 15 2026
-
-  it("adds 7 days for weekly", () => {
-    const end = calculatePeriodEnd(start, "weekly");
-    expect(end.getDate()).toBe(22);
-    expect(end.getMonth()).toBe(0);
-  });
-
-  it("adds 14 days for biweekly", () => {
-    const end = calculatePeriodEnd(start, "biweekly");
-    expect(end.getDate()).toBe(29);
-  });
-
-  it("adds 1 month for monthly", () => {
-    const end = calculatePeriodEnd(start, "monthly");
-    expect(end.getMonth()).toBe(1);
-    expect(end.getDate()).toBe(15);
-  });
-
-  it("adds 1 year for yearly", () => {
-    const end = calculatePeriodEnd(start, "yearly");
-    expect(end.getFullYear()).toBe(2027);
-  });
-
-  it("does not mutate the input date", () => {
-    const original = new Date(start);
-    calculatePeriodEnd(start, "monthly");
-    expect(start.getTime()).toBe(original.getTime());
-  });
-});
+import { describe, it, expect, onTestFinished, vi } from "vitest";
+import { calculateSplits, formatPeriod, filterParticipatingMembers } from "../utils";
 
 describe("calculateSplits — even mode", () => {
   it("splits evenly when divisible", () => {
@@ -82,13 +45,20 @@ describe("calculateSplits — custom mode", () => {
 
 describe("formatPeriod", () => {
   it("formats a date range in es-PE locale", () => {
-    const start = new Date(2026, 0, 1);
-    const end = new Date(2026, 0, 31);
+    const start = new Date(Date.UTC(2026, 0, 1));
+    const end = new Date(Date.UTC(2026, 0, 31));
     const result = formatPeriod(start, end);
     expect(result).toContain("ene");
     expect(result).toContain("1");
     expect(result).toContain("31");
     expect(result).toContain(" - ");
+  });
+
+  it("names the UTC days, whatever the zone of the machine", () => {
+    vi.stubEnv("TZ", "America/Lima");
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const result = formatPeriod(new Date("2027-02-01T00:00:00Z"), new Date("2027-03-01T00:00:00Z"));
+    expect(result).toMatch(/^1 feb.* - 1 mar/);
   });
 });
 
@@ -106,8 +76,10 @@ describe("filterParticipatingMembers", () => {
     expect(ids).toEqual(["m1"]);
   });
 
-  it("falls back to all active members if JSON is malformed", () => {
-    const ids = filterParticipatingMembers({ memberIds: "not-json" }, activeMembers);
-    expect(ids).toEqual(["m1", "m2", "m3"]);
-  });
+  it.each(["not-json", "{}", "null"])(
+    "takes nobody when the list is unreadable (%s)",
+    (memberIds) => {
+      expect(filterParticipatingMembers({ memberIds }, activeMembers)).toEqual([]);
+    },
+  );
 });

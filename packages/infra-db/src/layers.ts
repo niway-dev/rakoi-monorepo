@@ -10,8 +10,11 @@ import {
   BalanceRepo,
   BillingPeriodRepo,
   RecurringConfigRepo,
+  RecurringCycleRepo,
   LedgerEntryRepo,
   RecurringBillRepo,
+  FriendshipRepo,
+  ExchangeRateRepo,
 } from "@rakoi/application/services";
 import {
   GroupMemberRepository,
@@ -24,8 +27,11 @@ import {
   BalanceRepository,
   BillingPeriodRepository,
   RecurringConfigRepository,
+  RecurringCycleRepository,
   LedgerEntryRepository,
   RecurringBillRepository,
+  FriendshipRepository,
+  ExchangeRateRepository,
 } from "./repositories";
 import type { DatabaseClient } from "./client";
 
@@ -59,8 +65,17 @@ export const BillingPeriodRepoLive = (db: DatabaseClient): Layer.Layer<BillingPe
 export const RecurringConfigRepoLive = (db: DatabaseClient): Layer.Layer<RecurringConfigRepo> =>
   Layer.succeed(RecurringConfigRepo, new RecurringConfigRepository(db));
 
+export const RecurringCycleRepoLive = (db: DatabaseClient): Layer.Layer<RecurringCycleRepo> =>
+  Layer.succeed(RecurringCycleRepo, new RecurringCycleRepository(db));
+
 export const LedgerEntryRepoLive = (db: DatabaseClient): Layer.Layer<LedgerEntryRepo> =>
   Layer.succeed(LedgerEntryRepo, new LedgerEntryRepository(db));
 
 export const RecurringBillRepoLive = (db: DatabaseClient): Layer.Layer<RecurringBillRepo> =>
   Layer.succeed(RecurringBillRepo, new RecurringBillRepository(db));
+
+export const FriendshipRepoLive = (db: DatabaseClient): Layer.Layer<FriendshipRepo> =>
+  Layer.succeed(FriendshipRepo, new FriendshipRepository(db));
+
+export const ExchangeRateRepoLive = (db: DatabaseClient): Layer.Layer<ExchangeRateRepo> =>
+  Layer.succeed(ExchangeRateRepo, new ExchangeRateRepository(db));

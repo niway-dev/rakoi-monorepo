@@ -10,8 +10,11 @@ import type {
   INotificationRepository,
   IBillingPeriodRepository,
   IRecurringConfigRepository,
+  IRecurringCycleRepository,
   ILedgerEntryRepository,
   IRecurringBillRepository,
+  IFriendshipRepository,
+  IExchangeRateRepository,
 } from "@rakoi/domain/repositories";
 
 export function mockGroupRepo(): IGroupRepository {
@@ -60,6 +63,7 @@ export function mockExpenseRepo(): IExpenseRepository {
     getPayerNamesForExpense: vi.fn(),
     getStats: vi.fn(),
     getStatsByGroupIds: vi.fn(),
+    hasBlockingPaymentForCurrencyChange: vi.fn(),
     delete: vi.fn(),
   } as unknown as IExpenseRepository;
 }
@@ -81,6 +85,7 @@ export function mockBalanceRepo(): IBalanceRepository {
     getMemberBalance: vi.fn(),
     getAllMemberBalances: vi.fn(),
     getBalancesForMembers: vi.fn(),
+    getBalancesByCurrencyForMembers: vi.fn(),
   } as unknown as IBalanceRepository;
 }
 
@@ -91,6 +96,7 @@ export function mockPaymentRepo(): IPaymentRepository {
     findBySettlementId: vi.fn(),
     updateStatus: vi.fn(),
     findPendingForCreditor: vi.fn(),
+    countAwaitingConfirmation: vi.fn(),
   } as unknown as IPaymentRepository;
 }
 
@@ -122,12 +128,11 @@ export function mockNotificationRepo(): INotificationRepository {
 
 export function mockBillingPeriodRepo(): IBillingPeriodRepository {
   return {
-    create: vi.fn(),
     findById: vi.fn(),
     findByGroupId: vi.fn(),
     findActiveByGroupId: vi.fn(),
+    findLatestByConfigId: vi.fn(),
     updateStatus: vi.fn(),
-    updateExpenseId: vi.fn(),
   } as unknown as IBillingPeriodRepository;
 }
 
@@ -139,7 +144,16 @@ export function mockRecurringConfigRepo(): IRecurringConfigRepository {
     findActiveByGroupId: vi.fn(),
     update: vi.fn(),
     setActive: vi.fn(),
+    findDue: vi.fn(),
+    advance: vi.fn(),
+    pause: vi.fn(),
   } as unknown as IRecurringConfigRepository;
+}
+
+export function mockRecurringCycleRepo(): IRecurringCycleRepository {
+  return {
+    createCycle: vi.fn(),
+  } as unknown as IRecurringCycleRepository;
 }
 
 export function mockLedgerEntryRepo(): ILedgerEntryRepository {
@@ -156,6 +170,15 @@ export function mockLedgerEntryRepo(): ILedgerEntryRepository {
     resetLedgerEntryToPending: vi.fn(),
     softDeletePendingEntriesForBillEntries: vi.fn(),
   } as unknown as ILedgerEntryRepository;
+}
+
+export function mockExchangeRateRepo(): IExchangeRateRepository {
+  return {
+    getLatest: vi.fn(),
+    getLatestAll: vi.fn(),
+    getForDate: vi.fn(),
+    upsertMany: vi.fn(),
+  } as unknown as IExchangeRateRepository;
 }
 
 export function mockRecurringBillRepo(): IRecurringBillRepository {
@@ -180,4 +203,18 @@ export function mockRecurringBillRepo(): IRecurringBillRepository {
     softDeleteBillEntries: vi.fn(),
     findAllActiveUserIds: vi.fn(),
   } as unknown as IRecurringBillRepository;
+}
+
+export function mockFriendshipRepo(): IFriendshipRepository {
+  return {
+    create: vi.fn(),
+    findBetweenUsers: vi.fn(),
+    findById: vi.fn(),
+    updateStatus: vi.fn(),
+    delete: vi.fn(),
+    getAcceptedFriends: vi.fn(),
+    getPendingReceived: vi.fn(),
+    getPendingSent: vi.fn(),
+    searchUsers: vi.fn(),
+  } as unknown as IFriendshipRepository;
 }

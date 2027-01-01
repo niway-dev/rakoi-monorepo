@@ -17,6 +17,8 @@ export interface IPaymentRepository {
     status: string,
     extra?: { confirmedAt?: Date; disputedAt?: Date; disputeReason?: string },
   ): Promise<void>;
+  /** Payments waiting for one of these members to confirm them. */
+  countAwaitingConfirmation(creditorMemberIds: string[]): Promise<number>;
   findPendingForCreditor(creditorMemberId: string): Promise<
     {
       payment: Payment;

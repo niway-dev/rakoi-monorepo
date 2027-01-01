@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
-import type { RatesSnapshot } from "@/features/rates/convert-totals";
+import type { RatesSnapshot } from "@rakoi/domain/rates";
 
 import { buildWalletMonth, errorInMonth, monthNav, walletMonthState } from "./month-view";
 import type { CurrencyTotal, IncomeCard, LedgerEntry, PaidBill, PendingBill } from "./types";

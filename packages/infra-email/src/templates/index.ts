@@ -3,7 +3,7 @@ import { BillingBeginningEmail } from "./billing-beginning";
 import { BillingMidMonthEmail } from "./billing-mid-month";
 import { BillingEndMonthEmail } from "./billing-end-month";
 import { InvitationEmail } from "./invitation";
-import { fmt } from "./utils";
+import { formatBillTotals } from "./utils";
 import { EMAIL_TEMPLATE_VALUES, type EmailTemplate, type TemplateDataMap } from "./types";
 
 export const EmailTemplateMap: {
@@ -13,7 +13,7 @@ export const EmailTemplateMap: {
   };
 } = {
   [EMAIL_TEMPLATE_VALUES.BILLING_BEGINNING]: {
-    subject: (d) => `Your bills for ${d.month} — ${d.currency} ${fmt(d.totalAmount)}`,
+    subject: (d) => `Your bills for ${d.month} — ${formatBillTotals(d.totals)}`,
     component: BillingBeginningEmail,
   },
   [EMAIL_TEMPLATE_VALUES.BILLING_MID_MONTH]: {

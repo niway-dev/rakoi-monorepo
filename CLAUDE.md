@@ -136,6 +136,10 @@ Headlines:
 - **Entities are documented in markdown, not implemented as classes.** Per-entity files live in `packages/domain/docs/entities/`. Domain rules (invariants, state transitions, common queries) are documented there; runtime enforcement happens in application use cases via Effect and `Data.TaggedError`.
 - **No Hibernate-style entity classes, no hand-rolled `Result` validation, no VOs for every primitive.** See the strategy doc's "What this strategy explicitly does NOT adopt" section.
 
+## Releases
+
+`main` is not production. Merging to `main` deploys nothing; merging the release pull request that release-please maintains does. Pull requests run the fast checks only; integration and Playwright run on the release. PR titles must be Conventional Commits, because they become the changelog. See `docs/features/ci-and-releases.md`.
+
 ## Documentation Structure
 
 Docs live at `apps/documentation/src/content/docs/` with these categories:
@@ -234,5 +238,5 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Use `@rakoi/domain/testing` builders for fixtures; never hand-roll entities in tests
 - Mock repositories with helpers in `packages/application/src/__tests__/mocks/repos.ts`
 - E2E must generate unique data per test (`uniqueEmail`, `uniqueName`) — the Neon branch is not wiped between tests
-- No integration tests of `@rakoi/infra-db` repositories — trust Drizzle + Neon. The exception is `src/migration-history`, which applies the migrations to an in-memory Postgres (PGlite)
+- No integration tests of `@rakoi/infra-db` repositories — trust Drizzle + Neon. The exceptions are `src/migration-history` and `recurring-cycle.repository.test.ts` (a cycle charges people unattended, so its all-or-nothing write is tested), both on an in-memory Postgres (PGlite)
 - rakoi-web vitest config dedupes `react`, `react-dom` and `@base-ui/react`: `@rakoi/web-ui` ships source, and two copies break hooks
