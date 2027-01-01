@@ -5,7 +5,7 @@ import {
   validateSplitAmounts,
   validateExtras,
 } from "@rakoi/domain/constants";
-import type { SplitType } from "@rakoi/domain/constants";
+import type { Currency, SplitType } from "@rakoi/domain/constants";
 import type { Expense } from "@rakoi/domain/types";
 import { MemberRepo, ExpenseRepo } from "../services";
 import {
@@ -14,6 +14,8 @@ import {
   InvalidPayers,
   InvalidSplits,
   InvalidExtras,
+  CurrencyLockedBySettlements,
+  CurrencyChangedConcurrently,
   InternalError,
 } from "../errors";
 
@@ -25,6 +27,7 @@ export type UpdateExpenseInput = {
   splitType?: SplitType;
   payers: { memberId: string; amount: number }[];
   splits?: { memberId: string; amount: number; extraAmount?: number }[];
+  currencyCode?: Currency;
 };
 
 export const updateExpense = (
@@ -32,7 +35,14 @@ export const updateExpense = (
   userId: string,
 ): Effect.Effect<
   Expense,
-  NotMember | ExpenseNotFound | InvalidPayers | InvalidSplits | InvalidExtras | InternalError,
+  | NotMember
+  | ExpenseNotFound
+  | InvalidPayers
+  | InvalidSplits
+  | InvalidExtras
+  | CurrencyLockedBySettlements
+  | CurrencyChangedConcurrently
+  | InternalError,
   MemberRepo | ExpenseRepo
 > =>
   Effect.gen(function* () {
@@ -53,6 +63,11 @@ export const updateExpense = (
       catch: () => new InternalError({ operation: "updateExpense" }),
     });
     if (!existingExpense) yield* Effect.fail(new ExpenseNotFound());
+    const currentExpense = existingExpense!;
+
+    const currencyChanged =
+      data.currencyCode !== undefined && data.currencyCode !== currentExpense.currencyCode;
+    const currencyCode = data.currencyCode ?? currentExpense.currencyCode;
 
     const activeMembers = yield* Effect.tryPromise({
       try: () => memberRepo.getActiveMembers(groupId),
@@ -100,18 +115,38 @@ export const updateExpense = (
       );
     }
 
-    const updatedExpense = yield* Effect.tryPromise({
+    const updateResult = yield* Effect.tryPromise({
       try: () =>
         expenseRepo.update({
           expenseId,
           description: description.trim(),
           amount,
+          currencyCode,
           splitType,
           payers,
           splits: resolvedSplits,
+          expectedCurrencyCode: currentExpense.currencyCode,
+          ...(currencyChanged
+            ? {
+                currencyChangeGuard: {
+                  groupId,
+                  createdAfter: currentExpense.createdAt,
+                },
+              }
+            : {}),
         }),
       catch: () => new InternalError({ operation: "updateExpense" }),
     });
 
-    return updatedExpense;
+    if (updateResult.status === "notFound") {
+      return yield* Effect.fail(new ExpenseNotFound());
+    }
+    if (updateResult.status === "currencyLocked") {
+      return yield* Effect.fail(new CurrencyLockedBySettlements());
+    }
+    if (updateResult.status === "currencyConflict") {
+      return yield* Effect.fail(new CurrencyChangedConcurrently());
+    }
+
+    return updateResult.expense;
   });

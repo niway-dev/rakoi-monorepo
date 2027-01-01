@@ -296,8 +296,9 @@ landing, sign-in, join and shared summary screens have their own header.
 - The server stores the splits the client sends and allows their sum to be one smallest unit off.
   Equal parts give the leftover to the first people in the list: you first, then by name. The API
   returns members in the order they joined; the form sorts them its own way.
-- A new expense takes the group's currency; an edited one keeps its own. Some currencies have no
-  minor unit: convert with the currency's exponent, never by 100.
+- A new expense takes the group's currency and an edited one keeps its own unless the API client
+  sends `currencyCode`; the web form still sends none. Some currencies have no minor unit: convert
+  with the currency's exponent, never by 100.
 - A new expense cannot be saved while the group is being refetched, so a person added a moment ago
   is not left out of the split.
 - End-to-end specs find the add sheet by its `add-sheet` test id. Its people are listed by short

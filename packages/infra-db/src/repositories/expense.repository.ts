@@ -1,4 +1,5 @@
-import { eq, sql, desc, isNull, and, inArray } from "drizzle-orm";
+import { eq, sql, desc, isNull, and, inArray, gte, notExists } from "drizzle-orm";
+import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
 import {
   expenseTable,
@@ -6,6 +7,8 @@ import {
   expenseSplitTable,
   groupMemberTable,
   groupTable,
+  paymentTable,
+  settlementTable,
 } from "../schema";
 import type { DatabaseClient } from "../client";
 
@@ -62,38 +65,124 @@ export class ExpenseRepository implements IExpenseRepository {
     expenseId: string;
     description: string;
     amount: number;
+    currencyCode: string;
     splitType: string;
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
-  }) {
-    const [updateResult] = await this.db.batch([
-      this.db
-        .update(expenseTable)
-        .set({ description: data.description, amount: data.amount, splitType: data.splitType })
-        .where(eq(expenseTable.id, data.expenseId))
-        .returning(),
-      this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId)),
-      this.db.insert(expensePayerTable).values(
-        data.payers.map((p) => ({
-          expenseId: data.expenseId,
-          memberId: p.memberId,
-          amount: p.amount,
-        })),
-      ),
-      this.db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId)),
-      this.db.insert(expenseSplitTable).values(
-        data.splits.map((s) => ({
-          expenseId: data.expenseId,
-          memberId: s.memberId,
-          amount: s.amount,
-          extraAmount: s.extraAmount ?? 0,
-        })),
-      ),
-    ]);
+    expectedCurrencyCode: string;
+    currencyChangeGuard?: {
+      groupId: string;
+      createdAfter: Date;
+    };
+  }): Promise<
+    | { status: "updated"; expense: typeof expenseTable.$inferSelect }
+    | { status: "notFound" }
+    | { status: "currencyLocked" }
+    | { status: "currencyConflict" }
+  > {
+    const conditions = [
+      eq(expenseTable.id, data.expenseId),
+      eq(expenseTable.currencyCode, data.expectedCurrencyCode),
+    ];
+    if (data.currencyChangeGuard) {
+      const guard = data.currencyChangeGuard;
+      const blockingPayment = this.db
+        .select({ id: paymentTable.id })
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+        .where(
+          this.blockingPaymentConditions({
+            groupId: guard.groupId,
+            currencyCode: data.expectedCurrencyCode,
+            createdAfter: guard.createdAfter,
+          }),
+        );
+      conditions.push(notExists(blockingPayment));
+    }
 
-    const updatedExpense = updateResult[0];
-    if (!updatedExpense) throw new Error("Failed to update expense");
-    return updatedExpense;
+    try {
+      // One batch = one transaction. The update stamps updatedAt with the
+      // transaction timestamp; the assertion then divides by zero (SQLSTATE
+      // 22012) when no row carries that stamp, rolling back the whole batch.
+      const [updateResult] = await this.db.batch([
+        this.db
+          .update(expenseTable)
+          .set({
+            description: data.description,
+            amount: data.amount,
+            currencyCode: data.currencyCode,
+            splitType: data.splitType,
+            updatedAt: sql`now()`,
+          })
+          .where(and(...conditions))
+          .returning(),
+        this.db
+          .select({ ok: sql`1 / count(*)` })
+          .from(expenseTable)
+          .where(and(eq(expenseTable.id, data.expenseId), sql`${expenseTable.updatedAt} = now()`)),
+        this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId)),
+        this.db.insert(expensePayerTable).values(
+          data.payers.map((p) => ({
+            expenseId: data.expenseId,
+            memberId: p.memberId,
+            amount: p.amount,
+          })),
+        ),
+        this.db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId)),
+        this.db.insert(expenseSplitTable).values(
+          data.splits.map((s) => ({
+            expenseId: data.expenseId,
+            memberId: s.memberId,
+            amount: s.amount,
+            extraAmount: s.extraAmount ?? 0,
+          })),
+        ),
+      ]);
+
+      const updatedExpense = updateResult[0];
+      if (!updatedExpense) {
+        return this.classifyFailedUpdate(data.expenseId, data.expectedCurrencyCode);
+      }
+      return { status: "updated", expense: updatedExpense };
+    } catch (error) {
+      if (!isDivisionByZero(error)) throw error;
+      return this.classifyFailedUpdate(data.expenseId, data.expectedCurrencyCode);
+    }
+  }
+
+  private async classifyFailedUpdate(
+    expenseId: string,
+    expectedCurrencyCode: string,
+  ): Promise<
+    { status: "notFound" } | { status: "currencyLocked" } | { status: "currencyConflict" }
+  > {
+    const [current] = await this.db
+      .select({ currencyCode: expenseTable.currencyCode })
+      .from(expenseTable)
+      .where(and(eq(expenseTable.id, expenseId), isNull(expenseTable.deletedAt)))
+      .limit(1);
+    if (!current) return { status: "notFound" };
+    if (current.currencyCode !== expectedCurrencyCode) return { status: "currencyConflict" };
+    return { status: "currencyLocked" };
+  }
+
+  private blockingPaymentConditions(data: {
+    groupId: string;
+    currencyCode: string;
+    createdAfter: Date;
+  }) {
+    return and(
+      eq(settlementTable.groupId, data.groupId),
+      inArray(paymentTable.status, [
+        PAYMENT_STATUSES.CONFIRMED,
+        PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+      ]),
+      isNull(paymentTable.deletedAt),
+      isNull(settlementTable.deletedAt),
+      sql`coalesce(${settlementTable.fromCurrency}, ${groupTable.currencyCode}) = ${data.currencyCode}`,
+      gte(paymentTable.createdAt, data.createdAfter),
+    );
   }
 
   async findByIdAndGroup(expenseId: string, groupId: string) {
@@ -259,10 +348,35 @@ export class ExpenseRepository implements IExpenseRepository {
     return result;
   }
 
+  async hasBlockingPaymentForCurrencyChange(data: {
+    groupId: string;
+    currencyCode: string;
+    createdAfter: Date;
+  }) {
+    const [row] = await this.db
+      .select({ id: paymentTable.id })
+      .from(paymentTable)
+      .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+      .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+      .where(this.blockingPaymentConditions(data))
+      .limit(1);
+    return row !== undefined;
+  }
+
   async delete(expenseId: string) {
     await this.db
       .update(expenseTable)
       .set({ deletedAt: new Date() })
       .where(eq(expenseTable.id, expenseId));
   }
+}
+
+function isDivisionByZero(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 3 && current && typeof current === "object"; depth++) {
+    const candidate = current as { code?: unknown; cause?: unknown };
+    if (candidate.code === "22012") return true;
+    current = candidate.cause;
+  }
+  return false;
 }

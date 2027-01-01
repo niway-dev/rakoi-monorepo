@@ -1,8 +1,5 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { shareSnapshotSchema } from "@rakoi/api-contract";
-import { createDatabaseClient } from "@rakoi/infra-db/client";
-import { expenseTable } from "@rakoi/infra-db/schemas";
 import { signUpAndGetCookie, uniqueEmail, uniqueName, type AuthCookie } from "./helpers";
 import { addOfflineMember, api, createGroup, getBalances, getDetail } from "./support";
 
@@ -46,8 +43,6 @@ type BalancesRow = {
   }>;
 };
 
-const db = createDatabaseClient(process.env.DATABASE_URL!);
-
 async function twoMemberGroup(cookie: AuthCookie, label: string) {
   const group = await createGroup(cookie, uniqueName(label));
   const detail = await getDetail(cookie, group.id);
@@ -69,18 +64,13 @@ async function createExpense(
       groupId,
       description: `${currency} expense`,
       amount,
+      currencyCode: currency,
       splitType: "even",
       payers: [{ memberId, amount }],
     }),
   });
   if (res.status !== 201 || !res.body.data?.id) {
     throw new Error(`createExpense failed: ${res.status} ${JSON.stringify(res.body)}`);
-  }
-  if (currency !== "PEN") {
-    await db
-      .update(expenseTable)
-      .set({ currencyCode: currency })
-      .where(eq(expenseTable.id, res.body.data.id));
   }
   return res.body.data.id;
 }
@@ -95,8 +85,7 @@ describe("multi-currency reads", () => {
     const { groupId, creatorMemberId, offlineMemberId } = await twoMemberGroup(cookie, "Reads");
 
     // PEN 1000 paid by creator → creator +500 PEN, offline -500 PEN.
-    // USD 2000 paid by creator → creator +1000 USD, offline -1000 USD (set directly: choosing
-    // the currency of an expense ships in the write-side step).
+    // USD 2000 paid by creator → creator +1000 USD, offline -1000 USD.
     await createExpense(cookie, groupId, creatorMemberId, 1000, "PEN");
     await createExpense(cookie, groupId, creatorMemberId, 2000, "USD");
 

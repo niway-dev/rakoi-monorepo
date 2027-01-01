@@ -1,5 +1,5 @@
 import { Effect, Data } from "effect";
-import { LEDGER_ENTRY_SOURCE, LEDGER_SYNC_STATUS } from "@rakoi/domain/constants";
+import { LEDGER_ENTRY_SOURCE, LEDGER_SYNC_STATUS, type Currency } from "@rakoi/domain/constants";
 import type { LedgerEntry } from "@rakoi/domain/types";
 import { LedgerEntryRepo } from "../services";
 import { InternalError } from "../errors";
@@ -10,6 +10,7 @@ export class EntryNotSyncable extends Data.TaggedError("EntryNotSyncable")<{}> {
 export type SyncLedgerEntryInput = {
   entryId: string;
   newAmount: number;
+  currency: Currency;
 };
 
 export const syncLedgerEntry = (
@@ -32,6 +33,7 @@ export const syncLedgerEntry = (
       try: () =>
         repo.update(data.entryId, {
           amount: data.newAmount,
+          currency: data.currency,
           syncStatus: LEDGER_SYNC_STATUS.SYNCED,
         }),
       catch: () => new InternalError({ operation: "syncLedgerEntry:update" }),
