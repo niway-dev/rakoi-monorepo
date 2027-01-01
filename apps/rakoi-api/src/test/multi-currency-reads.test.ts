@@ -85,6 +85,10 @@ async function createExpense(
   return res.body.data.id;
 }
 
+/** The group list does not promise an order between currencies. */
+const byCurrency = (rows: CurrencyAmount[] = []) =>
+  [...rows].sort((a, b) => a.currency.localeCompare(b.currency));
+
 describe("multi-currency reads", () => {
   it("keeps old fields in the group currency and adds every currency in the new fields", async () => {
     const cookie = await signUpAndGetCookie(uniqueEmail("mc-reads"));
@@ -101,7 +105,7 @@ describe("multi-currency reads", () => {
     expect(summary).toBeDefined();
     expect(summary?.userBalance).toBe(500);
     expect(summary?.totalExpenses).toBe(1000);
-    expect(summary?.userBalancesByCurrency).toEqual([
+    expect(byCurrency(summary?.userBalancesByCurrency)).toEqual([
       { currency: "PEN", amountMinor: 500 },
       { currency: "USD", amountMinor: 1000 },
     ]);
@@ -261,7 +265,7 @@ describe("multi-currency reads", () => {
     const groups = await api<GroupSummaryRow[]>(cookie, "/groups");
     const summary = groups.body.data?.find((g) => g.id === groupId);
     expect(summary?.userBalance).toBe(500);
-    expect(summary?.userBalancesByCurrency).toEqual([
+    expect(byCurrency(summary?.userBalancesByCurrency)).toEqual([
       { currency: "PEN", amountMinor: 500 },
       { currency: "USD", amountMinor: 600 },
     ]);

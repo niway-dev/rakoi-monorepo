@@ -147,7 +147,7 @@ landing, sign-in, join and shared summary screens have their own header.
   when:_ the API accepts a currency outside the ten or reminders reach people without an account.
 - **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
   removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
-  adds currencies together. _Reopen when:_ people look for one person's total.
+  counts only the group's currency. _Reopen when:_ people look for one person's total.
 - **The group's category is folded under its name.** The design has no category, and this sheet is
   the only place to change it. _Rejected:_ dropping it, or six buttons always open. _Reopen when:_
   the app shows categories, or stops storing them.
@@ -215,7 +215,7 @@ landing, sign-in, join and shared summary screens have their own header.
   small request after a change that did not affect the number. _Rejected:_ each mutation naming the
   count, which the next one added would forget.
 - **The group list keeps its two single figures and adds the per-currency ones.** The mobile app
-  reads `userBalance` and `totalExpenses`, which add currencies together. The web reads
+  reads `userBalance` and `totalExpenses`, which count only the group's currency. The web reads
   `userBalancesByCurrency`. _Reopen when:_ mobile moves to the new fields.
 - **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
   read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
