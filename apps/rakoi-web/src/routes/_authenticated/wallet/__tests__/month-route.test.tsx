@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getDashboard = vi.hoisted(() => vi.fn());
+const empty = vi.hoisted(() => async () => ({ data: [], error: null }));
 
 vi.mock("@/lib/api-client", () => ({
   orpc: {
@@ -24,10 +25,10 @@ vi.mock("@/lib/api-client", () => ({
         }),
       },
       listBills: {
-        queryOptions: () => ({
-          queryKey: ["wallet", "listBills"],
-          queryFn: async () => ({ data: [], error: null }),
-        }),
+        queryOptions: () => ({ queryKey: ["wallet", "listBills"], queryFn: empty }),
+      },
+      getGroupRecurring: {
+        queryOptions: () => ({ queryKey: ["wallet", "getGroupRecurring"], queryFn: empty }),
       },
       confirmEntry: { mutationOptions: () => ({}) },
       skipEntry: { mutationOptions: () => ({}) },
@@ -43,6 +44,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() })
 
 import { dashboard } from "@/components/v2/wallet/__tests__/fixtures";
 import { renderInRouter } from "@/components/v2/shell/__tests__/render-in-router";
+import { Route as BillsRoute } from "../bills";
 import { Route } from "../index";
 
 beforeEach(() => {
@@ -65,15 +67,25 @@ const onServer = () => vi.stubGlobal("document", undefined);
 const search = (raw: Record<string, unknown>) =>
   (Route.options.validateSearch as (s: Record<string, unknown>) => object)(raw);
 
-/** Runs the loader and returns what it asked the cache to fetch. */
-async function prefetched(month?: string) {
+/** Runs the loader and returns everything it asked the cache to fetch. */
+async function prefetchedAll(deps: { month?: string; tab?: "recurring" }) {
   const prefetchQuery = vi.fn(async (_options: { queryKey: unknown }) => {});
   const loader = Route.options.loader as (args: object) => unknown;
-  await loader({
-    context: { queryClient: { prefetchQuery } },
-    deps: { month },
-  });
-  return prefetchQuery.mock.calls[0]?.[0];
+  await loader({ context: { queryClient: { prefetchQuery } }, deps });
+  return prefetchQuery.mock.calls.map(([options]) => options);
+}
+
+const prefetched = async (month?: string) => (await prefetchedAll({ month }))[0];
+
+/** Where the old address of the bills sends the browser. */
+function sentFromBills(from: Record<string, unknown>) {
+  const beforeLoad = BillsRoute.options.beforeLoad as (args: object) => void;
+  try {
+    beforeLoad({ search: from });
+  } catch (thrown) {
+    return (thrown as { options: object }).options;
+  }
+  throw new Error("It did not redirect");
 }
 
 /**
@@ -122,6 +134,36 @@ describe("/wallet", () => {
     for (const month of ["2026-13", "november", 202611, undefined]) {
       expect(search({ month })).toEqual({ month: undefined });
     }
+  });
+
+  it("takes the recurring tab from the address, and no other tab", () => {
+    expect(search({ tab: "recurring" })).toEqual({ tab: "recurring" });
+    for (const tab of ["month", "bills", 1, undefined]) {
+      expect(search({ tab })).toEqual({ tab: undefined });
+    }
+  });
+
+  it("loads what the recurring tab asks for, on the server", async () => {
+    onServer();
+
+    const asked = await prefetchedAll({ tab: "recurring" });
+
+    expect(asked.map((options) => options.queryKey)).toEqual([
+      ["wallet", "listBills"],
+      ["wallet", "getGroupRecurring"],
+      ["wallet", "getDashboard", { month: "2026-12" }],
+    ]);
+  });
+
+  it("sends the old address of the bills to the recurring tab, keeping the rest", () => {
+    expect(sentFromBills({})).toMatchObject({
+      to: "/wallet",
+      search: { tab: "recurring" },
+      replace: true,
+    });
+    expect(sentFromBills({ add: "repeat" })).toMatchObject({
+      search: { add: "repeat", tab: "recurring" },
+    });
   });
 
   it("loads the month the page will ask for, on the server", async () => {

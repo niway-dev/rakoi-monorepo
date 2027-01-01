@@ -1,36 +1,63 @@
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { parseMonth } from "@/components/v2/wallet/month-model";
 import { MonthScreen } from "@/components/v2/wallet/month-screen";
+import { RecurringScreen } from "@/components/v2/wallet/recurring-screen";
 import { monthNow } from "@/components/v2/wallet/use-days";
-import { walletMonthOptions } from "@/hooks/use-wallet-dashboard";
+import {
+  groupRecurringOptions,
+  walletBillsOptions,
+  walletMonthOptions,
+} from "@/hooks/use-wallet-dashboard";
+
+type WalletSearch = { month?: string; tab?: "recurring" };
+
+const parseTab = (value: unknown) => (value === "recurring" ? value : undefined);
 
 export const Route = createFileRoute("/_authenticated/wallet/")({
-  validateSearch: (search: Record<string, unknown>): { month?: string } => ({
+  validateSearch: (search: Record<string, unknown>): WalletSearch => ({
     month: parseMonth(search.month),
+    tab: parseTab(search.tab),
   }),
-  loaderDeps: ({ search }) => ({ month: search.month }),
-  // Only the server waits for the month, to render it. In the browser the screen
-  // fetches it, so the new month shows at once and is asked for once. A failure
-  // is left to the page, which offers to try again.
-  loader: ({ context, deps }) =>
-    typeof document === "undefined"
-      ? context.queryClient.prefetchQuery(walletMonthOptions(deps.month ?? monthNow()))
-      : undefined,
-  component: WalletMonthPage,
+  loaderDeps: ({ search }) => ({ month: search.month, tab: search.tab }),
+  // Only the server waits for the data, to render it. In the browser the screen
+  // fetches it, so a new month or tab shows at once and is asked for once. A
+  // failure is left to the page, which offers to try again.
+  loader: ({ context, deps }) => {
+    if (typeof document !== "undefined") return undefined;
+    const prefetch = context.queryClient;
+    if (deps.tab !== "recurring") {
+      return prefetch.prefetchQuery(walletMonthOptions(deps.month ?? monthNow()));
+    }
+    return Promise.all([
+      prefetch.prefetchQuery(walletBillsOptions()),
+      prefetch.prefetchQuery(groupRecurringOptions()),
+      prefetch.prefetchQuery(walletMonthOptions(monthNow())),
+    ]);
+  },
+  component: WalletPage,
 });
 
-function WalletMonthPage() {
-  const navigate = useNavigate();
-  // The address being gone to, not the one last loaded: every navigation waits
-  // for the session first, and the header must not. Once the address has left
-  // the wallet, the screen keeps the month it had.
-  const month = useRouterState({
+/**
+ * A search value of the address being gone to, not the one last loaded: every
+ * navigation waits for the session first, and the header must not. Once the
+ * address has left the wallet, the screen keeps what it had.
+ */
+function useWalletSearch<Key extends keyof WalletSearch>(key: Key): unknown {
+  return useRouterState({
     select: (state) => {
       const onWallet = state.location.pathname.replace(/\/$/, "") === "/wallet";
       const search = onWallet ? state.location.search : state.resolvedLocation?.search;
-      return parseMonth((search as { month?: unknown } | undefined)?.month);
+      return (search as Record<string, unknown> | undefined)?.[key];
     },
   });
+}
+
+function WalletPage() {
+  const navigate = useNavigate();
+  const month = parseMonth(useWalletSearch("month"));
+  const tab = parseTab(useWalletSearch("tab"));
+
+  if (tab === "recurring") return <RecurringScreen />;
 
   return (
     <MonthScreen

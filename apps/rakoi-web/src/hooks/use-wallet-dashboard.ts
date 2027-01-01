@@ -11,6 +11,18 @@ export const walletMonthOptions = (month: string) => ({
   meta: { reportsOwnErrors: true },
 });
 
+/** The recurring bills, as the wallet's tabs and the edit sheet all read them. */
+export const walletBillsOptions = () => ({
+  ...orpc.wallet.listBills.queryOptions({ input: {} }),
+  meta: { reportsOwnErrors: true },
+});
+
+/** My share of what repeats in my groups. */
+export const groupRecurringOptions = () => ({
+  ...orpc.wallet.getGroupRecurring.queryOptions({ input: {} }),
+  meta: { reportsOwnErrors: true },
+});
+
 export function useWalletDashboard(month: string) {
   return useQuery(walletMonthOptions(month));
 }

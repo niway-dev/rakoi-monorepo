@@ -9,7 +9,7 @@ import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button } from "@rakoi/web-ui/v2";
-import { orpc } from "@/lib/api-client";
+import { walletBillsOptions } from "@/hooks/use-wallet-dashboard";
 import { formatDay } from "../add/days";
 import { formStyles } from "../add/form-styles";
 import { formatShellMoney } from "../shell/money";
@@ -392,7 +392,7 @@ function PaidBill({
 function ComingUp({ month }: { month: string }) {
   const t = useTranslations("walletMonth");
   const { locale } = useLocale();
-  const bills = useQuery(orpc.wallet.listBills.queryOptions({ input: {} }));
+  const bills = useQuery(walletBillsOptions());
   const [first, second] = comingUp(bills.data?.data ?? [], month).map((bill) =>
     t("comingItem", {
       name: bill.name,

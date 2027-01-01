@@ -129,7 +129,7 @@ const loaded = () => screen.findByRole("list", { name: "Split" });
 
 describe("<AddSheet /> — where it can go", () => {
   it("puts My wallet first, already picked on the wallet screens", async () => {
-    for (const path of ["/wallet?add=1", "/wallet/bills?add=1"]) {
+    for (const path of ["/wallet?add=1", "/wallet?tab=recurring&add=1"]) {
       const view = await renderSheet(path);
       await chip("Viaje a Cusco");
 
@@ -319,7 +319,7 @@ describe("<AddSheet /> — income", () => {
   });
 
   it("cannot repeat, and says so", async () => {
-    const { user } = await renderSheet("/wallet/bills?add=repeat");
+    const { user } = await renderSheet("/wallet?tab=recurring&add=repeat");
     expect(repeat("Every month")).toHaveAttribute("aria-selected", "true");
 
     await user.click(income());
@@ -388,21 +388,21 @@ describe("<AddSheet /> — a repeating wallet expense", () => {
       active: true,
     });
     expect(api.wallet.createEntry).not.toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledWith("Bill created");
+    expect(toast.success).toHaveBeenCalledWith("Recurring bill added");
     expect(at(router)).toBe("/wallet");
     expect(track).not.toHaveBeenCalled();
   });
 
   it("opens ready for a bill from the bills screen", async () => {
-    const { user, router } = await renderSheet("/wallet/bills?add=repeat");
+    const { user, router } = await renderSheet("/wallet?tab=recurring&add=repeat");
     expect(await chip("My wallet")).toHaveAttribute("aria-pressed", "true");
     expect(repeat("Every month")).toHaveAttribute("aria-selected", "true");
     await type(user);
     await user.click(submit());
 
     await waitFor(() => expect(api.wallet.createBill).toHaveBeenCalled());
-    await waitFor(() => expect(router.state.location.search).toEqual({}));
-    expect(at(router)).toBe("/wallet/bills");
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "recurring" }));
+    expect(at(router)).toBe("/wallet");
   });
 
   it("shows the bills after saving one from elsewhere", async () => {
@@ -413,7 +413,8 @@ describe("<AddSheet /> — a repeating wallet expense", () => {
     await user.click(repeat("Every month"));
     await user.click(submit());
 
-    await waitFor(() => expect(at(router)).toBe("/wallet/bills"));
+    await waitFor(() => expect(at(router)).toBe("/wallet"));
+    expect(router.state.location.search).toEqual({ tab: "recurring" });
   });
 });
 
@@ -462,6 +463,17 @@ describe("<AddSheet /> — a repeating group expense", () => {
     expect(toast.success).toHaveBeenCalledWith("Recurring payment created");
     expect(api.groups.createExpense).not.toHaveBeenCalled();
     expect(at(router)).toBe("/groups/g-1");
+  });
+
+  it("brings the wallet up to date, which shows my share of it", async () => {
+    const { user, queryClient } = await renderSheet("/groups/g-1?add=repeat");
+    const shares = ["wallet", "getGroupRecurring"];
+    queryClient.setQueryData(shares, ok([]));
+    await loaded();
+    await type(user, "90");
+    await user.click(submit());
+
+    await waitFor(() => expect(queryClient.getQueryState(shares)?.isInvalidated).toBe(true));
   });
 
   it("sends 28 for a later day chosen in the wallet, which keeps it", async () => {
@@ -716,7 +728,7 @@ describe("<AddSheet /> — when saving fails", () => {
       name: "a bill",
       path: "/wallet?add=repeat",
       call: () => api.wallet.createBill,
-      message: "Failed to create bill",
+      message: "Could not add the recurring bill",
       context: { source: "wallet:createBill" },
     },
     {

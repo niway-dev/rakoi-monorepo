@@ -101,7 +101,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   // wallet
   pause: "Pause",
   activate: "Activate",
-  dueOrdinalEveryMonth: "Due {ordinal} of every month",
   // wallet.categories
   "categories.salary": "Salary",
   "categories.freelance": "Freelance",
@@ -143,6 +142,7 @@ const REAL_NAMESPACES = [
   "peopleSettings",
   "addSheet",
   "walletMonth",
+  "walletRecurring",
   "wallet",
 ];
 

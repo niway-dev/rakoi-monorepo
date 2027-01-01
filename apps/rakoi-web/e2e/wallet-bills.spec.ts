@@ -14,9 +14,18 @@ async function createBill(page: import("@playwright/test").Page, name: string, a
   await expect(page.getByTestId("add-sheet")).toBeHidden({ timeout: 10_000 });
 }
 
-test("create a recurring bill — it appears as a card", async ({ page }) => {
-  const name = uniqueName("Netflix");
+test("the old address of the bills opens the recurring tab", async ({ page }) => {
   await gotoHydrated(page, "/wallet/bills");
+  await expect(page).toHaveURL(/\/wallet\?tab=recurring$/);
+  await expect(page.getByRole("tab", { name: "Recurring" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
+test("create a recurring bill — it appears as a row", async ({ page }) => {
+  const name = uniqueName("Netflix");
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "25");
   await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
     timeout: 10_000,
@@ -25,9 +34,7 @@ test("create a recurring bill — it appears as a card", async ({ page }) => {
 
 test("pause and reactivate a bill", async ({ page }) => {
   const name = uniqueName("ToggleBill");
-  await gotoHydrated(page, "/wallet/bills");
-  // Keep inactive bills visible so a paused card doesn't drop out of view.
-  await page.getByTestId("show-inactive-toggle").click();
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "10");
 
   const card = page.getByTestId("bill-card").filter({ hasText: name });
@@ -38,7 +45,9 @@ test("pause and reactivate a bill", async ({ page }) => {
   await toggle.click();
   await expect(card.getByTestId("bill-toggle")).toHaveAttribute("aria-checked", "false");
 
-  await card.getByTestId("bill-toggle").click();
+  // The switch takes no presses until the pause is saved.
+  await expect(toggle).not.toHaveAttribute("aria-readonly", "true");
+  await toggle.click();
   await expect(
     page.getByTestId("bill-card").filter({ hasText: name }).getByTestId("bill-toggle"),
   ).toHaveAttribute("aria-checked", "true");
@@ -46,12 +55,13 @@ test("pause and reactivate a bill", async ({ page }) => {
 
 test("delete a bill", async ({ page }) => {
   const name = uniqueName("DeleteBill");
-  await gotoHydrated(page, "/wallet/bills");
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "10");
 
   const card = page.getByTestId("bill-card").filter({ hasText: name });
   await expect(card).toBeVisible({ timeout: 10_000 });
-  await card.getByTestId("bill-delete").click();
+  await card.getByTestId("bill-edit").click();
+  await page.getByTestId("bill-delete").click();
   await page.getByTestId("bill-delete-confirm").click();
 
   await expect(page.getByTestId("bill-card").filter({ hasText: name })).toHaveCount(0, {
@@ -63,7 +73,7 @@ test("mark a pending bill as paid creates a ledger entry", async ({ page }) => {
   const name = uniqueName("PaidBill");
 
   // Create an active bill...
-  await gotoHydrated(page, "/wallet/bills");
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "12");
   await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
     timeout: 10_000,
@@ -91,7 +101,7 @@ test("mark a pending bill as paid creates a ledger entry", async ({ page }) => {
 
 test("an amount changed for this month is the one paid", async ({ page }) => {
   const name = uniqueName("ChangedBill");
-  await gotoHydrated(page, "/wallet/bills");
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "20");
   await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
     timeout: 10_000,
@@ -116,7 +126,7 @@ test("an amount changed for this month is the one paid", async ({ page }) => {
 
 test("edit a bill updates its amount", async ({ page }) => {
   const name = uniqueName("EditBill");
-  await gotoHydrated(page, "/wallet/bills");
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "25");
 
   const card = page.getByTestId("bill-card").filter({ hasText: name });
@@ -125,14 +135,14 @@ test("edit a bill updates its amount", async ({ page }) => {
   await page.getByTestId("bill-amount").fill("40");
   await page.getByTestId("bill-submit").click();
 
-  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toContainText("40", {
+  await expect(page.getByTestId("bill-card").filter({ hasText: name })).toContainText("40.00", {
     timeout: 10_000,
   });
 });
 
 test("skipping a pending bill does not create a ledger entry", async ({ page }) => {
   const name = uniqueName("SkipBill");
-  await gotoHydrated(page, "/wallet/bills");
+  await gotoHydrated(page, "/wallet?tab=recurring");
   await createBill(page, name, "18");
   await expect(page.getByTestId("bill-card").filter({ hasText: name })).toBeVisible({
     timeout: 10_000,
