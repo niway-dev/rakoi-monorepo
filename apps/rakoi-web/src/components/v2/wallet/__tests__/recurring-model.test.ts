@@ -53,6 +53,15 @@ describe("what repeats, added up", () => {
     });
   });
 
+  it("leaves a share of unknown frequency out of the count and the totals", () => {
+    const unknown = share({ frequency: "quarterly", userShare: 5000, currency: "USD" });
+    const bills = [billRow({ amount: 1000 })];
+    expect(activeCount(bills, [share(), unknown])).toBe(2);
+    expect(recurringTotals(bills, [unknown])).toEqual([
+      { currency: "PEN", perMonth: 1000, perYear: 12000, own: 1000, groups: 0 },
+    ]);
+  });
+
   it("is zero soles when nothing repeats", () => {
     expect(recurringTotals([], [])).toEqual([
       { currency: "PEN", perMonth: 0, perYear: 0, own: 0, groups: 0 },

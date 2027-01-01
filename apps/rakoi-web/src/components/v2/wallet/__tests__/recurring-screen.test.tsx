@@ -119,6 +119,21 @@ describe("what repeats", () => {
     expect(api.listBills).toHaveBeenCalledWith({});
   });
 
+  it("lists a share of unknown frequency without counting or converting it", async () => {
+    show({ shares: [shareRow({ frequency: "quarterly", userShare: 5000 })] });
+    await open();
+
+    const line = await row("Internet, your share");
+    expect(line).toHaveTextContent("quarterly");
+    expect(line).toHaveTextContent(money(5000));
+    expect(line).not.toHaveTextContent("a month");
+    const card = screen.getByRole("group", { name: "Your recurring per month" });
+    expect(card).toHaveTextContent(splitShellMoney(145000 + 11240, "PEN").amount);
+    expect(card).toHaveTextContent("2 active");
+    // No split by own and groups while the groups add nothing to it.
+    expect(screen.queryByRole("heading", { name: "A normal month" })).not.toBeInTheDocument();
+  });
+
   it("keeps each currency on its own", async () => {
     show({ mine: [rent, billRow({ id: "b-n", name: "Netflix", amount: 1499, currency: "USD" })] });
     await open();

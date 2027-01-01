@@ -25,7 +25,7 @@ vi.mock("@/lib/api-client", () => ({
       generateBillingPeriod: vi.fn(),
     },
   },
-  orpc: {},
+  orpc: { wallet: { key: () => ["wallet"] } },
 }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn(), track: vi.fn() }));
 vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
@@ -681,7 +681,8 @@ describe("GroupScreen recurring", () => {
   });
 
   it("pauses a charge from its switch", async () => {
-    await renderScreen();
+    const { queryClient } = await renderScreen();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
     await userEvent.click(
       await screen.findByRole("switch", { name: switchFor("Internet", "89.90") }),
@@ -691,6 +692,8 @@ describe("GroupScreen recurring", () => {
       expect(toggle).toHaveBeenCalledWith({ configId: "r1", groupId: "g-1", active: false }),
     );
     expect(toast.success).toHaveBeenCalledWith("Paused");
+    // The wallet lists my share of it, and stops counting what is paused.
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["wallet"] }));
   });
 
   it("reports a failed switch", async () => {

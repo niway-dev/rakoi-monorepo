@@ -16,7 +16,12 @@ import { AmountCard } from "../primitives/amount-card";
 import { SectionHeader } from "../primitives/section-header";
 import { formatShellMoney, splitShellMoney } from "../shell/money";
 import { pageStyles } from "./page-styles";
-import { activeCount, recurringTotals, type RecurringTotal } from "./recurring-model";
+import {
+  activeCount,
+  countsMonthly,
+  recurringTotals,
+  type RecurringTotal,
+} from "./recurring-model";
 import { ComingUp, NormalMonth } from "./recurring-side";
 import { RecurringTable } from "./recurring-table";
 import { useDays } from "./use-days";
@@ -52,7 +57,7 @@ export function RecurringScreen() {
 
   return (
     <div {...stylex.props(pageStyles.root)}>
-      <WalletHeader tab="bills" />
+      <WalletHeader tab="recurring" />
 
       {/* Both are waited for, so the totals do not jump. As on the month, a
           failure only shows once the page has hydrated. */}
@@ -132,7 +137,7 @@ function Recurring({
           )}
         </section>
         <div {...stylex.props(pageStyles.side)}>
-          {shares.length > 0 && <NormalMonth totals={totals} />}
+          {shares.some(countsMonthly) && <NormalMonth totals={totals} />}
           <ComingUp
             bills={bills}
             month={dashboard.data?.data}

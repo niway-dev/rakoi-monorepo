@@ -19,7 +19,7 @@ import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";
 import { recurringKeys, recurringQueryOptions } from "@/hooks/use-recurring-configs";
 import { captureException, track } from "@/lib/analytics";
-import { api } from "@/lib/api-client";
+import { api, orpc } from "@/lib/api-client";
 import { useAddSheet } from "../add/use-add-sheet";
 import { SectionHeader } from "../primitives/section-header";
 import { formatShellMoney } from "../shell/money";
@@ -165,7 +165,12 @@ function RecurringRow({
     },
     onSuccess: async (_data, active) => {
       toast.success(t(active ? "recurring.resumedToast" : "recurring.pausedToast"));
-      await queryClient.invalidateQueries({ queryKey: recurringKeys.all });
+      // The wallet lists my share of it too.
+      await Promise.all(
+        [recurringKeys.all, orpc.wallet.key()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
     },
     onError: (error: Error) => {
       captureException(error, { source: "toggle_recurring", groupId });

@@ -204,6 +204,7 @@ function ShareRow({ share }: { share: GroupRecurringRow }) {
   const tGroup = useTranslations("groupScreen");
   const key = FREQUENCY_KEYS[share.frequency as keyof typeof FREQUENCY_KEYS];
   const often = key ? tGroup(key) : share.frequency;
+  const perMonth = share.frequency === "monthly" ? undefined : monthlyShare(share);
 
   return (
     <DataTableRow testId="share-row">
@@ -219,11 +220,9 @@ function ShareRow({ share }: { share: GroupRecurringRow }) {
         <span {...stylex.props(styles.figure)}>
           {formatShellMoney(share.userShare, share.currency)}
         </span>
-        {share.frequency !== "monthly" && (
+        {perMonth !== undefined && (
           <span {...stylex.props(styles.concept, styles.detail)}>
-            {t("aboutMonth", {
-              amount: formatShellMoney(monthlyShare(share), share.currency),
-            })}
+            {t("aboutMonth", { amount: formatShellMoney(perMonth, share.currency) })}
           </span>
         )}
       </DataTableCell>

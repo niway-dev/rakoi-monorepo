@@ -88,7 +88,7 @@ const styles = stylex.create({
   },
 });
 
-export type WalletTab = "month" | "bills";
+export type WalletTab = "month" | "recurring";
 
 export function WalletHeader({
   tab,
@@ -147,12 +147,12 @@ export function WalletHeader({
               onValueChange={(next) =>
                 void navigate({
                   to: "/wallet",
-                  search: (next === "bills" ? { tab: "recurring" } : {}) as never,
+                  search: (next === "recurring" ? { tab: next } : {}) as never,
                 })
               }
               options={[
                 { value: "month", label: t("tabMonth"), testId: "wallet-tab-month" },
-                { value: "bills", label: t("tabBills"), testId: "wallet-tab-bills" },
+                { value: "recurring", label: t("tabBills"), testId: "wallet-tab-bills" },
               ]}
             />
           </div>

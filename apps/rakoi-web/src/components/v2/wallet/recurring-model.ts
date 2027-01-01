@@ -16,13 +16,24 @@ const TIMES_A_YEAR: Record<RecurringFrequency, number> = {
   yearly: 1,
 };
 
-const yearlyShare = (row: GroupRecurringRow) =>
-  isValidRecurringFrequency(row.frequency) ? row.userShare * TIMES_A_YEAR[row.frequency] : 0;
+/**
+ * Whether a share can be read as so much a month. One whose frequency is not
+ * known is listed, and left out of the count and the totals.
+ */
+export const countsMonthly = (
+  row: GroupRecurringRow,
+): row is GroupRecurringRow & { frequency: RecurringFrequency } =>
+  isValidRecurringFrequency(row.frequency);
 
-export const monthlyShare = (row: GroupRecurringRow) => Math.round(yearlyShare(row) / 12);
+const yearlyShare = (row: GroupRecurringRow & { frequency: RecurringFrequency }) =>
+  row.userShare * TIMES_A_YEAR[row.frequency];
+
+/** What a share comes to in a month, if that can be told. */
+export const monthlyShare = (row: GroupRecurringRow) =>
+  countsMonthly(row) ? Math.round(yearlyShare(row) / 12) : undefined;
 
 export const activeCount = (bills: RecurringBillRow[], shares: GroupRecurringRow[]) =>
-  bills.filter((bill) => bill.active).length + shares.length;
+  bills.filter((bill) => bill.active).length + shares.filter(countsMonthly).length;
 
 export type RecurringTotal = {
   currency: string;
@@ -46,7 +57,7 @@ export function recurringTotals(
   for (const bill of bills) {
     if (bill.active) add(bill.currency, bill.amount, bill.amount * TIMES_A_YEAR.monthly);
   }
-  for (const share of shares) add(share.currency, 0, yearlyShare(share));
+  for (const share of shares.filter(countsMonthly)) add(share.currency, 0, yearlyShare(share));
   if (sums.size === 0) add(CURRENCIES.PEN, 0, 0);
 
   return [...sums]
