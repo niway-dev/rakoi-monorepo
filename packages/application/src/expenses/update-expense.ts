@@ -15,6 +15,7 @@ import {
   InvalidSplits,
   InvalidExtras,
   CurrencyLockedBySettlements,
+  CurrencyChangedConcurrently,
   InternalError,
 } from "../errors";
 
@@ -40,6 +41,7 @@ export const updateExpense = (
   | InvalidSplits
   | InvalidExtras
   | CurrencyLockedBySettlements
+  | CurrencyChangedConcurrently
   | InternalError,
   MemberRepo | ExpenseRepo
 > =>
@@ -65,18 +67,7 @@ export const updateExpense = (
 
     const currencyChanged =
       data.currencyCode !== undefined && data.currencyCode !== currentExpense.currencyCode;
-    if (currencyChanged) {
-      const locked = yield* Effect.tryPromise({
-        try: () =>
-          expenseRepo.hasBlockingPaymentForCurrencyChange({
-            groupId,
-            currencyCode: currentExpense.currencyCode,
-            createdAfter: currentExpense.createdAt,
-          }),
-        catch: () => new InternalError({ operation: "updateExpense:currencyLock" }),
-      });
-      if (locked) yield* Effect.fail(new CurrencyLockedBySettlements());
-    }
+    const currencyCode = data.currencyCode ?? currentExpense.currencyCode;
 
     const activeMembers = yield* Effect.tryPromise({
       try: () => memberRepo.getActiveMembers(groupId),
@@ -124,19 +115,35 @@ export const updateExpense = (
       );
     }
 
-    const updatedExpense = yield* Effect.tryPromise({
+    const updateResult = yield* Effect.tryPromise({
       try: () =>
         expenseRepo.update({
           expenseId,
           description: description.trim(),
           amount,
-          currencyCode: data.currencyCode ?? currentExpense.currencyCode,
+          currencyCode,
           splitType,
           payers,
           splits: resolvedSplits,
+          ...(currencyChanged
+            ? {
+                currencyGuard: {
+                  expectedCurrencyCode: currentExpense.currencyCode,
+                  groupId,
+                  createdAfter: currentExpense.createdAt,
+                },
+              }
+            : {}),
         }),
       catch: () => new InternalError({ operation: "updateExpense" }),
     });
 
-    return updatedExpense;
+    if (updateResult.status === "currencyLocked") {
+      return yield* Effect.fail(new CurrencyLockedBySettlements());
+    }
+    if (updateResult.status === "currencyConflict") {
+      return yield* Effect.fail(new CurrencyChangedConcurrently());
+    }
+
+    return updateResult.expense;
   });

@@ -12,6 +12,12 @@ export interface IExpenseRepository {
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
   }): Promise<Expense>;
+  /**
+   * Updates the expense and replaces its payers and splits. When `currencyGuard`
+   * is set, the expense UPDATE is conditional on the stored row still having
+   * `expectedCurrencyCode` and no blocking payment existing for it; nothing else
+   * is written if the guard rejects the change.
+   */
   update(data: {
     expenseId: string;
     description: string;
@@ -20,7 +26,12 @@ export interface IExpenseRepository {
     splitType: string;
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
-  }): Promise<Expense>;
+    currencyGuard?: {
+      expectedCurrencyCode: string;
+      groupId: string;
+      createdAfter: Date;
+    };
+  }): Promise<UpdateExpenseResult>;
   /**
    * True when a payment in `currencyCode` (settlement currency coalesced to the
    * group's) that is confirmed or submitted, not deleted, and neither is its
@@ -81,3 +92,8 @@ export interface IExpenseRepository {
   >;
   delete(expenseId: string): Promise<void>;
 }
+
+export type UpdateExpenseResult =
+  | { status: "updated"; expense: Expense }
+  | { status: "currencyLocked" }
+  | { status: "currencyConflict" };

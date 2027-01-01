@@ -59,6 +59,7 @@ import {
   InvalidSplits,
   InvalidExtras,
   CurrencyLockedBySettlements,
+  CurrencyChangedConcurrently,
   SettlementNotFound,
   SettlementOverpaid,
   AlreadySettled,
@@ -408,6 +409,12 @@ export const groupsRouter = impl.router({
         throw new ORPCError("CURRENCY_LOCKED_BY_SETTLEMENTS", {
           status: 409,
           message: "Cannot change the currency after payments were made in it",
+        });
+      }
+      if (e instanceof CurrencyChangedConcurrently) {
+        throw new ORPCError("CURRENCY_CHANGED_CONCURRENTLY", {
+          status: 409,
+          message: "The expense's currency changed while it was being updated",
         });
       }
       logError("api:updateExpense", String(e), { userId });

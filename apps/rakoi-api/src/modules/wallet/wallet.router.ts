@@ -203,13 +203,17 @@ export const walletRouter = impl.router({
       // Get the current split amount for this member
       const splits = await expenseRepo.getSplitsForExpense(entry.sourceId);
       const splitRow = splits.find((s) => s.memberId === membership.id);
+      // Amount and currency must travel together: without a split row the
+      // entry keeps its own amount and currency instead of taking the expense's.
       const newAmount = splitRow?.amount ?? entry.amount;
+      const currency = splitRow
+        ? (expenseRow.currencyCode as Currency)
+        : (entry.currency as Currency);
 
       const updated = await run(
-        syncLedgerEntry(
-          { entryId: id, newAmount, currency: expenseRow.currencyCode as Currency },
-          userId,
-        ).pipe(Effect.provide(appLayer)),
+        syncLedgerEntry({ entryId: id, newAmount, currency }, userId).pipe(
+          Effect.provide(appLayer),
+        ),
       );
       return { data: updated, error: null };
     } catch (e) {

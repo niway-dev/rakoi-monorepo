@@ -79,6 +79,7 @@ describe("walletRouter syncEntry", () => {
       userId: "u1",
       sourceId: "e1",
       amount: 100,
+      currency: "PEN",
     });
     dbMock.select.mockReturnValue({
       from: vi.fn(() => ({
@@ -105,5 +106,26 @@ describe("walletRouter syncEntry", () => {
       "u1",
     );
     expect(result).toEqual({ data: { id: "entry1", amount: 250, currency: "USD" }, error: null });
+  });
+
+  it("keeps the entry's own amount and currency when the member has no split row", async () => {
+    expenseRepoMock.getSplitsForExpense.mockResolvedValue([{ memberId: "m-other", amount: 400 }]);
+    syncLedgerEntryMock.mockReturnValue(
+      Effect.succeed({ id: "entry1", amount: 100, currency: "PEN" }),
+    );
+
+    const result = await callHandler(walletRouter.syncEntry as never, {
+      input: { id: "entry1" },
+      context: { user: { id: "u1" } },
+    });
+
+    expect(syncLedgerEntryMock).toHaveBeenCalledWith(
+      { entryId: "entry1", newAmount: 100, currency: "PEN" },
+      "u1",
+    );
+    expect(result).toEqual({
+      data: { id: "entry1", amount: 100, currency: "PEN" },
+      error: null,
+    });
   });
 });

@@ -8,3 +8,6 @@ export class InvalidExtras extends Data.TaggedError("InvalidExtras")<{}> {}
 export class CurrencyLockedBySettlements extends Data.TaggedError(
   "CurrencyLockedBySettlements",
 )<{}> {}
+export class CurrencyChangedConcurrently extends Data.TaggedError(
+  "CurrencyChangedConcurrently",
+)<{}> {}

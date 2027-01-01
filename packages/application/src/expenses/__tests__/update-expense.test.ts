@@ -10,6 +10,7 @@ import {
   InvalidSplits,
   InvalidExtras,
   CurrencyLockedBySettlements,
+  CurrencyChangedConcurrently,
   InternalError,
 } from "../../errors";
 import { makeExpense } from "@rakoi/domain/testing";
@@ -163,7 +164,10 @@ describe("updateExpense — happy paths", () => {
       { memberId: "m1", displayName: "A" } as never,
       { memberId: "m2", displayName: "B" } as never,
     ]);
-    vi.mocked(expense.update).mockResolvedValue(makeExpense({ id: "e1", groupId: "g1" }));
+    vi.mocked(expense.update).mockResolvedValue({
+      status: "updated",
+      expense: makeExpense({ id: "e1", groupId: "g1" }),
+    });
 
     const result = await run(updateExpense(BASE_INPUT, "u1"), layer);
 
@@ -184,7 +188,10 @@ describe("updateExpense — happy paths", () => {
       { memberId: "m1", displayName: "A" } as never,
       { memberId: "m2", displayName: "B" } as never,
     ]);
-    vi.mocked(expense.update).mockResolvedValue(makeExpense({ id: "e1", groupId: "g1" }));
+    vi.mocked(expense.update).mockResolvedValue({
+      status: "updated",
+      expense: makeExpense({ id: "e1", groupId: "g1" }),
+    });
 
     const result = await run(
       updateExpense(
@@ -226,30 +233,31 @@ describe("updateExpense — currency", () => {
       { memberId: "m1", displayName: "A" } as never,
       { memberId: "m2", displayName: "B" } as never,
     ]);
-    vi.mocked(ctx.expense.hasBlockingPaymentForCurrencyChange).mockResolvedValue(false);
-    vi.mocked(ctx.expense.update).mockResolvedValue(
-      makeExpense({ id: "e1", groupId: "g1", currencyCode: existingCurrency }),
-    );
+    vi.mocked(ctx.expense.update).mockResolvedValue({
+      status: "updated",
+      expense: makeExpense({ id: "e1", groupId: "g1", currencyCode: existingCurrency }),
+    });
     return ctx;
   }
 
-  it("keeps the current currency without checking the lock when currency is omitted", async () => {
+  it("keeps the current currency without a guard when currency is omitted", async () => {
     const { layer, expense } = await setup("USD");
 
     await run(updateExpense(BASE_INPUT, "u1"), layer);
 
-    expect(vi.mocked(expense.hasBlockingPaymentForCurrencyChange)).not.toHaveBeenCalled();
-    expect(vi.mocked(expense.update).mock.calls[0]![0]!.currencyCode).toBe("USD");
+    const update = vi.mocked(expense.update).mock.calls[0]![0]!;
+    expect(update.currencyCode).toBe("USD");
+    expect(update.currencyGuard).toBeUndefined();
   });
 
-  it("is never blocked when the sent currency equals the current one", async () => {
+  it("sends no guard when the sent currency equals the current one", async () => {
     const { layer, expense } = await setup("PEN");
-    vi.mocked(expense.hasBlockingPaymentForCurrencyChange).mockResolvedValue(true);
 
     await run(updateExpense({ ...BASE_INPUT, currencyCode: "PEN" }, "u1"), layer);
 
-    expect(vi.mocked(expense.hasBlockingPaymentForCurrencyChange)).not.toHaveBeenCalled();
     expect(vi.mocked(expense.update)).toHaveBeenCalled();
+    expect(vi.mocked(expense.update).mock.calls[0]![0]!.currencyGuard).toBeUndefined();
+    expect(vi.mocked(expense.hasBlockingPaymentForCurrencyChange)).not.toHaveBeenCalled();
   });
 
   it("changes the currency and keeps the typed amount", async () => {
@@ -262,35 +270,62 @@ describe("updateExpense — currency", () => {
     expect(update.amount).toBe(1000);
   });
 
-  it("checks the lock against the old currency and the expense's creation time", async () => {
+  it("passes the guard against the old currency and the expense's creation time", async () => {
     const { layer, expense } = await setup("PEN");
 
     await run(updateExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer);
 
-    expect(expense.hasBlockingPaymentForCurrencyChange).toHaveBeenCalledWith({
+    const update = vi.mocked(expense.update).mock.calls[0]![0]!;
+    expect(update.currencyGuard).toEqual({
+      expectedCurrencyCode: "PEN",
       groupId: "g1",
-      currencyCode: "PEN",
+      createdAfter: CREATED_AT,
+    });
+    expect(vi.mocked(expense.hasBlockingPaymentForCurrencyChange)).not.toHaveBeenCalled();
+  });
+
+  it("guards against a non-PEN current currency", async () => {
+    const { layer, expense } = await setup("USD");
+
+    await run(updateExpense({ ...BASE_INPUT, currencyCode: "EUR" }, "u1"), layer);
+
+    const update = vi.mocked(expense.update).mock.calls[0]![0]!;
+    expect(update.currencyGuard).toEqual({
+      expectedCurrencyCode: "USD",
+      groupId: "g1",
       createdAfter: CREATED_AT,
     });
   });
 
-  it("fails with CurrencyLockedBySettlements and does not update when the old currency is locked", async () => {
+  it("fails with CurrencyLockedBySettlements when the conditional update refuses the change", async () => {
     const { layer, expense } = await setup("PEN");
-    vi.mocked(expense.hasBlockingPaymentForCurrencyChange).mockResolvedValue(true);
+    vi.mocked(expense.update).mockResolvedValue({ status: "currencyLocked" });
 
     await expect(
       run(updateExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer),
     ).rejects.toBeInstanceOf(CurrencyLockedBySettlements);
-    expect(vi.mocked(expense.update)).not.toHaveBeenCalled();
+    expect(vi.mocked(expense.update)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currencyGuard: expect.objectContaining({ expectedCurrencyCode: "PEN" }),
+      }),
+    );
   });
 
-  it("fails with InternalError when the lock check fails", async () => {
+  it("fails with CurrencyChangedConcurrently when the stored currency changed under it", async () => {
     const { layer, expense } = await setup("PEN");
-    vi.mocked(expense.hasBlockingPaymentForCurrencyChange).mockRejectedValue(new Error("db down"));
+    vi.mocked(expense.update).mockResolvedValue({ status: "currencyConflict" });
+
+    await expect(
+      run(updateExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer),
+    ).rejects.toBeInstanceOf(CurrencyChangedConcurrently);
+  });
+
+  it("fails with InternalError when the update fails", async () => {
+    const { layer, expense } = await setup("PEN");
+    vi.mocked(expense.update).mockRejectedValue(new Error("db down"));
 
     await expect(
       run(updateExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer),
     ).rejects.toBeInstanceOf(InternalError);
-    expect(vi.mocked(expense.update)).not.toHaveBeenCalled();
   });
 });

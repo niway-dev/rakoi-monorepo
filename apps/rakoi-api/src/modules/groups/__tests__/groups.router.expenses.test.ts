@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 
-import { CurrencyLockedBySettlements } from "@rakoi/application/errors";
+import {
+  CurrencyChangedConcurrently,
+  CurrencyLockedBySettlements,
+} from "@rakoi/application/errors";
 
 vi.mock("../../../env", () => ({
   env: { DATABASE_URL: "postgresql://fake" },
@@ -122,6 +125,17 @@ describe("groupsRouter updateExpense", () => {
     ).rejects.toMatchObject({
       status: 409,
       code: "CURRENCY_LOCKED_BY_SETTLEMENTS",
+    });
+  });
+
+  it("maps CurrencyChangedConcurrently to 409 CURRENCY_CHANGED_CONCURRENTLY", async () => {
+    updateExpenseMock.mockReturnValue(Effect.fail(new CurrencyChangedConcurrently()));
+
+    await expect(
+      callHandler(groupsRouter.updateExpense as never, { input: updateInput, context: ctx }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "CURRENCY_CHANGED_CONCURRENTLY",
     });
   });
 

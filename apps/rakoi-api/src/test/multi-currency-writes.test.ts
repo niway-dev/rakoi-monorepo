@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@rakoi/infra-db/client";
-import { paymentTable, settlementTable } from "@rakoi/infra-db/schemas";
+import { expenseTable, paymentTable, settlementTable } from "@rakoi/infra-db/schemas";
 import { signUpAndGetCookie, uniqueEmail, uniqueName, type AuthCookie } from "./helpers";
 import {
   addOfflineMember,
@@ -23,8 +23,12 @@ type LedgerEntry = {
   syncStatus: string;
 };
 
-async function twoMemberGroup(cookie: AuthCookie, label: string) {
-  const group = await createGroup(cookie, uniqueName(label));
+async function twoMemberGroup(
+  cookie: AuthCookie,
+  label: string,
+  opts: { currencyCode?: string } = {},
+) {
+  const group = await createGroup(cookie, uniqueName(label), undefined, opts.currencyCode);
   const detail = await getDetail(cookie, group.id);
   const offlineMemberId = await addOfflineMember(cookie, group.id, "Offline Member");
   return { groupId: group.id, creatorMemberId: detail.currentMemberId, offlineMemberId };
@@ -77,14 +81,22 @@ async function putExpense(
 }
 
 /**
- * A PEN group with a 2000 PEN expense paid by the creator and an offline debtor,
- * plus a confirmed payment recorded by the creditor. The caller mutates the
- * payment or settlement to cover each lock edge.
+ * A group-currency expense (PEN unless `groupCurrency` says otherwise) paid by
+ * the creator and an offline debtor, plus a confirmed payment recorded by the
+ * creditor. The caller mutates the payment or settlement to cover each lock edge.
  */
-async function expenseWithPayment(label: string, opts: { fromCurrency?: string } = {}) {
+async function expenseWithPayment(
+  label: string,
+  opts: { fromCurrency?: string; groupCurrency?: string; expenseCurrency?: string } = {},
+) {
   const cookie = await signUpAndGetCookie(uniqueEmail(label));
-  const { groupId, creatorMemberId, offlineMemberId } = await twoMemberGroup(cookie, label);
-  const expense = await postExpense(cookie, groupId, creatorMemberId, { amount: 2000 });
+  const { groupId, creatorMemberId, offlineMemberId } = await twoMemberGroup(cookie, label, {
+    currencyCode: opts.groupCurrency,
+  });
+  const expense = await postExpense(cookie, groupId, creatorMemberId, {
+    amount: 2000,
+    ...(opts.expenseCurrency !== undefined ? { currencyCode: opts.expenseCurrency } : {}),
+  });
   if (expense.status !== 201 || !expense.body.data) {
     throw new Error(`createExpense failed: ${expense.status} ${JSON.stringify(expense.body)}`);
   }
@@ -137,6 +149,47 @@ async function expenseWithPayment(label: string, opts: { fromCurrency?: string }
   };
 }
 
+/**
+ * Inserts a cross-currency settlement and a confirmed payment directly, since
+ * the API validates the open balance before creating a cross-currency settlement.
+ */
+async function insertCrossCurrencyPayment(opts: {
+  groupId: string;
+  debtorId: string;
+  creditorId: string;
+  fromCurrency: string;
+  toCurrency: string;
+}) {
+  const settlementId = crypto.randomUUID();
+  const paymentId = crypto.randomUUID();
+  const createdAt = new Date(Date.now() + 60_000);
+  await db.insert(settlementTable).values({
+    id: settlementId,
+    groupId: opts.groupId,
+    debtorId: opts.debtorId,
+    creditorId: opts.creditorId,
+    originalAmount: 1000,
+    remainingAmount: 0,
+    status: "settled",
+    fromCurrency: opts.fromCurrency,
+    toCurrency: opts.toCurrency,
+    rate: "3.7",
+    rateSource: "manual",
+    createdAt,
+  });
+  await db.insert(paymentTable).values({
+    id: paymentId,
+    settlementId,
+    amount: 1000,
+    method: "cash",
+    status: "confirmed",
+    submittedBy: opts.creditorId,
+    confirmedAt: createdAt,
+    createdAt,
+  });
+  return { settlementId, paymentId };
+}
+
 describe("expense currency on create and update", () => {
   it("creates an expense in USD inside a PEN group", async () => {
     const cookie = await signUpAndGetCookie(uniqueEmail("mc-create-usd"));
@@ -167,6 +220,18 @@ describe("expense currency on create and update", () => {
 
     expect(created.status).toBe(201);
     expect(created.body.data?.currencyCode).toBe("PEN");
+  });
+
+  it("uses a non-PEN group's currency when create sends none", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("mc-create-default-usd"));
+    const { groupId, creatorMemberId } = await twoMemberGroup(cookie, "CreateDefaultUsd", {
+      currencyCode: "USD",
+    });
+
+    const created = await postExpense(cookie, groupId, creatorMemberId, { amount: 1200 });
+
+    expect(created.status).toBe(201);
+    expect(created.body.data?.currencyCode).toBe("USD");
   });
 
   it("changes the currency without converting the typed amount", async () => {
@@ -204,26 +269,36 @@ describe("expense currency on create and update", () => {
 });
 
 describe("expense currency lock", () => {
-  it("blocks changing currency when a confirmed payment exists in the old currency", async () => {
+  it("blocks changing currency when a confirmed payment exists in the old currency and leaves the expense and splits untouched", async () => {
     const { cookie, groupId, creatorMemberId, expenseId } = await expenseWithPayment(
       "mc-lock-confirmed",
       { fromCurrency: "PEN" },
     );
 
     const updated = await putExpense(cookie, groupId, expenseId, creatorMemberId, {
-      amount: 2000,
+      amount: 5000,
       currencyCode: "USD",
+      description: "Should not apply",
     });
 
     expect(updated.status).toBe(409);
     expect(updated.body as unknown as { code: string }).toMatchObject({
       code: "CURRENCY_LOCKED_BY_SETTLEMENTS",
     });
-    const balances = await api<{ expenses: Array<{ id: string; currencyCode?: string }> }>(
-      cookie,
-      `/groups/${groupId}/balances`,
-    );
-    expect(balances.body.data?.expenses.find((e) => e.id === expenseId)?.currencyCode).toBe("PEN");
+    const balances = await api<{
+      expenses: Array<{
+        id: string;
+        description: string;
+        amount: number;
+        currencyCode?: string;
+        splits: Array<{ memberId: string; amount: number }>;
+      }>;
+    }>(cookie, `/groups/${groupId}/balances`);
+    const expense = balances.body.data?.expenses.find((e) => e.id === expenseId);
+    expect(expense?.currencyCode).toBe("PEN");
+    expect(expense?.amount).toBe(2000);
+    expect(expense?.description).toBe("Expense");
+    expect(expense?.splits.map((s) => s.amount).sort((a, b) => a - b)).toEqual([1000, 1000]);
   });
 
   it("blocks changing currency when a submitted payment exists in the old currency", async () => {
@@ -256,6 +331,23 @@ describe("expense currency lock", () => {
     const updated = await putExpense(cookie, groupId, expenseId, creatorMemberId, {
       amount: 2000,
       currencyCode: "USD",
+    });
+
+    expect(updated.status).toBe(409);
+    expect(updated.body as unknown as { code: string }).toMatchObject({
+      code: "CURRENCY_LOCKED_BY_SETTLEMENTS",
+    });
+  });
+
+  it("coalesces a NULL from_currency to a non-PEN group's currency", async () => {
+    const { cookie, groupId, creatorMemberId, expenseId } = await expenseWithPayment(
+      "mc-lock-null-currency-usd",
+      { groupCurrency: "USD" },
+    );
+
+    const updated = await putExpense(cookie, groupId, expenseId, creatorMemberId, {
+      amount: 2000,
+      currencyCode: "EUR",
     });
 
     expect(updated.status).toBe(409);
@@ -337,6 +429,31 @@ describe("expense currency lock", () => {
     expect(updated.body.data?.currencyCode).toBe("USD");
   });
 
+  it("blocks when the payment's created_at equals the expense's created_at", async () => {
+    const { cookie, groupId, creatorMemberId, expenseId, paymentId } = await expenseWithPayment(
+      "mc-lock-equal-timestamp",
+      { fromCurrency: "PEN" },
+    );
+    const [expenseRow] = await db
+      .select({ createdAt: expenseTable.createdAt })
+      .from(expenseTable)
+      .where(eq(expenseTable.id, expenseId));
+    await db
+      .update(paymentTable)
+      .set({ createdAt: expenseRow!.createdAt })
+      .where(eq(paymentTable.id, paymentId));
+
+    const updated = await putExpense(cookie, groupId, expenseId, creatorMemberId, {
+      amount: 2000,
+      currencyCode: "USD",
+    });
+
+    expect(updated.status).toBe(409);
+    expect(updated.body as unknown as { code: string }).toMatchObject({
+      code: "CURRENCY_LOCKED_BY_SETTLEMENTS",
+    });
+  });
+
   it("does not block when the only payment is in another currency", async () => {
     const cookie = await signUpAndGetCookie(uniqueEmail("mc-lock-other-currency"));
     const { groupId, creatorMemberId, offlineMemberId } = await twoMemberGroup(
@@ -380,6 +497,42 @@ describe("expense currency lock", () => {
 
     expect(updated.status).toBe(200);
     expect(updated.body.data?.currencyCode).toBe("EUR");
+  });
+
+  it("matches a cross-currency settlement's from_currency, not its to_currency", async () => {
+    const cookie = await signUpAndGetCookie(uniqueEmail("mc-lock-cross-currency"));
+    const { groupId, creatorMemberId, offlineMemberId } = await twoMemberGroup(
+      cookie,
+      "CrossCurrency",
+    );
+    const usdExpense = await postExpense(cookie, groupId, creatorMemberId, {
+      amount: 2000,
+      currencyCode: "USD",
+    });
+    const penExpense = await postExpense(cookie, groupId, creatorMemberId, { amount: 2000 });
+    await insertCrossCurrencyPayment({
+      groupId,
+      debtorId: offlineMemberId,
+      creditorId: creatorMemberId,
+      fromCurrency: "USD",
+      toCurrency: "PEN",
+    });
+
+    const blocked = await putExpense(cookie, groupId, usdExpense.body.data!.id, creatorMemberId, {
+      amount: 2000,
+      currencyCode: "EUR",
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body as unknown as { code: string }).toMatchObject({
+      code: "CURRENCY_LOCKED_BY_SETTLEMENTS",
+    });
+
+    const allowed = await putExpense(cookie, groupId, penExpense.body.data!.id, creatorMemberId, {
+      amount: 2000,
+      currencyCode: "EUR",
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.data?.currencyCode).toBe("EUR");
   });
 
   it("never blocks editing another field or sending the same currency", async () => {

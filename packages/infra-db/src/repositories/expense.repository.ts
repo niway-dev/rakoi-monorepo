@@ -1,4 +1,4 @@
-import { eq, sql, desc, isNull, and, inArray, gte } from "drizzle-orm";
+import { eq, sql, desc, isNull, and, inArray, gte, notExists } from "drizzle-orm";
 import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
 import {
@@ -69,16 +69,74 @@ export class ExpenseRepository implements IExpenseRepository {
     splitType: string;
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
-  }) {
+    currencyGuard?: {
+      expectedCurrencyCode: string;
+      groupId: string;
+      createdAfter: Date;
+    };
+  }): Promise<
+    | { status: "updated"; expense: typeof expenseTable.$inferSelect }
+    | { status: "currencyLocked" }
+    | { status: "currencyConflict" }
+  > {
+    const setFields = {
+      description: data.description,
+      amount: data.amount,
+      currencyCode: data.currencyCode,
+      splitType: data.splitType,
+    };
+
+    if (data.currencyGuard) {
+      const guard = data.currencyGuard;
+      const blockingPayment = this.db
+        .select({ id: paymentTable.id })
+        .from(paymentTable)
+        .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+        .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+        .where(
+          this.blockingPaymentConditions({
+            groupId: guard.groupId,
+            currencyCode: guard.expectedCurrencyCode,
+            createdAfter: guard.createdAfter,
+          }),
+        );
+
+      // One conditional statement: only write if the stored row still has the
+      // old currency and no blocking payment exists for it.
+      const [updatedExpense] = await this.db
+        .update(expenseTable)
+        .set(setFields)
+        .where(
+          and(
+            eq(expenseTable.id, data.expenseId),
+            eq(expenseTable.currencyCode, guard.expectedCurrencyCode),
+            notExists(blockingPayment),
+          ),
+        )
+        .returning();
+
+      if (!updatedExpense) {
+        const [current] = await this.db
+          .select({ currencyCode: expenseTable.currencyCode })
+          .from(expenseTable)
+          .where(eq(expenseTable.id, data.expenseId))
+          .limit(1);
+        if (current && current.currencyCode !== guard.expectedCurrencyCode) {
+          return { status: "currencyConflict" };
+        }
+        return { status: "currencyLocked" };
+      }
+
+      // Nothing above this point was written when the guard refused the
+      // change; now replace payers and splits.
+      await this.replacePayersAndSplits(data);
+      return { status: "updated", expense: updatedExpense };
+    }
+
     const [updateResult] = await this.db.batch([
       this.db
         .update(expenseTable)
-        .set({
-          description: data.description,
-          amount: data.amount,
-          currencyCode: data.currencyCode,
-          splitType: data.splitType,
-        })
+        .set(setFields)
         .where(eq(expenseTable.id, data.expenseId))
         .returning(),
       this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId)),
@@ -102,7 +160,51 @@ export class ExpenseRepository implements IExpenseRepository {
 
     const updatedExpense = updateResult[0];
     if (!updatedExpense) throw new Error("Failed to update expense");
-    return updatedExpense;
+    return { status: "updated", expense: updatedExpense };
+  }
+
+  private blockingPaymentConditions(data: {
+    groupId: string;
+    currencyCode: string;
+    createdAfter: Date;
+  }) {
+    return and(
+      eq(settlementTable.groupId, data.groupId),
+      inArray(paymentTable.status, [
+        PAYMENT_STATUSES.CONFIRMED,
+        PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+      ]),
+      isNull(paymentTable.deletedAt),
+      isNull(settlementTable.deletedAt),
+      sql`coalesce(${settlementTable.fromCurrency}, ${groupTable.currencyCode}) = ${data.currencyCode}`,
+      gte(paymentTable.createdAt, data.createdAfter),
+    );
+  }
+
+  private async replacePayersAndSplits(data: {
+    expenseId: string;
+    payers: { memberId: string; amount: number }[];
+    splits: { memberId: string; amount: number; extraAmount?: number }[];
+  }) {
+    await this.db.batch([
+      this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId)),
+      this.db.insert(expensePayerTable).values(
+        data.payers.map((p) => ({
+          expenseId: data.expenseId,
+          memberId: p.memberId,
+          amount: p.amount,
+        })),
+      ),
+      this.db.delete(expenseSplitTable).where(eq(expenseSplitTable.expenseId, data.expenseId)),
+      this.db.insert(expenseSplitTable).values(
+        data.splits.map((s) => ({
+          expenseId: data.expenseId,
+          memberId: s.memberId,
+          amount: s.amount,
+          extraAmount: s.extraAmount ?? 0,
+        })),
+      ),
+    ]);
   }
 
   async findByIdAndGroup(expenseId: string, groupId: string) {
@@ -278,19 +380,7 @@ export class ExpenseRepository implements IExpenseRepository {
       .from(paymentTable)
       .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
       .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
-      .where(
-        and(
-          eq(settlementTable.groupId, data.groupId),
-          inArray(paymentTable.status, [
-            PAYMENT_STATUSES.CONFIRMED,
-            PAYMENT_STATUSES.PAYMENT_SUBMITTED,
-          ]),
-          isNull(paymentTable.deletedAt),
-          isNull(settlementTable.deletedAt),
-          sql`coalesce(${settlementTable.fromCurrency}, ${groupTable.currencyCode}) = ${data.currencyCode}`,
-          gte(paymentTable.createdAt, data.createdAfter),
-        ),
-      )
+      .where(this.blockingPaymentConditions(data))
       .limit(1);
     return row !== undefined;
   }

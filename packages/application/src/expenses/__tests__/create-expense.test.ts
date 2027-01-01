@@ -129,11 +129,11 @@ describe("createExpense — even split", () => {
 });
 
 describe("createExpense — currency", () => {
-  function setup(expenseCurrency = "PEN") {
+  function setup(expenseCurrency = "PEN", groupCurrency = "PEN") {
     const ctx = makeLayer();
     vi.mocked(ctx.member.verifyActiveMembership).mockResolvedValue({ id: "m1" } as never);
     vi.mocked(ctx.group.findById).mockResolvedValue(
-      makeGroup({ id: "g1", name: "Viaje", currencyCode: "PEN" }),
+      makeGroup({ id: "g1", name: "Viaje", currencyCode: groupCurrency }),
     );
     vi.mocked(ctx.member.getActiveMembers).mockResolvedValue([
       { memberId: "m1", userId: "u1", displayName: "Ana", isOffline: false },
@@ -164,6 +164,14 @@ describe("createExpense — currency", () => {
     await run(createExpense(BASE_INPUT, "u1"), layer);
 
     expect(vi.mocked(expense.create).mock.calls[0]![0]!.currencyCode).toBe("PEN");
+  });
+
+  it("uses a non-PEN group's currency when the input has none", async () => {
+    const { layer, expense } = setup("USD", "USD");
+
+    await run(createExpense(BASE_INPUT, "u1"), layer);
+
+    expect(vi.mocked(expense.create).mock.calls[0]![0]!.currencyCode).toBe("USD");
   });
 
   it("notifies with the created expense's currency, not the group's", async () => {
