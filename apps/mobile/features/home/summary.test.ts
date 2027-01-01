@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RatesSnapshot } from "@/features/rates/convert-totals";
+import type { RatesSnapshot } from "@rakoi/domain/rates";
 import { netByCurrency } from "@/features/groups/net-summary";
 import type { CurrencyNet } from "@/features/groups/net-summary";
 import { en } from "@/i18n/en";

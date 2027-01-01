@@ -1,10 +1,5 @@
-import {
-  convertMinor,
-  deriveCrossRate,
-  isSupportedCurrency,
-  parseRateToScaled,
-} from "@rakoi/domain/money";
-import type { CurrencyCode } from "@rakoi/domain/money";
+import { convertMinor, deriveCrossRate, parseRateToScaled } from "../money/convert";
+import { isSupportedCurrency, type CurrencyCode } from "../money/currency";
 
 /** `/rates/latest` row as the app reads it. */
 export interface RateRow {

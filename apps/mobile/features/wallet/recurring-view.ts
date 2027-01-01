@@ -1,7 +1,7 @@
 import { CURRENCIES, RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 
-import { convertTotals } from "@/features/rates/convert-totals";
-import type { RatesSnapshot } from "@/features/rates/convert-totals";
+import { convertTotals } from "@rakoi/domain/rates";
+import type { RatesSnapshot } from "@rakoi/domain/rates";
 import type { Catalog } from "@/i18n";
 import { DEFAULT_CURRENCY } from "@/lib/currency-preference";
 import { formatDay } from "@/lib/dates";

@@ -4,7 +4,7 @@ import { unwrap } from "@/features/expenses/envelope";
 import type { ApiEnvelope } from "@/features/expenses/types";
 import { apiFetch } from "@/lib/api-client";
 
-import type { RatesSnapshot } from "./convert-totals";
+import type { RatesSnapshot } from "@rakoi/domain/rates";
 
 export const ratesKeys = {
   latest: ["rates", "latest"] as const,

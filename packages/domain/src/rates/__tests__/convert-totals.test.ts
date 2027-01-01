@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { convertTotals } from "./convert-totals";
-import type { CurrencyValues, RatesSnapshot } from "./convert-totals";
+import { convertTotals } from "../convert-totals";
+import type { CurrencyValues, RatesSnapshot } from "../convert-totals";
 
 const amounts = (currency: string, values: Record<string, number>): CurrencyValues => ({
   currency,

@@ -1,0 +1,56 @@
+[
+  {
+    "date": "2027-01-01",
+    "base": "USD",
+    "quote": "ARS",
+    "rate": 1628.48
+  },
+  {
+    "date": "2027-01-01",
+    "base": "USD",
+    "quote": "BRL",
+    "rate": 5.7006
+  },
+  {
+    "date": "2027-01-01",
+    "base": "USD",
+    "quote": "CLP",
+    "rate": 1022.79
+  },
+  {
+    "date": "2027-01-01",
+    "base": "USD",
+    "quote": "COP",
+    "rate": 3455.34
+  },
+  {
+    "date": "2027-01-02",
+    "base": "USD",
+    "quote": "EUR",
+    "rate": 0.94306
+  },
+  {
+    "date": "2027-01-02",
+    "base": "USD",
+    "quote": "GBP",
+    "rate": 0.78595
+  },
+  {
+    "date": "2027-01-02",
+    "base": "USD",
+    "quote": "JPY",
+    "rate": 162.62
+  },
+  {
+    "date": "2027-01-01",
+    "base": "USD",
+    "quote": "MXN",
+    "rate": 20.005
+  },
+  {
+    "date": "2027-01-01",
+    "base": "USD",
+    "quote": "PEN",
+    "rate": 3.5
+  }
+]
