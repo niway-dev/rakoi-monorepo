@@ -16,7 +16,10 @@ shadcn-labs/shadcn-cssinjs
   https://github.com/shadcn-labs/shadcn-cssinjs
   Copyright (c) 2026 Shadcn Labs
 
-All three are distributed under the MIT License:
+The rest of this package is part of Rakoi, under the AGPL-3.0-only license in
+the LICENSE file at the root of the repository.
+
+The three projects above are distributed under the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
