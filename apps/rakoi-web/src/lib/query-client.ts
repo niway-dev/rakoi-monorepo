@@ -1,5 +1,7 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
+import { createElement } from "react";
 import { toast } from "@rakoi/web-ui";
+import { CommonMessage } from "@/components/common-message";
 import { captureException } from "@/lib/analytics";
 
 // Create a new QueryClient per request (required for SSR)
@@ -23,9 +25,9 @@ export function createQueryClient() {
         });
         console.error("[QueryCache]", error);
         if (query.meta?.reportsOwnErrors) return;
-        toast.error("Something went wrong. Please try again.", {
+        toast.error(createElement(CommonMessage, { name: "error" }), {
           action: {
-            label: "retry",
+            label: createElement(CommonMessage, { name: "retry" }),
             onClick: () =>
               void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true }),
           },
