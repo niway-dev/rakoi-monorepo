@@ -18,7 +18,7 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     fontFamily: typography.fontSans,
-    gap: "12px 24px",
+    gap: "12px 16px",
     justifyContent: "space-between",
     lineHeight: 1.4,
     paddingBlockEnd: 20,
@@ -37,11 +37,12 @@ const styles = stylex.create({
     margin: 0,
     paddingBlockStart: 4,
   },
+  // Both gaps are tight enough to keep the Spanish subtitle on one line at 1280.
   controls: {
     alignItems: "center",
     display: "flex",
     flexWrap: "wrap",
-    gap: "12px 24px",
+    gap: "12px 16px",
   },
   month: {
     alignItems: "center",
