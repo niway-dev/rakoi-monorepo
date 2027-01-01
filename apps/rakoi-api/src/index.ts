@@ -7,6 +7,7 @@ import { csrfProtection } from "./middleware/csrf";
 import { appRouter } from "./router";
 import { logError } from "./utils/log";
 import { handleScheduled } from "./cron/billing-cron";
+import { handleRecurringSchedule } from "./cron/recurring-cron";
 
 const app = new Hono();
 
@@ -66,5 +67,6 @@ export default {
   fetch: app.fetch.bind(app),
   async scheduled(_event: ScheduledEvent, _env: unknown, ctx: ExecutionContext) {
     ctx.waitUntil(handleScheduled());
+    ctx.waitUntil(handleRecurringSchedule());
   },
 };

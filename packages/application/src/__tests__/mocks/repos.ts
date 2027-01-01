@@ -10,6 +10,7 @@ import type {
   INotificationRepository,
   IBillingPeriodRepository,
   IRecurringConfigRepository,
+  IRecurringCycleRepository,
   ILedgerEntryRepository,
   IRecurringBillRepository,
 } from "@rakoi/domain/repositories";
@@ -122,12 +123,11 @@ export function mockNotificationRepo(): INotificationRepository {
 
 export function mockBillingPeriodRepo(): IBillingPeriodRepository {
   return {
-    create: vi.fn(),
     findById: vi.fn(),
     findByGroupId: vi.fn(),
     findActiveByGroupId: vi.fn(),
+    findLatestByConfigId: vi.fn(),
     updateStatus: vi.fn(),
-    updateExpenseId: vi.fn(),
   } as unknown as IBillingPeriodRepository;
 }
 
@@ -139,7 +139,16 @@ export function mockRecurringConfigRepo(): IRecurringConfigRepository {
     findActiveByGroupId: vi.fn(),
     update: vi.fn(),
     setActive: vi.fn(),
+    findDue: vi.fn(),
+    advance: vi.fn(),
+    pause: vi.fn(),
   } as unknown as IRecurringConfigRepository;
+}
+
+export function mockRecurringCycleRepo(): IRecurringCycleRepository {
+  return {
+    createCycle: vi.fn(),
+  } as unknown as IRecurringCycleRepository;
 }
 
 export function mockLedgerEntryRepo(): ILedgerEntryRepository {

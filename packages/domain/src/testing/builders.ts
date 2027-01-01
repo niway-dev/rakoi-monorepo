@@ -7,6 +7,7 @@ import type {
   MemberBalance,
   Payment,
   RecurringConfig,
+  BillingPeriod,
 } from "../types/entities";
 
 export function makeGroup(overrides: Partial<Group> = {}): Group {
@@ -134,6 +135,24 @@ export function makeRecurringConfig(overrides: Partial<RecurringConfig> = {}): R
     memberIds: null,
     startDate: now,
     isActive: true,
+    nextDueDate: null,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+export function makeBillingPeriod(overrides: Partial<BillingPeriod> = {}): BillingPeriod {
+  const now = new Date();
+  return {
+    id: faker.string.uuid(),
+    groupId: faker.string.uuid(),
+    recurringConfigId: null,
+    periodStart: now,
+    periodEnd: now,
+    totalAmount: faker.number.int({ min: 100, max: 100000 }),
+    expenseId: null,
+    status: "active",
     createdAt: now,
     updatedAt: now,
     ...overrides,

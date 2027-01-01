@@ -1,0 +1,4 @@
+ALTER TABLE "rakoi_billing_period" ADD COLUMN "recurring_config_id" text;--> statement-breakpoint
+ALTER TABLE "rakoi_recurring_config" ADD COLUMN "next_due_date" timestamp;--> statement-breakpoint
+ALTER TABLE "rakoi_billing_period" ADD CONSTRAINT "rakoi_billing_period_recurring_config_id_rakoi_recurring_config_id_fk" FOREIGN KEY ("recurring_config_id") REFERENCES "public"."rakoi_recurring_config"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "billingPeriod_configId_periodStart_idx" ON "rakoi_billing_period" USING btree ("recurring_config_id","period_start");

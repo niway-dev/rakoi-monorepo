@@ -6,19 +6,22 @@ import {
   toggleRecurringConfig,
   getRecurringConfigs,
 } from "../index";
-import { MemberRepo, GroupRepo, RecurringConfigRepo } from "../../../services";
+import { MemberRepo, GroupRepo, RecurringConfigRepo, BillingPeriodRepo } from "../../../services";
 import {
+  mockBillingPeriodRepo,
   mockGroupRepo,
   mockMemberRepo,
   mockRecurringConfigRepo,
 } from "../../../__tests__/mocks/repos";
-import { makeGroup, makeRecurringConfig } from "@rakoi/domain/testing";
+import { makeBillingPeriod, makeGroup, makeRecurringConfig } from "@rakoi/domain/testing";
 import type { RecurringConfig } from "@rakoi/domain/types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+
 type ThreeRepoLayer = Layer.Layer<MemberRepo | GroupRepo | RecurringConfigRepo>;
-type TwoRepoLayer = Layer.Layer<MemberRepo | RecurringConfigRepo>;
+type TwoRepoLayer = Layer.Layer<MemberRepo | RecurringConfigRepo | BillingPeriodRepo>;
 
 function makeThreeRepoLayer(
   overrides: Partial<{
@@ -56,16 +59,21 @@ function makeTwoRepoLayer(
   layer: TwoRepoLayer;
   memberRepo: ReturnType<typeof mockMemberRepo>;
   configRepo: ReturnType<typeof mockRecurringConfigRepo>;
+  periodRepo: ReturnType<typeof mockBillingPeriodRepo>;
 } {
   const memberRepo = overrides.memberRepo ?? mockMemberRepo();
   const configRepo = overrides.configRepo ?? mockRecurringConfigRepo();
+  const periodRepo = mockBillingPeriodRepo();
+  vi.mocked(periodRepo.findLatestByConfigId).mockResolvedValue(null);
   return {
     layer: Layer.mergeAll(
       Layer.succeed(MemberRepo, memberRepo),
       Layer.succeed(RecurringConfigRepo, configRepo),
+      Layer.succeed(BillingPeriodRepo, periodRepo),
     ),
     memberRepo,
     configRepo,
+    periodRepo,
   };
 }
 
@@ -195,6 +203,26 @@ describe("createRecurringConfig", () => {
     expect(call.startDate).toBeInstanceOf(Date);
   });
 
+  it.each([
+    ["2027-03-20", "2027-04-01"],
+    ["2027-03-01", "2027-03-01"],
+    ["2026-01-15", "2027-03-01"],
+  ])("schedules a config starting %s for %s", async (startDate, first) => {
+    const { layer, configRepo } = setupCreate();
+
+    await Effect.runPromise(
+      createRecurringConfig(
+        { ...validCreateInput, startDate },
+        "actor1",
+        new Date("2027-03-01T15:00:00.000Z"),
+      ).pipe(Effect.provide(layer)),
+    );
+
+    expect(configRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ nextDueDate: day(first) }),
+    );
+  });
+
   it("returns the created config on success", async () => {
     const { layer } = setupCreate();
 
@@ -210,7 +238,7 @@ describe("createRecurringConfig", () => {
 
 describe("updateRecurringConfig", () => {
   function setupUpdate() {
-    const { layer, memberRepo, configRepo } = makeTwoRepoLayer();
+    const { layer, memberRepo, configRepo, periodRepo } = makeTwoRepoLayer();
 
     vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
       id: "m1",
@@ -221,7 +249,7 @@ describe("updateRecurringConfig", () => {
     );
     vi.mocked(configRepo.update).mockResolvedValue(undefined);
 
-    return { layer, memberRepo, configRepo };
+    return { layer, memberRepo, configRepo, periodRepo };
   }
 
   it("fails with NotMember when actor has no active membership", async () => {
@@ -298,13 +326,61 @@ describe("updateRecurringConfig", () => {
     expect(result).toEqual({ updated: true });
     expect(configRepo.update).toHaveBeenCalledWith("rc1", { name: "New Name" });
   });
+
+  const today = new Date("2027-03-10T15:00:00.000Z");
+  const monthly = makeRecurringConfig({
+    id: "rc1",
+    groupId: "g1",
+    billingDay: 5,
+    startDate: day("2027-01-05"),
+    nextDueDate: day("2027-04-05"),
+  });
+
+  const update = async (updates: Record<string, unknown>, stored = monthly) => {
+    const repos = setupUpdate();
+    vi.mocked(repos.configRepo.findById).mockResolvedValue(stored);
+    await Effect.runPromise(
+      updateRecurringConfig({ configId: "rc1", groupId: "g1", updates }, "actor1", today).pipe(
+        Effect.provide(repos.layer),
+      ),
+    );
+    return vi.mocked(repos.configRepo.update).mock.calls[0]![1];
+  };
+
+  it.each([
+    ["billing day", { billingDay: 20 }, "2027-03-20"],
+    ["frequency", { frequency: "weekly" }, "2027-03-16"],
+    ["start date", { startDate: "2027-06-01" }, "2027-06-05"],
+  ])("recomputes the next due date when the %s changes", async (_name, updates, expected) => {
+    expect((await update(updates)).nextDueDate).toEqual(day(expected));
+  });
+
+  it("does not move the next due date when the schedule stays the same", async () => {
+    const written = await update({ billingDay: 5, frequency: "monthly", startDate: "2027-01-05" });
+
+    expect(written).not.toHaveProperty("nextDueDate");
+    expect(written.startDate).toEqual(day("2027-01-05"));
+  });
+
+  it("does not schedule a paused config", async () => {
+    const written = await update(
+      { billingDay: 20 },
+      { ...monthly, isActive: false, nextDueDate: null },
+    );
+
+    expect(written).not.toHaveProperty("nextDueDate");
+  });
+
+  it("stores the member list the way it is read back", async () => {
+    expect((await update({ memberIds: ["m1"] })).memberIds).toBe('["m1"]');
+  });
 });
 
 // ─── toggleRecurringConfig ───────────────────────────────────────────────────
 
 describe("toggleRecurringConfig", () => {
   function setupToggle() {
-    const { layer, memberRepo, configRepo } = makeTwoRepoLayer();
+    const { layer, memberRepo, configRepo, periodRepo } = makeTwoRepoLayer();
 
     vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue({
       id: "m1",
@@ -315,7 +391,7 @@ describe("toggleRecurringConfig", () => {
     );
     vi.mocked(configRepo.setActive).mockResolvedValue(undefined);
 
-    return { layer, memberRepo, configRepo };
+    return { layer, memberRepo, configRepo, periodRepo };
   }
 
   it("fails with NotMember when actor has no active membership", async () => {
@@ -381,30 +457,63 @@ describe("toggleRecurringConfig", () => {
     expect(configRepo.setActive).not.toHaveBeenCalled();
   });
 
-  it("calls configRepo.setActive(true) and returns { active: true }", async () => {
-    const { layer, configRepo } = setupToggle();
-
-    const result = await Effect.runPromise(
-      toggleRecurringConfig({ configId: "rc1", groupId: "g1", active: true }, "actor1").pipe(
+  const today = new Date("2027-03-10T15:00:00.000Z");
+  const paused = (overrides: Partial<RecurringConfig> = {}) =>
+    makeRecurringConfig({
+      id: "rc1",
+      groupId: "g1",
+      isActive: false,
+      startDate: day("2027-01-05"),
+      billingDay: 5,
+      ...overrides,
+    });
+  const toggle = (layer: TwoRepoLayer, active: boolean) =>
+    Effect.runPromise(
+      toggleRecurringConfig({ configId: "rc1", groupId: "g1", active }, "actor1", today).pipe(
         Effect.provide(layer),
       ),
     );
+
+  it("resumes from today on and never charges the paused time", async () => {
+    const { layer, configRepo } = setupToggle();
+    vi.mocked(configRepo.findById).mockResolvedValue(paused());
+
+    const result = await toggle(layer, true);
 
     expect(result).toEqual({ active: true });
-    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", true);
+    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", true, day("2027-04-05"));
   });
 
-  it("calls configRepo.setActive(false) and returns { active: false }", async () => {
-    const { layer, configRepo } = setupToggle();
-
-    const result = await Effect.runPromise(
-      toggleRecurringConfig({ configId: "rc1", groupId: "g1", active: false }, "actor1").pipe(
-        Effect.provide(layer),
-      ),
+  it("does not resume into a cycle that was already created", async () => {
+    const { layer, configRepo, periodRepo } = setupToggle();
+    vi.mocked(configRepo.findById).mockResolvedValue(paused());
+    vi.mocked(periodRepo.findLatestByConfigId).mockResolvedValue(
+      makeBillingPeriod({ periodStart: day("2027-04-05"), periodEnd: day("2027-05-05") }),
     );
 
+    await toggle(layer, true);
+
+    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", true, day("2027-05-05"));
+  });
+
+  it("keeps the schedule when resuming something that is not paused", async () => {
+    const { layer, configRepo } = setupToggle();
+    vi.mocked(configRepo.findById).mockResolvedValue(
+      paused({ isActive: true, nextDueDate: day("2027-03-05") }),
+    );
+
+    await toggle(layer, true);
+
+    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", true, day("2027-03-05"));
+  });
+
+  it("clears the next due date when pausing", async () => {
+    const { layer, configRepo } = setupToggle();
+
+    const result = await toggle(layer, false);
+
     expect(result).toEqual({ active: false });
-    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", false);
+    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", false, null);
   });
 });
 
