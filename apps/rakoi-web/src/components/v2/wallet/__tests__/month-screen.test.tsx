@@ -352,7 +352,12 @@ describe("month", () => {
     expect(api.getDashboard).toHaveBeenLastCalledWith({ month: "2026-12" });
 
     await user.click(screen.getByRole("button", { name: "Previous month" }));
-    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ month: "2026-11" }));
+    await waitFor(() =>
+      expect(api.getDashboard).toHaveBeenLastCalledWith({
+        month: "2026-11",
+        currentMonth: "2026-12",
+      }),
+    );
     expect(screen.getByText("November 2026")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Next month" }));
@@ -367,7 +372,12 @@ describe("month", () => {
 
     await user.click(screen.getByRole("button", { name: "Previous month" }));
 
-    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ month: "2026-11" }));
+    await waitFor(() =>
+      expect(api.getDashboard).toHaveBeenLastCalledWith({
+        month: "2026-11",
+        currentMonth: "2026-12",
+      }),
+    );
     await table();
     expect(screen.getByRole("tab", { name: "In" })).toHaveAttribute("aria-selected", "true");
   });

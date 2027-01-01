@@ -89,11 +89,18 @@ export const walletRouter = impl.router({
     const month = input.month ?? currentMonth();
     try {
       if (isMonthCurrentInAnyTimezone(month, new Date())) {
-        await run(ensureMonthlyBillEntries(userId, month).pipe(Effect.provide(appLayer))).catch(
-          (e) => {
-            logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
-          },
-        );
+        // Only believed when some time zone is in it.
+        const callerMonth =
+          input.currentMonth && isMonthCurrentInAnyTimezone(input.currentMonth, new Date())
+            ? input.currentMonth
+            : undefined;
+        await run(
+          ensureMonthlyBillEntries(userId, month, { currentMonth: callerMonth }).pipe(
+            Effect.provide(appLayer),
+          ),
+        ).catch((e) => {
+          logError("api:getDashboard:ensureBillEntries", String(e), { userId, month });
+        });
       }
 
       const dashboard = await run(getWalletDashboard(userId, month).pipe(Effect.provide(appLayer)));

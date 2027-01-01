@@ -91,6 +91,9 @@ A missing or malformed value, or one outside that range, means the current month
   the type "Group".
 - ⚠️ The server creates bill entries when the month asked for is the current one in any time zone.
   Another month shows the entries it already has.
+- ⚠️ A bill gets no entry for a month before it was created. Asking for an earlier month, the web
+  sends `currentMonth`, so that a bill added in the first hours of a month is not overdue in the one
+  before. The full rule is under Gotchas in `docs/features/web-v2.md` in the repository.
 - ⚠️ A paid bill whose recurring item was deleted leaves "Bills this month"; its payment stays in
   Movements.
 - ⚠️ The server selects a month by UTC boundaries, so a group share written late on the last evening

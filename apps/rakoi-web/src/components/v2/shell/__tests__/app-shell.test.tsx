@@ -9,6 +9,15 @@ vi.mock("@/lib/api-client", () => ({
     friends: { listFriends: vi.fn(), listPendingRequests: vi.fn() },
   },
   orpc: {
+    inbox: {
+      getPendingCount: {
+        key: () => ["pending-count"],
+        queryOptions: () => ({
+          queryKey: ["pending-count"],
+          queryFn: async () => ({ data: { count: 0 }, error: null }),
+        }),
+      },
+    },
     wallet: {
       listBills: {
         queryOptions: () => ({

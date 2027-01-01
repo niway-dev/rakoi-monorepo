@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { netByCurrency } from "@rakoi/domain/balances";
 import { GroupRepo, MemberRepo, BalanceRepo, ExpenseRepo } from "../services";
 import { InternalError } from "../errors";
 
@@ -18,6 +19,12 @@ export type GroupSummary = {
   totalExpenses: number;
   expenseCount: number;
   userBalance: number;
+  /**
+   * `totalExpenses` and `userBalance` add currencies together. These keep them
+   * apart; balances that come to zero are left out.
+   */
+  totalExpensesByCurrency: { currency: string; amountMinor: number }[];
+  userBalancesByCurrency: { currency: string; amountMinor: number }[];
   pinnedAt: Date | null;
   importantAt: Date | null;
   archivedAt: Date | null;
@@ -106,6 +113,11 @@ export const listGroups = (
         totalExpenses: allStats[group.id]?.totalExpenses ?? 0,
         expenseCount: allStats[group.id]?.expenseCount ?? 0,
         userBalance: allBalances[group.id]?.balance ?? 0,
+        totalExpensesByCurrency: allStats[group.id]?.totalsByCurrency ?? [],
+        userBalancesByCurrency: netByCurrency(
+          allBalances[group.id]?.byCurrency ?? [],
+          group.currencyCode,
+        ),
         pinnedAt: membership?.pinnedAt ?? null,
         importantAt: group.importantAt,
         archivedAt: group.archivedAt,

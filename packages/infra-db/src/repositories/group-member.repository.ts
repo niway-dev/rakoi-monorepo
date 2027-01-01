@@ -1,4 +1,4 @@
-import { eq, sql, and, isNull, inArray } from "drizzle-orm";
+import { eq, sql, and, asc, isNull, inArray } from "drizzle-orm";
 import type { IGroupMemberRepository } from "@rakoi/domain/repositories";
 import {
   groupMemberTable,
@@ -32,7 +32,8 @@ export class GroupMemberRepository implements IGroupMemberRepository {
         isOffline: groupMemberTable.isOffline,
       })
       .from(groupMemberTable)
-      .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
+      .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`)
+      .orderBy(asc(groupMemberTable.joinedAt), asc(groupMemberTable.id));
   }
 
   async getActiveMembersWithUserInfo(groupId: string) {
@@ -47,7 +48,8 @@ export class GroupMemberRepository implements IGroupMemberRepository {
       })
       .from(groupMemberTable)
       .leftJoin(userTable, eq(groupMemberTable.userId, userTable.id))
-      .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`);
+      .where(sql`${groupMemberTable.groupId} = ${groupId} AND ${groupMemberTable.leftAt} IS NULL`)
+      .orderBy(asc(groupMemberTable.joinedAt), asc(groupMemberTable.id));
   }
 
   async getActiveMemberCountsByGroupIds(groupIds: string[]) {
@@ -76,7 +78,8 @@ export class GroupMemberRepository implements IGroupMemberRepository {
         isOffline: groupMemberTable.isOffline,
       })
       .from(groupMemberTable)
-      .where(and(inArray(groupMemberTable.groupId, groupIds), isNull(groupMemberTable.leftAt)));
+      .where(and(inArray(groupMemberTable.groupId, groupIds), isNull(groupMemberTable.leftAt)))
+      .orderBy(asc(groupMemberTable.joinedAt), asc(groupMemberTable.id));
     const result: Record<
       string,
       { memberId: string; userId: string | null; displayName: string; isOffline: boolean }[]

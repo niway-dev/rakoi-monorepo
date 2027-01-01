@@ -7,3 +7,4 @@ export {
 export { CurrencyMismatchError } from "./errors";
 export { type Money, money, add, sub, negate, isZero, compare, equals } from "./money";
 export { convertMinor, deriveCrossRate, parseRateToScaled, divideRoundHalfEven } from "./convert";
+export { formatMoneyForNotification } from "./format";

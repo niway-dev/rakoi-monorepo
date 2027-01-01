@@ -9,7 +9,13 @@ import {
   SettlementOverpaid,
   InternalError,
 } from "../errors/payment.errors";
-import { PAYMENT_STATUSES, SETTLEMENT_STATUSES, NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import {
+  CURRENCIES,
+  PAYMENT_STATUSES,
+  SETTLEMENT_STATUSES,
+  NOTIFICATION_TYPES,
+} from "@rakoi/domain/constants";
+import { formatMoneyForNotification } from "@rakoi/domain/money";
 import type { Settlement, Payment } from "@rakoi/domain/types";
 
 function computeSettlementUpdate(
@@ -109,13 +115,18 @@ export const confirmPayment = (
         try: () => groupRepo.findById(settlement.groupId),
         catch: () => new InternalError({ operation: "findGroup" }),
       });
-      const displayAmount = (payment.amount / 100).toFixed(2);
+      // `payment.amount` is in the currency of the debt; legacy settlements have
+      // none and are in the group's.
+      const displayAmount = formatMoneyForNotification(
+        payment.amount,
+        settlement.fromCurrency ?? group?.currencyCode ?? CURRENCIES.PEN,
+      );
       yield* Effect.tryPromise({
         try: () =>
           notificationRepo.create({
             userId: debtorUserId,
             type: NOTIFICATION_TYPES.PAYMENT_CONFIRMED,
-            title: `${membership.displayName} confirmed your S/${displayAmount} payment`,
+            title: `${membership.displayName} confirmed your ${displayAmount} payment`,
             body: `In ${group?.name ?? "a group"}`,
             data: JSON.stringify({
               group_id: settlement.groupId,

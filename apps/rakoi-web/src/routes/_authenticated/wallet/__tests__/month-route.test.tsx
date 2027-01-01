@@ -168,14 +168,21 @@ describe("/wallet", () => {
 
   it("loads the month the page will ask for, on the server", async () => {
     onServer();
-    expect(await prefetched("2026-11")).toMatchObject({
-      queryKey: ["wallet", "getDashboard", { month: "2026-11" }],
-      // The page says when it fails.
-      meta: { reportsOwnErrors: true },
-    });
-    expect(await prefetched()).toMatchObject({
-      queryKey: ["wallet", "getDashboard", { month: "2026-12" }],
-    });
+    for (const month of ["2026-12", undefined]) {
+      expect(await prefetched(month)).toMatchObject({
+        queryKey: ["wallet", "getDashboard", { month: "2026-12" }],
+        // The page says when it fails.
+        meta: { reportsOwnErrors: true },
+      });
+    }
+  });
+
+  // The server cannot say which month the person is in, so a new bill could get
+  // an entry in the month before it existed.
+  it("leaves an earlier month to the browser", async () => {
+    onServer();
+
+    expect(await prefetched("2026-11")).toBeUndefined();
   });
 
   // 8 pm on New Year's Eve in Lima: the server's first paint is January.
@@ -234,6 +241,8 @@ describe("/wallet", () => {
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ friends: "list", month: "2026-11" }),
     );
-    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith({ month: "2026-11" }));
+    await waitFor(() =>
+      expect(getDashboard).toHaveBeenLastCalledWith({ month: "2026-11", currentMonth: "2026-12" }),
+    );
   });
 });

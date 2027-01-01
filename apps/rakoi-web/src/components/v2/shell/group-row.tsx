@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, Pin, PinOff } from "lucide-react";
+import { CURRENCIES } from "@rakoi/domain/constants";
 import { useTranslations } from "@rakoi/i18n";
 import type { GroupSummary } from "@rakoi/api-contract";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
@@ -92,6 +93,10 @@ const styles = stylex.create({
     flexDirection: "column",
     flexShrink: 0,
   },
+  // Keeps "you owe" and "you're owed" apart when a row holds both.
+  blocks: {
+    gap: 6,
+  },
   amount: {
     fontSize: 15,
     fontVariantNumeric: "tabular-nums",
@@ -147,6 +152,28 @@ const styles = stylex.create({
   },
 });
 
+type CurrencyBalance = GroupSummary["userBalancesByCurrency"][number];
+
+/**
+ * The balances under the word that applies to them, soles first. Each currency
+ * keeps its own figure: they are never added or netted against each other.
+ */
+function byDirection(balances: readonly CurrencyBalance[]) {
+  const solesFirst = [...balances].sort(
+    (a, b) =>
+      Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN) ||
+      a.currency.localeCompare(b.currency),
+  );
+  const blocks: { direction: "owed" | "owe"; balances: CurrencyBalance[] }[] = [];
+  for (const balance of solesFirst) {
+    const direction = balance.amountMinor > 0 ? "owed" : "owe";
+    const block = blocks.find((candidate) => candidate.direction === direction);
+    if (block) block.balances.push(balance);
+    else blocks.push({ direction, balances: [balance] });
+  }
+  return blocks;
+}
+
 export type GroupRowProps = {
   group: GroupSummary;
   onTogglePin: (groupId: string) => void;
@@ -155,7 +182,7 @@ export type GroupRowProps = {
 export function GroupRow({ group, onTogglePin }: GroupRowProps) {
   const t = useTranslations();
   const [menuOpen, setMenuOpen] = useState(false);
-  const balance = group.userBalance;
+  const blocks = byDirection(group.userBalancesByCurrency);
   const pinned = Boolean(group.pinnedAt);
 
   return (
@@ -176,18 +203,28 @@ export function GroupRow({ group, onTogglePin }: GroupRowProps) {
             </span>
           )}
         </span>
-        {balance === 0 ? (
+        {blocks.length === 0 ? (
           <span {...stylex.props(styles.settled)}>{t("shell.settled")}</span>
         ) : (
-          <span {...stylex.props(styles.balance)}>
-            <span {...stylex.props(styles.amount)}>
-              {formatShellMoney(Math.abs(balance), group.currencyCode)}
-            </span>
-            {/* Read by screen readers as two words, not one run with the figure. */}
-            <span {...stylex.props(visuallyHidden.root)}> </span>
-            <span {...stylex.props(styles.caption)}>
-              {balance > 0 ? t("shell.owed") : t("shell.owe")}
-            </span>
+          <span {...stylex.props(styles.balance, styles.blocks)}>
+            {blocks.map((block, index) => (
+              <span key={block.direction} {...stylex.props(styles.balance)}>
+                {index > 0 && <span {...stylex.props(visuallyHidden.root)}> </span>}
+                {block.balances.map(({ currency, amountMinor }, line) => (
+                  <Fragment key={currency}>
+                    {line > 0 && <span {...stylex.props(visuallyHidden.root)}> </span>}
+                    <span {...stylex.props(styles.amount)}>
+                      {formatShellMoney(Math.abs(amountMinor), currency)}
+                    </span>
+                  </Fragment>
+                ))}
+                {/* Read by screen readers as two words, not one run with the figure. */}
+                <span {...stylex.props(visuallyHidden.root)}> </span>
+                <span {...stylex.props(styles.caption)}>
+                  {block.direction === "owed" ? t("shell.owed") : t("shell.owe")}
+                </span>
+              </span>
+            ))}
           </span>
         )}
       </Link>

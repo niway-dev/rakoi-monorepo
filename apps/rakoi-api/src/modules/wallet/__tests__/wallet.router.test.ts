@@ -10,7 +10,7 @@
  * - Mock `../../middleware/auth` with a passthrough so the router module loads cleanly.
  * - Access each procedure's raw handler via `procedure['~orpc'].handler` to bypass middleware.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Effect } from "effect";
 
 // ── Real error classes (needed for `instanceof` checks inside the handlers) ──────
@@ -443,7 +443,9 @@ describe("walletRouter handlers", () => {
         context: ctx,
       });
 
-      expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", month);
+      expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", month, {
+        currentMonth: undefined,
+      });
     });
 
     it("accepts a month that is current in Peru while UTC is already next month", async () => {
@@ -455,7 +457,9 @@ describe("walletRouter handlers", () => {
           context: ctx,
         });
 
-        expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", "2026-03");
+        expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", "2026-03", {
+          currentMonth: undefined,
+        });
       } finally {
         vi.useRealTimers();
       }
@@ -642,6 +646,37 @@ describe("walletRouter handlers", () => {
       await expect(
         callHandler(walletRouter.getGroupRecurring as never, { input: {}, context: ctx }),
       ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    });
+  });
+});
+
+describe("walletRouter getDashboard and the caller's month", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ensureMonthlyBillEntriesMock.mockReturnValue(Effect.succeed([]));
+    getWalletDashboardMock.mockReturnValue(Effect.succeed({}));
+    vi.useFakeTimers({ now: new Date("2026-06-01T06:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const read = (input: { month: string; currentMonth?: string }) =>
+    callHandler(walletRouter.getDashboard as never, { input, context: ctx });
+
+  it("tells the bill entries which month the caller is in", async () => {
+    await read({ month: "2026-05", currentMonth: "2026-06" });
+
+    expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", "2026-05", {
+      currentMonth: "2026-06",
+    });
+  });
+
+  it("ignores a month no time zone is in", async () => {
+    await read({ month: "2026-05", currentMonth: "2030-01" });
+
+    expect(ensureMonthlyBillEntriesMock).toHaveBeenCalledWith("u_1", "2026-05", {
+      currentMonth: undefined,
     });
   });
 });

@@ -8,6 +8,10 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/lib/auth/auth-client", () => ({ authClient: { signOut: vi.fn() } }));
+vi.mock("@/lib/api-client", () => ({
+  api: {},
+  orpc: { inbox: { getPendingCount: { key: () => ["pending-count"] } } },
+}));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn(), reset: vi.fn() }));
 vi.mock("@rakoi/web-ui", () => ({ toast: { error: vi.fn() } }));
 
@@ -30,6 +34,21 @@ describe("useSignOut", () => {
     await act(() => result.current.mutateAsync());
 
     expect(client.getQueryData(groupKeys.list())).toBeUndefined();
+  });
+
+  it("forgets what was waiting on them", async () => {
+    const client = new QueryClient();
+    const key = ["pending-count", { today: "2026-12-15" }];
+    client.setQueryData(key, { data: { count: 2 }, error: null });
+    const { result } = renderHook(() => useSignOut(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await act(() => result.current.mutateAsync());
+
+    expect(client.getQueryData(key)).toBeUndefined();
   });
 
   it("says so when signing out fails", async () => {

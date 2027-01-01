@@ -12,6 +12,8 @@ export type { SyncLedgerEntryInput } from "./sync-ledger-entry";
 
 export { ensureMonthlyBillEntries } from "./ensure-monthly-bill-entries";
 
+export { utcMonthKey, isMonthCurrentInAnyTimezone } from "./month";
+
 export { getWalletDashboard } from "./get-wallet-dashboard";
 export type { WalletDashboard } from "./get-wallet-dashboard";
 

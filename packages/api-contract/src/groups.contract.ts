@@ -209,6 +209,8 @@ const memberPreviewSchema = z.object({
   initials: z.string(),
 });
 
+const currencyAmountSchema = z.object({ currency: z.string(), amountMinor: z.number() });
+
 const groupSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -219,6 +221,10 @@ const groupSummarySchema = z.object({
   totalExpenses: z.number(),
   expenseCount: z.number(),
   userBalance: z.number(),
+  // `totalExpenses` and `userBalance` add currencies together; kept for the
+  // mobile app. Balances that come to zero are left out.
+  totalExpensesByCurrency: z.array(currencyAmountSchema),
+  userBalancesByCurrency: z.array(currencyAmountSchema),
   pinnedAt: z.coerce.date().nullable(),
   importantAt: z.coerce.date().nullable(),
   archivedAt: z.coerce.date().nullable(),
