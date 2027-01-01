@@ -67,7 +67,8 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: 12,
-    padding: 16,
+    paddingBlock: 32,
+    paddingInline: 32,
     textAlign: "center",
   },
   errorIcon: {
@@ -82,6 +83,7 @@ const styles = stylex.create({
   },
   errorTitle: {
     fontSize: 18,
+    lineHeight: "28px",
   },
   errorBody: {
     color: colors.mutedForeground,
@@ -90,6 +92,7 @@ const styles = stylex.create({
   },
   back: {
     marginBlockStart: 8,
+    paddingInline: 12,
   },
   loadingPage: {
     display: "flex",
@@ -152,7 +155,7 @@ function GroupLoadError({ code }: { code: string | undefined }) {
             nativeButton={false}
             render={<Link to="/groups" />}
           >
-            <ArrowLeft />
+            <ArrowLeft size={14} />
             {t("backToGroups")}
           </Button>
         </CardContent>
