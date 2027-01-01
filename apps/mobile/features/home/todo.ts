@@ -48,6 +48,18 @@ export type TodoAction =
       currency: string;
     };
 
+/** Whether an in-flight remind request belongs to this row, not just its pair. */
+export function isRemindPending(
+  variables: { groupId: string; debtorMemberId: string; currency: string } | undefined,
+  action: { groupId: string; debtorMemberId: string; currency: string },
+): boolean {
+  return (
+    variables?.groupId === action.groupId &&
+    variables?.debtorMemberId === action.debtorMemberId &&
+    variables?.currency === action.currency
+  );
+}
+
 export interface TodoItem {
   /** Stable key across refreshes. */
   id: string;

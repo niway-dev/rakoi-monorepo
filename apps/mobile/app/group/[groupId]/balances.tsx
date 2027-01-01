@@ -14,7 +14,9 @@ import { Figure, Txt } from "@/components/marea/text";
 import {
   debtLabel,
   debtsByCurrency,
+  formatCurrencyAmounts,
   memberCurrencyBalances,
+  memberPaidAndShare,
   payableForDebt,
   paymentsSentence,
   pendingForDebt,
@@ -51,7 +53,13 @@ export default function BalancesScreen() {
   const { memberBreakdown, settlements } = balances.data;
   const currency = group.currencyCode;
   const names = shortNames(members, currentMemberId, t);
-  const me = memberBreakdown.find((m) => m.memberId === currentMemberId);
+  const totals = memberPaidAndShare(balances.data, currentMemberId, currency);
+  const paidLabel = formatCurrencyAmounts(
+    totals.map((entry) => ({ currency: entry.currency, amountMinor: entry.paid })),
+  );
+  const shareLabel = formatCurrencyAmounts(
+    totals.map((entry) => ({ currency: entry.currency, amountMinor: entry.share })),
+  );
   const ownBalances = memberCurrencyBalances(balances.data, currentMemberId, currency);
   const primaryBalance = ownBalances[0]!;
   const otherBalances = ownBalances.slice(1);
@@ -77,8 +85,8 @@ export default function BalancesScreen() {
           }))}
           footer={
             <>
-              <CardFact>{t.balances.paid(formatAmount(me?.totalPaid ?? 0, currency))}</CardFact>
-              <CardFact>{t.balances.share(formatAmount(me?.totalOwed ?? 0, currency))}</CardFact>
+              <CardFact>{t.balances.paid(paidLabel)}</CardFact>
+              <CardFact>{t.balances.share(shareLabel)}</CardFact>
             </>
           }
         />

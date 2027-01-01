@@ -93,6 +93,52 @@ export function memberCurrencyBalances(
   return [{ currency: groupCurrency, amountMinor: balance }];
 }
 
+export interface MemberPaidAndShare {
+  currency: string;
+  paid: number;
+  share: number;
+}
+
+/**
+ * What a member paid and what their share came to in each currency, from the
+ * expense rows. Legacy answers whose rows carry no currency fall back to the
+ * group-currency totals in `memberBreakdown`.
+ */
+export function memberPaidAndShare(
+  balances: Pick<BalancesData, "expenses" | "memberBreakdown">,
+  memberId: string,
+  groupCurrency: string,
+): MemberPaidAndShare[] {
+  const hasCurrency = balances.expenses.some((expense) => expense.currencyCode !== undefined);
+  if (!hasCurrency) {
+    const member = balances.memberBreakdown.find((m) => m.memberId === memberId);
+    return [
+      {
+        currency: groupCurrency,
+        paid: member?.totalPaid ?? 0,
+        share: member?.totalOwed ?? 0,
+      },
+    ];
+  }
+  const byCurrency = new Map<string, MemberPaidAndShare>();
+  for (const expense of balances.expenses) {
+    const currency = expenseCurrency(expense, groupCurrency);
+    const entry = byCurrency.get(currency) ?? { currency, paid: 0, share: 0 };
+    for (const payer of expense.paidBy) {
+      if (payer.memberId === memberId) entry.paid += payer.amount;
+    }
+    for (const part of expense.splits) {
+      if (part.memberId === memberId) entry.share += part.amount;
+    }
+    byCurrency.set(currency, entry);
+  }
+  const entries = groupCurrencyFirst(
+    [...byCurrency.values()].filter((entry) => entry.paid !== 0 || entry.share !== 0),
+    groupCurrency,
+  );
+  return entries.length > 0 ? entries : [{ currency: groupCurrency, paid: 0, share: 0 }];
+}
+
 /** Group expense totals per currency, falling back to the legacy group-currency total. */
 export function expenseTotalsByCurrency(
   reported: readonly CurrencyAmount[] | undefined,

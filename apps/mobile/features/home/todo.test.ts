@@ -6,7 +6,7 @@ import type { IncomeCard, PendingBill, WalletDashboard } from "@/features/wallet
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
-import { buildTodo, withHandled } from "./todo";
+import { buildTodo, isRemindPending, withHandled } from "./todo";
 import type { HandledEntry } from "./todo";
 
 const now = new Date(2026, 11, 30, 12, 0);
@@ -747,6 +747,19 @@ describe("buildTodo", () => {
 
   it("returns two empty lists when there is nothing to do", () => {
     expect(build({})).toEqual({ now: [], later: [] });
+  });
+});
+
+describe("isRemindPending", () => {
+  const action = { groupId: "g1", debtorMemberId: "m3", currency: "PEN" };
+
+  it("binds the pending remind to its row's currency", () => {
+    const pending = { ...action, amount: 32300 };
+    expect(isRemindPending(pending, action)).toBe(true);
+    expect(isRemindPending(pending, { ...action, currency: "USD" })).toBe(false);
+    expect(isRemindPending(pending, { ...action, debtorMemberId: "m4" })).toBe(false);
+    expect(isRemindPending(pending, { ...action, groupId: "g2" })).toBe(false);
+    expect(isRemindPending(undefined, action)).toBe(false);
   });
 });
 

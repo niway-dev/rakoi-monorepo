@@ -46,13 +46,16 @@ describe("netByCurrency", () => {
     ]);
   });
 
-  it("ignores a group whose per-currency balances are empty", () => {
+  it("keeps a settled group with an empty per-currency list in its own currency", () => {
     expect(
       netByCurrency([
         { currencyCode: "PEN", userBalance: 0, balancesByCurrency: [] },
         { currencyCode: "PEN", userBalance: 500 },
       ]),
     ).toEqual([{ currency: "PEN", net: 500, owed: 500, owes: 0 }]);
+    expect(
+      netByCurrency([{ currencyCode: "USD", userBalance: 0, balancesByCurrency: [] }]),
+    ).toEqual([{ currency: "USD", net: 0, owed: 0, owes: 0 }]);
   });
 });
 

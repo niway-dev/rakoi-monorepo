@@ -11,6 +11,7 @@ import {
   extrasSentence,
   formatCurrencyAmounts,
   memberCurrencyBalances,
+  memberPaidAndShare,
   myShare,
   paidBySentence,
   paymentsSentence,
@@ -229,6 +230,79 @@ describe("memberCurrencyBalances", () => {
   it("shows zero in the group currency when every per-currency balance is zero", () => {
     const data = balancesLike({ balancesByCurrency: [] });
     expect(memberCurrencyBalances(data, "a", "PEN")).toEqual([{ currency: "PEN", amountMinor: 0 }]);
+  });
+});
+
+describe("memberPaidAndShare", () => {
+  const member = {
+    memberId: "a",
+    displayName: "A",
+    isOffline: false,
+    totalPaid: 99999,
+    totalOwed: 99999,
+    balance: 0,
+  };
+
+  it("sums what a member paid and their share inside each expense currency", () => {
+    const data = balancesLike({
+      memberBreakdown: [member],
+      expenses: [
+        {
+          ...dinner,
+          currencyCode: "PEN",
+          amount: 12000,
+          paidBy: [{ memberId: "a", displayName: "A", amount: 12000 }],
+          splits: [split("a", 6000), split("l", 6000)],
+        },
+        {
+          ...dinner,
+          id: "e5",
+          currencyCode: "JPY",
+          amount: 1500,
+          paidBy: [{ memberId: "l", displayName: "L", amount: 1500 }],
+          splits: [split("a", 750), split("l", 750)],
+        },
+        {
+          ...dinner,
+          id: "e4",
+          currencyCode: "USD",
+          amount: 2000,
+          paidBy: [{ memberId: "a", displayName: "A", amount: 2000 }],
+          splits: [split("a", 1000), split("l", 1000)],
+        },
+        {
+          ...dinner,
+          id: "e6",
+          currencyCode: "EUR",
+          amount: 1000,
+          paidBy: [{ memberId: "l", displayName: "L", amount: 1000 }],
+          splits: [split("l", 1000)],
+        },
+      ],
+    });
+    expect(memberPaidAndShare(data, "a", "PEN")).toEqual([
+      { currency: "PEN", paid: 12000, share: 6000 },
+      { currency: "JPY", paid: 0, share: 750 },
+      { currency: "USD", paid: 2000, share: 1000 },
+    ]);
+  });
+
+  it("falls back to the legacy member totals when expenses carry no currency", () => {
+    const data = balancesLike({
+      memberBreakdown: [{ ...member, totalPaid: 6000, totalOwed: 4500 }],
+      expenses: [dinner],
+    });
+    expect(memberPaidAndShare(data, "a", "PEN")).toEqual([
+      { currency: "PEN", paid: 6000, share: 4500 },
+    ]);
+  });
+
+  it("shows zero in the group currency when there are no expenses", () => {
+    const data = balancesLike({
+      memberBreakdown: [{ ...member, totalPaid: 0, totalOwed: 0 }],
+      expenses: [],
+    });
+    expect(memberPaidAndShare(data, "a", "JPY")).toEqual([{ currency: "JPY", paid: 0, share: 0 }]);
   });
 });
 

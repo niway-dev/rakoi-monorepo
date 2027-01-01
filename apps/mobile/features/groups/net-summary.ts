@@ -24,9 +24,11 @@ export interface GroupBalanceSource {
 
 /** Every currency a group holds for you, group currency first; legacy answers fall back. */
 export function groupCurrencyBalances(group: GroupBalanceSource): GroupCurrencyBalance[] {
-  const entries = group.balancesByCurrency ?? [
-    { currency: group.currencyCode, amountMinor: group.userBalance },
-  ];
+  const entries = group.balancesByCurrency
+    ? group.balancesByCurrency.length > 0
+      ? group.balancesByCurrency
+      : [{ currency: group.currencyCode, amountMinor: 0 }]
+    : [{ currency: group.currencyCode, amountMinor: group.userBalance }];
   return [...entries].sort(
     (a, b) =>
       Number(b.currency === group.currencyCode) - Number(a.currency === group.currencyCode) ||
