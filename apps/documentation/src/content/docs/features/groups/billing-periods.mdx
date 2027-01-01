@@ -73,7 +73,7 @@ starts on January 30 is first charged on February 28. The form shows that date b
 
 The schema change (`src/migrations/0001_recurring_auto_cycles.sql`) only adds
 `recurring_config.next_due_date`, `billing_period.recurring_config_id` and a unique index on
-(config, period start). **Apply it to production by hand before merging**
+(config, period start). **Apply it to production by hand before the release**
 ([how](https://github.com/niway-dev/rakoi-monorepo/blob/main/docs/features/database-migrations.md)):
 the new code reads both columns.
 

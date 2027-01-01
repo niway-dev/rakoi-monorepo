@@ -16,21 +16,22 @@ How to change the schema without losing data. Every lasting database (production
    bun run db:generate --name add_recurring_bill_type
    ```
 
-3. Apply it to production **before** merging:
+3. Merge the pull request. This does not deploy.
+4. Apply the migration to production **before** merging the release pull request:
 
    ```bash
    DATABASE_URL="<production url>" bun run db:migrate:ci
    ```
 
-4. Merge. The deploy checks the database and then ships.
+5. Merge the release pull request. The deploy checks the database and then ships.
 
 ## Renaming, moving or removing data
 
-Never do it in one change. Use one pull request per step, and deploy each one before starting the next.
+Never do it in one change. Use one pull request per step, and release each one before starting the next. A merge to `main` does not deploy; merging the release pull request does.
 
 ### Step 1: Expand
 
-Add the new column next to the old one, and write to both. Apply the migration before merging. If the old column is `NOT NULL`, make it nullable here too, because step 3 stops writing to it.
+Add the new column next to the old one, and write to both. Apply the migration before the release. If the old column is `NOT NULL`, make it nullable here too, because step 3 stops writing to it.
 
 ```ts
 // @deprecated: replaced by debtorId, removed in step 4
@@ -50,7 +51,7 @@ bun run db:generate --custom --name copy_debtor_id
 UPDATE "rakoi_settlement" SET "debtor_id" = "from_member_id" WHERE "debtor_id" IS NULL;
 ```
 
-Read from the old column and write to the new one. Do not change the old one. Apply it before merging:
+Read from the old column and write to the new one. Do not change the old one. Apply it before the release:
 
 ```bash
 DATABASE_URL="<production url>" bun run db:migrate:ci
@@ -77,7 +78,7 @@ Remove the old column from the schema and generate the migration. The tests reje
 ALTER TABLE "rakoi_settlement" DROP COLUMN "from_member_id";
 ```
 
-Apply this one **after** the deploy of this pull request, because the version that is live before it still selects the column. `db:migrate` refuses to apply deletions, so they have their own command. Create a Neon branch of production as a backup first.
+Apply this one **after** the release that contains this pull request is deployed, because the version that is live before it still selects the column. `db:migrate` refuses to apply deletions, so they have their own command. Create a Neon branch of production as a backup first.
 
 ```bash
 DATABASE_URL="<production url>" bun run db:migrate:deletions

@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Same queue as full-checks.yml: a reset in the middle of a run would empty its tables.
+concurrency:
+  group: test-database
+  queue: max
+
 jobs:
   reset:
     name: Truncate & re-sync test DB
