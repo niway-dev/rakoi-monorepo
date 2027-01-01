@@ -74,7 +74,7 @@ export function JoinPage() {
 
   if (isPending) {
     return (
-      <div data-ui="v2" aria-busy="true" {...stylex.props(styles.page)}>
+      <div aria-busy="true" {...stylex.props(styles.page)}>
         <Skeleton style={styles.skeleton} />
       </div>
     );
@@ -82,7 +82,7 @@ export function JoinPage() {
 
   if (!preview) {
     return (
-      <div data-ui="v2" {...stylex.props(styles.page)}>
+      <div {...stylex.props(styles.page)}>
         <Card>
           <CardContent style={styles.content}>
             <p aria-hidden="true" {...stylex.props(styles.emoji)}>
@@ -123,7 +123,7 @@ export function JoinPage() {
   const memberLabel = group.memberCount === 1 ? t("member") : t("members");
 
   return (
-    <div data-ui="v2" {...stylex.props(styles.page)}>
+    <div {...stylex.props(styles.page)}>
       <Card>
         <CardContent style={styles.content}>
           <p aria-hidden="true" {...stylex.props(styles.emoji)}>

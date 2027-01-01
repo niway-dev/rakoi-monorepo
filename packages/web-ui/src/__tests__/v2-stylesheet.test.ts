@@ -1,45 +1,73 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import postcss, { type AtRule, type Rule } from "postcss";
+import postcss, { type AtRule, type Node, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 
-/** `@rakoi/web-ui/v2/styles.css`, loaded by an app that still has legacy screens. */
-const root = postcss.parse(readFileSync(new URL("../styles.css", import.meta.url), "utf8"));
+const parse = (file: string) => postcss.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
 
-const imports = root.nodes
+/** `@rakoi/web-ui/v2/styles.css`, the one stylesheet of the apps. */
+const sheet = parse("../styles.css");
+const reset = parse("../lib/reset.css");
+
+const imports = sheet.nodes
   .filter((node): node is AtRule => node.type === "atrule" && node.name === "import")
   .map((node) => node.params.replaceAll('"', ""));
 
 const rules: Rule[] = [];
-root.walkRules((rule) => {
-  rules.push(rule);
-});
+for (const root of [reset, sheet]) root.walkRules((rule) => void rules.push(rule));
 
-describe("the v2 stylesheet", () => {
-  it("loads Geist, then the @niway defaults, then Marea over them", () => {
+const inResetLayer = (node: Node | undefined): boolean => {
+  if (!node || node.type === "root") return false;
+  const { name, params } = node as AtRule;
+  return (
+    (node.type === "atrule" && name === "layer" && params === "reset") || inResetLayer(node.parent)
+  );
+};
+
+describe("the stylesheet", () => {
+  it("loads Geist, the @niway defaults, Marea over them, then the reset", () => {
     expect(imports).toEqual([
       "@fontsource-variable/geist",
       "@fontsource-variable/geist-mono",
       "./lib/tokens.css",
       "./lib/marea.css",
+      "./lib/reset.css",
     ]);
   });
 
-  // Legacy screens share the document: a bare `body` or `*` rule would restyle them.
-  it("styles only documents that contain a v2 screen", () => {
+  // An unlayered rule beats every StyleX style.
+  it("keeps every global rule in the reset layer", () => {
     expect(rules.length).toBeGreaterThan(0);
-    const unscoped = rules
-      .flatMap((rule) => rule.selectors)
-      .filter((selector) => !selector.includes('[data-ui="v2"]'));
-    expect(unscoped).toEqual([]);
+    expect(rules.filter((rule) => !inResetLayer(rule)).map((rule) => rule.selector)).toEqual([]);
   });
 
-  // tokens.css sets `color-scheme`, which changes the native controls of any screen.
-  it("leaves the color scheme of legacy screens alone", () => {
-    const reset = rules.find((rule) => rule.selector.includes(':not(:has([data-ui="v2"]))'));
-    expect(reset?.toString()).toMatch(/color-scheme:\s*normal/);
-    // Unlayered like tokens.css, and above its `:root:not(.light):not([data-theme])`.
-    expect(reset?.parent?.type).toBe("root");
-    expect(reset?.selector.match(/:root/g)?.length).toBeGreaterThanOrEqual(3);
+  it("styles every screen", () => {
+    expect(rules.flatMap((rule) => rule.selectors).filter((s) => s.includes("data-ui"))).toEqual(
+      [],
+    );
+  });
+
+  // tokens.css and marea.css set it for light and dark.
+  it("leaves the color scheme to the theme", () => {
+    const declared: string[] = [];
+    for (const root of [reset, sheet]) {
+      root.walkDecls("color-scheme", (decl) => void declared.push(decl.value));
+    }
+    expect(declared).toEqual([]);
+  });
+
+  // The components were drawn against these: without them headings, lists,
+  // buttons and images take the browser's own spacing and look.
+  it("clears the browser's default spacing and control styles", () => {
+    const declared = (selector: string) => {
+      const decls: Record<string, string> = {};
+      for (const rule of rules.filter((r) => r.selectors.includes(selector))) {
+        rule.walkDecls((decl) => void (decls[decl.prop] = decl.value));
+      }
+      return decls;
+    };
+    expect(declared("*")).toMatchObject({ margin: "0", padding: "0", "box-sizing": "border-box" });
+    expect(declared("button")).toMatchObject({ "background-color": "transparent" });
+    expect(declared("img")).toMatchObject({ display: "block" });
   });
 });

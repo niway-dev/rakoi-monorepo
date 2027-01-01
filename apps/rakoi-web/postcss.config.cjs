@@ -1,6 +1,6 @@
 /**
  * `@stylexjs/postcss-plugin` scans the StyleX sources listed in `include` and
- * writes their atomic CSS where a stylesheet says `@stylex;` (src/stylex.css).
+ * writes their atomic CSS where a stylesheet says `@stylex;` (src/index.css).
  * A file outside these globs renders unstyled while build and type-check stay
  * green.
  */

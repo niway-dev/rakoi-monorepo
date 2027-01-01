@@ -23,7 +23,7 @@ export function ErrorFallback({ error }: { error: unknown }) {
   };
 
   return (
-    <div data-ui="v2" {...stylex.props(styles.root)}>
+    <div {...stylex.props(styles.root)}>
       <header {...stylex.props(styles.header)}>
         <a href="/inbox" {...stylex.props(styles.brand)}>
           <img src="/logo.svg" alt="Rakoi" {...stylex.props(styles.logo)} />

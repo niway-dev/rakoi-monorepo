@@ -234,7 +234,7 @@ describe("<SignInForm /> — redirect after success", () => {
   });
 });
 
-describe("<SignInForm /> — v2 screen", () => {
+describe("<SignInForm /> — heading", () => {
   beforeEach(() => {
     signInEmail.mockReset();
     vi.mocked(track).mockClear();
@@ -243,9 +243,8 @@ describe("<SignInForm /> — v2 screen", () => {
     toastSuccess.mockClear();
   });
 
-  it("is a v2 screen headed by the welcome title", () => {
-    const { container } = render(<SignInForm />);
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+  it("is headed by the welcome title", () => {
+    render(<SignInForm />);
     expect(screen.getByRole("heading", { level: 1, name: "Welcome Back" })).toBeInTheDocument();
   });
 

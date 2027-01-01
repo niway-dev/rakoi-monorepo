@@ -56,7 +56,7 @@ export function HomePage() {
   ];
 
   return (
-    <div data-ui="v2" {...stylex.props(styles.page)}>
+    <div {...stylex.props(styles.page)}>
       <section {...stylex.props(styles.hero)}>
         <div aria-hidden="true" {...stylex.props(styles.glow)} />
         <div {...stylex.props(styles.heroContent)}>

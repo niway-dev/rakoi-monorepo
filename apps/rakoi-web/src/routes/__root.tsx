@@ -16,7 +16,6 @@ import { PostHogProvider, PostHogErrorBoundary } from "posthog-js/react";
 
 import { PublicHeader } from "@/components/public/public-header";
 import appCss from "../index.css?url";
-import stylexCss from "../stylex.css?url";
 import { AppToasters } from "@/components/app-toasters";
 import { ErrorFallback } from "@/components/error-fallback";
 import { PendingIndicator } from "@/components/pending-indicator";
@@ -73,10 +72,6 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       {
         rel: "stylesheet",
         href: appCss,
-      },
-      {
-        rel: "stylesheet",
-        href: stylexCss,
       },
     ],
   }),

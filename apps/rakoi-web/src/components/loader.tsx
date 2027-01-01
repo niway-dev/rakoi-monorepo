@@ -3,7 +3,7 @@ import { useTranslations } from "@rakoi/i18n";
 import { Spinner } from "@rakoi/web-ui/v2";
 import { layout } from "@rakoi/web-ui/lib/tokens.stylex";
 
-/** The router's pending state. It shows over old and new screens alike, so no `data-ui`. */
+/** The router's pending state, over whatever screen is on show. */
 export default function Loader() {
   const t = useTranslations("publicPages");
 

@@ -50,7 +50,7 @@ function renderShell(path: string, friends?: "list" | "requests") {
       friends={friends}
       onFriendsChange={onFriendsChange}
     >
-      <p>legacy screen</p>
+      <p>screen body</p>
     </AppShell>,
     path,
   );
@@ -66,7 +66,7 @@ function StatefulShell() {
       friends={friends}
       onFriendsChange={setFriends}
     >
-      <p>legacy screen</p>
+      <p>screen body</p>
     </AppShell>
   );
 }
@@ -98,28 +98,8 @@ describe("AppShell", () => {
   it("puts the screen in the main area, next to the sidebar", async () => {
     await renderShell("/groups/g-1");
 
-    expect(screen.getByRole("main")).toHaveTextContent("legacy screen");
+    expect(screen.getByRole("main")).toHaveTextContent("screen body");
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
-  });
-
-  // The v2 page styles apply to the whole document once any element carries
-  // data-ui="v2", which would restyle the Tailwind screens inside the shell.
-  it("never turns on the document-wide v2 page styles", async () => {
-    const user = userEvent.setup();
-    await renderInRouter(<StatefulShell />, "/groups/g-1");
-
-    await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const menu = await screen.findByRole("dialog", { name: "Menu" });
-    expect(document.querySelector('[data-ui="v2"]')).toBeNull();
-
-    await user.click(within(menu).getByRole("button", { name: "Account menu" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Friends" }));
-    await screen.findByRole("dialog", { name: "Friends" });
-    expect(document.querySelector('[data-ui="v2"]')).toBeNull();
-
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(document.querySelector('[data-ui="v2"]')).toBeNull();
   });
 
   it("returns to the account button when Friends, opened from the sidebar, closes", async () => {
@@ -149,7 +129,7 @@ describe("AppShell", () => {
           friends={friends}
           onFriendsChange={setFriends}
         >
-          <p>legacy screen</p>
+          <p>screen body</p>
         </AppShell>
       );
     }
@@ -228,7 +208,7 @@ describe("AppShell", () => {
           theme="light"
           onFriendsChange={onFriendsChange}
         >
-          <p>legacy screen</p>
+          <p>screen body</p>
         </AppShell>
         <AppToasters />
       </>,

@@ -156,12 +156,11 @@ describe("HomePage", () => {
   });
 });
 
-describe("HomePage as a v2 screen", () => {
+describe("HomePage headings", () => {
   const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
 
-  it("is a v2 screen with one h1 and a heading per feature", () => {
-    const { container } = renderHomePage();
-    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+  it("has one h1 and a heading per feature", () => {
+    renderHomePage();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("hero.title");
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
   });

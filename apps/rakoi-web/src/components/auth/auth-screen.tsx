@@ -25,7 +25,7 @@ export function AuthScreen({
   children,
 }: AuthScreenProps) {
   return (
-    <div data-ui="v2" {...stylex.props(styles.screen)}>
+    <div {...stylex.props(styles.screen)}>
       <h1 {...stylex.props(text.title, styles.title)}>{title}</h1>
       {children}
       <p {...stylex.props(styles.switch)}>

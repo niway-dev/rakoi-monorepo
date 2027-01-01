@@ -1,40 +1,32 @@
 /*
- * One cascade for Tailwind and StyleX. StyleX's `priority*` layers (src/stylex.css)
- * come after these, so StyleX beats preflight (`base`) and `utilities`. `v2` sits
- * above `base` so that new screens get the v2 page styles over the legacy ones;
- * those rules only match a document with a v2 screen in it.
+ * The app's stylesheet. Global rules go in `reset`, which is declared first so
+ * that StyleX's `priority*` layers (written where `@stylex` stands) beat them.
+ * An unlayered rule would beat every component style.
  */
-@layer properties, theme, reset, base, v2, components, utilities;
+@layer reset;
 
-@import "@rakoi/web-ui/styles.css";
 @import "@rakoi/web-ui/v2/styles.css";
-@source "../../";
 
-:root {
-  --app-header-height: 3.5rem;
-}
-
-/* Custom scrollbar — thin, theme-matched, no OS chrome */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: oklch(0.35 0 0) transparent;
-}
-*::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-*::-webkit-scrollbar-thumb {
-  background: oklch(0.35 0 0);
-  border-radius: 9999px;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.45 0 0);
+@layer reset {
+  /* Thin scrollbars without the system's chrome. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.35 0 0) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: oklch(0.35 0 0);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.45 0 0);
+  }
 }
 
-[data-highlight="true"] {
-  box-shadow: 0 0 0 2px oklch(0.7 0.15 212) !important;
-  transition: box-shadow 0.3s ease;
-}
+@stylex;
