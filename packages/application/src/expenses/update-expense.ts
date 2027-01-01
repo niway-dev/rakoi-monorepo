@@ -125,10 +125,10 @@ export const updateExpense = (
           splitType,
           payers,
           splits: resolvedSplits,
+          expectedCurrencyCode: currentExpense.currencyCode,
           ...(currencyChanged
             ? {
-                currencyGuard: {
-                  expectedCurrencyCode: currentExpense.currencyCode,
+                currencyChangeGuard: {
                   groupId,
                   createdAfter: currentExpense.createdAt,
                 },
@@ -138,6 +138,9 @@ export const updateExpense = (
       catch: () => new InternalError({ operation: "updateExpense" }),
     });
 
+    if (updateResult.status === "notFound") {
+      return yield* Effect.fail(new ExpenseNotFound());
+    }
     if (updateResult.status === "currencyLocked") {
       return yield* Effect.fail(new CurrencyLockedBySettlements());
     }

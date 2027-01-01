@@ -269,7 +269,7 @@ describe("expense currency on create and update", () => {
 });
 
 describe("expense currency lock", () => {
-  it("blocks changing currency when a confirmed payment exists in the old currency and leaves the expense and splits untouched", async () => {
+  it("blocks changing currency when a confirmed payment exists in the old currency and leaves the expense, payers and splits untouched", async () => {
     const { cookie, groupId, creatorMemberId, expenseId } = await expenseWithPayment(
       "mc-lock-confirmed",
       { fromCurrency: "PEN" },
@@ -291,6 +291,7 @@ describe("expense currency lock", () => {
         description: string;
         amount: number;
         currencyCode?: string;
+        paidBy: Array<{ memberId: string; amount: number }>;
         splits: Array<{ memberId: string; amount: number }>;
       }>;
     }>(cookie, `/groups/${groupId}/balances`);
@@ -298,6 +299,9 @@ describe("expense currency lock", () => {
     expect(expense?.currencyCode).toBe("PEN");
     expect(expense?.amount).toBe(2000);
     expect(expense?.description).toBe("Expense");
+    expect(expense?.paidBy).toEqual([
+      expect.objectContaining({ memberId: creatorMemberId, amount: 2000 }),
+    ]);
     expect(expense?.splits.map((s) => s.amount).sort((a, b) => a - b)).toEqual([1000, 1000]);
   });
 

@@ -247,16 +247,19 @@ describe("updateExpense — currency", () => {
 
     const update = vi.mocked(expense.update).mock.calls[0]![0]!;
     expect(update.currencyCode).toBe("USD");
-    expect(update.currencyGuard).toBeUndefined();
+    expect(update.expectedCurrencyCode).toBe("USD");
+    expect(update.currencyChangeGuard).toBeUndefined();
   });
 
-  it("sends no guard when the sent currency equals the current one", async () => {
+  it("sends no blocking guard when the sent currency equals the current one", async () => {
     const { layer, expense } = await setup("PEN");
 
     await run(updateExpense({ ...BASE_INPUT, currencyCode: "PEN" }, "u1"), layer);
 
     expect(vi.mocked(expense.update)).toHaveBeenCalled();
-    expect(vi.mocked(expense.update).mock.calls[0]![0]!.currencyGuard).toBeUndefined();
+    const update = vi.mocked(expense.update).mock.calls[0]![0]!;
+    expect(update.expectedCurrencyCode).toBe("PEN");
+    expect(update.currencyChangeGuard).toBeUndefined();
     expect(vi.mocked(expense.hasBlockingPaymentForCurrencyChange)).not.toHaveBeenCalled();
   });
 
@@ -270,14 +273,14 @@ describe("updateExpense — currency", () => {
     expect(update.amount).toBe(1000);
   });
 
-  it("passes the guard against the old currency and the expense's creation time", async () => {
+  it("passes the expected currency and the blocking guard against the old currency and the expense's creation time", async () => {
     const { layer, expense } = await setup("PEN");
 
     await run(updateExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer);
 
     const update = vi.mocked(expense.update).mock.calls[0]![0]!;
-    expect(update.currencyGuard).toEqual({
-      expectedCurrencyCode: "PEN",
+    expect(update.expectedCurrencyCode).toBe("PEN");
+    expect(update.currencyChangeGuard).toEqual({
       groupId: "g1",
       createdAfter: CREATED_AT,
     });
@@ -290,11 +293,20 @@ describe("updateExpense — currency", () => {
     await run(updateExpense({ ...BASE_INPUT, currencyCode: "EUR" }, "u1"), layer);
 
     const update = vi.mocked(expense.update).mock.calls[0]![0]!;
-    expect(update.currencyGuard).toEqual({
-      expectedCurrencyCode: "USD",
+    expect(update.expectedCurrencyCode).toBe("USD");
+    expect(update.currencyChangeGuard).toEqual({
       groupId: "g1",
       createdAfter: CREATED_AT,
     });
+  });
+
+  it("fails with ExpenseNotFound when the row disappeared while updating", async () => {
+    const { layer, expense } = await setup("PEN");
+    vi.mocked(expense.update).mockResolvedValue({ status: "notFound" });
+
+    await expect(
+      run(updateExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer),
+    ).rejects.toBeInstanceOf(ExpenseNotFound);
   });
 
   it("fails with CurrencyLockedBySettlements when the conditional update refuses the change", async () => {
@@ -306,7 +318,8 @@ describe("updateExpense — currency", () => {
     ).rejects.toBeInstanceOf(CurrencyLockedBySettlements);
     expect(vi.mocked(expense.update)).toHaveBeenCalledWith(
       expect.objectContaining({
-        currencyGuard: expect.objectContaining({ expectedCurrencyCode: "PEN" }),
+        expectedCurrencyCode: "PEN",
+        currencyChangeGuard: expect.objectContaining({ groupId: "g1" }),
       }),
     );
   });

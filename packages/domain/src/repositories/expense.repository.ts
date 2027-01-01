@@ -13,10 +13,11 @@ export interface IExpenseRepository {
     splits: { memberId: string; amount: number; extraAmount?: number }[];
   }): Promise<Expense>;
   /**
-   * Updates the expense and replaces its payers and splits. When `currencyGuard`
-   * is set, the expense UPDATE is conditional on the stored row still having
-   * `expectedCurrencyCode` and no blocking payment existing for it; nothing else
-   * is written if the guard rejects the change.
+   * Updates the expense and replaces its payers and splits in one transaction,
+   * only if the stored row still has `expectedCurrencyCode`. When
+   * `currencyChangeGuard` is set (the currency changes), the UPDATE also
+   * requires no blocking payment in the expected currency. The whole batch is
+   * rolled back when the guarded UPDATE matches no row.
    */
   update(data: {
     expenseId: string;
@@ -26,8 +27,8 @@ export interface IExpenseRepository {
     splitType: string;
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
-    currencyGuard?: {
-      expectedCurrencyCode: string;
+    expectedCurrencyCode: string;
+    currencyChangeGuard?: {
       groupId: string;
       createdAfter: Date;
     };
@@ -95,5 +96,6 @@ export interface IExpenseRepository {
 
 export type UpdateExpenseResult =
   | { status: "updated"; expense: Expense }
+  | { status: "notFound" }
   | { status: "currencyLocked" }
   | { status: "currencyConflict" };
