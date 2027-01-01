@@ -37,11 +37,12 @@ jobs:
           cat > comment.md <<'EOF'
           ## ⚠️ This PR changes the database schema
 
-          Merging does not update production. The deploy stops if a table or column is missing.
+          Merging does not update production. The deploy stops if production lacks an addition.
 
-          - **Adds tables or columns:** push them to production **before** merging to `main`:
-            `DATABASE_URL="<production url>" bun run db:push:ci`
-          - **Removes or renames columns:** do not push before merging, the live code still reads them. Follow the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx).
-          - **Has a backfill** in `packages/infra-db/src/migrations/manual/`: run it after the push.
+          - **Every change** needs a migration: `bun run db:generate --name <change>`. Read the generated SQL.
+          - **Adds tables or columns:** apply it to production **before** merging to `main`:
+            `DATABASE_URL="<production url>" bun run db:migrate:ci`
+          - **Removes or renames anything:** split it into steps, following the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx). Apply the deletion **after** the deploy:
+            `DATABASE_URL="<production url>" bun run db:migrate:deletions`
           EOF
           gh pr comment "$PR_URL" --edit-last --create-if-none --body-file comment.md

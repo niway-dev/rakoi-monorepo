@@ -53,7 +53,7 @@ Everything else the workflow needs (test auth secret, Resend placeholders, PostH
 
 ## Two `db:push` runs are intentional
 
-Both jobs run `db:push:ci` because they execute on separate runners and each needs the schema present before its tests. They target the same branch, so the second push is an idempotent no-op. Serializing the jobs to push once would cost more wall-clock time than it saves.
+Both jobs run `db:push:ci` because they execute on separate runners and each needs the schema present before its tests. They target the same branch, so the second push is an idempotent no-op. This branch is disposable and shared by unmerged pull requests, so it has no migration history; the `infra-db` tests apply the migrations to an in-memory Postgres instead. Serializing the jobs to push once would cost more wall-clock time than it saves.
 
 ## Gotcha: schema drift on the shared branch
 

@@ -82,8 +82,8 @@ bun install
 cp apps/rakoi-web/.env.example apps/rakoi-web/.env
 cp apps/rakoi-api/.env.example apps/rakoi-api/.env
 
-# Push DB schema
-bun run db:push
+# Create the database tables
+bun run db:migrate
 
 # Start dev servers
 bun run dev --filter rakoi-web

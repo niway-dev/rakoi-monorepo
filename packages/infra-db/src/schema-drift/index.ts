@@ -3,6 +3,7 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 export type SchemaColumn = { table: string; column: string };
 export type MissingSchema = { tables: string[]; columns: string[] };
+export type DriftReport = MissingSchema & { pending: string[]; hasHistory: boolean };
 
 export function listSchemaColumns(schema: Record<string, unknown>): SchemaColumn[] {
   return Object.values(schema).flatMap((value) => {
@@ -31,20 +32,28 @@ export function findMissingSchema(expected: SchemaColumn[], actual: SchemaColumn
   return { tables: [...tables], columns };
 }
 
-export function formatDriftReport({ tables, columns }: MissingSchema): string {
+export function formatDriftReport({ tables, columns, pending, hasHistory }: DriftReport): string {
+  const steps = [
+    ...(hasHistory
+      ? []
+      : [
+          'This database has no migration history. Run `DATABASE_URL="<production url>" bun run db:baseline` once.',
+        ]),
+    'From an up-to-date `main`, run `DATABASE_URL="<production url>" bun run db:migrate:ci`.',
+    "Re-run this workflow.",
+  ];
+
   return [
     "## Deploy blocked: the database is behind the code",
     "",
-    "Deploying now would break every query on these tables. Nothing was deployed.",
+    "Deploying now could break queries on these tables. Nothing was deployed.",
     "",
     ...tables.map((table) => `- missing table \`${table}\``),
     ...columns.map((column) => `- missing column \`${column}\``),
+    ...pending.map((tag) => `- pending migration \`${tag}\``),
     "",
     "To fix it:",
     "",
-    '1. From an up-to-date `main`, run `DATABASE_URL="<production url>" bun run db:push:ci`.',
-    "   Careful: `db:push` also drops columns that the schema no longer has.",
-    "2. Run the pending backfill in `packages/infra-db/src/migrations/manual/`, if there is one.",
-    "3. Re-run this workflow.",
+    ...steps.map((step, index) => `${index + 1}. ${step}`),
   ].join("\n");
 }

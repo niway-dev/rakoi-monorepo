@@ -47,14 +47,28 @@ describe("findMissingSchema", () => {
 });
 
 describe("formatDriftReport", () => {
+  const nothing = { tables: [], columns: [], pending: [], hasHistory: true };
+
   it("names what is missing and the command that fixes it", () => {
     const report = formatDriftReport({
+      ...nothing,
       tables: ["rakoi_exchange_rate"],
       columns: ["rakoi_group.base_currency"],
+      pending: ["0001_add_rates"],
     });
 
     expect(report).toContain("rakoi_exchange_rate");
     expect(report).toContain("rakoi_group.base_currency");
-    expect(report).toContain("bun run db:push:ci");
+    expect(report).toContain("0001_add_rates");
+    expect(report).toContain("bun run db:migrate:ci");
+    expect(report).not.toContain("db:push");
+    expect(report).not.toContain("db:baseline");
+  });
+
+  it("asks for the baseline first when the database has no migration history", () => {
+    const report = formatDriftReport({ ...nothing, pending: ["0000_baseline"], hasHistory: false });
+
+    expect(report.indexOf("bun run db:baseline")).toBeGreaterThan(-1);
+    expect(report.indexOf("bun run db:baseline")).toBeLessThan(report.indexOf("db:migrate:ci"));
   });
 });

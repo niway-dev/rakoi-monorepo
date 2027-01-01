@@ -161,7 +161,8 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 
 ## Common Commands
 
-- `bun run db:push` — Push Drizzle schema to DB (run from monorepo root, NOT from packages/infra-db/)
+- `bun run db:generate --name <change>` — Write the SQL migration for a schema change (run from monorepo root). Every schema change needs one; tests fail without it
+- `bun run db:migrate` — Apply pending migrations. `db:push` is only for disposable databases, never production. Read `docs/features/database-migrations.md` before removing or renaming anything
 - `bun run db:studio` — Open Drizzle Studio to inspect DB
 - `bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json` — Type-check the web app
 - `bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json` — Type-check the API app
@@ -232,5 +233,5 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Use `@rakoi/domain/testing` builders for fixtures; never hand-roll entities in tests
 - Mock repositories with helpers in `packages/application/src/__tests__/mocks/repos.ts`
 - E2E must generate unique data per test (`uniqueEmail`, `uniqueName`) — the Neon branch is not wiped between tests
-- No integration tests of `@rakoi/infra-db` — trust Drizzle + Neon
+- No integration tests of `@rakoi/infra-db` repositories — trust Drizzle + Neon. The exception is `src/migration-history`, which applies the migrations to an in-memory Postgres (PGlite)
 - rakoi-web vitest config uses `resolve.conditions: ["development"]` + `dedupe` for React to avoid double-React issues with `@rakoi/web-ui`

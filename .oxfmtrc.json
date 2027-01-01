@@ -10,6 +10,7 @@
     "**/.astro/**",
     "**/.expo/**",
     "expo-env.d.ts",
+    "packages/infra-db/src/migrations/meta/**",
     "packages/web-ui/src/components/ui/*.tsx",
     "!packages/web-ui/src/components/ui/sidebar.tsx",
     "packages/web-ui/src/lib/popup.tsx",
