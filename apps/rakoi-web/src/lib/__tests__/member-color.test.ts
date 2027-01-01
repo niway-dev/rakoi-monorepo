@@ -7,14 +7,10 @@ describe("getMemberColor", () => {
     expect(getMemberColor(id)).toEqual(getMemberColor(id));
   });
 
-  it("returns a palette entry with text/bg/border/ring tailwind classes", () => {
+  it("returns a palette entry with a hex color", () => {
     const color = getMemberColor("any-id");
     expect(typeof color.hex).toBe("string");
     expect(color.hex).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(typeof color.tw.text).toBe("string");
-    expect(typeof color.tw.bg).toBe("string");
-    expect(typeof color.tw.border).toBe("string");
-    expect(typeof color.tw.ring).toBe("string");
   });
 
   it("only ever returns members of the exported palette", () => {
