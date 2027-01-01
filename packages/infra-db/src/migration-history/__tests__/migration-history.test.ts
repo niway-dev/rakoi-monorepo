@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "../../schema";
 import { findMissingSchema, listSchemaColumns } from "../../schema-drift";
 import {
+  assertDeletionsConfirmed,
   baselineDatabase,
   hasMigrationHistory,
   listPendingMigrations,
@@ -110,5 +111,45 @@ describe("baselineDatabase", () => {
     await expect(baselineDatabase(query, migrations, baselineColumns)).rejects.toThrow(
       "already has a migration history",
     );
+  });
+});
+
+describe("assertDeletionsConfirmed", () => {
+  const drop = {
+    tag: "0001_drop_note",
+    when: migrations.at(-1)!.when + 1,
+    hash: "x",
+    sql: `-- destructive-ok: unused\nALTER TABLE "rakoi_group" DROP COLUMN "note";`,
+  };
+  const add = { ...drop, tag: "0002_add", when: drop.when + 1, sql: `CREATE TABLE "x" ();` };
+
+  it("stops a pending deletion, also when it would travel with an addition", async () => {
+    await applyMigrations();
+
+    await expect(
+      assertDeletionsConfirmed(query, [...migrations, drop, add], false),
+    ).rejects.toThrow("0001_drop_note");
+  });
+
+  it("lets a confirmed deletion through", async () => {
+    await applyMigrations();
+
+    await expect(
+      assertDeletionsConfirmed(query, [...migrations, drop], true),
+    ).resolves.toBeUndefined();
+  });
+
+  it("lets additions through without confirmation", async () => {
+    await applyMigrations();
+
+    await expect(
+      assertDeletionsConfirmed(query, [...migrations, add], false),
+    ).resolves.toBeUndefined();
+  });
+
+  it("does not ask on a new database, which has nothing to lose", async () => {
+    await expect(
+      assertDeletionsConfirmed(query, [...migrations, drop], false),
+    ).resolves.toBeUndefined();
   });
 });

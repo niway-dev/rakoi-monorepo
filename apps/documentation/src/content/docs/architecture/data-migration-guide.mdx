@@ -71,13 +71,15 @@ Remove the old column from the schema and generate the migration. The tests reje
 ALTER TABLE "rakoi_settlement" DROP COLUMN "from_member_id";
 ```
 
-Apply this one **after** the deploy of this pull request. The version that is live before it still selects the column.
+Apply this one **after** the deploy of this pull request, because the version that is live before it still selects the column. `db:migrate` refuses to apply deletions, so they have their own command. Create a Neon branch of production as a backup first.
 
-Before you apply it, create a Neon branch of production as a backup.
+```bash
+DATABASE_URL="<production url>" bun run db:migrate:deletions
+```
 
 ## Adopting a database built with db:push
 
-Run this once per database. It records the baseline as applied and changes no application table. It refuses a database that lacks something the baseline has.
+Run this once per database. It records the baseline as applied and changes no application table. It refuses a database that lacks a table or column of the baseline. It does not compare types, constraints or indexes, so check those yourself.
 
 ```bash
 DATABASE_URL="<url>" bun run db:baseline
@@ -89,7 +91,7 @@ The deploy never changes the database. Three checks catch a mistake:
 
 - **In the tests**: a schema change without a migration, a deletion without a reason, and a file that mixes additions and deletions all fail.
 - **On the pull request**: `schema-push-reminder.yml` comments on any PR that touches `packages/infra-db/src/schema/`.
-- **On the deploy**: `bun run db:check` fails if production lacks a table, a column or an addition. The old version stays live. Pending deletions only show a warning.
+- **On the deploy**: `bun run db:check` fails if production lacks a table, a column or an addition. The old version stays live. Pending deletions only show a warning. It compares names only, not types, constraints or indexes.
 
 ## Gotchas
 

@@ -233,5 +233,5 @@ Skills in `.claude/skills/` may have a **Configuration** table with paths (e.g.,
 - Use `@rakoi/domain/testing` builders for fixtures; never hand-roll entities in tests
 - Mock repositories with helpers in `packages/application/src/__tests__/mocks/repos.ts`
 - E2E must generate unique data per test (`uniqueEmail`, `uniqueName`) — the Neon branch is not wiped between tests
-- No integration tests of `@rakoi/infra-db` — trust Drizzle + Neon
+- No integration tests of `@rakoi/infra-db` repositories — trust Drizzle + Neon. The exception is `src/migration-history`, which applies the migrations to an in-memory Postgres (PGlite)
 - rakoi-web vitest config uses `resolve.conditions: ["development"]` + `dedupe` for React to avoid double-React issues with `@rakoi/web-ui`

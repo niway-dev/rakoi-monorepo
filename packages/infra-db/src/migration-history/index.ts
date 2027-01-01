@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { findMissingSchema, type SchemaColumn } from "../schema-drift";
+import { splitPendingByDeploy } from "./safety";
 
 /** Runs one SQL statement. Lets the same code use Neon in scripts and PGlite in tests. */
 export type RunQuery = (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
@@ -60,6 +61,24 @@ export async function listPendingMigrations(
 ): Promise<Migration[]> {
   const applied = await readAppliedTimes(query);
   return migrations.filter(({ when }) => !applied.has(when));
+}
+
+/**
+ * `drizzle-kit migrate` applies everything pending at once. Without this, a
+ * deletion waiting for its deploy would run together with the next addition.
+ */
+export async function assertDeletionsConfirmed(
+  query: RunQuery,
+  migrations: Migration[],
+  confirmed: boolean,
+): Promise<void> {
+  if (confirmed || !(await hasMigrationHistory(query))) return;
+  const { afterDeploy } = splitPendingByDeploy(await listPendingMigrations(query, migrations));
+  if (afterDeploy.length === 0) return;
+  throw new Error(
+    `These migrations delete something: ${afterDeploy.join(", ")}. Nothing was applied. ` +
+      "Once the code that stopped using that data is deployed, run db:migrate:deletions.",
+  );
 }
 
 /**

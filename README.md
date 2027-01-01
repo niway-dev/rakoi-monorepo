@@ -101,7 +101,8 @@ rakoi/
 
 - `bun run db:studio` -- Open Drizzle Studio (database GUI)
 - `bun run db:generate` -- Generate migration files
-- `bun run db:migrate` -- Run database migrations
+- `bun run db:migrate` -- Run database migrations; stops if one deletes something
+- `bun run db:migrate:deletions` -- Also run migrations that delete something, after the deploy
 - `bun run db:baseline` -- Adopt migrations on a database built with `db:push` (once)
 - `bun run db:push` -- Push the schema to a disposable database, never to production
 

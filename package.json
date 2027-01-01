@@ -65,6 +65,7 @@
     "db:check": "bun run --cwd packages/infra-db db:check",
     "db:baseline": "bun run --cwd packages/infra-db db:baseline",
     "db:migrate:ci": "turbo run db:migrate -F @rakoi/infra-db",
+    "db:migrate:deletions": "bun run --cwd packages/infra-db db:migrate:deletions",
     "db:push:ci": "turbo run db:push -F @rakoi/infra-db",
     "dev:native": "turbo run dev -F native",
     "dev:web": "turbo run dev -F rakoi-web",

@@ -26,6 +26,9 @@ describe("findUnapprovedDestructiveStatements", () => {
     `ALTER TABLE "rakoi_group" ALTER COLUMN "name" SET DATA TYPE integer;`,
     `TRUNCATE "rakoi_group";`,
     `DELETE FROM "rakoi_group";`,
+    `ALTER TABLE "rakoi_group" SET SCHEMA "archive";`,
+    `ALTER TABLE "rakoi_group" ALTER COLUMN "full name" TYPE integer;`,
+    `DO $$ BEGIN DROP TABLE "rakoi_group"; END $$;`,
   ])("reports %s", (statement) => {
     expect(findUnapprovedDestructiveStatements(statement)).toEqual([statement]);
   });
@@ -35,6 +38,8 @@ describe("findUnapprovedDestructiveStatements", () => {
     `ALTER TABLE "rakoi_group" ALTER COLUMN "name" DROP NOT NULL;`,
     `ALTER TABLE "rakoi_group" ALTER COLUMN "name" DROP DEFAULT;`,
     `ALTER TABLE "a" ADD CONSTRAINT "a_fk" FOREIGN KEY ("b") REFERENCES "b"("id") ON DELETE cascade;`,
+    `ALTER TABLE "a" ADD COLUMN "b" text DEFAULT 'drop table x; truncate y';`,
+    `ALTER TABLE "a" ADD COLUMN "rename" text;`,
     `-- this used to DROP TABLE "rakoi_group"\nCREATE TABLE "x" ("id" text);`,
   ])("allows %s", (statement) => {
     expect(findUnapprovedDestructiveStatements(statement)).toEqual([]);
@@ -56,6 +61,33 @@ describe("findUnapprovedDestructiveStatements", () => {
     const sql = `-- destructive-ok: unused since #120\nDROP TABLE "y";\nDROP TABLE "z";`;
 
     expect(findUnapprovedDestructiveStatements(sql)).toEqual([`DROP TABLE "z";`]);
+  });
+
+  it.each([
+    ["a trailing comment", `DROP TABLE "y"; -- old\nDROP TABLE "z";`],
+    ["one line", `DROP TABLE "y"; DROP TABLE "z";`],
+    ["Windows line endings", `DROP TABLE "y";\r\nDROP TABLE "z";`],
+  ])("does not extend an approval to the next statement after %s", (_, statements) => {
+    const sql = `-- destructive-ok: unused since #120\n${statements}`;
+
+    expect(findUnapprovedDestructiveStatements(sql)).toEqual([`DROP TABLE "z";`]);
+  });
+
+  it("ignores an approval inside a string", () => {
+    const sql = `DELETE FROM "y" WHERE "note" = '\n-- destructive-ok: x';`;
+
+    expect(findUnapprovedDestructiveStatements(sql)).toEqual([sql]);
+  });
+
+  it("sees a deletion hidden by a block comment or by dashes in a string", () => {
+    expect(findUnapprovedDestructiveStatements(`ALTER TABLE "t" DROP/**/COLUMN "c";`)).toHaveLength(
+      1,
+    );
+    expect(
+      findUnapprovedDestructiveStatements(
+        `ALTER TABLE "t" ALTER COLUMN "c" SET DEFAULT '--'; DROP TABLE "d";`,
+      ),
+    ).toEqual([`DROP TABLE "d";`]);
   });
 
   it("does not accept an approval without a reason", () => {

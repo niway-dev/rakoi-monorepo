@@ -42,6 +42,6 @@ jobs:
           - **Every change** needs a migration: `bun run db:generate --name <change>`. Read the generated SQL.
           - **Adds tables or columns:** apply it to production **before** merging to `main`:
             `DATABASE_URL="<production url>" bun run db:migrate:ci`
-          - **Removes or renames anything:** split it into steps and apply the deletion **after** the deploy. Follow the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx).
+          - **Removes or renames anything:** split it into steps and apply the deletion **after** the deploy with `bun run db:migrate:deletions`. Follow the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx).
           EOF
           gh pr comment "$PR_URL" --edit-last --create-if-none --body-file comment.md

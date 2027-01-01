@@ -25,7 +25,8 @@
     "db:pull": "drizzle-kit pull",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "bun run src/migration-history/migrate-guard.ts && drizzle-kit migrate",
+    "db:migrate:deletions": "bun run src/migration-history/migrate-guard.ts --confirm-deletions && drizzle-kit migrate"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",

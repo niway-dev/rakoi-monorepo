@@ -1,6 +1,6 @@
 import type { Migration } from "./index";
 
-const APPROVAL = /^\s*-- destructive-ok:[ \t]*\S/m;
+const APPROVAL = /^-- destructive-ok:[ \t]*\S/;
 
 /** Loses data, or removes a name that the deployed code may still use. */
 const DESTRUCTIVE = [
@@ -8,21 +8,57 @@ const DESTRUCTIVE = [
   /\bTRUNCATE\b/i,
   /\bDELETE\s+FROM\b/i,
   /\bRENAME\b/i,
+  /\bSET\s+SCHEMA\b/i,
   /\bSET\s+DATA\s+TYPE\b/i,
   /\bALTER\s+COLUMN\s+\S+\s+TYPE\b/i,
 ];
 
-const stripComments = (sql: string) => sql.replace(/\/\*[\s\S]*?\*\//g, "").replace(/--.*$/gm, "");
+// Line comment, block comment, string, quoted name, $$ body, or end of statement.
+const TOKEN = /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\w*)\$[\s\S]*?\$\1\$|;/g;
 
-function parseStatements(sql: string) {
-  return sql
-    .split(/--> statement-breakpoint|(?<=;)[ \t]*\n/)
-    .map((raw) => ({ text: stripComments(raw).trim(), approved: APPROVAL.test(raw) }))
-    .filter(({ text }) => text !== "")
-    .map((statement) => ({
-      ...statement,
-      destructive: DESTRUCTIVE.some((pattern) => pattern.test(statement.text)),
-    }));
+type Statement = { text: string; approved: boolean; destructive: boolean };
+
+function parseStatements(sql: string): Statement[] {
+  const statements: Statement[] = [];
+  let text = "";
+  // Same statement with names and strings blanked, so their content is not read as SQL.
+  let code = "";
+  let approved = false;
+  let position = 0;
+
+  const closeStatement = () => {
+    if (text.trim() !== "") {
+      const destructive = DESTRUCTIVE.some((pattern) => pattern.test(code));
+      statements.push({ text: text.trim(), approved, destructive });
+    }
+    text = "";
+    code = "";
+    approved = false;
+  };
+
+  for (const match of sql.matchAll(TOKEN)) {
+    const [token] = match;
+    const before = sql.slice(position, match.index);
+    position = match.index + token.length;
+    text += before;
+    code += before;
+
+    if (token.startsWith("--") || token.startsWith("/*")) {
+      if (APPROVAL.test(token)) approved = true;
+      text += " ";
+      code += " ";
+      continue;
+    }
+    text += token;
+    // A $$ body is executable code, so it stays visible.
+    code += token.startsWith("'") || token.startsWith('"') ? '"_"' : token;
+    if (token === ";") closeStatement();
+  }
+  text += sql.slice(position);
+  code += sql.slice(position);
+  closeStatement();
+
+  return statements;
 }
 
 /**
