@@ -41,7 +41,9 @@ landing, sign-in, join and shared summary screens have their own header.
 
 1. `routes/_authenticated.tsx` wraps every signed-in screen in `AppShell`, except `/join/$inviteCode`.
    `usesShell` holds that rule, and `__root.tsx` reads it to show `PublicHeader` everywhere else.
-2. The sidebar lists groups from `use-groups`, pinned first, with what you owe or are owed.
+2. The sidebar lists groups from `use-groups`, pinned first, with what you owe or are owed in each
+   currency (`userBalancesByCurrency`): soles first, each amount on its own line, under "You owe" or
+   "You're owed". A row says "Settled" only when no currency has a balance.
 3. Below 888 px, `/groups` shows the sidebar as the whole screen. Other screens get a top bar whose
    menu button opens the sidebar in a sheet.
 4. Friends live in a sheet opened by `?friends=list|requests` on any signed-in address. `/friends`
@@ -91,12 +93,17 @@ landing, sign-in, join and shared summary screens have their own header.
 14. `/inbox` (`components/v2/inbox`) has no endpoint of its own. `use-inbox.ts` reads the group list,
     the balances of every group that is not archived, the wallet dashboard of this month and the one
     before, the recurring bills and the pending friend requests. `inbox-model.ts` (`buildInbox`) turns
-    them into the two lists and the totals per currency. The sidebar badge runs the same hook and
-    counts "Your turn now". With N groups that is N + 5 requests on any signed-in screen, and the
+    them into the two lists and the totals per currency. With N groups that is N + 5 requests, and the
     balances and friend requests are asked again every two minutes; the screen adds one for the
-    notifications. The badge is best effort: a source that does not load leaves its rows out of the
-    count, and only the Inbox itself says something is missing.
-15. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
+    notifications.
+15. The sidebar's Inbox badge is one request, `GET /api/v1/inbox/pending-count?today=YYYY-MM-DD`
+    (`usePendingCount`, application use case `getPendingCount`). It returns as many as the rows under
+    "Your turn now": payments waiting for your confirmation in groups that are not archived, unpaid
+    expense bills of this month and the last due by `today`, and friend requests received. Like the
+    wallet dashboard, it first creates the month's missing bill entries. The browser sends its own
+    day, so nothing is asked before hydration. It is asked again every two minutes and after every
+    mutation (`createQueryClient`). While it loads or fails, the badge shows no number.
+16. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
     in the reader's language and falls back to the server's English title. Opening the Inbox marks
     them all read, once the Friends sheet is not covering it. `/notifications` redirects to the
     Inbox.
@@ -196,8 +203,16 @@ landing, sign-in, join and shared summary screens have their own header.
   stepper. _Rejected:_ the design's stepper above the tabs, which moves them between tabs.
   _Reopen when:_ the recurring tab has a month too.
 
-- **The Inbox is composed in the browser.** _Rejected:_ a new endpoint, left out to keep this change
-  on the web. _Reopen when:_ the N + 5 requests are slow or costly.
+- **The Inbox is composed in the browser; only its badge is counted on the server.** The badge is on
+  every signed-in screen, so it must not cost a request per group. _Rejected:_ building the badge
+  from the Inbox's own requests, and an endpoint for the whole Inbox. _Reopen when:_ the screen's
+  N + 5 requests are slow or costly.
+- **Every finished mutation refreshes the badge.** One `MutationCache` handler, at the price of one
+  small request after a change that did not affect the number. _Rejected:_ each mutation naming the
+  count, which the next one added would forget.
+- **The group list keeps its two single figures and adds the per-currency ones.** The mobile app
+  reads `userBalance` and `totalExpenses`, which add currencies together. The web reads
+  `userBalancesByCurrency`. _Reopen when:_ mobile moves to the new fields.
 - **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
   read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
   sidebar badge counts what needs an answer instead. _Reopen when:_ people lose track of what is new.
@@ -221,11 +236,16 @@ landing, sign-in, join and shared summary screens have their own header.
   day is midnight UTC. Read the first in local time and the second in UTC.
 - Bill entries are created when the month asked for is the current one in any time zone. The month
   filter still cuts at UTC midnight.
-- **Server follow-up: a new bill can show as overdue last month.** On the first day of a month, while
-  some time zone is still in the previous one, reading that month's dashboard creates its entries
-  (`isMonthCurrentInAnyTimezone`, then `ensureMonthlyBillEntries`, which ignores when a bill was
-  created). The Inbox reads the previous month from every signed-in screen, so a bill added in those
-  hours can appear under "Your turn now" as overdue.
+- A bill gets no entry for a month before it was created. `createdAt` is UTC and the server does not
+  know the person's time zone, so around a month change it could be either month. For the month the
+  person is in, the earlier one is believed, so a bill added on the evening of the 31st is not lost.
+  For a month before it, which needs the caller to say which month they are in (`currentMonth` on
+  the dashboard, `today` on the pending count), the later one is believed, so a bill added in the
+  first hours of the 1st is not overdue in the month before. A caller that does not say, as the
+  mobile app does not, gets the first rule for every month: a bill added in the first 12 hours (UTC)
+  of a month can still get an entry in the month before there.
+- One bill has at most one entry per month (a unique index). The wallet and the pending count ask at
+  the same time, so `ensureMonthlyBillEntries` carries on when the other request wrote it first.
 - The wallet's recurring entries are bills when money goes out and recurring income when it comes
   in. The web does not show recurring income that has not been received (`expectedIncome`).
 - `updateBill` gives an unpaid bill of the current month the new amount, unless that month has its
@@ -252,7 +272,10 @@ landing, sign-in, join and shared summary screens have their own header.
   A screen that wants them sets them.
 - Mounting a second `Toaster` shows every toast twice.
 - A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
-  shows old numbers for up to 30 seconds.
+  shows old numbers for up to 30 seconds. The Inbox badge needs nothing: any `useMutation` on the
+  app's query client refreshes it. A write made outside `useMutation` would not.
+- What counts as "Your turn now" is written twice: `buildInbox` for the screen and
+  `getPendingCount` for the badge. Change both.
 - The `_authenticated` loader runs on entering the layout, not between signed-in screens.
 - End-to-end specs find the people sheet by its `people-panel` test id, and a person by their row:
   the "added" toast repeats the name.
@@ -267,7 +290,7 @@ landing, sign-in, join and shared summary screens have their own header.
 - Updating the summary keeps the same link: `generateShareSummary` reuses the slug.
 - The server stores the splits the client sends and allows their sum to be one smallest unit off.
   Equal parts give the leftover to the first people in the list: you first, then by name. The API
-  returns members in no fixed order, so the form sorts them.
+  returns members in the order they joined; the form sorts them its own way.
 - A new expense takes the group's currency; an edited one keeps its own. Some currencies have no
   minor unit: convert with the currency's exponent, never by 100.
 - A new expense cannot be saved while the group is being refetched, so a person added a moment ago
@@ -279,8 +302,8 @@ landing, sign-in, join and shared summary screens have their own header.
 - Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
   the sentences are computed per currency.
 - The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
-  legacy `memberBreakdown` balance adds currencies together, and so does the `userBalance` the
-  group list and the sidebar show, which can disagree with the card in a group with two currencies.
+  legacy `memberBreakdown` balance and the group list's `userBalance` and `totalExpenses` add
+  currencies together. Do not show them for a group that may hold two: use the per-currency fields.
 - The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
   hydration fails for people in other time zones.
 - The server books a payment on the newest open settlement of the pair in that currency and refuses
@@ -294,9 +317,10 @@ landing, sign-in, join and shared summary screens have their own header.
   only the creditor can confirm it.
 - A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
   means the group's currency.
-- "Payment confirmed" and "payment disputed" notifications written by the server say "S/" whatever
-  the currency; the reminder uses the debt's. The Inbox rebuilds them from the payment.
-- `GroupSummary.userBalance` can be zero in a group with open debts in two currencies, so the Inbox
+- The server writes "Payment confirmed" and "payment disputed" titles in the debt's currency
+  (`formatMoneyForNotification`). Rows written before that fix say "S/" whatever the currency, so
+  the Inbox still rebuilds them from the payment.
+- A group's `userBalance` can be zero while there are open debts in two currencies, so the Inbox
   fetches the balances of every group, not only those with a balance.
 - A payment waiting for confirmation has no notification. It is only in
   `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
