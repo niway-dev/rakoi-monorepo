@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from "react-native";
 import type { TextInputProps } from "react-native";
 
 import { fonts } from "@/constants/marea";
-import { typedAmount } from "@/lib/format";
+import { amountPlaceholder, currencyExponent, typedAmount } from "@/lib/format";
 import { useMarea } from "./theme";
 import { Caption, Txt } from "./text";
 
@@ -48,25 +48,28 @@ export function RowAmountInput({
   value,
   onChange,
   label,
+  currency,
   prefix,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
+  currency: string;
   prefix?: string;
 }) {
   const { colors } = useMarea();
+  const decimalPlaces = currencyExponent(currency);
   return (
     <View style={[styles.amount, { borderBottomColor: colors.borderStrong }]}>
       {prefix ? <Txt color={colors.text2}>{prefix}</Txt> : null}
       <TextInput
         value={value}
-        onChangeText={(text) => onChange(typedAmount(text))}
+        onChangeText={(text) => onChange(typedAmount(text, decimalPlaces))}
         accessibilityLabel={label}
-        placeholder="0.00"
+        placeholder={amountPlaceholder(decimalPlaces)}
         placeholderTextColor={colors.text2}
         selectionColor={colors.borderAccent}
-        keyboardType="decimal-pad"
+        keyboardType={decimalPlaces > 0 ? "decimal-pad" : "number-pad"}
         style={[styles.input, styles.amountInput, { color: colors.text }]}
       />
     </View>

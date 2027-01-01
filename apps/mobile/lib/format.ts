@@ -1,16 +1,46 @@
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
+import { CURRENCY_EXPONENT } from "@rakoi/domain/money";
+import type { CurrencyCode } from "@rakoi/domain/money";
+
+/** Symbols of the currencies the API supports. Hermes has no currency data of its own. */
+const SYMBOLS: Record<CurrencyCode, string> = {
+  PEN: "S/",
+  USD: "US$",
+  EUR: "€",
+  JPY: "¥",
+  MXN: "MX$",
+  COP: "COL$",
+  CLP: "CLP$",
+  BRL: "R$",
+  ARS: "AR$",
+  GBP: "£",
+};
+
+/** The symbol of a currency, or an empty string when the app does not know it. */
+export function currencySymbol(currencyCode: string): string {
+  return SYMBOLS[currencyCode as CurrencyCode] ?? "";
+}
+
+/** Minor-unit exponent of a currency; two decimals for unknown currencies. */
+export function currencyExponent(currencyCode: string): number {
+  return CURRENCY_EXPONENT[currencyCode as CurrencyCode] ?? 2;
+}
+
+/** Placeholder of an amount field: no decimals for currencies like JPY or CLP. */
+export function amountPlaceholder(decimalPlaces = 2): string {
+  return decimalPlaces > 0 ? `0.${"0".repeat(decimalPlaces)}` : "0";
+}
 
 /** Split a céntimos amount into its symbol and its grouped figure ("S/", "1,522.00"). */
 export function splitAmount(
   amount: number,
   currencyCode: string,
 ): { symbol: string; value: string } {
-  const info = CURRENCY_INFO[currencyCode as Currency];
-  if (!info) return { symbol: "", value: `${amount}` };
-  const [intPart, decPart] = (amount / 100).toFixed(info.decimalPlaces).split(".");
+  const symbol = SYMBOLS[currencyCode as CurrencyCode];
+  const exponent = CURRENCY_EXPONENT[currencyCode as CurrencyCode];
+  if (!symbol || exponent === undefined) return { symbol: "", value: `${amount}` };
+  const [intPart, decPart] = (amount / 10 ** exponent).toFixed(exponent).split(".");
   const grouped = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return { symbol: info.symbol, value: decPart === undefined ? grouped : `${grouped}.${decPart}` };
+  return { symbol, value: decPart === undefined ? grouped : `${grouped}.${decPart}` };
 }
 
 /**
@@ -45,11 +75,13 @@ function plainAmount(input: string): string {
 
 /**
  * What an amount field keeps of the typed text. Spanish keyboards have a comma
- * as their decimal key, so it becomes the dot the app shows.
+ * as their decimal key, so it becomes the dot the app shows. Currencies with
+ * no minor units keep only digits, so a grouped "1.200" stays 1200.
  */
-export function typedAmount(text: string): string {
+export function typedAmount(text: string, decimalPlaces = 2): string {
+  if (decimalPlaces <= 0) return text.replace(/[^0-9]/g, "");
   const [whole, ...decimals] = plainAmount(text.replace(/[^0-9.,]/g, "")).split(".");
-  return decimals.length === 0 ? whole! : `${whole}.${decimals.join("").slice(0, 2)}`;
+  return decimals.length === 0 ? whole! : `${whole}.${decimals.join("").slice(0, decimalPlaces)}`;
 }
 
 /**

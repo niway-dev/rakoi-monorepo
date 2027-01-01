@@ -1,9 +1,13 @@
-import { CURRENCY_INFO } from "@rakoi/domain/constants";
-import type { Currency } from "@rakoi/domain/constants";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { fonts } from "@/constants/marea";
-import { amountFontSize, typedAmount } from "@/lib/format";
+import {
+  amountFontSize,
+  amountPlaceholder,
+  currencyExponent,
+  currencySymbol,
+  typedAmount,
+} from "@/lib/format";
 import { useMarea } from "./theme";
 import { SYMBOL_RATIO, Txt } from "./text";
 
@@ -17,6 +21,7 @@ export function AmountInput({
   label,
   color,
   autoFocus,
+  disabled,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -24,10 +29,12 @@ export function AmountInput({
   label: string;
   color?: string;
   autoFocus?: boolean;
+  disabled?: boolean;
 }) {
   const { colors } = useMarea();
   const size = amountFontSize(value);
   const ink = color ?? colors.text;
+  const decimalPlaces = currencyExponent(currency);
   return (
     <View style={styles.row}>
       <Txt
@@ -39,15 +46,17 @@ export function AmountInput({
         // The symbol sits on the figure's baseline, not at the bottom of its box.
         style={{ marginRight: size * SYMBOL_RATIO * 0.3, marginBottom: size * 0.02 }}
       >
-        {CURRENCY_INFO[currency as Currency]?.symbol ?? currency}
+        {currencySymbol(currency) || currency}
       </Txt>
       <TextInput
         value={value}
-        onChangeText={(text) => onChange(typedAmount(text).slice(0, MAX_LENGTH))}
+        onChangeText={(text) => onChange(typedAmount(text, decimalPlaces).slice(0, MAX_LENGTH))}
         accessibilityLabel={label}
-        placeholder="0.00"
+        accessibilityState={{ disabled: !!disabled }}
+        placeholder={amountPlaceholder(decimalPlaces)}
         placeholderTextColor={ink === colors.ink ? "rgba(4,20,27,0.45)" : colors.text2}
-        keyboardType="decimal-pad"
+        keyboardType={decimalPlaces > 0 ? "decimal-pad" : "number-pad"}
+        editable={!disabled}
         // As large as the card allows; it does not grow with the system font.
         maxFontSizeMultiplier={1}
         autoFocus={autoFocus}

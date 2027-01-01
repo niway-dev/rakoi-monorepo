@@ -44,7 +44,19 @@ dark. The copy is Spanish and English; the code is English.
 11. Every visible string, accessibility label and form error lives in `i18n/{es,en}.ts`; a test
     fails when a `.tsx` under `app/`, `components/` or `features/` holds a string with Spanish
     accents or `¿¡` (`i18n/source-copy.test.ts`). Pure helpers take the catalog (`t`) as an argument.
-12. Inicio has two lists built from data the app already loads (`features/home/todo.ts`): "Te toca
+12. Agregar is a full screen opened from the floating button of Inicio and Billetera; its route
+    accepts `type`, `groupId` and `repeat=month` so the Fijos screen, which comes in a later step,
+    can open it repeating. For a wallet entry
+    or income it asks for currency (PEN, USD, EUR and, under "Otra moneda", MXN, COP, BRL, ARS and
+    GBP), a date (today, yesterday or a day of this or last month in a JS-only sheet) and a category
+    from the ledger constants (`EXPENSE_CATEGORIES` without `group_expense`, or `INCOME_CATEGORIES`).
+    "Cada mes" is offered only for wallet expenses and creates the recurring bill already paid in
+    one request (`createBill` with `dueDayOfMonth` and `paidOn`). A group expense hides date,
+    category and repeat; its even split is computed by the server, and "Pagaste tú" and "Reparto"
+    open `new-expense` with the amount and description prefilled. Saving returns to where the
+    person opened Agregar. All supported currencies format through `CURRENCY_EXPONENT`; USD shows
+    as `US$`.
+13. Inicio has two lists built from data the app already loads (`features/home/todo.ts`): "Te toca
     ahora" with payments waiting for your answer (their row opens Actividad), bills overdue or due
     within three days from the current and previous month dashboards (skipped bills and cards with
     no ledger entry are left out) and pending friend requests; "Sin apuro" with debts you owe
@@ -66,8 +78,9 @@ dark. The copy is Spanish and English; the code is English.
 - **"En qué se fue" shows one bar per expense.** The canvas groups by category and the API has no
   expense category. _Rejected:_ guessing a category from the description. _Reopen when:_ expenses
   get a category.
-- **"Nuevo gasto" has no date row.** The API only stores when the expense was created. _Rejected:_ a
-  control that saves nothing. _Reopen when:_ the API accepts an expense date.
+- **A group expense has no date row, in Agregar or Nuevo gasto.** The API only stores when the
+  expense was created; the wallet entry date is a ledger field. _Rejected:_ a control that saves
+  nothing. _Reopen when:_ the API accepts an expense date.
 - **Home shows the currency the person uses most,** and names the others in one line each.
   _Rejected:_ adding amounts of different currencies. _Reopen when:_ the API converts currencies.
 - **Actividad says who paid, not who added an expense.** The API returns the payer only.
@@ -82,6 +95,22 @@ dark. The copy is Spanish and English; the code is English.
 - **Anything that cannot be undone asks first in a sheet:** deleting an expense, removing a member,
   replacing the invite code and disputing a payment. _Rejected:_ the native alert, which ignores the
   theme. _Reopen when:_ the app gets an undo.
+- **Agregar offers only two-decimal currencies and leaves JPY and CLP out.** The web divides every
+  wallet amount by 100, so those currencies would show and save the wrong figure. _Rejected:_
+  offering every supported currency before the web reads `CURRENCY_EXPONENT`. _Reopen when:_ the
+  web formats wallet amounts by exponent.
+- **A group expense saved from Agregar is always an even split computed by the server.** Changing
+  who paid or the split opens the existing new-expense screen with amount and description prefilled;
+  Agregar has no second split editor. _Rejected:_ duplicating the split controls in Agregar.
+  _Reopen when:_ Agregar needs custom splits inside itself.
+- **The date sheet of Agregar is built in JS: today, yesterday, and the days of this and last
+  month.** No native date picker module is added, so installed builds do not need a rebuild.
+  _Rejected:_ a native picker dependency and an unbounded calendar. _Reopen when:_ entries need
+  older dates or the app already ships a native picker.
+- **Agregar hides "Cada mes" for income and for groups.** Recurring income needs its own
+  confirmation and ships later; nothing posts group recurrences automatically, so the API has no
+  weekly or group repeat. _Rejected:_ controls that save nothing. _Reopen when:_ those API
+  features exist.
 
 - **A bill created as paid is written in one transaction.** A half-created bill would leave a
   payment without its movement. _Rejected:_ separate create and confirm requests from the app.
@@ -111,6 +140,10 @@ dark. The copy is Spanish and English; the code is English.
 
 ## Gotchas
 
+- `lib/format.ts` reads decimals from `CURRENCY_EXPONENT` and keeps its own symbol table; the
+  shared `CURRENCY_INFO` only has PEN and USD. USD displays as `US$`.
+- Agregar's monthly repeat relies on the API creating the bill, its bill entry, ledger entry and
+  confirmation in one transaction, so retrying a failed request cannot leave half a bill.
 - The wallet dashboard is scoped to one month, so Inicio reads the current and previous month to
   keep an unpaid bill visible after the 1st. Next-month bills have no ledger entry yet because the
   API creates entries only for the current month; they show up once that month begins.

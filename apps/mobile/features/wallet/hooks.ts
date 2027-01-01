@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "@/features/expenses/envelope";
 import type { ApiEnvelope } from "@/features/expenses/types";
 import { apiFetch } from "@/lib/api-client";
-import type { CreateEntryInput, LedgerEntry, WalletDashboard } from "./types";
-
-const walletKeys = {
-  all: ["wallet"] as const,
-  dashboard: (month: string) => ["wallet", "dashboard", month] as const,
-};
+import { walletKeys } from "./query-keys";
+import type {
+  CreateBillInput,
+  CreateEntryInput,
+  LedgerEntry,
+  RecurringBill,
+  WalletDashboard,
+} from "./types";
 
 export function useWalletDashboard(month: string) {
   return useQuery({
@@ -19,6 +21,20 @@ export function useWalletDashboard(month: string) {
           params: { month },
         }),
       ),
+  });
+}
+
+export function useCreateBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateBillInput) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<RecurringBill>>("/api/v1/wallet/bills", {
+          method: "POST",
+          body: input,
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
   });
 }
 

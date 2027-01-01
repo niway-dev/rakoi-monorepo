@@ -16,22 +16,25 @@ import { OptionSheet } from "@/components/marea/sheet";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure, Txt } from "@/components/marea/text";
 import { formatDay } from "@/lib/dates";
-import { centsToInput, formatAmount, isLongFigure, parseAmountToCents } from "@/lib/format";
+import {
+  centsToInput,
+  currencyExponent,
+  formatAmount,
+  isLongFigure,
+  parseAmountToCents,
+  typedAmount,
+} from "@/lib/format";
 import { shortNames } from "@/lib/names";
 import {
   buildPayers,
   buildSplits,
   evenSplitMembers,
+  parseMemberAmounts,
   resolveSplitMode,
   validateSplit,
 } from "./build-expense-input";
 import { assignedHint, extrasSentence, paidBySentence, payerLabel } from "./expense-view";
 import type { CreateExpenseInput, ExpenseRow, GroupDetailResult } from "./types";
-
-/** Typed amounts per member id, in céntimos. */
-function toCents(inputs: Record<string, string>, memberIds: string[]): Record<string, number> {
-  return Object.fromEntries(memberIds.map((id) => [id, parseAmountToCents(inputs[id] ?? "") ?? 0]));
-}
 
 /**
  * The screen that creates or edits an expense. The split math is the shared
@@ -40,6 +43,7 @@ function toCents(inputs: Record<string, string>, memberIds: string[]): Record<st
 export function ExpenseForm({
   detail,
   initial,
+  draft,
   refreshing = false,
   submitting,
   submitError,
@@ -49,6 +53,8 @@ export function ExpenseForm({
   detail: GroupDetailResult;
   /** When present, the form edits this expense. */
   initial?: ExpenseRow;
+  /** Values prefilled from Agregar; the form still creates a new expense. */
+  draft?: { amount: string; description: string };
   /** The group is being refetched: saving now could leave someone out of the split. */
   refreshing?: boolean;
   submitting: boolean;
@@ -65,12 +71,17 @@ export function ExpenseForm({
   ];
   const { group, members, currentMemberId } = detail;
   const currency = group.currencyCode;
+  const decimalPlaces = currencyExponent(currency);
   const memberIds = members.map((m) => m.id);
   const names = shortNames(members, currentMemberId, t);
   const initialMode = resolveSplitMode(initial?.splitType);
 
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : "");
+  const [description, setDescription] = useState(initial?.description ?? draft?.description ?? "");
+  const [amount, setAmount] = useState(
+    initial
+      ? centsToInput(initial.amount, decimalPlaces)
+      : typedAmount(draft?.amount ?? "", decimalPlaces),
+  );
   // Null keeps the original payers of an expense that several people paid.
   const [payerId, setPayerId] = useState<string | null>(() => {
     if (!initial) return currentMemberId;
@@ -80,7 +91,9 @@ export function ExpenseForm({
   const [toggledIds, setToggledIds] = useState<string[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
     initial && initialMode === SPLIT_TYPES.AMOUNTS
-      ? Object.fromEntries(initial.splits.map((s) => [s.memberId, centsToInput(s.amount)]))
+      ? Object.fromEntries(
+          initial.splits.map((s) => [s.memberId, centsToInput(s.amount, decimalPlaces)]),
+        )
       : {},
   );
   const [extras, setExtras] = useState<Record<string, string>>(() =>
@@ -88,14 +101,14 @@ export function ExpenseForm({
       ? Object.fromEntries(
           initial.splits
             .filter((s) => s.extraAmount > 0)
-            .map((s) => [s.memberId, centsToInput(s.extraAmount)]),
+            .map((s) => [s.memberId, centsToInput(s.extraAmount, decimalPlaces)]),
         )
       : {},
   );
   const [choosing, setChoosing] = useState<"payer" | "split" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const cents = parseAmountToCents(amount) ?? 0;
+  const cents = parseAmountToCents(amount, decimalPlaces) ?? 0;
   const selected = evenSplitMembers({
     memberIds,
     originalIds:
@@ -104,8 +117,8 @@ export function ExpenseForm({
         : undefined,
     toggledIds,
   });
-  const amountsCents = toCents(amounts, memberIds);
-  const extrasCents = toCents(extras, memberIds);
+  const amountsCents = parseMemberAmounts(amounts, memberIds, decimalPlaces);
+  const extrasCents = parseMemberAmounts(extras, memberIds, decimalPlaces);
   const splitInputs = {
     splitMode,
     cents,
@@ -275,6 +288,7 @@ export function ExpenseForm({
                 <RowAmountInput
                   label={t.expenseForm.amountLabel(names[member.id] ?? member.displayName)}
                   value={amounts[member.id] ?? ""}
+                  currency={currency}
                   onChange={(value) => setAmounts((all) => ({ ...all, [member.id]: value }))}
                 />
               </View>
@@ -310,6 +324,7 @@ export function ExpenseForm({
                   prefix="+"
                   label={t.expenseForm.extraLabel(names[member.id] ?? member.displayName)}
                   value={extras[member.id] ?? ""}
+                  currency={currency}
                   onChange={(value) => setExtras((all) => ({ ...all, [member.id]: value }))}
                 />
               </View>

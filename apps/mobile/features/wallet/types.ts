@@ -39,3 +39,22 @@ export interface CreateEntryInput {
   description: string;
   date: string;
 }
+
+export interface CreateBillInput {
+  name: string;
+  amount: number;
+  currency: string;
+  category: string;
+  dueDayOfMonth: number;
+  paidOn: string;
+}
+
+export interface RecurringBill {
+  id: string;
+  name: string;
+  amount: number;
+  currency: string;
+  category: string;
+  dueDayOfMonth: number;
+  active: boolean;
+}

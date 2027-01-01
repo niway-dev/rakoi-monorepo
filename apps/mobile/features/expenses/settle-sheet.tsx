@@ -10,7 +10,7 @@ import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { errorMessage } from "@/lib/error-message";
-import { centsToInput, formatAmount, parseAmountToCents } from "@/lib/format";
+import { centsToInput, currencyExponent, formatAmount, parseAmountToCents } from "@/lib/format";
 import { settleHint, settleTitle } from "./expense-view";
 import { useSettleDebt } from "./hooks";
 import { PAYMENT_METHOD_OPTIONS, paymentMethodLabel } from "./payment-methods";
@@ -43,7 +43,8 @@ export function SettleSheet({
 }) {
   const { colors } = useMarea();
   const { t } = useI18n();
-  const [amount, setAmount] = useState(centsToInput(payable));
+  const decimalPlaces = currencyExponent(currency);
+  const [amount, setAmount] = useState(centsToInput(payable, decimalPlaces));
   const [method, setMethod] = useState<PaymentMethod>(PAYMENT_METHOD_OPTIONS[0]!);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +60,7 @@ export function SettleSheet({
   });
 
   function handleConfirm() {
-    const payAmount = parseAmountToCents(amount);
+    const payAmount = parseAmountToCents(amount, decimalPlaces);
     if (payAmount === null || payAmount <= 0) {
       setError(t.settle.invalidAmount);
       return;

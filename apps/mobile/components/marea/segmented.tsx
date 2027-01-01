@@ -9,11 +9,13 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  disabled,
 }: {
   label: string;
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   const { colors } = useMarea();
   return (
@@ -28,7 +30,8 @@ export function Segmented<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
+            accessibilityState={{ checked: selected, disabled: !!disabled }}
+            disabled={disabled}
             onPress={() => onChange(option.value)}
             style={[styles.option, selected && { backgroundColor: colors.segment }]}
           >

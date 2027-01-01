@@ -520,7 +520,7 @@ describe("buildTodo", () => {
     });
     expect(lists.later.map((i) => i.title)).toEqual([
       "Le debes S/ 185.40 a Renzo",
-      "Le debes $ 22.15 a Mateo",
+      "Le debes US$ 22.15 a Mateo",
     ]);
   });
 

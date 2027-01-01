@@ -25,7 +25,6 @@ import { netByCurrency, netLabel } from "@/features/groups/net-summary";
 import { useHomeTodo, useRemindDebt } from "@/features/home/hooks";
 import { withHandled } from "@/features/home/todo";
 import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
-import { EntrySheet } from "@/features/wallet/entry-sheet";
 import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
 import { apiErrorStatus, errorMessage } from "@/lib/error-message";
 import { formatAmount } from "@/lib/format";
@@ -112,7 +111,6 @@ export default function HomeScreen() {
   const unconfirmEntry = useUnconfirmEntry();
   const acceptFriend = useAnswerFriendRequest();
   const remind = useRemindDebt();
-  const [adding, setAdding] = useState(false);
   const [handled, setHandled] = useState<Record<string, HandledEntry>>({});
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [request, setRequest] = useState<{ who: string; friendshipId: string } | null>(null);
@@ -349,7 +347,7 @@ export default function HomeScreen() {
       <Screen
         header={header}
         onRefresh={refresh}
-        fab={<Fab label={t.home.fab} onPress={() => setAdding(true)} />}
+        fab={<Fab label={t.home.fab} onPress={() => router.push("/add")} />}
       >
         {main ? (
           <>
@@ -417,8 +415,6 @@ export default function HomeScreen() {
           </>
         ) : null}
       </Screen>
-
-      {adding ? <EntrySheet onClose={() => setAdding(false)} /> : null}
 
       {settlingAction ? (
         <SettleSheet
