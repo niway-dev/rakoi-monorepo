@@ -12,16 +12,22 @@
 # node_modules travels as one archive because that folder is shared with the VM: reading Bun's own
 # cache from it, thousands of small files, is slower than downloading the packages again.
 set -euo pipefail
+shopt -s inherit_errexit # a failure while computing the key must not produce a shorter key
 
 cd "$(dirname "$0")/.."
 cache="$HOME/.cache/ci"
 platform="$(uname -s)-$(uname -m)"
 bun_version="$(sed -n 's/.*"packageManager": *"bun@\([^"]*\)".*/\1/p' package.json)"
+if [ -z "$bun_version" ]; then
+  echo "package.json has no packageManager with a Bun version" >&2
+  exit 2
+fi
 cached_bun="$cache/bun-$bun_version-$platform"
 
 # Everything that decides what an install produces. The manifests are part of it, so a pull request
 # that changes one without updating bun.lock still reaches `bun install --frozen-lockfile` and
-# fails there. Their version is left out: a release changes it and nothing else.
+# fails there. Their paths count, because moving a package moves its node_modules. Their version is
+# left out: a release changes it and nothing else.
 archive_path() {
   local key
   key="$(
@@ -29,7 +35,7 @@ archive_path() {
       echo "$bun_version $platform"
       cat bun.lock
       if [ -f bunfig.toml ]; then cat bunfig.toml; fi
-      git ls-files -z -- ':(glob)**/package.json' | xargs -0 jq -cS 'del(.version)'
+      git ls-files -z -- ':(glob)**/package.json' | xargs -0 jq -cS '[input_filename, del(.version)]'
     } | sha256sum | cut -c1-16
   )"
   echo "$cache/node-modules-$key.tar.zst"
@@ -39,13 +45,24 @@ remove_node_modules() {
   find . -name node_modules -type d -prune -exec rm -rf {} +
 }
 
+keep_newest_two() {
+  find "$cache" -name "$1" -printf '%T@ %p\n' |
+    sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -f
+}
+
 case "${1:-}" in
   bun)
-    if [ -f "$cached_bun" ]; then
-      mkdir -p "$HOME/.bun/bin"
-      cp "$cached_bun" "$HOME/.bun/bin/bun"
-      chmod +x "$HOME/.bun/bin/bun"
+    # Checked before it takes its place: setup-bun fails on a Bun that does not run.
+    candidate="$HOME/.bun/bin/bun.cached"
+    mkdir -p "$HOME/.bun/bin"
+    if cp "$cached_bun" "$candidate" 2>/dev/null &&
+      chmod +x "$candidate" &&
+      [ "$("$candidate" --version 2>/dev/null)" = "$bun_version" ]; then
+      mv "$candidate" "$HOME/.bun/bin/bun"
       echo "Reusing Bun $bun_version"
+    else
+      rm -f "$candidate"
+      echo "No usable cached Bun $bun_version"
     fi
     ;;
   restore)
@@ -62,6 +79,13 @@ case "${1:-}" in
     echo "Reusing $(basename "$archive")"
     ;;
   save)
+    if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then
+      echo "::warning::this job ran on a GitHub-hosted runner, so the self-hosted one keeps its old copies; run the workflow again"
+    fi
+    if [ "$(bun --version)" != "$bun_version" ]; then
+      echo "Bun $(bun --version) is installed, but package.json asks for $bun_version" >&2
+      exit 1
+    fi
     archive="$(archive_path)"
     mkdir -p "$cache"
     rm -f "$cache"/*.partial
@@ -71,10 +95,9 @@ case "${1:-}" in
     mv "$archive.partial" "$archive"
     cp "$(command -v bun)" "$cached_bun.partial"
     mv "$cached_bun.partial" "$cached_bun"
-    # The previous archive stays for jobs that are still reading it.
-    find "$cache" -name 'node-modules-*.tar.zst' -printf '%T@ %p\n' |
-      sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -f
-    find "$cache" -name 'bun-*' ! -path "$cached_bun" -delete
+    # The previous files stay for jobs that are still reading them.
+    keep_newest_two 'node-modules-*.tar.zst'
+    keep_newest_two 'bun-*'
     ls -lh "$cache"
     ;;
   *)

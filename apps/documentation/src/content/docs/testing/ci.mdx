@@ -30,9 +30,9 @@ RelayRunner keeps the folder `~/.cache` of the Mac mini between jobs, and the wo
 
 `.github/workflows/warm-runner-cache.yml` fills the folder when dependencies change on `main`, and on Mondays and Thursdays because RelayRunner drops a cache nobody used for 7 days. Only jobs from `main` can change it. A PR reads it, and whatever the PR writes there is deleted with its machine.
 
-The `node_modules` archive is found by `bun.lock`, `bunfig.toml`, every `package.json` (without its `version`) and the Bun version. A PR that changes any of them runs the normal `bun install --frozen-lockfile`, and so does a job that lands on a GitHub-hosted runner.
+The `node_modules` archive is found by `bun.lock`, `bunfig.toml`, the path and content of every `package.json` (without its `version`) and the Bun version. A PR that changes any of them runs the normal `bun install --frozen-lockfile`, and so does a job that lands on a GitHub-hosted runner.
 
-If a run looks wrong because of the cache, start **Warm Runner Cache** by hand from `main`: it always installs from scratch and replaces the archive.
+If a run looks wrong because of the cache, start **Warm Runner Cache** by hand from `main`: it downloads Bun, the packages and Chromium again and replaces the saved copies. Do it when no E2E job is running, because that job may be using the Chromium it replaces. The automatic runs replace Bun and the packages, and download Chromium only when Playwright asks for a new version.
 
 ### Decisions
 

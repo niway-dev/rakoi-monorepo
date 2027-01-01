@@ -49,9 +49,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Reuse Bun from the runner
-        run: ./scripts/ci-cache.sh bun
-
+      # Bun and the packages are downloaded again on purpose, so a bad copy never outlives one run.
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -64,6 +62,7 @@ jobs:
         run: ./scripts/ci-cache.sh save
 
       # Playwright keeps its browsers in ~/.cache/ms-playwright, which is already in the kept folder.
+      # It is replaced only when started by hand: a test run may be using the same files.
       - name: Save the Playwright browser
         working-directory: apps/rakoi-web
-        run: bunx playwright install chromium
+        run: bunx playwright install ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }} chromium
