@@ -6,6 +6,7 @@ paths:
   - apps/rakoi-web/src/components/v2
   - apps/rakoi-web/src/components/public
   - apps/rakoi-web/src/routes/_authenticated/wallet
+  - apps/rakoi-web/src/routes/_authenticated/inbox
   - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx
   - apps/rakoi-web/src/components/app-toasters.tsx
   - apps/rakoi-web/src/routes/__root.tsx
@@ -16,8 +17,11 @@ paths:
 
 ## What it does
 
-Signed-in people move around the app from a sidebar: add an expense, open the inbox, the wallet or a
-group, and manage friends and their account. A group shows what you owe or are owed, its expenses
+Signed-in people land on the Inbox: what waits on them now (a payment to confirm, a bill that is due,
+a friend request), what can wait (bills due in the next seven days, debts in both directions), where
+they stand in each currency, and what others did. Most rows are answered in place. They move around
+the app from a sidebar: add an expense, open the inbox, the wallet or a group, and manage friends and
+their account. A group shows what you owe or are owed, its expenses
 (your share, or a table by person), who pays whom and what repeats every period. A debt of yours can
 be recorded as paid, in full or in part, and the person who receives a payment confirms or disputes
 it. From a group, "People & settings" shows who is in it, adds and removes people, shares the
@@ -40,7 +44,7 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 3. Below 888 px, `/groups` shows the sidebar as the whole screen. Other screens get a top bar whose
    menu button opens the sidebar in a sheet.
 4. Friends live in a sheet opened by `?friends=list|requests` on any signed-in address. `/friends`
-   redirects there. Opening it adds a history entry and closing it goes back, so Back needs no extra
+   redirects to it over the Inbox. Opening it adds a history entry and closing it goes back, so Back needs no extra
    press. A sheet reached by its address has no entry to return to, so closing replaces it.
 5. New screens use components from `@rakoi/web-ui/v2` and `components/v2/primitives`; old ones use
    `@rakoi/web-ui` with Tailwind classes.
@@ -82,12 +86,24 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
     `recurring-table.tsx` lists bills, each with its switch, and read-only group shares that link to
     their group. A share with a frequency the web does not know is listed, and left out of the count
     and the totals. `edit-bill.tsx` changes one bill in the sheet. `/wallet/bills` redirects here.
+14. `/inbox` (`components/v2/inbox`) has no endpoint of its own. `use-inbox.ts` reads the group list,
+    the balances of every group that is not archived, the wallet dashboard of this month and the one
+    before, the recurring bills and the pending friend requests. `inbox-model.ts` (`buildInbox`) turns
+    them into the two lists and the totals per currency. The sidebar badge runs the same hook and
+    counts "Your turn now". With N groups that is N + 5 requests on any signed-in screen, and the
+    balances are asked again every two minutes; the screen adds one for the notifications.
+15. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
+    in the reader's language and falls back to the server's English title. Opening the Inbox marks
+    them all read. `/notifications` redirects to the Inbox.
 
 ## Decisions
 
-- **`/groups` asks you to pick a group.** Sign-in and deleting a group land there, and people with no
-  groups need that screen. _Rejected:_ redirecting to the first group, which breaks Back.
-  _Reopen when:_ the app gets a home screen.
+- **The Inbox is the home screen.** Sign-in, sign-up, the brand name and the old `/friends` and
+  `/notifications` addresses lead there; a `redirect` parameter still wins. _Rejected:_ landing on
+  `/groups`, which says nothing about what waits. _Reopen when:_ people go straight to one group.
+- **`/groups` asks you to pick a group.** Deleting a group lands there, and on a phone it is the
+  group list. _Rejected:_ redirecting to the first group, which breaks Back. _Reopen when:_ phone
+  navigation is designed.
 - **On a phone the sidebar opens from a menu.** _Rejected:_ stacking it above the content as the
   design does, which puts about 690 px of navigation before the screen. _Reopen when:_ the web app
   gets a phone navigation design.
@@ -110,10 +126,10 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 - **One simplified list of debts replaces the other debt views.** The pair-by-pair cards, their
   expense chains, the consolidation summary and the view switch are gone. _Rejected:_ keeping them
   behind a toggle, which the design drops. _Reopen when:_ people cannot tell why they owe someone.
-- **In-app reminders are offered for debts in soles only.** The server takes no currency and words
-  the notification with "S/". Other currencies, and people without an account, get the WhatsApp
-  reminder. _Rejected:_ sending an amount the notification would label wrong. _Reopen when:_ the
-  reminder endpoint takes a currency.
+- **The group screen offers in-app reminders for debts in soles only.** It was built when the server
+  took no currency. The endpoint takes one now, and the Inbox sends it for any currency; the group
+  screen has not been changed yet. Other currencies there, and people without an account, get the
+  WhatsApp reminder. _Reopen when:_ the group screen sends the currency.
 - **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
   removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
   adds currencies together. _Reopen when:_ people look for one person's total.
@@ -174,6 +190,18 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 - **The wallet's header is the same width on both tabs.** On a phone the tabs sit above the month
   stepper. _Rejected:_ the design's stepper above the tabs, which moves them between tabs.
   _Reopen when:_ the recurring tab has a month too.
+
+- **The Inbox is composed in the browser.** _Rejected:_ a new endpoint, left out to keep this change
+  on the web. _Reopen when:_ the N + 5 requests are slow or costly.
+- **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
+  read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
+  sidebar badge counts what needs an answer instead. _Reopen when:_ people lose track of what is new.
+- **A bill of next month is listed but not paid from the Inbox.** The server creates a month's entries
+  only for the current month, so the row links to the recurring tab. _Reopen when:_ the dashboard
+  gives entries by due date.
+- **A friend request shows the requester's email.** The design says which groups you share, which
+  the API does not return. _Reopen when:_ it does.
+- **Join requests are not listed.** The API neither notifies nor exposes them.
 
 ## Gotchas
 
@@ -249,7 +277,14 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   only the creditor can confirm it.
 - A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
   means the group's currency.
-- Payment and reminder notifications written by the server say "S/" whatever the currency.
+- "Payment confirmed" and "payment disputed" notifications written by the server say "S/" whatever
+  the currency; the reminder uses the debt's. The Inbox rebuilds them from the payment.
+- `GroupSummary.userBalance` can be zero in a group with open debts in two currencies, so the Inbox
+  fetches the balances of every group, not only those with a balance.
+- A payment waiting for confirmation has no notification. It is only in
+  `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
+- TanStack Query puts a failed query with no data back to "pending" when it is asked again. Use
+  `isFetched` to tell the first load from a retry.
 - An expense does not say which recurring item created it, so rows cannot be marked as repeating.
 - A day past 28 chosen for a wallet bill stays in the form while it points at a group, which gets 28. The bill itself falls on the last day of shorter months.
 - A group recurring item is not charged by itself. The only cron handles wallet bills; a group
