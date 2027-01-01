@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -230,17 +230,19 @@ describe("Sidebar navigation", () => {
   });
 
   it("drops the badge when nothing is waiting", async () => {
+    const { queryClient } = await renderSidebar();
+    await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
+
     requests(0);
     vi.mocked(api.groups.getBalances).mockImplementation(async ({ groupId }) => ({
       data: inboxGroup(groupId, "Quiet").balances!,
       error: null,
     }));
+    await act(() => queryClient.invalidateQueries());
 
-    const { queryClient } = await renderSidebar();
-
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    await waitFor(() => expect(api.groups.getBalances).toHaveBeenCalled());
-    expect(screen.getByRole("link", { name: /Inbox/ })).not.toHaveTextContent("waiting");
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: /Inbox/ })).not.toHaveTextContent("waiting"),
+    );
   });
 
   it("takes the brand name home, to the inbox", async () => {

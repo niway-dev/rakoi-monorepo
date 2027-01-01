@@ -133,16 +133,13 @@ describe("buildInbox", () => {
     expect(lines(later)).toEqual(["bill Música 2027-01-02 (coming)"]);
   });
 
-  it("does not repeat this month's bills from the list of bills", () => {
-    const { later } = build(
-      {
-        pendingBills: [due("b-music", "Música", "2026-12-12")],
-        bills: [billRow({ id: "b-music", name: "Música", dueDayOfMonth: 12 })],
-      },
-      "2026-12-10",
-    );
+  it("shows a month once when both the wallet and the bill list have it, and the entry wins", () => {
+    const { later } = build({
+      pendingBills: [due("b-music", "Música", "2027-01-02")],
+      bills: [billRow({ id: "b-music", name: "Música", dueDayOfMonth: 2 })],
+    });
 
-    expect(lines(later)).toEqual(["bill Música 2026-12-12"]);
+    expect(lines(later)).toEqual(["bill Música 2027-01-02"]);
   });
 
   it("asks about friend requests, oldest first", () => {
