@@ -5,6 +5,7 @@ lastVerified: 2026-12-31
 paths:
   - apps/rakoi-web/src/components/v2
   - apps/rakoi-web/src/components/public
+  - apps/rakoi-web/src/routes/_authenticated/wallet
   - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx
   - apps/rakoi-web/src/components/app-toasters.tsx
   - apps/rakoi-web/src/routes/__root.tsx
@@ -24,8 +25,10 @@ invitation and the summary, and lets an admin rename or delete the group. "Add" 
 the current screen to record money. A group expense takes the group, the amount, who paid and how it
 is split, and an admin can make it repeat every week or month. "My wallet" takes an expense or an
 income with a category, date, currency and note, and a repeating expense there is a monthly bill.
-The same sheet edits and deletes a group expense. The landing, sign-in, join
-and shared summary screens have their own header. Screens not yet rebuilt keep their old look inside the sidebar layout.
+The same sheet edits and deletes a group expense, and edits a wallet entry. "My wallet" shows one
+month: what is left in each currency, every movement, and the bills, which are paid, skipped or
+changed from there. The landing, sign-in, join and shared summary screens have their own header.
+Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
 
@@ -54,7 +57,7 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
    debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
    by the debtor waits until the creditor confirms it. "History" lists every payment.
 10. The add sheet (`components/v2/add`, mounted by `_authenticated.tsx`) opens with `?add=1` on any
-    signed-in address, or `?edit=<expenseId>` on a group, with the same history rule as the friends
+    signed-in address, or `?edit=<id>` with an expense on its group and an entry on `/wallet`, with the same history rule as the friends
     sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
     `?add=repeat` is the same sheet with "Every month" already chosen; the bills tab and the group's
     recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
@@ -62,9 +65,13 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
     payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx` and
     `edit-expense.tsx` run the mutations. `?add` and `?edit` drop `?friends` and `?panel` from the
     address, so closing the sheet opens no other one.
-11. Creating happens only in the sheet. The wallet month view and the bills tab still view, edit,
-    pay and delete in their old screens. `/groups/$groupId/recurring` redirects to the group, whose
-    "Recurring" section lists, pauses and generates.
+11. Creating happens only in the sheet. The bills tab still views, edits and deletes in its old
+    screen. `/groups/$groupId/recurring` redirects to the group, whose "Recurring" section lists,
+    pauses and generates.
+12. `/wallet` (`components/v2/wallet`) reads the dashboard of the month in `?month=`.
+    `month-model.ts` adds up each currency, orders the movements and sorts the bills;
+    `use-wallet-actions.ts` holds the changes. The sidebar shows the current month's amount, one line
+    per currency. The "Recurring" tab is `/wallet/bills`.
 
 ## Decisions
 
@@ -137,9 +144,22 @@ and shared summary screens have their own header. Screens not yet rebuilt keep t
   nobody.
 - **The summary link is made when someone copies it.** _Rejected:_ making it on opening the sheet,
   which publishes a summary nobody asked for. _Reopen when:_ sharing moves to its own screen.
+- **The wallet shows each currency on its own.** _Rejected:_ one total, which adds soles to
+  dollars. _Reopen when:_ the app converts currencies.
+- **The wallet lists the whole month, with no pages.** _Rejected:_ "Load more", which could hide a
+  new entry among others of the same day. _Reopen when:_ a month has too many entries to scroll.
+- **"Paid" takes one tap and the card's amount.** "Change amount" sets another one first, and "Undo"
+  takes it back. _Rejected:_ the old dialog with amount and note. _Reopen when:_ people pay the
+  wrong amount.
+- **On a phone the wallet has its own "Add" button in the header.** _Rejected:_ the old floating
+  button. _Reopen when:_ phone navigation is designed.
 
 ## Gotchas
 
+- A group share carries no group name, and its date is the moment the expense was written; a picked
+  day is midnight UTC. Read the first in local time and the second in UTC.
+- Bill entries exist only for the server's current month (UTC), and a month is selected by UTC
+  boundaries.
 - `data-ui="v2"` on any element restyles the whole document. Set it on a screen only when that screen
   and its popups all use v2 components.
 - Tailwind classes cannot override StyleX, and CSS outside a layer wins over StyleX.

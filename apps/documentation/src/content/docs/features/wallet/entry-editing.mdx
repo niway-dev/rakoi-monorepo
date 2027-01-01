@@ -16,16 +16,12 @@ description: Edit and delete manual ledger entries from the wallet dashboard. Re
 
 ## What It Does
 
-Each ledger entry row in the wallet dashboard exposes **Edit** (pencil) and **Delete** (trash) icon buttons for entries with `source === "manual"`. Entries from `group_expense` or `recurring_bill` sources are immutable from the wallet UI — they are managed by their own source systems.
+In the movements table, the name of an entry with `source === "manual"` opens a menu with **Edit** and **Delete**. Entries from `group_expense` or `recurring_bill` sources are immutable from the wallet UI — they are managed by their own source systems.
 
-- **Edit**: opens a pre-populated dialog with the entry's current type, amount, currency, category, description, date, and note. Any subset of fields can be changed. Submits a `PATCH /api/v1/wallet/entries/{id}`.
-- **Delete**: shows a browser `confirm()` dialog before calling `DELETE /api/v1/wallet/entries/{id}`. On confirmation the entry is removed and the dashboard is refreshed.
+- **Edit**: opens the add sheet (`?edit=<entryId>` on `/wallet`) with the entry's type, amount, currency, category, description, date and note. It sends `PATCH /api/v1/wallet/entries/{id}`. The entry is looked up in the month in the address.
+- **Delete**: asks in a dialog, then calls `DELETE /api/v1/wallet/entries/{id}`.
 
-Both actions refresh the dashboard query on success.
-
-### Responsive layout
-
-On mobile viewports the "Paid" and "Undo" status badges are rendered below the category label (not inline with the entry title) to prevent crowding. On desktop they remain in the right-side amount column. This is implemented by duplicating the badge nodes with `hidden sm:inline-flex` (desktop) and `flex sm:hidden` (mobile) CSS classes.
+Both actions invalidate the wallet queries on success.
 
 ## API Changes
 
@@ -64,12 +60,13 @@ Both handlers in `apps/rakoi-api/src/modules/wallet/wallet.router.ts` guard on `
 
 ## Files Changed
 
-| Path                                                        | Purpose                                                                                  |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `packages/api-contract/src/wallet.contract.ts`              | `deleteEntry`, `updateEntry` endpoints; domain enum constants for type/currency          |
-| `packages/api-contract/package.json`                        | Added `@rakoi/domain: workspace:*` dependency                                            |
-| `apps/rakoi-api/src/modules/wallet/wallet.router.ts`        | `deleteEntry`, `updateEntry` handlers                                                    |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx` | `EditEntryDialog`, edit/delete buttons in `EntryRow`, mutations, responsive badge layout |
+| Path                                                    | Purpose                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `packages/api-contract/src/wallet.contract.ts`          | `deleteEntry`, `updateEntry` endpoints; domain enum constants for type/currency |
+| `packages/api-contract/package.json`                    | Added `@rakoi/domain: workspace:*` dependency                                   |
+| `apps/rakoi-api/src/modules/wallet/wallet.router.ts`    | `deleteEntry`, `updateEntry` handlers                                           |
+| `apps/rakoi-web/src/components/v2/wallet/movements.tsx` | The row menu; `delete-entry-dialog.tsx` asks before deleting                    |
+| `apps/rakoi-web/src/components/v2/add/edit-entry.tsx`   | Loads the entry into the add sheet and saves it                                 |
 
 ## Domain Constant Refactor
 
@@ -86,17 +83,15 @@ As part of this feature the following type improvements were made across the wal
 
 ## Decisions
 
-| Decision                                                         | Why                                                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Edit/delete restricted to `source === "manual"` at API level     | Group expense entries are owned by the Splits module; recurring-bill entries are owned by the billing schedule. Letting users delete them from the wallet would create sync inconsistencies.                                                                                 |
-| `source === "manual"` check in both UI and API                   | Defense in depth — the UI hides the buttons, the API returns NOT_FOUND, so accidental calls from mobile or other clients are also blocked.                                                                                                                                   |
-| `confirm()` dialog for delete instead of an undo flow            | Deletes are immediate and permanent. A browser confirm is sufficient for manual entries which are low-stakes. Full undo (soft-delete) would be over-engineered for V1.                                                                                                       |
-| Responsive badges via CSS duplication rather than CSS transforms | The badge needs to appear in a different DOM position on mobile (below category vs. inline with amount). Absolute positioning or transforms cannot achieve this without layout hacks. Duplicating nodes with responsive visibility classes is the simplest correct solution. |
+| Decision                                                     | Why                                                                                                                                                                                          |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edit/delete restricted to `source === "manual"` at API level | Group expense entries are owned by the Splits module; recurring-bill entries are owned by the billing schedule. Letting users delete them from the wallet would create sync inconsistencies. |
+| `source === "manual"` check in both UI and API               | Defense in depth — the UI hides the buttons, the API returns NOT_FOUND, so accidental calls from mobile or other clients are also blocked.                                                   |
+| A confirmation dialog for delete instead of an undo flow     | Deletes are immediate and permanent, and manual entries are low-stakes. Soft delete would be over-engineered.                                                                                |
 
 ## Gotchas
 
-- ⚠️ `EditEntryDialog` initializes its `currency` state as `string` internally (the select drives it), but the `onSubmit` payload casts it `as Currency`. If a user manually types an unsupported code, the API will reject with a Zod validation error. The currency select is limited to `Object.entries(CURRENCY_INFO)` so this cannot happen through normal UI interaction.
-- ⚠️ The `updateEntry` handler sends all non-undefined fields to the repo — including `date`. The repo's `update()` method now includes `type`, `currency`, `category`, `description`, and `date` in its `Partial<>` type (previously only `amount`, `note`, `receiptUrl`, `syncStatus`, `status`, `confirmedAt` were updatable). The Drizzle implementation already spreads `...data`, so no DB-layer change was needed.
+- ⚠️ The `updateEntry` handler passes every defined field to the repository. The edit sheet sends an empty note as `null`, which is how a note is removed.
 
 ## Related
 
