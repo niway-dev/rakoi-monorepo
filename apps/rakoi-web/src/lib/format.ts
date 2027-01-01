@@ -1,6 +1,9 @@
 import { CURRENCY_INFO } from "@rakoi/domain/constants";
 import type { Currency } from "@rakoi/domain/constants";
 
+/** The locale dates are written in: Spanish is Peru's. */
+export const dateLocale = (locale: string) => (locale === "es" ? "es-PE" : locale);
+
 /**
  * Format centimos amount to display string with symbol and thousand separators.
  * e.g. formatAmount(1000025, "PEN") → "S/10,000.25"

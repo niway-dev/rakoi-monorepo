@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { RecurringBillRow, WalletDashboardRow } from "@rakoi/api-contract";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
+import { dateLocale } from "@/lib/format";
 import { LoadFailure } from "../group/load-failure";
 import { formatShellMoney } from "../shell/money";
 import { nextDues, type RecurringTotal } from "./recurring-model";
@@ -102,7 +103,7 @@ export function ComingUp({
   const { locale } = useLocale();
   const titleId = useId();
   const dues = month ? nextDues(bills, month, today) : [];
-  const longDay = new Intl.DateTimeFormat(locale === "es" ? "es-PE" : locale, {
+  const longDay = new Intl.DateTimeFormat(dateLocale(locale), {
     day: "numeric",
     month: "long",
     timeZone: "UTC",

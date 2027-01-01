@@ -4,6 +4,8 @@
  * and reads it back.
  */
 
+import { dateLocale } from "@/lib/format";
+
 export const localDay = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part) => String(part).padStart(2, "0"))
@@ -25,7 +27,7 @@ export function dayBefore(day: string): string {
  * write the same.
  */
 export function formatDay(day: string, locale: string, asOf: string | null = today()): string {
-  return new Intl.DateTimeFormat(locale === "es" ? "es-PE" : locale, {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     day: "numeric",
     month: "short",
     ...(asOf && day.slice(0, 4) !== asOf.slice(0, 4) && { year: "numeric" }),

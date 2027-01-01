@@ -10,6 +10,7 @@ import {
   LEDGER_ENTRY_STATUS,
   LEDGER_ENTRY_TYPE,
 } from "@rakoi/domain/constants";
+import { dateLocale } from "@/lib/format";
 import { dayBefore } from "../add/days";
 
 /* What the month screen shows, worked out from what the dashboard sends. */
@@ -33,7 +34,7 @@ export function shiftMonth(month: string, by: number): string {
 
 /** "December" in English, "diciembre" in Spanish. */
 export function monthName(month: string, locale: string) {
-  const tag = locale === "es" ? "es-PE" : locale;
+  const tag = dateLocale(locale);
   const name = new Intl.DateTimeFormat(tag, { month: "long", timeZone: "UTC" }).format(
     new Date(`${month}-01T00:00:00.000Z`),
   );
