@@ -330,6 +330,102 @@ describe("confirmPayment", () => {
     });
   });
   describe("cross-currency double coverage guard", () => {
+    it("does not let another unconfirmed payment block a confirmation", async () => {
+      const paymentRepo = mockPaymentRepo();
+      const settlementRepo = mockSettlementRepo();
+      const groupRepo = mockGroupRepo();
+      const expenseRepo = mockExpenseRepo();
+      const pendingSame = makePayment({
+        id: paymentId,
+        settlementId: "set-same",
+        amount: 4000,
+        status: PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+        submittedBy: debtorMemberId,
+      });
+      const sameSettlement = makeSettlement({
+        id: "set-same",
+        groupId,
+        debtorId: debtorMemberId,
+        creditorId: creditorMemberId,
+        originalAmount: 10000,
+        remainingAmount: 10000,
+        fromCurrency: "USD",
+        toCurrency: "USD",
+      });
+      const crossSettlement = makeSettlement({
+        id: "set-cross",
+        groupId,
+        debtorId: debtorMemberId,
+        creditorId: creditorMemberId,
+        originalAmount: 10000,
+        remainingAmount: 6000,
+        fromCurrency: "USD",
+        toCurrency: "PEN",
+        rate: "3.75000000",
+        rateSource: "manual",
+        toAmount: 37500,
+      });
+      vi.mocked(paymentRepo.findById).mockResolvedValue(pendingSame);
+      vi.mocked(paymentRepo.updateStatus).mockResolvedValue(undefined);
+      vi.mocked(settlementRepo.findById).mockResolvedValue(sameSettlement);
+      vi.mocked(settlementRepo.updateRemainingAmount).mockResolvedValue(undefined);
+      vi.mocked(settlementRepo.findByGroupId).mockResolvedValue([sameSettlement, crossSettlement]);
+      vi.mocked(paymentRepo.findBySettlementId).mockImplementation(async (id) =>
+        id === "set-same"
+          ? [pendingSame]
+          : id === "set-cross"
+            ? [
+                makePayment({
+                  id: "pay-cross",
+                  settlementId: "set-cross",
+                  amount: 6000,
+                  status: PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+                }),
+              ]
+            : [],
+      );
+      vi.mocked(groupRepo.findById).mockResolvedValue(
+        makeGroup({ id: groupId, name: "Test Group", currencyCode: "PEN" }),
+      );
+      vi.mocked(expenseRepo.findByGroupId).mockResolvedValue([
+        {
+          id: "e-usd",
+          description: "hotel",
+          amount: 18000,
+          currencyCode: "USD",
+          splitType: "even",
+          createdAt: new Date(),
+        },
+      ]);
+      vi.mocked(expenseRepo.getPayersForExpenses).mockResolvedValue([
+        { expenseId: "e-usd", memberId: creditorMemberId, displayName: "C", amount: 18000 },
+      ]);
+      vi.mocked(expenseRepo.getSplitsForExpenses).mockResolvedValue([
+        {
+          expenseId: "e-usd",
+          memberId: debtorMemberId,
+          displayName: "D",
+          amount: 9000,
+          extraAmount: 0,
+        },
+        {
+          expenseId: "e-usd",
+          memberId: creditorMemberId,
+          displayName: "C",
+          amount: 9000,
+          extraAmount: 0,
+        },
+      ]);
+      const layer = makeLayer({ paymentRepo, settlementRepo, groupRepo, expenseRepo });
+
+      await run(confirmPayment(paymentId, creditorUserId), layer);
+      expect(vi.mocked(paymentRepo.updateStatus)).toHaveBeenCalledWith(
+        paymentId,
+        PAYMENT_STATUSES.CONFIRMED,
+        expect.anything(),
+      );
+    });
+
     it("rejects confirming a payment when a cross settlement already paid the same debt", async () => {
       const paymentRepo = mockPaymentRepo();
       const settlementRepo = mockSettlementRepo();

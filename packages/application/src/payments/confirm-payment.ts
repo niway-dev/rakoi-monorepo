@@ -103,7 +103,7 @@ export const confirmPayment = (
       settlement.debtorId,
       settlement.creditorId,
       currency,
-      { subtractSubmitted: true, excludePaymentId: payment.id },
+      { subtractSubmitted: false },
     );
     if ((isCross || pairBalance.crossInvolved) && payment.amount > pairBalance.maxAmount) {
       return yield* Effect.fail(new SettlementOverpaid({}));

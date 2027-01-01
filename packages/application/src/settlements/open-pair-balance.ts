@@ -8,8 +8,6 @@ import { InternalError } from "../errors/payment.errors";
 export type OpenPairBalanceOptions = {
   /** Subtract submitted payments on the pair's settlements in this currency. */
   subtractSubmitted?: boolean;
-  /** Ignore this payment when summing submitted payments (it is being confirmed). */
-  excludePaymentId?: string;
 };
 
 /**
@@ -84,15 +82,12 @@ export const openPairBalance = (
     const owed = Math.max(0, balanceOf(creditorId));
     const openDebt = Math.min(owes, owed);
 
-    const excludePaymentId = options.excludePaymentId;
-    const isExcluded = (paymentId: string) =>
-      excludePaymentId !== undefined && paymentId === excludePaymentId;
     const crossInvolved = settlements.some((s, i) => {
       if (s.debtorId !== debtorId || s.creditorId !== creditorId) return false;
       if ((s.fromCurrency ?? group.currencyCode) !== currency) return false;
       if (!isCrossCurrency(s.fromCurrency, s.toCurrency)) return false;
       return (payments[i] ?? []).some(
-        (p) => !p.deletedAt && p.status !== PAYMENT_STATUSES.DISPUTED && !isExcluded(p.id),
+        (p) => !p.deletedAt && p.status !== PAYMENT_STATUSES.DISPUTED,
       );
     });
 
@@ -101,12 +96,7 @@ export const openPairBalance = (
           if (s.debtorId !== debtorId || s.creditorId !== creditorId) return sum;
           if ((s.fromCurrency ?? group.currencyCode) !== currency) return sum;
           const amount = (payments[i] ?? [])
-            .filter(
-              (p) =>
-                !isExcluded(p.id) &&
-                p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED &&
-                !p.deletedAt,
-            )
+            .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED && !p.deletedAt)
             .reduce((total, p) => total + p.amount, 0);
           return sum + amount;
         }, 0)
