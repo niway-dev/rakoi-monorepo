@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Reuse Bun from the runner
+        run: ./scripts/ci-cache.sh bun
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -113,6 +116,9 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22"
+
+      - name: Reuse Bun from the runner
+        run: ./scripts/ci-cache.sh bun
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
