@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -153,7 +153,11 @@ describe("editing a recurring bill", () => {
     await open();
 
     await user.clear(screen.getByTestId("bill-name"));
+    expect(save()).toBeDisabled();
 
+    await user.type(screen.getByTestId("bill-name"), "Luz");
+    expect(save()).toBeEnabled();
+    await user.clear(screen.getByTestId("bill-amount"));
     expect(save()).toBeDisabled();
   });
 
@@ -168,7 +172,9 @@ describe("editing a recurring bill", () => {
     await user.click(save());
     await user.click(save());
 
-    expect(save()).toBeDisabled();
+    expect(save()).toHaveAttribute("aria-disabled", "true");
+    // The button just pressed keeps the keyboard.
+    expect(save()).toHaveFocus();
     expect(screen.getByTestId("bill-name")).toBeDisabled();
     expect(screen.getByTestId("bill-amount")).toBeDisabled();
     expect(screen.getByTestId("bill-delete")).toBeDisabled();
@@ -189,7 +195,27 @@ describe("editing a recurring bill", () => {
     );
     expect(captureException).toHaveBeenCalledWith(error, { source: "wallet:editBill" });
     expect(router.state.location.search).toHaveProperty("edit", "b-luz");
-    expect(save()).toBeEnabled();
+    expect(save()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("offers to retry, not that it is gone, when the list would not refresh", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["wallet", "listBills", {}], ok([]));
+    api.listBills.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <EditBill billId="b-luz" onSaved={vi.fn()} onDeleted={vi.fn()} onDirtyChange={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.queryByText("That recurring bill is no longer here.")).not.toBeInTheDocument();
+
+    api.listBills.mockResolvedValue(ok([light]));
+    await user.click(retry);
+
+    expect(await screen.findByTestId("bill-amount")).toHaveValue("112.40");
   });
 
   it("says so when the bill is no longer there", async () => {
@@ -199,30 +225,58 @@ describe("editing a recurring bill", () => {
   });
 });
 
+/** The note once the month has arrived; before that it says less. */
+const scopeSays = (text: string) =>
+  waitFor(() => expect(screen.getByTestId("bill-scope").textContent).toBe(text));
+
+const amountSet = formatShellMoney(12000, "PEN");
+const KEPT = "Payments you already made keep their amount.";
+
 describe("what a change reaches", () => {
-  it("says an unpaid bill of this month takes a new amount, and a new day waits", async () => {
+  it.each([
+    [
+      "an unpaid bill of this month takes a new amount, and a new day waits",
+      { pendingBills: [pendingRow()] },
+      `${KEPT} December is still unpaid, so a new amount applies to it too. A new day applies from next month.`,
+    ],
+    [
+      "this month keeps an amount set just for it",
+      { pendingBills: [pendingRow({ amount: 12000 })] },
+      `${KEPT} December keeps the amount set for it, ${amountSet}. A new day applies from next month.`,
+    ],
+    [
+      "a skipped month takes a new amount if it is included again",
+      { pendingBills: [pendingRow({ status: "skipped" })] },
+      `${KEPT} December is skipped; if you include it again, a new amount applies to it too. A new day applies from next month.`,
+    ],
+    [
+      "a skipped month with its own amount keeps it if included again",
+      { pendingBills: [pendingRow({ status: "skipped", amount: 12000 })] },
+      `${KEPT} December is skipped; if you include it again, it keeps the amount set for it, ${amountSet}. A new day applies from next month.`,
+    ],
+    [
+      "a change starts next month once this one is paid",
+      { pendingBills: [], paidBills: [paidRow()] },
+      `${KEPT} Changes apply from next month.`,
+    ],
+  ])("says %s", async (_, month, says) => {
+    show({}, month);
     await open();
 
-    expect(await screen.findByTestId("bill-scope")).toHaveTextContent(
-      "Payments you already made keep their amount. December is still unpaid, so a new amount applies to it too. A new day applies from next month.",
-    );
+    await scopeSays(says);
   });
 
-  it("says this month keeps an amount set just for it", async () => {
-    show({}, { pendingBills: [pendingRow({ amount: 12000, baseAmount: 11240 })] });
+  it("warns that a skipped month would come back in its old currency", async () => {
+    show({}, { pendingBills: [pendingRow({ status: "skipped" })] });
+    const user = userEvent.setup();
     await open();
+    await screen.findByRole("button", { name: "Include December again" });
 
-    expect(await screen.findByTestId("bill-scope")).toHaveTextContent(
-      `December keeps the amount set for it, ${formatShellMoney(12000, "PEN").replace(/\s/g, " ")}.`,
-    );
-  });
+    await user.click(screen.getByRole("button", { name: "In soles" }));
+    await user.click(screen.getByRole("button", { name: "Dollars" }));
 
-  it("says a change starts next month once this one is paid", async () => {
-    show({}, { pendingBills: [], paidBills: [paidRow()] });
-    await open();
-
-    expect(await screen.findByTestId("bill-scope")).toHaveTextContent(
-      "Payments you already made keep their amount. Changes apply from next month.",
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "If you include December again, it would show the new figure in soles.",
     );
   });
 
@@ -231,6 +285,7 @@ describe("what a change reaches", () => {
     await open();
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await screen.findByRole("button", { name: "Skip December" });
     await user.click(screen.getByRole("button", { name: "In soles" }));
     await user.click(screen.getByRole("button", { name: "Dollars" }));
 
@@ -259,7 +314,8 @@ describe("skipping, pausing and deleting", () => {
     show({}, { pendingBills: [], paidBills: [paidRow()] });
     await open();
 
-    await screen.findByTestId("bill-scope");
+    // Only the month's arrival says it is paid, and so that there is nothing to skip.
+    await scopeSays(`${KEPT} Changes apply from next month.`);
     expect(screen.queryByRole("button", { name: "Skip December" })).not.toBeInTheDocument();
   });
 
@@ -274,7 +330,17 @@ describe("skipping, pausing and deleting", () => {
     await waitFor(() =>
       expect(api.updateBill).toHaveBeenCalledWith({ id: "b-luz", active: false }),
     );
-    expect(await screen.findByRole("button", { name: "Activate" })).toBeInTheDocument();
+    const resume = await screen.findByRole("button", { name: "Activate" });
+    await waitFor(() => expect(resume).toHaveAttribute("aria-disabled", "false"));
+    expect(screen.getByTestId("bill-name")).toHaveValue("Luz nueva");
+
+    api.listBills.mockResolvedValue(ok([light]));
+    await user.click(resume);
+
+    await waitFor(() =>
+      expect(api.updateBill).toHaveBeenLastCalledWith({ id: "b-luz", active: true }),
+    );
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
     expect(screen.getByTestId("bill-name")).toHaveValue("Luz nueva");
   });
 
@@ -344,7 +410,10 @@ describe("skipping, pausing and deleting", () => {
     await user.click(await screen.findByTestId("bill-delete-confirm"));
     await user.keyboard("{Escape}");
 
-    expect(screen.getByTestId("bill-delete-confirm")).toBeDisabled();
+    const confirm = screen.getByTestId("bill-delete-confirm");
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
+    expect(confirm).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(api.deleteBill).toHaveBeenCalledTimes(1);
 
     fail();
@@ -409,7 +478,7 @@ describe("while the screen catches up", () => {
     await user.click(save());
 
     expect(api.updateBill).toHaveBeenCalledTimes(1);
-    expect(save()).toBeDisabled();
+    expect(save()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("deletes once, even before the sheet has closed", async () => {
@@ -421,7 +490,109 @@ describe("while the screen catches up", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
 
     expect(screen.getByTestId("bill-delete")).toBeDisabled();
-    expect(screen.queryByTestId("bill-delete-confirm")).toBeDisabled();
+    expect(screen.queryByTestId("bill-delete-confirm")).toHaveAttribute("aria-disabled", "true");
     expect(api.deleteBill).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("one change at a time", () => {
+  const never = () => new Promise<never>(() => {});
+  const pauseButton = () => screen.getByRole("button", { name: "Pause" });
+  const skipButton = () => screen.getByRole("button", { name: "Skip December" });
+  const held = (button: HTMLElement) => expect(button).toHaveAttribute("aria-disabled", "true");
+
+  const ready = async () => {
+    const view = await open();
+    await screen.findByRole("button", { name: "Skip December" });
+    return view;
+  };
+
+  /** Every way to change the bill: the buttons, and Enter in a field. */
+  const tryAll = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(save());
+    await user.type(screen.getByTestId("bill-name"), "{Enter}");
+    await user.click(skipButton());
+    await user.click(pauseButton());
+    await user.click(screen.getByTestId("bill-delete"));
+  };
+
+  it.each([
+    ["a pause", () => api.updateBill, pauseButton],
+    ["a skip", () => api.skipEntry, skipButton],
+  ])("takes nothing else while %s is on its way", async (_, call, press) => {
+    call().mockImplementation(never);
+    const user = userEvent.setup();
+    await ready();
+    const pressed = press();
+
+    await user.click(pressed);
+    await waitFor(() => held(pressed));
+    expect(pressed).toHaveFocus();
+    await tryAll(user);
+
+    for (const button of [save(), skipButton(), pauseButton(), screen.getByTestId("bill-delete")]) {
+      held(button);
+    }
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(api.updateBill.mock.calls.length + api.skipEntry.mock.calls.length).toBe(1);
+    expect(api.deleteBill).not.toHaveBeenCalled();
+  });
+
+  it("stays held until the list that follows a pause has arrived", async () => {
+    const user = userEvent.setup();
+    await ready();
+    let arrive!: (value: unknown) => void;
+    api.listBills.mockImplementation(() => new Promise((resolve) => (arrive = resolve)));
+
+    await user.click(pauseButton());
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+    held(save());
+    held(screen.getByTestId("bill-delete"));
+    arrive(ok([light]));
+    await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "false"));
+    expect(screen.getByTestId("bill-delete")).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("is still held in a sheet closed with Escape and opened again", async () => {
+    api.updateBill.mockImplementation(never);
+    const user = userEvent.setup();
+    const { router } = await ready();
+    await user.click(pauseButton());
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("add-sheet")).not.toBeInTheDocument());
+    await act(() =>
+      router.navigate({ to: "/wallet", search: { tab: "recurring", edit: "b-luz" } as never }),
+    );
+    await screen.findByRole("button", { name: "Skip December" });
+    await tryAll(user);
+
+    held(screen.getByTestId("bill-delete"));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(api.updateBill).toHaveBeenCalledTimes(1);
+    expect(api.deleteBill).not.toHaveBeenCalled();
+  });
+
+  it("does not confirm a delete over a change that is on its way", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <EditBill billId="b-luz" onSaved={vi.fn()} onDeleted={vi.fn()} onDirtyChange={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("bill-amount");
+    await user.click(screen.getByTestId("bill-delete"));
+    const confirm = await screen.findByTestId("bill-delete-confirm");
+
+    // As the row's switch behind the sheet would.
+    await act(async () => {
+      void client.getMutationCache().build(client, { mutationFn: never }).execute({ id: "b-luz" });
+    });
+    await waitFor(() => held(confirm));
+    await user.click(confirm);
+
+    expect(api.deleteBill).not.toHaveBeenCalled();
   });
 });

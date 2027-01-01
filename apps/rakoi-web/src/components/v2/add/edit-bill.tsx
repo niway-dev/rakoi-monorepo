@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { PaidBillCardRow, PendingBillCardRow, RecurringBillRow } from "@rakoi/api-contract";
@@ -61,6 +61,11 @@ const styles = stylex.create({
   action: {
     height: 44,
   },
+  // Looks off and takes no press, and keeps the keyboard: `disabled` would not.
+  held: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
 });
 
 type EditBillProps = {
@@ -91,7 +96,8 @@ export function EditBill({ billId, onSaved, onDeleted, onDirtyChange }: EditBill
           <p role="status" {...stylex.props(formStyles.note)}>
             {t("loading")}
           </p>
-        ) : !list ? (
+        ) : !list || bills.isError ? (
+          // A list that would not refresh cannot say the bill is gone.
           <Failure message={tBill("loadFailed")} onRetry={() => void bills.refetch()} />
         ) : (
           <p {...stylex.props(formStyles.note)}>{tBill("missing")}</p>
@@ -153,51 +159,61 @@ function BillForm({
     onDirtyChange,
   );
 
-  const changed = (done: string) => ({
-    onSuccess: () => {
-      toast.success(done);
-      return queryClient.invalidateQueries({ queryKey: orpc.wallet.key() });
-    },
-  });
-  // Saving and deleting close the sheet, which has nothing to wait for.
-  const done = (message: string) => ({
-    onSuccess: () => {
-      void changed(message).onSuccess();
-    },
-  });
+  const succeeded = (message: string) => {
+    toast.success(message);
+    return queryClient.invalidateQueries({ queryKey: orpc.wallet.key() });
+  };
   const failed = (source: string, message: string) => (error: Error) => {
     captureException(error, { source: `wallet:${source}` });
     toast.error(message);
   };
+  // Saving and deleting close the sheet, which has nothing to wait for.
   const update = useMutation(
     orpc.wallet.updateBill.mutationOptions({
-      ...done(tBill("updated")),
+      onSuccess: () => {
+        void succeeded(tBill("updated"));
+      },
       onError: failed("editBill", tBill("updateFailed")),
     }),
   );
   // Pending until the list is back, so the button never offers what is done.
   const pause = useMutation(
     orpc.wallet.updateBill.mutationOptions({
-      ...changed(tBill("updated")),
+      onSuccess: () => succeeded(tBill("updated")),
       onError: failed("toggleBill", tBill("updateFailed")),
     }),
   );
   const remove = useMutation(
     orpc.wallet.deleteBill.mutationOptions({
-      ...done(tBill("deleted")),
+      onSuccess: () => {
+        void succeeded(tBill("deleted"));
+      },
       onError: failed("deleteBill", tBill("deleteFailed")),
     }),
   );
   const actions = useWalletActions();
 
+  const cards = dashboard.data?.data;
+  const unpaid = cards?.pendingBills.find((card) => card.billId === stored.id);
+  const paid = cards?.paidBills.find((card) => card.billId === stored.id);
+  const thisMonth = monthName(month, locale);
+
+  // One change to this bill or its month at a time, wherever it was started
+  // from: this sheet, an earlier one closed meanwhile, or the row's switch.
+  const changes = useIsMutating({
+    predicate: ({ state }) => {
+      const id = (state.variables as { id?: string } | undefined)?.id;
+      return id !== undefined && (id === stored.id || id === unpaid?.entryId);
+    },
+  });
   // Done counts as busy: the sheet takes a moment to close.
   const saving = update.isPending || update.isSuccess;
   const deleting = remove.isPending || remove.isSuccess;
-  const busy = saving || deleting;
+  const held = changes > 0 || saving || deleting;
   const ready = !!name.trim() && minor > 0;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!ready || busy) return;
+    if (!ready || held) return;
     update.mutate(
       {
         id: stored.id,
@@ -211,15 +227,10 @@ function BillForm({
     );
   };
 
-  const cards = dashboard.data?.data;
-  const unpaid = cards?.pendingBills.find((card) => card.billId === stored.id);
-  const paid = cards?.paidBills.find((card) => card.billId === stored.id);
-  const thisMonth = monthName(month, locale);
-
   return (
     <form {...stylex.props(sheetStyles.form)} onSubmit={submit} noValidate>
       <div {...stylex.props(sheetStyles.body)}>
-        <fieldset disabled={busy} {...stylex.props(styles.fields)}>
+        <fieldset disabled={saving || deleting} {...stylex.props(styles.fields)}>
           <AmountCard
             question={tBill("amountQuestion")}
             amount={amount}
@@ -317,15 +328,15 @@ function BillForm({
                 skipped={unpaid.status === LEDGER_ENTRY_STATUS.SKIPPED}
                 month={thisMonth}
                 actions={actions}
+                held={held}
               />
             )}
             <Button
               variant="secondary"
-              style={styles.action}
-              // Not `disabled`, which would drop the keyboard's place.
-              aria-disabled={pause.isPending}
+              style={[styles.action, held && styles.held]}
+              aria-disabled={held}
               onClick={() => {
-                if (!pause.isPending) pause.mutate({ id: stored.id, active: !active });
+                if (!held) pause.mutate({ id: stored.id, active: !active });
               }}
             >
               <PauseLabel active={active} />
@@ -338,8 +349,9 @@ function BillForm({
           <DeleteBill
             name={stored.name}
             isDeleting={deleting}
+            held={held}
             onDelete={() => {
-              if (deleting) return;
+              if (held) return;
               remove.mutate(
                 { id: stored.id },
                 {
@@ -358,9 +370,10 @@ function BillForm({
         <Button
           type="submit"
           variant="default"
-          style={sheetStyles.submit}
+          style={[sheetStyles.submit, held && styles.held]}
           data-testid="bill-submit"
-          disabled={!ready || busy}
+          disabled={!ready}
+          aria-disabled={held}
         >
           {saving ? t("saving") : t("save")}
         </Button>
@@ -389,13 +402,15 @@ function MonthNotes({
   const name = monthName(month, locale);
   // An amount set for this month alone keeps it, and its currency.
   const override = !!unpaid && unpaid.amount !== unpaid.baseAmount;
+  // A skipped month is not owed, but including it again brings the same entry.
+  const skipped = unpaid?.status === LEDGER_ENTRY_STATUS.SKIPPED;
 
   const scope = () => {
     if (!loaded) return t("scopeKeep");
     if (paid) return t("scopePaid");
     if (!unpaid) return t("scopeKeep");
-    if (!override) return t("scopeUnpaid", { month: name });
-    return t("scopeOverride", {
+    if (!override) return t(skipped ? "scopeSkipped" : "scopeUnpaid", { month: name });
+    return t(skipped ? "scopeSkippedOverride" : "scopeOverride", {
       month: name,
       amount: formatShellMoney(unpaid.amount, unpaid.currency),
     });
@@ -407,16 +422,14 @@ function MonthNotes({
         {scope()}
       </p>
       {/* The month's entry keeps the currency it was made in. */}
-      {unpaid?.status === LEDGER_ENTRY_STATUS.PENDING &&
-        !override &&
-        unpaid.currency !== currency && (
-          <p role="alert" {...stylex.props(formStyles.error)}>
-            {t("currencyWarning", {
-              month: name,
-              currency: t(`name${unpaid.currency as Currency}`),
-            })}
-          </p>
-        )}
+      {unpaid && !override && unpaid.currency !== currency && (
+        <p role="alert" {...stylex.props(formStyles.error)}>
+          {t(skipped ? "skippedCurrencyWarning" : "currencyWarning", {
+            month: name,
+            currency: t(`name${unpaid.currency as Currency}`),
+          })}
+        </p>
+      )}
     </>
   );
 }
@@ -426,22 +439,23 @@ function SkipButton({
   skipped,
   month,
   actions: { skip, unskip },
+  held,
 }: {
   entryId: string;
   skipped: boolean;
   month: string;
   actions: ReturnType<typeof useWalletActions>;
+  held: boolean;
 }) {
   const t = useTranslations("walletRecurring");
-  const pending = skip.isPending || unskip.isPending;
 
   return (
     <Button
       variant="secondary"
-      style={styles.action}
-      aria-disabled={pending}
+      style={[styles.action, held && styles.held]}
+      aria-disabled={held}
       onClick={() => {
-        if (!pending) (skipped ? unskip : skip).mutate({ id: entryId });
+        if (!held) (skipped ? unskip : skip).mutate({ id: entryId });
       }}
     >
       {t(skipped ? "includeMonth" : "skipMonth", { month })}
@@ -457,10 +471,13 @@ function PauseLabel({ active }: { active: boolean }) {
 function DeleteBill({
   name,
   isDeleting,
+  held,
   onDelete,
 }: {
   name: string;
   isDeleting: boolean;
+  /** A change to the bill is on its way, this delete included. */
+  held: boolean;
   onDelete: () => void;
 }) {
   const t = useTranslations("walletRecurring");
@@ -472,9 +489,12 @@ function DeleteBill({
     <>
       <Button
         variant="link"
-        style={formStyles.textButton}
+        style={[formStyles.textButton, held && styles.held]}
         data-testid="bill-delete"
-        onClick={() => setOpen(true)}
+        aria-disabled={held}
+        onClick={() => {
+          if (!held) setOpen(true);
+        }}
       >
         <Trash2 size={18} aria-hidden="true" />
         {t("delete")}
@@ -494,9 +514,9 @@ function DeleteBill({
             </AlertDialogCancel>
             <Button
               variant="destructive"
-              style={dialogStyles.button}
+              style={[dialogStyles.button, held && styles.held]}
               data-testid="bill-delete-confirm"
-              disabled={isDeleting}
+              aria-disabled={held}
               onClick={onDelete}
             >
               {isDeleting ? tAdd("deleting") : t("delete")}
