@@ -101,7 +101,8 @@ test("an amount changed for this month is the one paid", async ({ page }) => {
   const pending = page.getByTestId("pending-bill-row").filter({ hasText: name });
   await expect(pending).toBeVisible({ timeout: 10_000 });
   await pending.getByRole("button", { name: "Change amount" }).click();
-  const dialog = page.getByRole("dialog");
+  // By name: the toast that confirms the change is a dialog too.
+  const dialog = page.getByRole("dialog", { name: "Amount for this month" });
   await dialog.getByLabel("Amount").fill("23.45");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden({ timeout: 10_000 });
