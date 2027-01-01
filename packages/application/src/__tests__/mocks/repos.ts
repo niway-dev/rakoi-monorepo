@@ -14,6 +14,7 @@ import type {
   ILedgerEntryRepository,
   IRecurringBillRepository,
   IFriendshipRepository,
+  IExchangeRateRepository,
 } from "@rakoi/domain/repositories";
 
 export function mockGroupRepo(): IGroupRepository {
@@ -169,6 +170,15 @@ export function mockLedgerEntryRepo(): ILedgerEntryRepository {
     resetLedgerEntryToPending: vi.fn(),
     softDeletePendingEntriesForBillEntries: vi.fn(),
   } as unknown as ILedgerEntryRepository;
+}
+
+export function mockExchangeRateRepo(): IExchangeRateRepository {
+  return {
+    getLatest: vi.fn(),
+    getLatestAll: vi.fn(),
+    getForDate: vi.fn(),
+    upsertMany: vi.fn(),
+  } as unknown as IExchangeRateRepository;
 }
 
 export function mockRecurringBillRepo(): IRecurringBillRepository {

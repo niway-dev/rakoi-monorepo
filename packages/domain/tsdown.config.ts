@@ -8,6 +8,7 @@ export default defineConfig({
     money: "src/money/index.ts",
     recurring: "src/recurring/index.ts",
     types: "src/types/index.ts",
+    rates: "src/rates/index.ts",
     schemas: "src/schemas/index.ts",
     repositories: "src/repositories/index.ts",
     settlement: "src/settlement/index.ts",

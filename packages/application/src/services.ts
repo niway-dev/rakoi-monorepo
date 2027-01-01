@@ -14,7 +14,9 @@ import type {
   ILedgerEntryRepository,
   IRecurringBillRepository,
   IFriendshipRepository,
+  IExchangeRateRepository,
 } from "@rakoi/domain/repositories";
+import type { IRateSource } from "@rakoi/domain/rates";
 
 export class MemberRepo extends Context.Service<MemberRepo, IGroupMemberRepository>()(
   "@rakoi/MemberRepo",
@@ -73,3 +75,9 @@ export class RecurringBillRepo extends Context.Service<
 export class FriendshipRepo extends Context.Service<FriendshipRepo, IFriendshipRepository>()(
   "@rakoi/FriendshipRepo",
 ) {}
+
+export class ExchangeRateRepo extends Context.Service<ExchangeRateRepo, IExchangeRateRepository>()(
+  "@rakoi/ExchangeRateRepo",
+) {}
+
+export class RateSource extends Context.Service<RateSource, IRateSource>()("@rakoi/RateSource") {}
