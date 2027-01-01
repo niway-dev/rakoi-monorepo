@@ -13,6 +13,7 @@ const makeBill = (overrides = {}) => ({
   category: "entertainment",
   dueDayOfMonth: 15,
   active: true,
+  type: "expense" as const,
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,
@@ -126,6 +127,44 @@ describe("createRecurringBill", () => {
     );
 
     expect(repo.createBill).toHaveBeenCalledWith(expect.objectContaining({ active: true }));
+  });
+
+  it("passes type: income to the repo for a recurring income", async () => {
+    const repo = mockRecurringBillRepo();
+    vi.mocked(repo.createBill).mockResolvedValue(
+      makeBill({ type: "income", name: "Sueldo", category: "salary" }),
+    );
+
+    await Effect.runPromise(
+      createRecurringBill(
+        {
+          name: "Sueldo",
+          amount: 300000,
+          currency: "PEN",
+          category: "salary",
+          dueDayOfMonth: 1,
+          type: "income",
+        },
+        "user-1",
+      ).pipe(Effect.provide(Layer.succeed(RecurringBillRepo, repo))),
+    );
+
+    expect(repo.createBill).toHaveBeenCalledWith(expect.objectContaining({ type: "income" }));
+  });
+
+  it("omits type from the repo call when not provided so the database default applies", async () => {
+    const repo = mockRecurringBillRepo();
+    vi.mocked(repo.createBill).mockResolvedValue(makeBill());
+
+    await Effect.runPromise(
+      createRecurringBill(
+        { name: "Bill", amount: 500, currency: "PEN", category: "services", dueDayOfMonth: 1 },
+        "user-1",
+      ).pipe(Effect.provide(Layer.succeed(RecurringBillRepo, repo))),
+    );
+
+    const callArg = vi.mocked(repo.createBill).mock.calls[0]![0];
+    expect(callArg).not.toHaveProperty("type");
   });
 
   it("omits active from repo call when not provided", async () => {

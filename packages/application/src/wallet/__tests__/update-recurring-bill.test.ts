@@ -13,6 +13,7 @@ const existingBill = {
   category: "entertainment",
   dueDayOfMonth: 15,
   active: true,
+  type: "expense" as const,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -60,6 +61,23 @@ describe("updateRecurringBill", () => {
         ),
       ),
     ).rejects.toBeInstanceOf(BillNotFound);
+  });
+
+  it("keeps a bill's type when updating other fields", async () => {
+    const repo = mockRecurringBillRepo();
+    const incomeBill = { ...existingBill, type: "income" as const };
+    vi.mocked(repo.findBillById).mockResolvedValue(incomeBill);
+    vi.mocked(repo.updateBill).mockResolvedValue({ ...incomeBill, name: "Sueldo neto" });
+
+    const result = await Effect.runPromise(
+      updateRecurringBill({ billId: "bill-1", name: "Sueldo neto" }, "user-1").pipe(
+        Effect.provide(Layer.succeed(RecurringBillRepo, repo)),
+      ),
+    );
+
+    const updates = vi.mocked(repo.updateBill).mock.calls[0]![1];
+    expect(updates).not.toHaveProperty("type");
+    expect(result.type).toBe("income");
   });
 
   it("can deactivate a bill", async () => {

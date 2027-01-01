@@ -39,6 +39,7 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([makeEntry()]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
@@ -64,6 +65,7 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     await Effect.runPromise(
@@ -78,7 +80,15 @@ describe("getWalletDashboard", () => {
       "user-1",
       expect.objectContaining({ month: "2026-05", status: "confirmed" }),
     );
-    expect(billRepo.findPendingBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05");
+    expect(billRepo.findPendingBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05", {
+      type: "expense",
+    });
+    expect(billRepo.findPaidBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05", {
+      type: "expense",
+    });
+    expect(billRepo.findBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05", {
+      type: "income",
+    });
   });
 
   it("only queries confirmed entries for the entries list (pending recurring-bill entries stay out)", async () => {
@@ -91,6 +101,7 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([confirmedEntry]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
@@ -118,6 +129,7 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
@@ -152,6 +164,7 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([paidCard]);
+    vi.mocked(billRepo.findBillCardsForMonth).mockResolvedValue([]);
     vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([
       { currency: "PEN", totalIn: 200000, totalOut: 8990 },
       { currency: "USD", totalIn: 0, totalOut: 500 },
@@ -164,7 +177,9 @@ describe("getWalletDashboard", () => {
       ),
     );
 
-    expect(billRepo.findPaidBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05");
+    expect(billRepo.findPaidBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05", {
+      type: "expense",
+    });
     expect(ledgerRepo.getMonthlySummaryByCurrency).toHaveBeenCalledWith("user-1", "2026-05");
     expect(result.paidBills).toEqual([paidCard]);
     expect(result.totalsByCurrency).toEqual([
@@ -173,5 +188,52 @@ describe("getWalletDashboard", () => {
     ]);
     expect(result.totalIn).toBe(200000);
     expect(result.totalOut).toBe(8990);
+  });
+
+  it("returns expected income cards separately from expense bills", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    const incomeCard = {
+      entryId: "entry-income",
+      billEntryId: "bill-entry-income",
+      billId: "bill-income",
+      name: "Sueldo",
+      category: "salary",
+      amount: 300000,
+      baseAmount: 300000,
+      currency: "PEN",
+      dueDate: new Date("2026-05-01T00:00:00Z"),
+      note: null,
+      status: LEDGER_ENTRY_STATUS.PENDING,
+      paidAt: null,
+    };
+    const paidIncomeCard = {
+      ...incomeCard,
+      entryId: "entry-income-2",
+      billEntryId: "bill-entry-income-2",
+      status: LEDGER_ENTRY_STATUS.CONFIRMED,
+      paidAt: new Date("2026-05-01T00:00:00Z"),
+    };
+
+    vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 300000, totalOut: 0 });
+    vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
+    vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findBillCardsForMonth).mockResolvedValue([incomeCard, paidIncomeCard]);
+    vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([
+      { currency: "PEN", totalIn: 300000, totalOut: 0 },
+    ]);
+
+    const result = await Effect.runPromise(
+      getWalletDashboard("user-1", "2026-05").pipe(
+        Effect.provide(Layer.succeed(LedgerEntryRepo, ledgerRepo)),
+        Effect.provide(Layer.succeed(RecurringBillRepo, billRepo)),
+      ),
+    );
+
+    expect(result.pendingBills).toEqual([]);
+    expect(result.paidBills).toEqual([]);
+    expect(result.expectedIncome).toEqual([incomeCard, paidIncomeCard]);
+    expect(result.totalIn).toBe(300000);
   });
 });

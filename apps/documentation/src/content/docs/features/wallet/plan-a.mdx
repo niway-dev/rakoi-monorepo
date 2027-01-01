@@ -1,11 +1,11 @@
 ---
 title: "Wallet API Layer (Plan A)"
-description: "SKIPPED status, PendingBillCard type, skipEntry and deleteBill endpoints, and all-bills listing."
+description: "SKIPPED status, PendingBillCard type, skipEntry and deleteBill endpoints, and bills listing."
 ---
 
 # Wallet API Layer — Plan A
 
-Plan A adds the backend pieces the new wallet UI needs: enriched pending bill data, a skip-month action, hard-delete for bills, and all-bills listing.
+Plan A adds the backend pieces the new wallet UI needs: enriched pending bill data, a skip-month action, hard-delete for bills, and bills listing.
 
 ## What Was Added
 
@@ -25,7 +25,7 @@ Plan A adds the backend pieces the new wallet UI needs: enriched pending bill da
 Three new methods on `IRecurringBillRepository`:
 
 - `findPendingBillCardsForMonth(userId, month)` — JOIN query returning PendingBillCard[]
-- `findAllBillsByUserId(userId)` — returns ALL bills (not just active ones)
+- `findAllBillsByUserId(userId, opts?)` — returns all bills (active and inactive), optionally filtered by `type`
 - `deleteBill(id, userId)` — hard delete with ownership guard
 
 ### Infra Implementation
@@ -61,17 +61,17 @@ Three new methods on `IRecurringBillRepository`:
 
 - `skipEntry` handler — calls `skipBillEntry` use case, maps EntryNotFound to 404, EntryAlreadyConfirmed to 400
 - `deleteBill` handler — verifies ownership via findBillById, then deletes; returns ok: true
-- `listBills` — now calls `findAllBillsByUserId` (not `findActiveBillsByUserId`)
+- `listBills` — calls `findAllBillsByUserId` with the requested `type`, defaulting to `expense`
 
 ## Key Decisions
 
-| Decision                                                                             | Why                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PendingBillCard` is a separate type from `RecurringBillEntry`                       | The pending bills list needs name, category, amount, and currency from the bill and ledger — data that is NOT on the `recurring_bill_entry` row. A JOIN result is a different shape from a single-table entity. |
-| `skipBillEntry` reuses `EntryAlreadyConfirmed` for both confirmed and skipped states | Both states mean "this entry is no longer pending and cannot be acted on again." Adding `EntryAlreadySkipped` would duplicate error handling at every call site with no behavioral difference for the caller.   |
-| `deleteBill` is a hard delete                                                        | Bills are user-created templates with no shared ownership. There is no audit trail requirement. A soft delete would require filtering `active=false` bills from all queries permanently.                        |
-| `listBills` returns all bills (active and inactive)                                  | The bills UI has a "show inactive" toggle that filters client-side. Returning only active bills would break that feature. The filtering happens in the component, not the API.                                  |
-| `findPendingBillCardsForMonth` filters `status != SKIPPED` on ledger_entry           | Once a bill is skipped, its ledger entry status is set to "skipped". Excluding it prevents the dashboard from showing already-skipped bills in the pending list on next load.                                   |
+| Decision                                                                             | Why                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PendingBillCard` is a separate type from `RecurringBillEntry`                       | The pending bills list needs name, category, amount, and currency from the bill and ledger — data that is NOT on the `recurring_bill_entry` row. A JOIN result is a different shape from a single-table entity.                                      |
+| `skipBillEntry` reuses `EntryAlreadyConfirmed` for both confirmed and skipped states | Both states mean "this entry is no longer pending and cannot be acted on again." Adding `EntryAlreadySkipped` would duplicate error handling at every call site with no behavioral difference for the caller.                                        |
+| `deleteBill` is a hard delete                                                        | Bills are user-created templates with no shared ownership. There is no audit trail requirement. A soft delete would require filtering `active=false` bills from all queries permanently.                                                             |
+| `listBills` returns all bills (active and inactive) of the requested type            | The bills UI has a "show inactive" toggle that filters client-side. Returning only active bills would break that feature. The endpoint defaults to `expense` bills so recurring income stays out of the bills UI; pass `type=income` to list income. |
+| `findPendingBillCardsForMonth` filters `status != SKIPPED` on ledger_entry           | Once a bill is skipped, its ledger entry status is set to "skipped". Excluding it prevents the dashboard from showing already-skipped bills in the pending list on next load.                                                                        |
 
 ## Testing
 

@@ -3,7 +3,11 @@ import type {
   RecurringBillEntry,
   PendingBillCard,
   PaidBillCard,
+  IncomeCard,
 } from "../types/entities";
+import type { LedgerEntryType } from "../constants/ledger";
+
+type TypeFilter = { type?: LedgerEntryType };
 
 export interface IRecurringBillRepository {
   createBill(data: {
@@ -12,19 +16,30 @@ export interface IRecurringBillRepository {
     amount: number;
     currency: string;
     category: string;
+    type?: LedgerEntryType;
     dueDayOfMonth: number;
     active?: boolean;
   }): Promise<RecurringBill>;
 
   findBillById(id: string): Promise<RecurringBill | null>;
 
-  findActiveBillsByUserId(userId: string): Promise<RecurringBill[]>;
+  findActiveBillsByUserId(userId: string, opts?: TypeFilter): Promise<RecurringBill[]>;
 
-  findPendingBillCardsForMonth(userId: string, month: string): Promise<PendingBillCard[]>;
+  findPendingBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: TypeFilter,
+  ): Promise<PendingBillCard[]>;
 
-  findPaidBillCardsForMonth(userId: string, month: string): Promise<PaidBillCard[]>;
+  findPaidBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: TypeFilter,
+  ): Promise<PaidBillCard[]>;
 
-  findAllBillsByUserId(userId: string): Promise<RecurringBill[]>;
+  findBillCardsForMonth(userId: string, month: string, opts?: TypeFilter): Promise<IncomeCard[]>;
+
+  findAllBillsByUserId(userId: string, opts?: TypeFilter): Promise<RecurringBill[]>;
 
   deleteBill(id: string, userId: string): Promise<void>;
 
@@ -46,6 +61,8 @@ export interface IRecurringBillRepository {
     month: string;
     dueDate: Date;
   }): Promise<RecurringBillEntry>;
+
+  findEntryById(id: string): Promise<RecurringBillEntry | null>;
 
   findEntryByBillAndMonth(
     recurringBillId: string,

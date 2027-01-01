@@ -29,9 +29,23 @@ export const updateRecurringBill = (
 
     if (!existing || existing.userId !== userId) yield* Effect.fail(new BillNotFound());
 
-    const { billId, ...updates } = data;
+    const updates: Partial<{
+      name: string;
+      amount: number;
+      currency: string;
+      category: string;
+      dueDayOfMonth: number;
+      active: boolean;
+    }> = {};
+    if (data.name !== undefined) updates.name = data.name;
+    if (data.amount !== undefined) updates.amount = data.amount;
+    if (data.currency !== undefined) updates.currency = data.currency;
+    if (data.category !== undefined) updates.category = data.category;
+    if (data.dueDayOfMonth !== undefined) updates.dueDayOfMonth = data.dueDayOfMonth;
+    if (data.active !== undefined) updates.active = data.active;
+
     const updated = yield* Effect.tryPromise({
-      try: () => repo.updateBill(billId, updates),
+      try: () => repo.updateBill(data.billId, updates),
       catch: () => new InternalError({ operation: "updateRecurringBill:update" }),
     });
 

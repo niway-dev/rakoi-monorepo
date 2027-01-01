@@ -402,9 +402,20 @@ describe("walletRouter handlers", () => {
       });
 
       expect(result).toEqual({ data: bills, error: null });
-      expect(billRepoMock.findAllBillsByUserId).toHaveBeenCalledWith("u_1");
+      expect(billRepoMock.findAllBillsByUserId).toHaveBeenCalledWith("u_1", { type: "expense" });
       // Ensures the correct method is used, not the active-only variant.
       expect(billRepoMock.findBillById).not.toHaveBeenCalled();
+    });
+
+    it("returns income bills when the type filter is income", async () => {
+      billRepoMock.findAllBillsByUserId.mockResolvedValue(bills);
+
+      await callHandler(walletRouter.listBills as never, {
+        input: { type: "income" },
+        context: ctx,
+      });
+
+      expect(billRepoMock.findAllBillsByUserId).toHaveBeenCalledWith("u_1", { type: "income" });
     });
 
     it("throws INTERNAL_SERVER_ERROR on repo error", async () => {
@@ -485,6 +496,27 @@ describe("walletRouter handlers", () => {
       expect(createTransactionalClient).not.toHaveBeenCalled();
     });
 
+    it("passes the bill type to the create use case", async () => {
+      createRecurringBillMock.mockReturnValue(Effect.succeed(createdBill));
+
+      await callHandler(walletRouter.createBill as never, {
+        input: {
+          name: "Sueldo",
+          amount: 300000,
+          currency: "PEN",
+          category: "salary",
+          dueDayOfMonth: 1,
+          type: "income",
+        },
+        context: ctx,
+      });
+
+      expect(createRecurringBillMock).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Sueldo", type: "income" }),
+        "u_1",
+      );
+    });
+
     it("opens a transaction and closes the pool when paidOn is present", async () => {
       const poolEnd = vi.fn();
       const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({}));
@@ -544,6 +576,37 @@ describe("walletRouter handlers", () => {
         }),
       ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
       expect(poolEnd).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("createBill recurring income with paidOn", () => {
+    it("passes the bill type through the paid bill transaction path", async () => {
+      const poolEnd = vi.fn();
+      const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({}));
+      vi.mocked(createTransactionalClient).mockReturnValueOnce({
+        db: { transaction },
+        pool: { end: poolEnd },
+      } as never);
+      const createdBill = { id: "b_income", userId: "u_1", name: "Sueldo", type: "income" };
+      createPaidRecurringBillMock.mockReturnValue(Effect.succeed(createdBill));
+
+      await callHandler(walletRouter.createBill as never, {
+        input: {
+          name: "Sueldo",
+          amount: 300000,
+          currency: "PEN",
+          category: "salary",
+          dueDayOfMonth: 1,
+          type: "income",
+          paidOn: new Date("2026-05-01T00:00:00.000Z"),
+        },
+        context: ctx,
+      });
+
+      expect(createPaidRecurringBillMock).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Sueldo", type: "income" }),
+        "u_1",
+      );
     });
   });
 
