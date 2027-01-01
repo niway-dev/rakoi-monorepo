@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { IconButton, SmallButton } from "@/components/marea/buttons";
@@ -11,9 +12,10 @@ import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row } from "@/components/marea/row";
 import { Screen, SectionHeading, TabHeader } from "@/components/marea/screen";
 import { Segmented } from "@/components/marea/segmented";
-import { Notice, PendingScreen } from "@/components/marea/states";
+import { Loading, Notice } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure, Txt } from "@/components/marea/text";
+import { FixedCostsScreen } from "@/features/wallet/recurring-list";
 import {
   useConfirmEntry,
   useUnconfirmEntry,
@@ -30,10 +32,58 @@ import type { BillRowView, MonthError, WalletFilter } from "@/features/wallet/mo
 import { monthKey, monthLabel } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
 
+type WalletView = "month" | "fixed";
+
+function WalletSwitcher({
+  view,
+  onChange,
+}: {
+  view: WalletView;
+  onChange: (view: WalletView) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.switcher}>
+      <Segmented
+        label={t.wallet.viewLabel}
+        options={[
+          { value: "month", label: t.wallet.viewMonth },
+          { value: "fixed", label: t.wallet.viewFixed },
+        ]}
+        value={view}
+        onChange={onChange}
+      />
+    </View>
+  );
+}
+
 export default function WalletScreen() {
+  const [view, setView] = useState<WalletView>("month");
+  const [month, setMonth] = useState(() => monthKey());
+
+  if (view === "fixed") {
+    return <FixedCostsScreen switcher={<WalletSwitcher view={view} onChange={setView} />} />;
+  }
+  return (
+    <MonthScreen
+      month={month}
+      onMonth={setMonth}
+      switcher={<WalletSwitcher view={view} onChange={setView} />}
+    />
+  );
+}
+
+function MonthScreen({
+  month,
+  onMonth,
+  switcher,
+}: {
+  month: string;
+  onMonth: (month: string) => void;
+  switcher: ReactNode;
+}) {
   const { colors } = useMarea();
   const { locale, t } = useI18n();
-  const [month, setMonth] = useState(() => monthKey());
   const [filter, setFilter] = useState<WalletFilter>("all");
   const [error, setError] = useState<MonthError | null>(null);
   const inFlight = useRef(false);
@@ -51,7 +101,7 @@ export default function WalletScreen() {
   function changeMonth(next: string) {
     if (next === month) return;
     setError(null);
-    setMonth(next);
+    onMonth(next);
   }
 
   function refresh() {
@@ -88,11 +138,16 @@ export default function WalletScreen() {
 
   if (!dashboard.data) {
     return (
-      <PendingScreen
-        header={header}
-        error={dashboard.isError ? errorMessage(dashboard.error, t.wallet.loadError, t) : null}
-        onRetry={refresh}
-      />
+      <Screen header={header} onRefresh={refresh}>
+        {switcher}
+        {dashboard.isError ? (
+          <Notice action={t.common.retry} onAction={refresh}>
+            {errorMessage(dashboard.error, t.wallet.loadError, t)}
+          </Notice>
+        ) : (
+          <Loading />
+        )}
+      </Screen>
     );
   }
 
@@ -147,6 +202,7 @@ export default function WalletScreen() {
       onRefresh={refresh}
       fab={<Fab label={t.common.addExpense} onPress={() => router.push("/add")} />}
     >
+      {switcher}
       {dashboard.isError ? (
         <FormError>{errorMessage(dashboard.error, t.wallet.loadError, t)}</FormError>
       ) : null}
@@ -260,6 +316,7 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
+  switcher: { paddingBottom: 16 },
   monthNav: { flexDirection: "row", alignItems: "center" },
   monthLabel: { minWidth: 76, textAlign: "center" },
   other: { paddingTop: 8 },

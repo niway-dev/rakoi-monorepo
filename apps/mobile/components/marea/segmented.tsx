@@ -30,6 +30,7 @@ export function Segmented<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="radio"
+            aria-checked={selected}
             accessibilityState={{ checked: selected, disabled: !!disabled }}
             disabled={disabled}
             onPress={() => onChange(option.value)}

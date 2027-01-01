@@ -3,10 +3,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { unwrap } from "@/features/expenses/envelope";
 import type { ApiEnvelope } from "@/features/expenses/types";
 import { apiFetch } from "@/lib/api-client";
+import { billToggleHandlers } from "./bill-toggle";
+import type { UpdateBillVariables } from "./bill-toggle";
 import { walletKeys } from "./query-keys";
 import type {
   CreateBillInput,
   CreateEntryInput,
+  GroupRecurring,
   LedgerEntry,
   RecurringBill,
   WalletDashboard,
@@ -23,6 +26,39 @@ export function useWalletDashboard(month: string) {
       ),
     // While another month loads, the one on screen stays until the new one arrives.
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useBills() {
+  return useQuery({
+    queryKey: walletKeys.bills,
+    queryFn: async () =>
+      unwrap(await apiFetch<ApiEnvelope<RecurringBill[]>>("/api/v1/wallet/bills")),
+  });
+}
+
+export function useGroupRecurring() {
+  return useQuery({
+    queryKey: walletKeys.groupRecurring,
+    queryFn: async () =>
+      unwrap(await apiFetch<ApiEnvelope<GroupRecurring[]>>("/api/v1/wallet/group-recurring")),
+  });
+}
+
+export type { UpdateBillVariables } from "./bill-toggle";
+
+/** Turn a recurring bill on or off, moving the switch before the server answers. */
+export function useUpdateBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    ...billToggleHandlers(qc),
+    mutationFn: async ({ id, active }: UpdateBillVariables) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<RecurringBill>>(`/api/v1/wallet/bills/${id}`, {
+          method: "PATCH",
+          body: { active },
+        }),
+      ),
   });
 }
 
