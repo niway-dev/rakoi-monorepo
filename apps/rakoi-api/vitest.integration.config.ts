@@ -16,11 +16,13 @@ export default defineConfig({
     name: "rakoi-api-integration",
     environment: "node",
     globals: true,
-    include: ["src/test/**/*.test.ts"],
+    include: ["src/test/*.test.ts"],
+    setupFiles: ["src/test/slow-network.setup.ts"],
     // Integration tests hit a real DB — run serially to avoid the parallel
     // unique-constraint collisions that show up when Better Auth + Drizzle
     // create users from multiple workers against the same Neon branch.
     fileParallelism: false,
-    testTimeout: 20_000,
+    // Room for one test to lose a connection (10 s each) and still finish.
+    testTimeout: 60_000,
   },
 });

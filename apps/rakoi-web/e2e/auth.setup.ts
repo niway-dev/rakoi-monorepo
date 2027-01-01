@@ -14,6 +14,6 @@ setup("authenticate", async ({ page }) => {
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign up/i }).click();
 
-  await expect(page).toHaveURL(/\/groups/);
+  await expect(page).toHaveURL(/\/inbox/);
   await page.context().storageState({ path: AUTH_FILE });
 });

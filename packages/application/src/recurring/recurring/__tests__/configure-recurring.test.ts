@@ -310,6 +310,9 @@ describe("toggleRecurringConfig", () => {
       id: "m1",
       role: "admin",
     } as never);
+    vi.mocked(configRepo.findById).mockResolvedValue(
+      makeRecurringConfig({ id: "rc1", groupId: "g1" }),
+    );
     vi.mocked(configRepo.setActive).mockResolvedValue(undefined);
 
     return { layer, memberRepo, configRepo };
@@ -344,6 +347,38 @@ describe("toggleRecurringConfig", () => {
     );
 
     expect(result._tag).toBe("NotAdmin");
+  });
+
+  it("fails with ConfigNotFound when config does not exist", async () => {
+    const { layer, configRepo } = setupToggle();
+    vi.mocked(configRepo.findById).mockResolvedValue(null);
+
+    const result = await Effect.runPromise(
+      toggleRecurringConfig({ configId: "rc1", groupId: "g1", active: false }, "actor1").pipe(
+        Effect.provide(layer),
+        Effect.flip,
+      ),
+    );
+
+    expect(result._tag).toBe("ConfigNotFound");
+    expect(configRepo.setActive).not.toHaveBeenCalled();
+  });
+
+  it("fails with ConfigNotFound when config belongs to a different group", async () => {
+    const { layer, configRepo } = setupToggle();
+    vi.mocked(configRepo.findById).mockResolvedValue(
+      makeRecurringConfig({ id: "rc1", groupId: "g99" }),
+    );
+
+    const result = await Effect.runPromise(
+      toggleRecurringConfig({ configId: "rc1", groupId: "g1", active: false }, "actor1").pipe(
+        Effect.provide(layer),
+        Effect.flip,
+      ),
+    );
+
+    expect(result._tag).toBe("ConfigNotFound");
+    expect(configRepo.setActive).not.toHaveBeenCalled();
   });
 
   it("calls configRepo.setActive(true) and returns { active: true }", async () => {

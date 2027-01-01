@@ -1,0 +1,48 @@
+name: Schema Push Reminder
+
+# No branch filter: schema changes often arrive in stacked PRs, whose base is
+# another feature branch.
+on:
+  pull_request:
+    paths:
+      - "packages/infra-db/src/schema/**"
+      - "!packages/infra-db/src/schema/**/__tests__/**"
+
+permissions:
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # RelayRunner picks the runner: the relay bills no minutes, and the runner order
+  # in its dashboard decides who takes the job (the Mac mini first). One relay
+  # routes one job.
+  relay:
+    uses: relayrunner/actions/.github/workflows/relay.yml@v1
+    with:
+      os: linux
+
+  remind:
+    needs: relay
+    name: Remind to push schema
+    runs-on: ${{ needs.relay.outputs.runner }}
+    steps:
+      - name: Comment on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          cat > comment.md <<'EOF'
+          ## ⚠️ This PR changes the database schema
+
+          Merging does not update production. The deploy stops if production lacks an addition.
+
+          - **Every change** needs a migration: `bun run db:generate --name <change>`. Read the generated SQL.
+          - **Adds tables or columns:** apply it to production **before** merging to `main`:
+            `DATABASE_URL="<production url>" bun run db:migrate:ci`
+          - **Removes or renames anything:** split it into steps, following the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx). Apply the deletion **after** the deploy:
+            `DATABASE_URL="<production url>" bun run db:migrate:deletions`
+          EOF
+          gh pr comment "$PR_URL" --edit-last --create-if-none --body-file comment.md

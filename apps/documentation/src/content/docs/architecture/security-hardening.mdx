@@ -23,24 +23,24 @@ A comprehensive code review identified 4 critical and 8 important issues across 
 
 ### Files Changed
 
-| Path                                                             | Purpose                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------ |
-| `apps/rakoi-web/src/server-functions/notifications.ts`           | Scoped `markAsRead` to caller's userId                 |
-| `packages/domain/src/repositories/notification.repository.ts`    | `markAsRead` signature: added `userId` param           |
-| `packages/infra-db/src/repositories/notification.repository.ts`  | `markAsRead` filters by `AND userId =` at DB level     |
-| `packages/infra-db/src/schema/expense.ts`                        | Added `deleted_at` nullable timestamp column           |
-| `packages/infra-db/src/repositories/expense.repository.ts`       | Soft delete, batch methods, transaction on update      |
-| `packages/infra-db/src/repositories/balance.repository.ts`       | Balance queries filter `deletedAt IS NULL`             |
-| `packages/domain/src/repositories/expense.repository.ts`         | Added batch method signatures to interface             |
-| `apps/rakoi-web/src/server-functions/create-settlement.ts`       | Party-to-settlement authorization check                |
-| `apps/rakoi-web/src/server-functions/collections.ts`             | Creditor-only markAsPaid check, parallel group queries |
-| `apps/rakoi-web/src/server-functions/update-expense.ts`          | Payer memberIds validated against active members       |
-| `apps/rakoi-web/src/server-functions/get-group-balances.ts`      | Batch payer/split fetch replacing N+1 loop             |
-| `apps/rakoi-web/src/server-functions/get-group.ts`               | Batch payer fetch for recent expenses                  |
-| `apps/rakoi-web/src/server-functions/claim-member.ts`            | Reject claiming removed members (leftAt check)         |
-| `packages/infra-db/src/repositories/share-summary.repository.ts` | `findBySlug` checks `expiresAt`                        |
-| `packages/infra-db/src/repositories/group-invite.repository.ts`  | `findActiveByCode` enforces `expiresAt` + `maxUses`    |
-| `apps/rakoi-web/src/components/expense-form.tsx`                 | Auto-include new members in even split                 |
+| Path                                                             | Purpose                                             |
+| ---------------------------------------------------------------- | --------------------------------------------------- |
+| `apps/rakoi-web/src/server-functions/notifications.ts`           | Scoped `markAsRead` to caller's userId              |
+| `packages/domain/src/repositories/notification.repository.ts`    | `markAsRead` signature: added `userId` param        |
+| `packages/infra-db/src/repositories/notification.repository.ts`  | `markAsRead` filters by `AND userId =` at DB level  |
+| `packages/infra-db/src/schema/expense.ts`                        | Added `deleted_at` nullable timestamp column        |
+| `packages/infra-db/src/repositories/expense.repository.ts`       | Soft delete, batch methods, transaction on update   |
+| `packages/infra-db/src/repositories/balance.repository.ts`       | Balance queries filter `deletedAt IS NULL`          |
+| `packages/domain/src/repositories/expense.repository.ts`         | Added batch method signatures to interface          |
+| `apps/rakoi-web/src/server-functions/create-settlement.ts`       | Party-to-settlement authorization check             |
+| `apps/rakoi-web/src/server-functions/collections.ts`             | Parallel group queries                              |
+| `apps/rakoi-web/src/server-functions/update-expense.ts`          | Payer memberIds validated against active members    |
+| `apps/rakoi-web/src/server-functions/get-group-balances.ts`      | Batch payer/split fetch replacing N+1 loop          |
+| `apps/rakoi-web/src/server-functions/get-group.ts`               | Batch payer fetch for recent expenses               |
+| `apps/rakoi-web/src/server-functions/claim-member.ts`            | Reject claiming removed members (leftAt check)      |
+| `packages/infra-db/src/repositories/share-summary.repository.ts` | `findBySlug` checks `expiresAt`                     |
+| `packages/infra-db/src/repositories/group-invite.repository.ts`  | `findActiveByCode` enforces `expiresAt` + `maxUses` |
+| `apps/rakoi-web/src/components/v2/add/expense-model.ts`          | Auto-include new members in even split              |
 
 ### Domain Model
 
@@ -48,7 +48,7 @@ N/A — no new entities. `IExpenseRepository` gained `getPayersForExpenses` and 
 
 ### Key Logic
 
-**Authorization pattern:** Server functions that mutate user-owned resources must verify ownership at the DB query level (not just check authentication). `markAsRead` scopes the UPDATE to `AND userId = ?`. Settlement creation verifies the caller's `membership.id` is `fromMemberId` or `toMemberId`. `markAsPaid` verifies the caller is the creditor (`toMemberId`).
+**Authorization pattern:** Server functions that mutate user-owned resources must verify ownership at the DB query level (not just check authentication). `markAsRead` scopes the UPDATE to `AND userId = ?`. Settlement creation verifies the caller's `membership.id` is `fromMemberId` or `toMemberId`. It also verifies that both debtor and creditor are members of that group, including members who left, since they can still owe.
 
 **Soft delete pattern:** `expense.delete()` sets `deletedAt = new Date()`. Every query that reads expenses (`findByIdAndGroup`, `findByGroupId`, `getStats`) and every query that joins on expenses (`BalanceRepository.getAllMemberBalances`) filters `deletedAt IS NULL`.
 
@@ -90,7 +90,7 @@ bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 # 1. Mark notification as read → verify only own notifications affected
 # 2. Delete expense → verify soft-deleted (still in DB, excluded from UI/balances)
 # 3. Create settlement → verify rejected if caller isn't a party
-# 4. markAsPaid → verify rejected if caller isn't the creditor
+# 4. Create settlement with a member of another group → verify rejected
 # 5. Join group via expired/maxed invite → verify rejected
 # 6. View expired share summary → verify "not found"
 # 7. Add member via drawer in expense form → verify auto-included in even split
@@ -99,5 +99,5 @@ bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 ## Related
 
 - [Delete Expense](../features/expenses/delete-expense) — soft delete implementation details
-- [Collections](../features/social/collections) — creditor-only markAsPaid authorization
+- [Collections](../features/social/collections) — cross-group debt dashboard
 - [Offline Members](../features/social/offline-members) — claimMember leftAt guard

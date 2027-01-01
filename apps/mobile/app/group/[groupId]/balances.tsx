@@ -1,127 +1,161 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { useGroupBalances } from "@/features/expenses/hooks";
-import { SettleDebtSheet } from "@/features/expenses/settle-debt-sheet";
+import { Avatar } from "@/components/marea/avatar";
+import { SmallButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
+import { Row } from "@/components/marea/row";
+import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
+import { PendingScreen } from "@/components/marea/states";
+import { useMarea } from "@/components/marea/theme";
+import { Figure, Txt } from "@/components/marea/text";
+import {
+  debtLabel,
+  payableForDebt,
+  paymentsSentence,
+  pendingForDebt,
+} from "@/features/expenses/expense-view";
+import { useGroupBalances, useGroupDetail } from "@/features/expenses/hooks";
+import { SettleSheet } from "@/features/expenses/settle-sheet";
 import type { SimplifiedDebt } from "@/features/expenses/types";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { balanceLabel, netLabel } from "@/features/groups/net-summary";
+import { errorMessage } from "@/lib/error-message";
 import { formatAmount, formatNet } from "@/lib/format";
-
-const POSITIVE = "#1e8e3e";
-const NEGATIVE = "#d93025";
+import { initials, shortNames } from "@/lib/names";
 
 export default function BalancesScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
-  const { data, isPending, isError, error } = useGroupBalances(groupId);
-  const [payingDebt, setPayingDebt] = useState<SimplifiedDebt | null>(null);
-  const tint = useThemeColor({}, "tint");
-  const icon = useThemeColor({}, "icon");
+  const { colors } = useMarea();
+  const { t } = useI18n();
+  const detail = useGroupDetail(groupId);
+  const balances = useGroupBalances(groupId);
+  const [settling, setSettling] = useState<SimplifiedDebt | null>(null);
+  const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
 
-  if (isPending) {
+  if (!detail.data || !balances.data) {
+    const error = detail.error ?? balances.error;
     return (
-      <ThemedView style={styles.centered}>
-        <Stack.Screen options={{ title: "Cuentas" }} />
-        <ActivityIndicator />
-      </ThemedView>
-    );
-  }
-  if (isError) {
-    return (
-      <ThemedView style={styles.centered}>
-        <Stack.Screen options={{ title: "Cuentas" }} />
-        <ThemedText style={{ color: NEGATIVE }}>{(error as Error).message}</ThemedText>
-      </ThemedView>
+      <PendingScreen
+        header={<StackHeader />}
+        error={error ? errorMessage(error, t.balances.loadError, t) : null}
+        onRetry={refresh}
+      />
     );
   }
 
-  const { currentMemberId, currencyCode, memberBreakdown, simplifiedDebts } = data;
+  const { group, members, currentMemberId } = detail.data;
+  const { memberBreakdown, simplifiedDebts, settlements } = balances.data;
+  const currency = group.currencyCode;
+  const names = shortNames(members, currentMemberId, t);
+  const me = memberBreakdown.find((m) => m.memberId === currentMemberId);
+  const balance = me?.balance ?? 0;
+  const amount = Math.abs(balance);
+  // You first, then the rest as they come.
+  const everyone = [...memberBreakdown].sort(
+    (a, b) => Number(b.memberId === currentMemberId) - Number(a.memberId === currentMemberId),
+  );
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: "Cuentas" }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <ThemedText type="subtitle">Balance por miembro</ThemedText>
-        {memberBreakdown.map((m) => (
-          <ThemedView key={m.memberId} style={[styles.row, { borderBottomColor: icon }]}>
-            <ThemedText type="defaultSemiBold">{m.displayName}</ThemedText>
-            <ThemedText style={{ color: m.balance >= 0 ? POSITIVE : NEGATIVE }}>
-              {formatNet(m.balance, currencyCode)}
-            </ThemedText>
-          </ThemedView>
-        ))}
-        <ThemedText style={[styles.legend, { color: icon }]}>
-          Positivo = le deben · Negativo = debe
-        </ThemedText>
+    <>
+      <Screen header={<StackHeader />} onRefresh={refresh}>
+        <PageTitle subtitle={group.name}>{t.balances.title}</PageTitle>
+        <MoneyCard
+          amount={amount}
+          currency={currency}
+          label={balance === 0 ? netLabel(0, t) : balanceLabel(balance, t)}
+          footer={
+            <>
+              <CardFact>{t.balances.paid(formatAmount(me?.totalPaid ?? 0, currency))}</CardFact>
+              <CardFact>{t.balances.share(formatAmount(me?.totalOwed ?? 0, currency))}</CardFact>
+            </>
+          }
+        />
 
-        <ThemedText type="subtitle" style={styles.section}>
-          Deudas simplificadas
-        </ThemedText>
+        <SectionHeading>{t.balances.whoPaysWhom}</SectionHeading>
+        {simplifiedDebts.map((debt, i) => {
+          const pending = pendingForDebt(debt, settlements, currency);
+          const payable = payableForDebt(debt, settlements, currency);
+          const isMine =
+            debt.fromMemberId === currentMemberId || debt.toMemberId === currentMemberId;
+          // Payments are confirmed in Actividad, by whoever receives them.
+          const toConfirm = pending > 0 && debt.toMemberId === currentMemberId;
+          return (
+            <Row
+              key={`${debt.fromMemberId}-${debt.toMemberId}`}
+              left={<Avatar letters={initials(debt.fromName)} />}
+              title={debtLabel(debt, names, currentMemberId, t)}
+              caption={pending > 0 ? t.balances.pending(formatAmount(pending, currency)) : null}
+              right={
+                <>
+                  <Figure>{formatAmount(debt.amount, currency)}</Figure>
+                  {toConfirm ? (
+                    <SmallButton
+                      label={t.balances.review}
+                      accessibilityLabel={t.balances.reviewLabel(
+                        debtLabel(debt, names, currentMemberId, t),
+                      )}
+                      onPress={() => router.push("/activity")}
+                    />
+                  ) : null}
+                  {isMine && !toConfirm && payable > 0 ? (
+                    <SmallButton
+                      label={t.balances.register}
+                      accessibilityLabel={t.balances.registerLabel(
+                        debtLabel(debt, names, currentMemberId, t),
+                      )}
+                      onPress={() => setSettling(debt)}
+                    />
+                  ) : null}
+                </>
+              }
+              last={i === simplifiedDebts.length - 1}
+            />
+          );
+        })}
         {simplifiedDebts.length === 0 ? (
-          <ThemedText style={{ color: icon }}>Todo saldado 🎉</ThemedText>
-        ) : (
-          simplifiedDebts.map((d, i) => {
-            const canPay = d.fromMemberId === currentMemberId || d.toMemberId === currentMemberId;
-            return (
-              <ThemedView key={`${d.fromMemberId}-${d.toMemberId}-${i}`} style={styles.debt}>
-                <View style={styles.debtInfo}>
-                  <ThemedText type="defaultSemiBold">
-                    {d.fromName} → {d.toName}
-                  </ThemedText>
-                  <ThemedText style={{ color: icon }}>
-                    {formatAmount(d.amount, currencyCode)}
-                  </ThemedText>
-                </View>
-                {canPay ? (
-                  <Pressable
-                    onPress={() => setPayingDebt(d)}
-                    style={[styles.payBtn, { backgroundColor: tint }]}
-                  >
-                    <ThemedText style={styles.payText}>
-                      {d.fromMemberId === currentMemberId ? "Pagar" : "Registrar"}
-                    </ThemedText>
-                  </Pressable>
-                ) : null}
-              </ThemedView>
-            );
-          })
-        )}
-      </ScrollView>
+          <Txt weight={600} color={colors.winkText} style={styles.settled}>
+            {paymentsSentence(0, t)}
+          </Txt>
+        ) : null}
 
-      {payingDebt ? (
-        <SettleDebtSheet
+        <SectionHeading>{t.balances.everyone}</SectionHeading>
+        {everyone.map((member) => (
+          <View key={member.memberId} style={styles.member}>
+            <Txt numberOfLines={1} style={styles.name}>
+              {names[member.memberId] ?? member.displayName}
+            </Txt>
+            <Figure>{formatNet(member.balance, currency)}</Figure>
+          </View>
+        ))}
+      </Screen>
+
+      {settling ? (
+        <SettleSheet
           groupId={groupId}
-          debt={payingDebt}
-          currencyCode={currencyCode}
-          onClose={() => setPayingDebt(null)}
+          debt={settling}
+          pending={pendingForDebt(settling, settlements, currency)}
+          payable={payableForDebt(settling, settlements, currency)}
+          creditorIsOffline={members.some((m) => m.id === settling.toMemberId && m.isOffline)}
+          names={names}
+          currentMemberId={currentMemberId}
+          currency={currency}
+          onClose={() => setSettling(null)}
         />
       ) : null}
-    </ThemedView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
-  content: { padding: 16, gap: 8 },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  legend: { fontSize: 13, marginTop: 4 },
-  section: { marginTop: 24 },
-  debt: {
+  settled: { paddingVertical: 12 },
+  member: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 12,
     gap: 12,
+    minHeight: 40,
   },
-  debtInfo: { flex: 1, gap: 2 },
-  payBtn: { borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8 },
-  payText: { color: "#fff", fontWeight: "600" },
+  name: { flexShrink: 1 },
 });

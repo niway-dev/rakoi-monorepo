@@ -3,6 +3,8 @@ title: Notifications
 description: In-app notification system with bell badge, auto-triggers on mutations, and anti-spam rules
 ---
 
+> **Out of date:** The header notification bell and the `/notifications` page described here no longer exist. Notifications are the "News" list of the Inbox (`/inbox`), which marks them all read when opened, and `/notifications` redirects there. The sidebar badge counts what needs an answer, not unread notifications. See `docs/features/web-v2.md` in the repository.
+
 # Notifications
 
 ## Status
@@ -40,9 +42,11 @@ Notification entity: `userId` (recipient), `type` (from NOTIFICATION_TYPES const
 
 ### Key Logic
 
-Notifications are created as side effects in existing server functions: `createExpense` notifies all registered group members except the creator (with batching), `updateExpense` notifies members about edits, `joinGroup` notifies admins, `claimMember` notifies admins, `sendFriendRequest` notifies the addressee, `acceptFriendRequest` notifies the requester. The `createMany` batch insert handles multi-recipient notifications efficiently. The NotificationBell component uses `refetchInterval: 30000` for polling.
+Notifications are created as side effects in existing server functions: `createExpense` notifies every other member with an account whose share is above zero, `joinGroup` notifies admins, `claimMember` notifies admins, `sendFriendRequest` notifies the addressee, `acceptFriendRequest` notifies the requester. The `createMany` batch insert handles multi-recipient notifications efficiently. The NotificationBell component uses `refetchInterval: 30000` for polling.
 
-**Notification batching:** When multiple expenses are added to the same group within 5 minutes, instead of creating individual notifications per expense, the system updates the existing unread notification in-place. The title changes from "New expense: Lunch S/50.00" to "3 new expenses in Viaje Cusco" with an incremented `count` field in the data JSON. The `findRecentUnreadByType` repo method finds existing notifications within the time window, and `update` modifies the title/body/data.
+**New expense notifications:** `notifyExpenseAdded` (`packages/application/src/expenses/notify-expense-added.ts`) runs after `createExpense` saves the expense and sends one `expense_added` notification per recipient, with no batching. The title is "Lucía added Dinner in San Blas" and the body is "Your share S/45.00 in Trip to Cusco". `data` holds `group_id`, `expense_id`, `amount` (the recipient's share, in the smallest currency unit), `currency`, `actor_name`, `group_name` and `description`. Members without an account, the person who records the expense, and members with a zero share get nothing. A failed insert is logged as a warning and the request still succeeds, because the expense is already saved and a retry would record it twice.
+
+`generateBillingPeriod` also sends `expense_added`, with `config_id` and `billing_period_id` in `data` and no `amount` or `currency`. Readers must treat those two fields as optional.
 
 **Bell dropdown:** The NotificationBell component uses a DropdownMenu (from `@rakoi/web-ui`) instead of navigating to the notifications page. It fetches the last 5 unread notifications via `getRecentUnread` (backed by `findUnreadByUser` repo method with server-side `isRead = false` filtering). Each item shows a title, optional body (1-line clamp), time ago, and an eye icon on hover to mark as read. Empty state shows "No unread notifications". The dropdown always includes a "See all notifications" link at the bottom.
 
@@ -61,10 +65,9 @@ Notifications are created as side effects in existing server functions: `createE
 
 ## Gotchas & Warnings
 
+- ⚠️ Editing an expense sends no notification: `EXPENSE_UPDATED` exists as a type but nothing emits it.
 - ⚠️ Browser has a global `Notification` type — use `NotificationItem` as the local type name in frontend components to avoid collision.
-- ⚠️ Notification batching uses a 5-minute window — `findRecentUnreadByType` checks for existing unread notifications of the same type for the same users. The `count` field in the data JSON tracks how many expenses are batched.
 - ⚠️ Reminder rate limiting uses `findRecentByType` (no unread filter) — even if the debtor read the reminder, another cannot be sent within 24 hours for the same group.
-- ⚠️ `EXPENSE_UPDATED` notifications are now triggered in `updateExpense` — all registered members except the editor are notified.
 - ⚠️ The notification `data` field is a JSON string — must `JSON.stringify()` when writing, `JSON.parse()` when reading.
 - ⚠️ `@base-ui/react` has no Popover — use DropdownMenu for all popup/dropdown patterns in this project.
 - ⚠️ Bell dropdown items use plain `div` wrappers (not `DropdownMenuItem`) to allow custom layout with the mark-as-read eye button.

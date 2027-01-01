@@ -5,10 +5,13 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     to,
-    search: _search,
+    search,
     ...rest
-  }: { children: React.ReactNode; to?: string; search?: unknown } & Record<string, unknown>) => (
-    <a href={to} data-to={to} {...(rest as Record<string, string>)}>
+  }: { children: React.ReactNode; to?: string; search?: { redirect?: string } } & Record<
+    string,
+    unknown
+  >) => (
+    <a href={to} data-redirect={search?.redirect} {...(rest as Record<string, string>)}>
       {children}
     </a>
   ),
@@ -39,12 +42,14 @@ describe("<ExpenseBreakdownTeaser />", () => {
     render(<ExpenseBreakdownTeaser members={members} currency="PEN" redirectPath="/s/test" />);
     const link = screen.getByRole("link", { name: /sign up free/i });
     expect(link).toHaveAttribute("href", "/auth/signup");
+    expect(link).toHaveAttribute("data-redirect", "/s/test");
   });
 
   it("renders a Log in link pointing to /auth/login", () => {
     render(<ExpenseBreakdownTeaser members={members} currency="PEN" redirectPath="/s/test" />);
     const link = screen.getByRole("link", { name: /log in/i });
     expect(link).toHaveAttribute("href", "/auth/login");
+    expect(link).toHaveAttribute("data-redirect", "/s/test");
   });
 
   it("renders 5 fake expense rows", () => {

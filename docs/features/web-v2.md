@@ -1,0 +1,310 @@
+---
+title: Web app on the Marea design
+description: How rakoi-web draws the "Web v2" design with StyleX, and how new and old screens live side by side
+lastVerified: 2026-12-31
+paths:
+  - apps/rakoi-web/src/components/v2
+  - apps/rakoi-web/src/components/public
+  - apps/rakoi-web/src/routes/_authenticated/wallet
+  - apps/rakoi-web/src/routes/_authenticated/inbox
+  - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx
+  - apps/rakoi-web/src/components/app-toasters.tsx
+  - apps/rakoi-web/src/routes/__root.tsx
+  - apps/rakoi-web/src/routes/_authenticated.tsx
+  - apps/rakoi-web/src/routes/_authenticated/groups/$groupId/recurring.tsx
+  - packages/web-ui/src/v2.ts
+---
+
+## What it does
+
+Signed-in people land on the Inbox: what waits on them now (a payment to confirm, a bill that is due,
+a friend request), what can wait (bills due in the next seven days, debts in both directions), where
+they stand in each currency, and what others did. Most rows are answered in place. They move around
+the app from a sidebar: add an expense, open the inbox, the wallet or a group, and manage friends and
+their account. A group shows what you owe or are owed, its expenses
+(your share, or a table by person), who pays whom and what repeats every period. A debt of yours can
+be recorded as paid, in full or in part, and the person who receives a payment confirms or disputes
+it. From a group, "People & settings" shows who is in it, adds and removes people, shares the
+invitation and the summary, and lets an admin rename or delete the group. "Add" opens a sheet over
+the current screen to record money. A group expense takes the group, the amount, who paid and how it
+is split, and an admin can make it repeat every week or month. "My wallet" takes an expense or an
+income with a category, date, currency and note, and a repeating expense there is a monthly bill.
+The same sheet edits and deletes a group expense, edits a wallet entry, and changes, pauses, skips
+or deletes a bill. "My wallet" shows one month: what is left in each currency, every movement, and
+the bills, which are paid or skipped from there. Its "Recurring" tab shows what repeats: your bills,
+your share of what repeats in your groups, what that adds up to per month and what comes next. The
+landing, sign-in, join and shared summary screens have their own header.
+Screens not yet rebuilt keep their old look inside the sidebar layout.
+
+## How it works
+
+1. `routes/_authenticated.tsx` wraps every signed-in screen in `AppShell`, except `/join/$inviteCode`.
+   `usesShell` holds that rule, and `__root.tsx` reads it to show `PublicHeader` everywhere else.
+2. The sidebar lists groups from `use-groups`, pinned first, with what you owe or are owed.
+3. Below 888 px, `/groups` shows the sidebar as the whole screen. Other screens get a top bar whose
+   menu button opens the sidebar in a sheet.
+4. Friends live in a sheet opened by `?friends=list|requests` on any signed-in address. `/friends`
+   redirects to it over the Inbox. Opening it adds a history entry and closing it goes back, so Back needs no extra
+   press. A sheet reached by its address has no entry to return to, so closing replaces it.
+5. New screens use components from `@rakoi/web-ui/v2` and `components/v2/primitives`; old ones use
+   `@rakoi/web-ui` with Tailwind classes.
+6. `AppToasters`, mounted once in `__root.tsx`, holds one toast container per component library.
+7. The group screen (`components/v2/group`) reads the group detail, its balances and its recurring
+   items. `expense-matrix.ts` turns the expenses into the by-person table and the sentence that says
+   why the balance is what it is. `?view=person` keeps that table in the address.
+8. "People & settings" is one sheet (`people-settings-sheet.tsx` and `people-settings/`), opened by
+   `?panel=people` on the group, with the same history rule as the friends sheet. It offers only what
+   the server accepts: any member adds a person without an account; an admin removes anyone but
+   themselves, renames, changes the category and the invitation limits, and deletes the group; other
+   members can remove only a person without an account and without expenses or payments. A typed
+   name is saved however the sheet closes, and name and category are saved one at a time.
+9. "Who pays whom" (`settle-up/`) lists the simplified debts, one row per pair and currency.
+   `settle-model.ts` decides what can be recorded on each. Recording creates a settlement in the
+   debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
+   by the debtor waits until the creditor confirms it. "History" lists every payment.
+10. The add sheet (`components/v2/add`, mounted by `_authenticated.tsx`) opens with `?add=1` on any
+    signed-in address, or `?edit=<id>` with an expense on its group, an entry on `/wallet` and a bill
+    on `/wallet?tab=recurring`, with the same history rule as the friends sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
+    `?add=repeat` is the same sheet with "Every month" already chosen; the recurring tab and the
+    group's recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
+    the form state and is split by destination; `expense-model.ts` and `add-model.ts` turn it into one
+    payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx`,
+    `edit-expense.tsx` and `edit-entry.tsx` run the mutations. An edited entry moved to another
+    month takes the wallet to that month. A wallet entry added from the recurring tab, which does not
+    list it, goes to the month; Back then returns to the tab without the sheet. A bill added from
+    either tab stays there, since both list it. `?add` and `?edit` drop `?friends` and `?panel` from the
+    address, so closing the sheet opens no other one.
+11. Creating and editing happen only in the sheet. `/groups/$groupId/recurring` redirects to the
+    group, whose "Recurring" section lists, pauses and generates.
+12. `/wallet` (`components/v2/wallet`) reads the dashboard of the month in `?month=`.
+    `month-model.ts` orders the server's totals per currency, the movements and the bills;
+    `use-wallet-actions.ts` holds the changes. The sidebar shows the current month's amount, one line
+    per currency.
+13. `/wallet?tab=recurring` (`recurring-screen.tsx`) reads `listBills`, `getGroupRecurring` and the
+    current month's dashboard. `recurring-model.ts` adds up a month per currency and finds the next
+    dates; weekly, biweekly and yearly group shares are converted to a month (52/12, 26/12, 1/12).
+    `recurring-table.tsx` lists bills, each with its switch, and read-only group shares that link to
+    their group. A share with a frequency the web does not know is listed, and left out of the count
+    and the totals. `edit-bill.tsx` changes one bill in the sheet. `/wallet/bills` redirects here.
+14. `/inbox` (`components/v2/inbox`) has no endpoint of its own. `use-inbox.ts` reads the group list,
+    the balances of every group that is not archived, the wallet dashboard of this month and the one
+    before, the recurring bills and the pending friend requests. `inbox-model.ts` (`buildInbox`) turns
+    them into the two lists and the totals per currency. The sidebar badge runs the same hook and
+    counts "Your turn now". With N groups that is N + 5 requests on any signed-in screen, and the
+    balances and friend requests are asked again every two minutes; the screen adds one for the
+    notifications. The badge is best effort: a source that does not load leaves its rows out of the
+    count, and only the Inbox itself says something is missing.
+15. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
+    in the reader's language and falls back to the server's English title. Opening the Inbox marks
+    them all read, once the Friends sheet is not covering it. `/notifications` redirects to the
+    Inbox.
+
+## Decisions
+
+- **The Inbox is the home screen.** Sign-in, sign-up, the brand name and the old `/friends` and
+  `/notifications` addresses lead there; a `redirect` parameter still wins. _Rejected:_ landing on
+  `/groups`, which says nothing about what waits. _Reopen when:_ people go straight to one group.
+- **`/groups` asks you to pick a group.** Deleting a group lands there, and on a phone it is the
+  group list. _Rejected:_ redirecting to the first group, which breaks Back. _Reopen when:_ phone
+  navigation is designed.
+- **On a phone the sidebar opens from a menu.** _Rejected:_ stacking it above the content as the
+  design does, which puts about 690 px of navigation before the screen. _Reopen when:_ the web app
+  gets a phone navigation design.
+- **Group filters are gone.** Search and pinning replace them. _Rejected:_ keeping the filter badges
+  in the sidebar. _Reopen when:_ people with many groups cannot find one.
+- **`/join` stays outside the shell.** Its design is a single page that also greets new people.
+  _Rejected:_ showing the sidebar around it. _Reopen when:_ joining moves into a dialog.
+
+- **The group list stays fresh for 30 seconds.** The layout loader, the sidebar and `/groups` ask
+  moments apart. Changes made in this app invalidate it, so only what others change can lag.
+  _Rejected:_ refetching on every mount. _Reopen when:_ groups update live.
+- **One expense table with two views replaces the old expense matrix.** "My share" shows the last
+  five expenses with a link to the rest; "By person" shows all of them so its totals add up.
+  _Rejected:_ keeping the matrix and its derivation panel, which the design drops. _Reopen when:_
+  people cannot tell how their balance was computed.
+- **Phones get an "Add expense" button in the group header.** The sidebar's Add button is behind the
+  menu there. _Rejected:_ the old floating button. _Reopen when:_ phone navigation is designed.
+- **Pinning a group lives only in the sidebar row menu.** _Rejected:_ a second pin button on the
+  group screen. _Reopen when:_ people cannot find it.
+- **One simplified list of debts replaces the other debt views.** The pair-by-pair cards, their
+  expense chains, the consolidation summary and the view switch are gone. _Rejected:_ keeping them
+  behind a toggle, which the design drops. _Reopen when:_ people cannot tell why they owe someone.
+- **In-app reminders are for debts in soles or dollars.** The endpoint takes no other currency,
+  though the API accepts any string as a group's currency. Other currencies on the group screen,
+  and people without an account, get the WhatsApp reminder. _Reopen when:_ the apps offer another
+  currency.
+- **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
+  removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
+  adds currencies together. _Reopen when:_ people look for one person's total.
+- **The group's category is folded under its name.** The design has no category, and this sheet is
+  the only place to change it. _Rejected:_ dropping it, or six buttons always open. _Reopen when:_
+  the app shows categories, or stops storing them.
+- **Invitation limits and a new code are folded under "Invite settings", for admins.** _Rejected:_
+  leaving the endpoints without a screen. _Reopen when:_ nobody uses limits.
+- **An expired invitation is not saved over without new days.** Saving limits on it asks for a
+  number of days, or a new code. _Rejected:_ sending the empty field, which the server reads as "no
+  expiry" and turns the dead link on for good. _Reopen when:_ the endpoint can change one limit and
+  keep the other.
+- **Adding is one sheet over the current screen.** It opens on the group on screen, or on the only
+  group; otherwise it asks which one. _Rejected:_ a page per action, which loses the screen behind
+  it. _Reopen when:_ adding needs more room than a sheet has.
+- **One payer by default, "Several people paid" for more.** Editing an expense with several payers
+  opens expanded. _Rejected:_ always showing an amount per person. _Reopen when:_ most expenses have
+  several payers.
+- **A press outside the sheet does not close a form with unsaved input.** Close, Escape and Back
+  still do. _Rejected:_ a confirmation dialog. _Reopen when:_ people lose input by those three.
+- **A group expense has no date or category in the form.** _Rejected:_ showing fields that are not
+  saved. _Reopen when:_ group expenses store them. Wallet entries store both, so they have both.
+- **A group expense repeats weekly or monthly; a wallet expense only monthly.** Every two weeks and
+  every year are no longer offered; items that already have them still display. _Rejected:_ four
+  choices, which the design drops. _Reopen when:_ people ask for them.
+- **A weekly item's billing day is its start date's day, capped at 28, and is not asked.** The API
+  requires the field. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ the
+  server generates weekly items by itself and needs a chosen day.
+- **A new bill is always active.** The old dialog could create it paused. _Rejected:_ an "Active"
+  switch on a form that adds; pause it from the recurring tab. _Reopen when:_ people create paused bills.
+- **Income goes only to "My wallet" and cannot repeat.** The API has neither group income nor
+  recurring income. _Reopen when:_ it does.
+- **An edit that leaves the amount and the split alone sends the stored split.** _Rejected:_
+  recomputing it, which moves cents or changes shares when people joined since. _Reopen when:_ the
+  server computes splits.
+- **Choosing "Equal parts" checks everyone again, and there is no "select all" switch.** _Rejected:_
+  the old form's switch, which the design drops. _Reopen when:_ large groups need to start from
+  nobody.
+- **The summary link is made when someone copies it.** _Rejected:_ making it on opening the sheet,
+  which publishes a summary nobody asked for. _Reopen when:_ sharing moves to its own screen.
+- **The wallet shows each currency on its own.** _Rejected:_ one total, which adds soles to
+  dollars. _Reopen when:_ the app converts currencies.
+- **The wallet lists the whole month, with no pages.** _Rejected:_ "Load more", which could hide a
+  new entry among others of the same day. _Reopen when:_ a month has too many entries to scroll.
+- **"Paid" takes one tap and the card's amount.** "Change amount" sets another one first, and "Undo"
+  takes it back. _Rejected:_ the old dialog with amount and note. _Reopen when:_ people pay the
+  wrong amount.
+- **On a phone the wallet has its own "Add" button in the header.** _Rejected:_ the old floating
+  button. _Reopen when:_ phone navigation is designed.
+- **The recurring tab has no "Coming in" section.** The server does not show recurring income that
+  has not been received. _Rejected:_ placeholder figures. _Reopen when:_ it does.
+- **Paused bills stay in the list, marked "Paused".** The name search and the "Show inactive" toggle
+  are gone. _Rejected:_ hiding them, which the design drops. _Reopen when:_ people have too many
+  bills to scan.
+- **The edit sheet has no "from when" choice and no frequency.** `updateBill` only rewrites the bill,
+  and wallet bills are monthly; the sheet says what the change reaches instead. _Rejected:_ controls
+  the server cannot honour. _Reopen when:_ the endpoint takes an effective month.
+- **The wallet's header is the same width on both tabs.** On a phone the tabs sit above the month
+  stepper. _Rejected:_ the design's stepper above the tabs, which moves them between tabs.
+  _Reopen when:_ the recurring tab has a month too.
+
+- **The Inbox is composed in the browser.** _Rejected:_ a new endpoint, left out to keep this change
+  on the web. _Reopen when:_ the N + 5 requests are slow or costly.
+- **Notifications have no read marker of their own.** The unread dot, marking one read and "Mark all
+  read" are gone; opening the Inbox reads them all. The bell and its count are gone too, and the
+  sidebar badge counts what needs an answer instead. _Reopen when:_ people lose track of what is new.
+- **A bill of next month is listed but not paid from the Inbox.** The server creates a month's entries
+  only for the current month, so the row links to the recurring tab. _Reopen when:_ the dashboard
+  gives entries by due date.
+- **A friend request shows the requester's email.** The design says which groups you share, which
+  the API does not return. _Reopen when:_ it does.
+- **Join requests are not listed.** The API neither notifies nor exposes them.
+
+## Gotchas
+
+- A group share carries no group name, and its date is the moment the expense was written; a picked
+  day is midnight UTC. Read the first in local time and the second in UTC.
+- Bill entries are created when the month asked for is the current one in any time zone. The month
+  filter still cuts at UTC midnight.
+- **Server follow-up: a new bill can show as overdue last month.** On the first day of a month, while
+  some time zone is still in the previous one, reading that month's dashboard creates its entries
+  (`isMonthCurrentInAnyTimezone`, then `ensureMonthlyBillEntries`, which ignores when a bill was
+  created). The Inbox reads the previous month from every signed-in screen, so a bill added in those
+  hours can appear under "Your turn now" as overdue.
+- The wallet's recurring entries are bills when money goes out and recurring income when it comes
+  in. The web does not show recurring income that has not been received (`expectedIncome`).
+- `updateBill` gives an unpaid bill of the current month the new amount, unless that month has its
+  own amount. A new day applies from next month. This month's entry keeps its currency, so after a
+  currency change it shows the new number in the old currency; the sheet warns. A skipped month
+  behaves the same way if it is included again, and the sheet says so.
+- A month's own amount that equals the bill's amount cannot be told apart from no own amount: the
+  dashboard card carries only the two figures. The sheet then says a new amount applies to this
+  month too, which is wrong in that case.
+- The edit sheet takes one change at a time: save, skip or include, pause or resume, and delete hold
+  each other while one is on its way (`useIsMutating` on the bill's and the month entry's ids). Held
+  buttons use `aria-disabled`, since `disabled` drops the keyboard.
+- A new mutation that changes bills or group recurring items must invalidate `orpc.wallet.key()`,
+  which the recurring tab reads both from.
+- Pausing a bill keeps this month's entry. `deleteBill` also removes the bill's month entries and
+  pending movements, so a paid card leaves "Bills this month"; paid movements stay.
+- `getGroupRecurring` returns no billing day, so a group share shows how often it repeats.
+- A control that removes its own row needs somewhere to send the keyboard: `keep-focus.ts`, or the
+  sheet's `finalFocus` when the row was behind the sheet.
+- `data-ui="v2"` on any element restyles the whole document. Set it on a screen only when that screen
+  and its popups all use v2 components.
+- Tailwind classes cannot override StyleX, and CSS outside a layer wins over StyleX.
+- Screens without `data-ui="v2"` reset `color-scheme` on the root, so native controls draw light
+  there. Marea sets it back to dark inside a sheet; another kind of popup would need the same.
+- Mounting a second v2 `Toaster` shows every toast twice.
+- A new mutation that changes groups or balances must invalidate `groupKeys.all`, or the sidebar
+  shows old numbers for up to 30 seconds.
+- The `_authenticated` loader runs on entering the layout, not between signed-in screens.
+- End-to-end specs find the people sheet by its `people-panel` test id, and a person by their row:
+  the "added" toast repeats the name.
+- The server removes a member who still has a balance, so the group's numbers can stop adding up. The
+  sheet warns; it does not block.
+- Saving invitation limits replaces both, and the server counts the expiry in whole days from the
+  save. Saving only max uses can push the expiry up to a day later; the form shows the resulting
+  date.
+- The invitation row still offers to copy a link that has expired or run out of uses.
+- `t()` accepts any string: the generated types augment `IntlMessages`, which use-intl 4 ignores.
+  Check keys built in code against `MessageKey` from `@rakoi/i18n`.
+- Updating the summary keeps the same link: `generateShareSummary` reuses the slug.
+- The server stores the splits the client sends and allows their sum to be one smallest unit off.
+  Equal parts give the leftover to the first people in the list: you first, then by name. The API
+  returns members in no fixed order, so the form sorts them.
+- A new expense takes the group's currency; an edited one keeps its own. Some currencies have no
+  minor unit: convert with the currency's exponent, never by 100.
+- A new expense cannot be saved while the group is being refetched, so a person added a moment ago
+  is not left out of the split.
+- End-to-end specs find the add sheet by its `add-sheet` test id. Its people are listed by short
+  name.
+- jsdom throws when it validates a `type="number"` field, so the invitation form validates itself
+  (`noValidate`).
+- Expenses carry their own currency. Never add amounts of two currencies; the card, the totals and
+  the sentences are computed per currency.
+- The server leaves zero balances out of `balancesByCurrency`: a missing entry means zero. The
+  legacy `memberBreakdown` balance adds currencies together, and so does the `userBalance` the
+  group list and the sidebar show, which can disagree with the card in a group with two currencies.
+- The server renders in UTC. Format a date shown on a server-rendered screen with `LocalDay`, or
+  hydration fails for people in other time zones.
+- The server books a payment on the newest open settlement of the pair in that currency and refuses
+  more than what is left on it, even when the pair now owes more. The record sheet caps the amount
+  and says so.
+- The record sheet reads its debt from the latest data, so a refused payment can be retried with the
+  new limit. It never replaces an amount the person typed.
+- The server refuses with English messages and no stable codes. `settle-up/error-key.ts` matches
+  their text to show a translated one; rewording a server message falls back to the generic toast.
+- A payment to someone without an account waits until that person joins and claims their place:
+  only the creditor can confirm it.
+- A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
+  means the group's currency.
+- "Payment confirmed" and "payment disputed" notifications written by the server say "S/" whatever
+  the currency; the reminder uses the debt's. The Inbox rebuilds them from the payment.
+- `GroupSummary.userBalance` can be zero in a group with open debts in two currencies, so the Inbox
+  fetches the balances of every group, not only those with a balance.
+- A payment waiting for confirmation has no notification. It is only in
+  `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
+- TanStack Query puts a failed query with no data back to "pending" when it is asked again. Use
+  `isFetched` to tell the first load from a retry.
+- An expense does not say which recurring item created it, so rows cannot be marked as repeating.
+- A day past 28 chosen for a wallet bill stays in the form while it points at a group, which gets 28. The bill itself falls on the last day of shorter months.
+- A group recurring item is not charged by itself. The only cron handles wallet bills; a group
+  expense appears when an admin picks "Generate now". The sheet's hint says so.
+- A recurring item has one payer, and the server accepts it from group admins only. The sheet
+  disables repeating and says why in both cases.
+- An equal split omits `memberIds` when everyone takes part, so people who join later are included.
+- Send a chosen day as `new Date("YYYY-MM-DD")` of the user's local day. `toISOString()` of now is
+  already tomorrow on an evening in Lima.
+- Around the end of a month, `/wallet` without `month` in the address is server-rendered with the
+  UTC month and switches to the local one after hydration. A spec must wait for the local month
+  before reading it, and a stub must file a bill's ledger row under its due date, as the server does.
+- `vite build` does not report a missing import. Run `tsc` before trusting a green build.
+- Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and
+  break responsive classes such as `md:static`; `vite dev` does not show it.

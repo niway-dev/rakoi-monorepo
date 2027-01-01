@@ -15,6 +15,9 @@ export const recurringBillTable = createTable(
     amount: integer("amount").notNull(),
     currency: text("currency").notNull().default("PEN"),
     category: text("category").notNull().default("services"),
+    type: text("type", { enum: ["expense", "income"] })
+      .notNull()
+      .default("expense"),
     dueDayOfMonth: integer("due_day_of_month").notNull(),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),

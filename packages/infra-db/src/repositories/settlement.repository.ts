@@ -1,6 +1,6 @@
-import { eq, desc, and, ne, isNull } from "drizzle-orm";
+import { eq, desc, and, ne, isNull, sql } from "drizzle-orm";
 import type { ISettlementRepository } from "@rakoi/domain/repositories";
-import { settlementTable } from "../schema";
+import { groupTable, settlementTable } from "../schema";
 import type { DatabaseClient } from "../client";
 
 export class SettlementRepository implements ISettlementRepository {
@@ -13,6 +13,10 @@ export class SettlementRepository implements ISettlementRepository {
     originalAmount: number;
     remainingAmount: number;
     status?: string;
+    fromCurrency?: string | null;
+    toCurrency?: string | null;
+    rate?: string | null;
+    rateSource?: string | null;
   }) {
     const [settlement] = await this.db
       .insert(settlementTable)
@@ -23,6 +27,10 @@ export class SettlementRepository implements ISettlementRepository {
         originalAmount: data.originalAmount,
         remainingAmount: data.remainingAmount,
         status: data.status ?? "pending",
+        fromCurrency: data.fromCurrency ?? null,
+        toCurrency: data.toCurrency ?? null,
+        rate: data.rate ?? null,
+        rateSource: data.rateSource ?? null,
       })
       .returning();
     if (!settlement) throw new Error("Failed to create settlement");
@@ -45,7 +53,16 @@ export class SettlementRepository implements ISettlementRepository {
       .orderBy(desc(settlementTable.createdAt));
   }
 
-  async findOpenByPair(groupId: string, debtorId: string, creditorId: string) {
+  async findOpenByPair(
+    groupId: string,
+    debtorId: string,
+    creditorId: string,
+    fromCurrency: string | null,
+  ) {
+    // Legacy rows (from_currency NULL) are in the group currency; `null` asks
+    // for the group currency. Compare the effective currency on both sides.
+    const groupCurrency = sql`(select ${groupTable.currencyCode} from ${groupTable} where ${groupTable.id} = ${groupId})`;
+    const wanted = fromCurrency === null ? groupCurrency : sql`${fromCurrency}`;
     const [settlement] = await this.db
       .select()
       .from(settlementTable)
@@ -56,6 +73,7 @@ export class SettlementRepository implements ISettlementRepository {
           eq(settlementTable.creditorId, creditorId),
           ne(settlementTable.status, "settled"),
           isNull(settlementTable.deletedAt),
+          sql`coalesce(${settlementTable.fromCurrency}, ${groupCurrency}) = ${wanted}`,
         ),
       )
       .orderBy(desc(settlementTable.createdAt))

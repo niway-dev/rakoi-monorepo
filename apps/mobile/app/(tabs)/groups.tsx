@@ -1,94 +1,138 @@
 import { router } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Search, UserPlus } from "lucide-react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { Avatar } from "@/components/marea/avatar";
+import { IconButton, TextButton } from "@/components/marea/buttons";
+import { Fab } from "@/components/marea/fab";
+import { Field } from "@/components/marea/field";
+import { Row, RowFigure } from "@/components/marea/row";
+import { Screen, TabHeader } from "@/components/marea/screen";
+import { Notice, PendingScreen } from "@/components/marea/states";
+import { useI18n } from "@/components/marea/i18n";
+import { useMarea } from "@/components/marea/theme";
+import { Caption, Txt } from "@/components/marea/text";
 import { useGroups } from "@/features/expenses/hooks";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import type { GroupSummary } from "@/features/expenses/types";
+import { filterGroups } from "@/features/groups/filter-groups";
+import { balanceLabel, netByCurrency } from "@/features/groups/net-summary";
 import { formatAmount } from "@/lib/format";
+import { groupInitials } from "@/lib/names";
+import { plural } from "@/lib/plural";
+
+function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
+  const { colors } = useMarea();
+  const { t } = useI18n();
+  const { userBalance: balance } = group;
+  return (
+    <Row
+      minHeight={74}
+      left={<Avatar letters={groupInitials(group.name)} />}
+      title={group.name}
+      caption={plural(group.memberCount, t.nouns.people)}
+      right={
+        balance === 0 ? (
+          <Caption weight={600} color={colors.winkText}>
+            {balanceLabel(0, t)}
+          </Caption>
+        ) : (
+          <RowFigure caption={balanceLabel(balance, t)}>
+            {formatAmount(Math.abs(balance), group.currencyCode)}
+          </RowFigure>
+        )
+      }
+      last={last}
+      onPress={() => router.push(`/group/${group.id}`)}
+    />
+  );
+}
 
 export default function GroupsScreen() {
-  const { data: groups, isPending, isError, error, refetch, isRefetching } = useGroups();
-  const icon = useThemeColor({}, "icon");
-  const tint = useThemeColor({}, "tint");
+  const { colors } = useMarea();
+  const { t } = useI18n();
+  const groups = useGroups();
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const header = (
+    <TabHeader
+      title={t.groups.title}
+      action={
+        <IconButton
+          icon={Search}
+          label={searching ? t.groups.closeSearch : t.groups.search}
+          onPress={() => {
+            setSearching((open) => !open);
+            setQuery("");
+          }}
+        />
+      }
+    />
+  );
+
+  if (!groups.data) {
+    return (
+      <PendingScreen
+        header={header}
+        error={groups.isError ? t.common.loadGroupsError : null}
+        onRetry={groups.refetch}
+      />
+    );
+  }
+
+  const nets = netByCurrency(groups.data);
+  const visible = filterGroups(groups.data, searching ? query : "");
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <ThemedView style={styles.header}>
-        <ThemedText type="title">Grupos</ThemedText>
-        <ThemedView style={styles.actions}>
-          <Pressable onPress={() => router.push("/join")} hitSlop={12}>
-            <ThemedText style={{ color: tint }}>Unirse</ThemedText>
-          </Pressable>
-          <Pressable onPress={() => router.push("/group/new")} hitSlop={12}>
-            <ThemedText style={[styles.add, { color: tint }]}>＋</ThemedText>
-          </Pressable>
-        </ThemedView>
-      </ThemedView>
-
-      {isPending ? (
-        <ThemedView style={styles.centered}>
-          <ActivityIndicator />
-        </ThemedView>
-      ) : isError ? (
-        <ThemedView style={styles.centered}>
-          <ThemedText style={styles.error}>{(error as Error).message}</ThemedText>
-        </ThemedView>
-      ) : (
-        <FlatList
-          data={groups}
-          keyExtractor={(g) => g.id}
-          onRefresh={refetch}
-          refreshing={isRefetching}
-          ListEmptyComponent={
-            <ThemedView style={styles.centered}>
-              <ThemedText style={{ color: icon }}>Todavía no tienes grupos.</ThemedText>
-            </ThemedView>
-          }
-          renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/group/${item.id}`)}>
-              <ThemedView style={[styles.row, { borderBottomColor: icon }]}>
-                <ThemedView style={styles.left}>
-                  <ThemedText type="defaultSemiBold">{item.name}</ThemedText>
-                  <ThemedText style={[styles.meta, { color: icon }]}>
-                    {item.memberCount} miembros · {item.expenseCount} gastos
-                  </ThemedText>
-                </ThemedView>
-                <ThemedText type="defaultSemiBold">
-                  {formatAmount(item.totalExpenses, item.currencyCode)}
-                </ThemedText>
-              </ThemedView>
-            </Pressable>
-          )}
+    <Screen
+      header={header}
+      onRefresh={groups.refetch}
+      fab={<Fab label={t.groups.create} onPress={() => router.push("/group/new")} />}
+    >
+      {searching ? (
+        <View style={styles.search}>
+          <Field
+            label={t.groups.search}
+            placeholder={t.groups.searchPlaceholder}
+            value={query}
+            onChangeText={setQuery}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        </View>
+      ) : null}
+      <View style={styles.totals}>
+        {nets.map((net) => (
+          <View key={net.currency} style={styles.totalsLine}>
+            <Txt color={colors.text2}>
+              {t.common.youAreOwed(formatAmount(net.owed, net.currency))}
+            </Txt>
+            <Txt color={colors.text2}>{t.common.youOwe(formatAmount(net.owes, net.currency))}</Txt>
+          </View>
+        ))}
+      </View>
+      {visible.map((group, i) => (
+        <GroupRow key={group.id} group={group} last={i === visible.length - 1} />
+      ))}
+      {groups.data.length === 0 ? <Notice>{t.common.emptyGroups}</Notice> : null}
+      {groups.data.length > 0 && visible.length === 0 ? (
+        <Notice>{t.groups.noResults}</Notice>
+      ) : null}
+      <View style={styles.join}>
+        <TextButton
+          icon={UserPlus}
+          label={t.groups.joinWithCode}
+          onPress={() => router.push("/join")}
         />
-      )}
-    </SafeAreaView>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  actions: { flexDirection: "row", alignItems: "center", gap: 16 },
-  add: { fontSize: 28, fontWeight: "600" },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
-  error: { color: "#d93025" },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  left: { flex: 1, gap: 2 },
-  meta: { fontSize: 13 },
+  search: { paddingBottom: 12 },
+  totals: { gap: 2, paddingBottom: 8 },
+  totalsLine: { flexDirection: "row", flexWrap: "wrap", gap: 20 },
+  join: { paddingTop: 8 },
 });

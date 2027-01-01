@@ -1,4 +1,4 @@
-import { eq, or, and, sql, desc } from "drizzle-orm";
+import { eq, ne, or, and, sql, desc } from "drizzle-orm";
 import { FRIENDSHIP_STATUSES } from "@rakoi/domain/constants";
 import type { IFriendshipRepository } from "@rakoi/domain/repositories";
 import { friendshipTable, userTable } from "../schema";
@@ -127,6 +127,7 @@ export class FriendshipRepository implements IFriendshipRepository {
       .orderBy(desc(friendshipTable.createdAt));
   }
 
+  // Equality, never LIKE: only the full email finds a user, and `%` or `_` stay literal.
   async searchUsers(query: string, excludeUserId: string) {
     return this.db
       .select({
@@ -137,8 +138,11 @@ export class FriendshipRepository implements IFriendshipRepository {
       })
       .from(userTable)
       .where(
-        sql`${userTable.id} != ${excludeUserId} AND (${userTable.name} ILIKE ${"%" + query + "%"} OR ${userTable.email} ILIKE ${"%" + query + "%"})`,
+        and(
+          ne(userTable.id, excludeUserId),
+          eq(sql`lower(${userTable.email})`, query.trim().toLowerCase()),
+        ),
       )
-      .limit(20);
+      .limit(1);
   }
 }

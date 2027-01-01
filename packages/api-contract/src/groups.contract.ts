@@ -12,11 +12,14 @@ const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
 
 // --- Balances schemas ---
 
-const expenseRowSchema = z.object({
+export const expenseRowSchema = z.object({
   id: z.string(),
   description: z.string(),
   amount: z.number(),
   splitType: z.string(),
+  // The currency the expense was recorded in. Optional so a client keeps
+  // working against an API that predates it; it then means the group's.
+  currencyCode: z.string().optional(),
   createdAt: z.coerce.date(),
   paidBy: z.array(z.object({ memberId: z.string(), displayName: z.string(), amount: z.number() })),
   splits: z.array(
@@ -71,6 +74,9 @@ const settlementRowSchema = z.object({
   originalAmount: z.number(),
   remainingAmount: z.number(),
   status: z.string(),
+  // Multi-currency (doc 05): the debt's currency. NULL/absent = group currency
+  // (legacy same-currency). Amounts above are always in this currency.
+  fromCurrency: z.string().nullable().optional(),
   createdAt: z.coerce.date(),
   payments: z.array(paymentRowSchema),
 });
@@ -83,6 +89,29 @@ const balancesDataSchema = z.object({
   memberBreakdown: z.array(memberBreakdownSchema),
   simplifiedDebts: z.array(simplifiedDebtSchema),
   settlements: z.array(settlementRowSchema),
+  // Multi-currency (doc 04). Additive: legacy fields above stay for
+  // backward-compat; these expose the per-currency ledger.
+  balancesByCurrency: z
+    .array(
+      z.object({
+        memberId: z.string(),
+        currency: z.string(),
+        amountMinor: z.number(),
+      }),
+    )
+    .optional(),
+  simplifiedDebtsByCurrency: z
+    .array(
+      z.object({
+        fromMemberId: z.string(),
+        fromName: z.string(),
+        toMemberId: z.string(),
+        toName: z.string(),
+        currency: z.string(),
+        amountMinor: z.number(),
+      }),
+    )
+    .optional(),
 });
 
 // --- Payment schemas ---
@@ -129,6 +158,16 @@ const createSettlementInputSchema = z.object({
   debtorId: z.string().min(1),
   creditorId: z.string().min(1),
   amount: z.number().int().positive(),
+  // Multi-currency (doc 05, additive/optional). Same-currency: omit all →
+  // implicit rate 1, existing flow unchanged. Cross-currency: send the three +
+  // amountToMinor (server validates amountTo ≈ convert(amount, rate) ±1).
+  fromCurrency: z.string().optional(),
+  toCurrency: z.string().optional(),
+  rate: z
+    .string()
+    .regex(/^\d+(\.\d{1,8})?$/)
+    .optional(),
+  amountToMinor: z.number().int().positive().optional(),
 });
 
 // --- Expense schemas ---
@@ -262,14 +301,6 @@ const updateInviteSettingsInputSchema = z.object({
   expiresInDays: z.number().int().min(1).nullable(),
 });
 
-const markAsPaidInputSchema = z.object({
-  groupId: z.string().min(1),
-  debtorId: z.string().min(1),
-  creditorId: z.string().min(1),
-  amount: z.number().int().positive(),
-  method: z.string().min(1),
-});
-
 // --- Contract ---
 
 export const groupsContract = {
@@ -384,11 +415,6 @@ export const groupsContract = {
     .route({ method: "PATCH", path: "/groups/{groupId}/invite/settings" })
     .input(updateInviteSettingsInputSchema)
     .output(apiResponseSchema(z.object({ success: z.boolean() }))),
-
-  markAsPaid: oc
-    .route({ method: "POST", path: "/groups/{groupId}/mark-as-paid", successStatus: 201 })
-    .input(markAsPaidInputSchema)
-    .output(apiResponseSchema(z.object({ settlementId: z.string() }))),
 };
 
 // --- Inferred types (canonical for API consumers — Jsonified to match the wire: Date → string) ---

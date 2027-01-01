@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
+import type { JsonifiedValue } from "@orpc/openapi-client";
 
 const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({ data: dataSchema.nullable(), error: z.object({ message: z.string() }).nullable() });
@@ -14,6 +15,8 @@ const notificationSchema = z.object({
   isRead: z.boolean(),
   createdAt: z.coerce.date(),
 });
+
+export type NotificationRow = JsonifiedValue<z.infer<typeof notificationSchema>>;
 
 export const notificationsContract = {
   getNotifications: oc

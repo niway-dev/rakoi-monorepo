@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "sonner";
+import { toast } from "@rakoi/web-ui/v2";
 
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
   Link: ({
     children,
@@ -24,20 +25,22 @@ vi.mock("@/lib/auth/auth-client", () => ({
   },
 }));
 
+vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
 vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
   identify: vi.fn(),
   captureException: vi.fn(),
 }));
 
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
-
 const toastError = vi.mocked(toast.error);
 const toastSuccess = vi.mocked(toast.success);
 
 import SignInForm from "../sign-in-form";
+import { track, identify, captureException } from "@/lib/analytics";
 
 describe("<SignInForm />", () => {
   beforeEach(() => {
@@ -200,5 +203,107 @@ describe("<SignInForm /> — pending and links", () => {
         "a[href*='sign-up'], a[href*='signup'], a[data-to*='sign-up'], a[data-to*='signup']",
       );
     expect(link).not.toBeNull();
+  });
+});
+
+describe("<SignInForm /> — redirect after success", () => {
+  beforeEach(() => {
+    navigate.mockReset();
+    signInEmail.mockReset();
+    signInEmail.mockImplementation(
+      async (_payload: unknown, callbacks: { onSuccess: (ctx: unknown) => Promise<void> }) => {
+        await callbacks.onSuccess({ data: null });
+      },
+    );
+  });
+
+  it.each([
+    ["/groups/1?tab=a#b", "/groups/1?tab=a#b"],
+    ["https://evil.example", "/inbox"],
+    ["//evil.example", "/inbox"],
+    [undefined, "/inbox"],
+  ])("sends the redirect param %j to %j", async (redirectTo, expected) => {
+    render(<SignInForm redirectTo={redirectTo} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email/i), "a@b.com");
+    await user.type(screen.getByLabelText(/password/i), "secret123");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(navigate).toHaveBeenCalledWith({ href: expected });
+  });
+});
+
+describe("<SignInForm /> — v2 screen", () => {
+  beforeEach(() => {
+    signInEmail.mockReset();
+    vi.mocked(track).mockClear();
+    vi.mocked(identify).mockClear();
+    vi.mocked(captureException).mockClear();
+    toastSuccess.mockClear();
+  });
+
+  it("is a v2 screen headed by the welcome title", () => {
+    const { container } = render(<SignInForm />);
+    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome Back" })).toBeInTheDocument();
+  });
+
+  it("marks each invalid field and describes it with its error", async () => {
+    render(<SignInForm />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email/i), "ana@local");
+    await user.type(screen.getByLabelText(/password/i), "123");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    const email = screen.getByLabelText(/email/i);
+    await waitFor(() => expect(email).toHaveAttribute("aria-invalid", "true"));
+    expect(email).toHaveAccessibleDescription("Invalid email address");
+    expect(screen.getByLabelText(/password/i)).toHaveAccessibleDescription(
+      "Password must be at least 8 characters",
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+  });
+
+  it("tracks, identifies and confirms a successful sign in", async () => {
+    signInEmail.mockImplementation(
+      async (_payload: unknown, callbacks: { onSuccess: (ctx: unknown) => Promise<void> }) => {
+        await callbacks.onSuccess({
+          data: { user: { id: "u1", email: "a@b.com", name: "Ana" } },
+        });
+      },
+    );
+    render(<SignInForm />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email/i), "a@b.com");
+    await user.type(screen.getByLabelText(/password/i), "secret123");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Sign in successful"));
+    expect(track).toHaveBeenCalledWith("sign_in_success");
+    expect(identify).toHaveBeenCalledWith("u1", { email: "a@b.com", name: "Ana" });
+  });
+
+  it("tracks and captures a rejected sign in", async () => {
+    signInEmail.mockImplementation(
+      async (_payload: unknown, callbacks: { onError: (e: unknown) => void }) => {
+        callbacks.onError({
+          error: { message: "Invalid credentials", statusText: "Unauthorized", status: 401 },
+        });
+      },
+    );
+    render(<SignInForm />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email/i), "a@b.com");
+    await user.type(screen.getByLabelText(/password/i), "secret123");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() =>
+      expect(track).toHaveBeenCalledWith("sign_in_failed", { error: "Invalid credentials" }),
+    );
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+      source: "sign_in",
+      statusCode: 401,
+    });
   });
 });

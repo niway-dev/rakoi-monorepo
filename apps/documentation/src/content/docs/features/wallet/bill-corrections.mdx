@@ -19,13 +19,13 @@ description: "Undo a paid bill back to pending, override this month's occurrence
 
 Three related corrections to recurring-bill UX:
 
-1. **Undo paid bill** — A confirmed recurring-bill entry shows an "↩ Undo" badge. Clicking it resets the `LedgerEntry` back to `pending` without deleting the row, and clears `paidAt` on the `RecurringBillEntry`. The bill reappears in the Pending Bills section.
+1. **Undo paid bill** — "Undo" on a paid bill (in the bills card, or "Undo payment" in its movement's menu) resets the `LedgerEntry` to `pending` without deleting the row, and clears `paidAt` on the `RecurringBillEntry`. The bill is open again.
 
-2. **Override occurrence amount** — A pending bill card has an "✏️ Edit amount" button. It opens a dialog where the user sets a one-time override amount and optional note for this month's occurrence only. The bill template is not touched.
+2. **Override occurrence amount** — "Change amount" on an open bill sets a one-time amount and an optional note for this month's occurrence only. Entering the usual amount removes the override. The bill template is not touched.
 
-3. **Skipped bills stay visible with undo** — When a bill is skipped, it remains in the Pending Bills section with a "Skipped" badge and dimmed styling. An "↩ Undo skip" button lets the user reactivate the bill back to pending. Previously skipped bills disappeared entirely.
+3. **Skipped bills stay visible with undo** — A skipped bill stays in the bills card, marked as skipped, with "Undo". It does not count in the card's "2 of 3".
 
-A fourth cosmetic change: the bill-template edit dialog (on `/wallet/bills`) shows a banner reading "Changes apply to future bills only".
+A fourth change: editing a bill template says what the change reaches. The web does it in the edit sheet of the wallet's "Recurring" tab (a bill already paid this month, one with its own amount for the month, or an open one), which replaced the old dialog's "Changes apply to future bills only" banner. Bills are created in the add sheet.
 
 ## Schema Changes
 
@@ -43,6 +43,8 @@ ALTER TABLE recurring_bill_entries
 
 ### Files Changed
 
+The web paths below are the ones of the first version. The screen now lives in `apps/rakoi-web/src/components/v2/wallet/`; see [Dashboard](dashboard).
+
 | Path                                                              | Purpose                                                                                                                                           |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/infra-db/src/schema/recurring-bill-entry.ts`            | Added `amountOverride` and `note` columns                                                                                                         |
@@ -58,7 +60,7 @@ ALTER TABLE recurring_bill_entries
 | `packages/api-contract/src/wallet.contract.ts`                    | `pendingBillCardSchema` extended with `status` and nullable `entryId`; two new routes added                                                       |
 | `apps/rakoi-api/src/modules/wallet/wallet.router.ts`              | Two new handlers wired                                                                                                                            |
 | `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`       | Undo badge on `EntryRow`; `EditOccurrenceAmountDialog`; skipped-bill rendering in `PendingBillRow`; `unconfirmMutation`; `editingBillEntry` state |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/bills.tsx`       | "Changes apply to future bills only" banner in edit dialog                                                                                        |
+| `apps/rakoi-web/src/components/v2/add/edit-bill.tsx`              | What a change to a bill template reaches, in the edit sheet                                                                                       |
 | `apps/rakoi-web/vite.config.ts`                                   | `routeFileIgnorePattern` to stop TanStack Router treating test files as routes                                                                    |
 
 ### New API Routes
@@ -95,11 +97,13 @@ created by ensureMonthlyBillEntries
          │                                         │
          ├── skipBillEntry ──► SKIPPED ────────────┘
          │                      │
-         │              unconfirmBillEntry (undo skip)
+         │              unskipBillEntry (undo skip)
          │
          └── confirmLedgerEntry ──► CONFIRMED
 ```
 
+- `PATCH /wallet/entries/{id}/unskip` (`unskipEntry`) runs `unskipBillEntry`: it returns a skipped entry to `pending`, answers 404 when the entry is missing or belongs to someone else, and 400 when it is not skipped.
+- The web app undoes a skip through `unskipEntry`. `unconfirmBillEntry` also accepts skipped entries.
 - Entries are **never deleted** by user actions. Only the status changes.
 - `resetLedgerEntryToPending` sets `status = 'pending'`, `confirmedAt = null`. The LedgerEntry row stays in place.
 - The dashboard entries list filters to `status = 'confirmed'` so PENDING recurring-bill entries do not appear in the entries section after an undo.
@@ -117,7 +121,7 @@ created by ensureMonthlyBillEntries
 ## Gotchas
 
 - ⚠️ The `id` param for `unconfirmBillEntry` is the **LedgerEntry** id, not the `RecurringBillEntry` id. The use case starts from the ledger entry to validate ownership and source before touching the bill entry.
-- ⚠️ `PendingBillCard.entryId` is `string | null`. Guard before calling `skipEntry.mutate` or `confirmEntry.mutate` — both require a non-null entry id. The UI already guards via `bill.entryId && skipEntry.mutate(...)`.
+- ⚠️ `PendingBillCard.entryId` is `string | null`. Guard before calling `skipEntry.mutate` or `confirmEntry.mutate` — both require a non-null entry id. The web app disables "Paid" and "Skip this month" when it is null.
 - ⚠️ `PendingBillCard.billEntryId` is always non-null and is the correct key for the list render (`key={bill.billEntryId}`) — use it instead of `entryId` which could be null.
 - ⚠️ The `routeFileIgnorePattern` added to `vite.config.ts` is required to prevent TanStack Router from treating `__tests__/*.test.tsx` files as route files. Without it, the dev server emits warnings and the route tree may become invalid.
 
@@ -140,6 +144,7 @@ Use cases covered:
 | `updateBillEntryOverride`            | 5     | `packages/application/src/wallet/__tests__/update-bill-entry-override.test.ts`  |
 | `getWalletDashboard` (status filter) | 4     | `packages/application/src/wallet/__tests__/get-wallet-dashboard.test.ts`        |
 | `skipBillEntry`                      | 5     | `packages/application/src/wallet/__tests__/skip-bill-entry.test.ts`             |
+| `unskipBillEntry`                    | 5     | `packages/application/src/wallet/__tests__/unskip-bill-entry.test.ts`           |
 | `confirmLedgerEntry`                 | 3     | `packages/application/src/wallet/__tests__/confirm-ledger-entry.test.ts`        |
 | `ensureMonthlyBillEntries`           | 3     | `packages/application/src/wallet/__tests__/ensure-monthly-bill-entries.test.ts` |
 

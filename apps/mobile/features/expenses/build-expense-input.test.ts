@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { es } from "@/i18n/es";
 import {
+  buildPayers,
   buildSplits,
+  evenSplitMembers,
+  expenseDraftFromParams,
+  parseMemberAmounts,
   resolveSplitMode,
   validateSplit,
   type SplitInputs,
@@ -16,9 +21,37 @@ function inputs(over: Partial<SplitInputs>): SplitInputs {
     selectedIds: IDS,
     amountsCents: {},
     extrasMap: new Map(),
+    currency: "PEN",
     ...over,
   };
 }
+
+describe("evenSplitMembers", () => {
+  it("includes everyone in a new expense, except who was tapped out", () => {
+    expect(evenSplitMembers({ memberIds: IDS, toggledIds: [] })).toEqual(IDS);
+    expect(evenSplitMembers({ memberIds: IDS, toggledIds: ["b"] })).toEqual(["a", "c"]);
+  });
+
+  it("includes a member who joins while a new expense is being written", () => {
+    expect(evenSplitMembers({ memberIds: [...IDS, "d"], toggledIds: ["b"] })).toEqual([
+      "a",
+      "c",
+      "d",
+    ]);
+  });
+
+  it("keeps an edited expense between the people it was split with", () => {
+    const originalIds = ["a", "b"];
+    expect(evenSplitMembers({ memberIds: [...IDS, "d"], originalIds, toggledIds: [] })).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(evenSplitMembers({ memberIds: IDS, originalIds, toggledIds: ["a", "c"] })).toEqual([
+      "b",
+      "c",
+    ]);
+  });
+});
 
 describe("resolveSplitMode", () => {
   it("keeps amounts/extras and defaults everything else to even", () => {
@@ -62,40 +95,120 @@ describe("buildSplits", () => {
 
 describe("validateSplit", () => {
   it("rejects a non-positive total", () => {
-    expect(validateSplit(inputs({ cents: 0 })).valid).toBe(false);
+    expect(validateSplit(inputs({ cents: 0 }), es).valid).toBe(false);
   });
 
   it("even: needs at least one selected member", () => {
-    expect(validateSplit(inputs({ splitMode: "even", selectedIds: [] })).valid).toBe(false);
-    expect(validateSplit(inputs({ splitMode: "even", selectedIds: ["a"] })).valid).toBe(true);
+    expect(validateSplit(inputs({ splitMode: "even", selectedIds: [] }), es).valid).toBe(false);
+    expect(validateSplit(inputs({ splitMode: "even", selectedIds: ["a"] }), es).valid).toBe(true);
   });
 
-  it("amounts: must sum to the total (±1), with a helpful message otherwise", () => {
+  it("amounts: must sum to the total to the céntimo, with a helpful message otherwise", () => {
     expect(
-      validateSplit(inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1000 } })).valid,
+      validateSplit(inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1000 } }), es)
+        .valid,
     ).toBe(true);
 
     const short = validateSplit(
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 600 } }),
+      es,
     );
     expect(short.valid).toBe(false);
-    expect(short.message).toContain("Faltan");
+    expect(short.message).toBe("Faltan S/ 4.00 por asignar.");
+
+    const byOne = validateSplit(
+      inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 500, b: 499 } }),
+      es,
+    );
+    expect(byOne).toEqual({ valid: false, message: "Faltan S/ 0.01 por asignar." });
 
     const over = validateSplit(
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1200 } }),
+      es,
     );
     expect(over.valid).toBe(false);
-    expect(over.message).toContain("de más");
+    expect(over.message).toBe("Te pasaste por S/ 2.00.");
   });
 
   it("extras: total extras cannot equal or exceed the total", () => {
     expect(
-      validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 1000]]) }))
-        .valid,
+      validateSplit(
+        inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 1000]]) }),
+        es,
+      ).valid,
     ).toBe(false);
     expect(
-      validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }))
-        .valid,
+      validateSplit(
+        inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }),
+        es,
+      ).valid,
     ).toBe(true);
+  });
+});
+
+describe("buildPayers", () => {
+  const two = [
+    { memberId: "a", displayName: "A", amount: 600 },
+    { memberId: "b", displayName: "B", amount: 300 },
+  ];
+
+  it("charges the whole amount to the chosen payer", () => {
+    expect(buildPayers({ cents: 900, payerId: "a" })).toEqual([{ memberId: "a", amount: 900 }]);
+  });
+
+  it("keeps several payers when neither the payer nor the amount changed", () => {
+    expect(buildPayers({ cents: 900, payerId: null, initial: two })).toEqual([
+      { memberId: "a", amount: 600 },
+      { memberId: "b", amount: 300 },
+    ]);
+  });
+
+  it("asks who paid when the amount of a shared payment changes", () => {
+    expect(buildPayers({ cents: 1000, payerId: null, initial: two })).toBeNull();
+  });
+});
+
+describe("parseMemberAmounts", () => {
+  it("parses custom amounts and extras with the currency exponent", () => {
+    expect(parseMemberAmounts({ a: "1200", b: "500.5" }, ["a", "b", "c"], 2)).toEqual({
+      a: 120000,
+      b: 50050,
+      c: 0,
+    });
+    expect(parseMemberAmounts({ a: "1200", b: "500" }, ["a", "b"], 0)).toEqual({
+      a: 1200,
+      b: 500,
+    });
+    expect(parseMemberAmounts({ a: "1500" }, ["a", "b"], 0)).toEqual({ a: 1500, b: 0 });
+  });
+});
+
+describe("expenseDraftFromParams", () => {
+  it("prefills the amount and description sent by Agregar", () => {
+    expect(expenseDraftFromParams({ amount: "24,5", description: "Mercado" })).toEqual({
+      amount: "24.5",
+      description: "Mercado",
+    });
+  });
+
+  it("prefills exponent-0 currencies without inventing decimals", () => {
+    expect(expenseDraftFromParams({ amount: "1.200", description: "Mercado" }, 0)).toEqual({
+      amount: "1200",
+      description: "Mercado",
+    });
+    expect(expenseDraftFromParams({ amount: "1500", description: "Almuerzo" }, 0)).toEqual({
+      amount: "1500",
+      description: "Almuerzo",
+    });
+  });
+
+  it("returns nothing when neither param is present", () => {
+    expect(expenseDraftFromParams({})).toBeUndefined();
+  });
+
+  it("takes the first value of a repeated param", () => {
+    expect(expenseDraftFromParams({ amount: ["10", "20"], description: ["Taxi", "Cena"] })).toEqual(
+      { amount: "10", description: "Taxi" },
+    );
   });
 });

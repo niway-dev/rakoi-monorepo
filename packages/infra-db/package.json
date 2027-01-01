@@ -19,21 +19,25 @@
   },
   "scripts": {
     "build": "tsdown",
-    "db:push": "drizzle-kit push",
+    "db:check": "bun run src/schema-drift/check.ts",
+    "db:baseline": "bun run src/migration-history/baseline.ts",
+    "db:push": "bun run src/migration-history/push-guard.ts && drizzle-kit push",
     "db:pull": "drizzle-kit pull",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "bun run src/migration-history/migrate-guard.ts && drizzle-kit migrate",
+    "db:migrate:deletions": "bun run src/migration-history/migrate-guard.ts --confirm-deletions && drizzle-kit migrate"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
     "@rakoi/application": "workspace:*",
-    "drizzle-orm": "^0.45.1",
+    "drizzle-orm": "^0.45.4",
     "effect": "catalog:",
-    "ws": "^8.18.3",
+    "ws": "^8.23.4",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@rakoi/config": "workspace:*",
     "@rakoi/domain": "workspace:*",
     "@types/ws": "^8.18.1",

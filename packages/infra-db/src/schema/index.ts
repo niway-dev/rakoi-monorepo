@@ -13,3 +13,4 @@ export * from "./recurring-config";
 export * from "./ledger-entry";
 export * from "./recurring-bill";
 export * from "./recurring-bill-entry";
+export * from "./exchange-rate";

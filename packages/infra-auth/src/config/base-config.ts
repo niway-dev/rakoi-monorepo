@@ -1,5 +1,5 @@
 import { db } from "@rakoi/infra-db/client";
-import { userTable, accountTable, sessionTable } from "@rakoi/infra-db/schemas";
+import { userTable, accountTable, sessionTable, verificationTable } from "@rakoi/infra-db/schemas";
 import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { randomBytes, scryptSync } from "node:crypto";
@@ -8,7 +8,14 @@ export const baseConfig: BetterAuthOptions = {
   appName: "Rakoi Template",
   database: drizzleAdapter(db, {
     provider: "pg",
-    schema: { user: userTable, account: accountTable, session: sessionTable },
+    // Every table Better Auth uses must be listed: its schema check rejects all
+    // auth requests when one is missing.
+    schema: {
+      user: userTable,
+      account: accountTable,
+      session: sessionTable,
+      verification: verificationTable,
+    },
   }),
   session: {
     cookieCache: {
@@ -68,7 +75,7 @@ export const baseConfig: BetterAuthOptions = {
   },
   advanced: {
     defaultCookieAttributes: {
-      sameSite: "none",
+      sameSite: "lax",
       secure: true,
       httpOnly: true,
     },

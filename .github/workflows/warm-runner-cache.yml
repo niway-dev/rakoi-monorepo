@@ -1,0 +1,68 @@
+name: Warm Runner Cache
+
+# Fills the folder the self-hosted runner keeps between jobs: Node.js, Bun, node_modules and the
+# Playwright browser. RelayRunner saves that folder only after jobs from the default branch, so pull
+# requests read what this workflow leaves and never change it.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "bun.lock"
+      - "bunfig.toml"
+      - "**/package.json"
+      - "scripts/ci-cache.sh"
+      - "scripts/ci-install.sh"
+      - ".github/workflows/warm-runner-cache.yml"
+  schedule:
+    - cron: "0 7 * * 1,4" # RelayRunner drops a cache nobody used for 7 days
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-runner-cache
+  cancel-in-progress: false
+
+jobs:
+  # RelayRunner picks the runner: the relay bills no minutes, and the runner order
+  # in its dashboard decides who takes the job (the Mac mini first). One relay
+  # routes one job.
+  relay:
+    uses: relayrunner/actions/.github/workflows/relay.yml@v1
+    with:
+      os: linux
+
+  warm:
+    needs: relay
+    name: Save dependencies on the runner
+    runs-on: ${{ needs.relay.outputs.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      # Bun and the packages are downloaded again on purpose, so a bad copy never outlives one run.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+
+      - name: Install dependencies
+        run: ./scripts/ci-install.sh --clean
+
+      - name: Save Bun and node_modules
+        run: ./scripts/ci-cache.sh save
+
+      # Playwright keeps its browsers in ~/.cache/ms-playwright, which is already in the kept folder.
+      # It is replaced only when started by hand: a test run may be using the same files.
+      - name: Save the Playwright browser
+        working-directory: apps/rakoi-web
+        run: bunx playwright install ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }} chromium

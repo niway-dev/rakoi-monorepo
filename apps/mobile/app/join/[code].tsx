@@ -1,49 +1,52 @@
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { Check, X } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { Avatar } from "@/components/marea/avatar";
+import { Cta, IconButton } from "@/components/marea/buttons";
+import { FormError } from "@/components/marea/field";
+import { HeroScreen } from "@/components/marea/hero-screen";
+import { Icon } from "@/components/marea/icon";
+import { SectionHeading, StackHeader, goBack } from "@/components/marea/screen";
+import { PendingScreen } from "@/components/marea/states";
+import { useI18n } from "@/components/marea/i18n";
+import { useMarea } from "@/components/marea/theme";
+import { Caption, Title, Txt } from "@/components/marea/text";
+import { groupIntro } from "@/features/invites/group-intro";
 import { useInvitePreview, useJoinGroup } from "@/features/invites/hooks";
 import { extractInviteCode } from "@/features/invites/invite-code";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { errorMessage } from "@/lib/error-message";
+import { initials } from "@/lib/names";
 
 /**
- * Invite preview + join. Reached from the "Unirse" form or a deep link
- * (`mobile://join/CODE`). Mirrors the web's /join/$inviteCode: optionally claim
- * an offline member so past expenses carry over to the joining user.
+ * Invitation to a group. Reached from "¿Tienes un código?" or a deep link
+ * (`mobile://join/CODE`). Optionally claims a member without an account, so
+ * their past expenses carry over to the person joining.
  */
-export default function JoinGroupScreen() {
+export default function InvitationScreen() {
+  const { colors } = useMarea();
+  const { t } = useI18n();
   const params = useLocalSearchParams<{ code: string }>();
   const code = extractInviteCode(params.code ?? "");
   const preview = useInvitePreview(code);
   const join = useJoinGroup();
-  const [claimId, setClaimId] = useState<string | undefined>(undefined);
-  const tint = useThemeColor({}, "tint");
-  const icon = useThemeColor({}, "icon");
+  const [claimId, setClaimId] = useState<string>();
 
-  if (!code) {
+  if (!code || !preview.data) {
+    let error: string | null = null;
+    if (!code) error = t.join.invalidLink;
+    else if (preview.isError) {
+      error = errorMessage(preview.error, t.join.openError, t, {
+        "Not found": t.errors.api.inviteNotFound,
+      });
+    }
     return (
-      <ThemedView style={styles.centered}>
-        <Stack.Screen options={{ title: "Invitación" }} />
-        <ThemedText style={styles.error}>El enlace de invitación no es válido.</ThemedText>
-      </ThemedView>
-    );
-  }
-  if (preview.isPending) {
-    return (
-      <ThemedView style={styles.centered}>
-        <Stack.Screen options={{ title: "Invitación" }} />
-        <ActivityIndicator />
-      </ThemedView>
-    );
-  }
-  if (preview.isError) {
-    return (
-      <ThemedView style={styles.centered}>
-        <Stack.Screen options={{ title: "Invitación" }} />
-        <ThemedText style={styles.error}>{(preview.error as Error).message}</ThemedText>
-      </ThemedView>
+      <PendingScreen
+        header={<StackHeader close />}
+        error={error}
+        onRetry={code ? preview.refetch : undefined}
+      />
     );
   }
 
@@ -58,79 +61,76 @@ export default function JoinGroupScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: "Invitación" }} />
-      <ThemedText style={{ color: icon }}>Te invitaron a</ThemedText>
-      <ThemedText type="title">{group.name}</ThemedText>
-      {group.description ? <ThemedText>{group.description}</ThemedText> : null}
-      <ThemedText style={{ color: icon }}>
-        {group.memberCount} miembros · {group.currencyCode}
-      </ThemedText>
-
+    <HeroScreen
+      wavesHeight={380}
+      header={
+        <View style={styles.close}>
+          <IconButton icon={X} label={t.common.close} onPress={goBack} />
+        </View>
+      }
+      hero={
+        <>
+          <Txt weight={500} color={colors.text2}>
+            {t.join.invitedTo}
+          </Txt>
+          <Title size={44} style={styles.name}>
+            {group.name}
+          </Title>
+          <Txt style={styles.intro}>{groupIntro(group, t)}</Txt>
+        </>
+      }
+    >
       {!alreadyMember && offlineMembers.length > 0 ? (
-        <View style={styles.claim}>
-          <ThemedText type="defaultSemiBold">¿Ya te agregaron con otro nombre?</ThemedText>
-          <ThemedText style={{ color: icon }}>
-            Elige tu nombre para quedarte con tus gastos anteriores (opcional).
-          </ThemedText>
-          <View style={styles.chips}>
-            {offlineMembers.map((m) => {
-              const selected = m.id === claimId;
-              return (
-                <Pressable
-                  key={m.id}
-                  onPress={() => setClaimId(selected ? undefined : m.id)}
-                  style={[
-                    styles.chip,
-                    { borderColor: selected ? tint : icon },
-                    selected && { backgroundColor: tint },
-                  ]}
+        <View style={styles.claim} accessibilityRole="radiogroup">
+          <SectionHeading top={0}>{t.join.claimTitle}</SectionHeading>
+          <Caption style={styles.hint}>{t.join.claimHint}</Caption>
+          {offlineMembers.map((member, i) => {
+            const selected = member.id === claimId;
+            const last = i === offlineMembers.length - 1;
+            return (
+              <Pressable
+                key={member.id}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                accessibilityLabel={t.join.claimLabel(member.displayName)}
+                onPress={() => setClaimId(selected ? undefined : member.id)}
+                style={[
+                  styles.member,
+                  !last && { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
+                ]}
+              >
+                <Avatar letters={initials(member.displayName)} />
+                <Txt weight={selected ? 600 : 500} numberOfLines={1} style={styles.memberName}>
+                  {member.displayName}
+                </Txt>
+                {selected ? <Icon icon={Check} color={colors.accentText} /> : null}
+                <Caption
+                  weight={selected ? 600 : 400}
+                  color={selected ? colors.accentText : colors.text2}
                 >
-                  <ThemedText style={selected ? styles.chipSelected : undefined}>
-                    {m.displayName}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </View>
+                  {t.join.thisIsMe}
+                </Caption>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
-
-      {join.isError ? (
-        <ThemedText style={styles.error}>{(join.error as Error).message}</ThemedText>
-      ) : null}
-
+      {join.isError ? <FormError>{errorMessage(join.error, t.join.joinError, t)}</FormError> : null}
       {alreadyMember ? (
-        <Pressable
-          onPress={() => router.replace(`/group/${group.id}`)}
-          style={[styles.primary, { backgroundColor: tint }]}
-        >
-          <ThemedText style={styles.primaryText}>Ya eres miembro · Abrir grupo</ThemedText>
-        </Pressable>
+        <Cta label={t.join.openGroup} onPress={() => router.replace(`/group/${group.id}`)} />
       ) : (
-        <Pressable
-          onPress={handleJoin}
-          disabled={join.isPending}
-          style={[styles.primary, { backgroundColor: tint }, join.isPending && styles.disabled]}
-        >
-          <ThemedText style={styles.primaryText}>
-            {join.isPending ? "Uniéndote…" : "Unirme al grupo"}
-          </ThemedText>
-        </Pressable>
+        <Cta label={t.join.joinGroup} loading={join.isPending} onPress={handleJoin} />
       )}
-    </ThemedView>
+    </HeroScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 6 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
-  claim: { marginTop: 20, gap: 6 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipSelected: { color: "#fff", fontWeight: "600" },
-  primary: { marginTop: 28, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  primaryText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  disabled: { opacity: 0.6 },
-  error: { color: "#d93025", marginTop: 8 },
+  close: { height: 44, paddingHorizontal: 12 },
+  name: { paddingTop: 4, paddingBottom: 8 },
+  intro: { maxWidth: 320, paddingBottom: 12 },
+  claim: { paddingBottom: 20 },
+  hint: { paddingBottom: 4 },
+  member: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 68 },
+  memberName: { flex: 1 },
 });

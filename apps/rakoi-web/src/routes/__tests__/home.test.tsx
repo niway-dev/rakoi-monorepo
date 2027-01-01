@@ -20,8 +20,14 @@ vi.mock("@tanstack/react-router", () => ({
     routeObj.useRouteContext = mockUseRouteContext;
     return routeObj;
   },
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
+  Link: ({
+    children,
+    to,
+    ...rest
+  }: { children: React.ReactNode; to: string } & Record<string, unknown>) => (
+    <a href={to} {...(rest as Record<string, string>)}>
+      {children}
+    </a>
   ),
 }));
 
@@ -147,5 +153,38 @@ describe("HomePage", () => {
   it("renders footer text via i18n key", () => {
     renderHomePage();
     expect(screen.getByText("footer")).toBeInTheDocument();
+  });
+});
+
+describe("HomePage as a v2 screen", () => {
+  const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+
+  it("is a v2 screen with one h1 and a heading per feature", () => {
+    const { container } = renderHomePage();
+    expect(container.querySelector('[data-ui="v2"]')).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("hero.title");
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
+  });
+
+  it("offers sign up and sign in as links to a signed-out visitor", () => {
+    renderHomePage();
+    expect(screen.getByRole("link", { name: "hero.ctaStart" })).toHaveAttribute(
+      "href",
+      "/auth/signup",
+    );
+    expect(screen.getByRole("link", { name: "hero.ctaSignIn" })).toHaveAttribute(
+      "href",
+      "/auth/login",
+    );
+    expect(hrefs()).toEqual(["/auth/signup", "/auth/login", "/auth/signup"]);
+    // A button inside a link is two controls for one action.
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("sends a signed-in visitor to the inbox", () => {
+    mockUseRouteContext.mockReturnValue({ isAuthenticated: true });
+    renderHomePage();
+    expect(hrefs()).toEqual(["/inbox", "/inbox"]);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import SignInForm from "@/components/sign-in-form";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
 
 type AuthSearchParams = {
   redirect?: string;
@@ -9,11 +10,7 @@ type AuthSearchParams = {
 function LoginPage() {
   const { redirect: redirectTo } = Route.useSearch();
 
-  return (
-    <div className="mx-auto w-full mt-10 max-w-md p-6">
-      <SignInForm redirectTo={redirectTo} />
-    </div>
-  );
+  return <SignInForm redirectTo={redirectTo} />;
 }
 
 export const Route = createFileRoute("/auth/login")({
@@ -25,7 +22,7 @@ export const Route = createFileRoute("/auth/login")({
     const { isAuthenticated } = ctx.context;
     if (isAuthenticated) {
       const redirectTo = (ctx.search as AuthSearchParams).redirect;
-      throw redirect({ to: redirectTo ?? "/groups" });
+      throw redirect({ href: safeRedirect(redirectTo) });
     }
   },
 });

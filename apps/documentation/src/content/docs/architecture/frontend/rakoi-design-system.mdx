@@ -16,7 +16,7 @@ description: Token definitions, color palette, typography pairing, and component
 
 ## What It Does
 
-Defines the complete visual language for Rakoi using **two brand colors** and a **4-channel color system**. All token values use OKLch format throughout `packages/web-ui/src/styles.css`.
+Defines the complete visual language for Rakoi using **two brand colors** and a **4-channel color system**. All token values use OKLch format throughout `packages/web-ui/src/legacy/styles.css`.
 
 | Channel           | Token              | Role                       | Example                                                    |
 | ----------------- | ------------------ | -------------------------- | ---------------------------------------------------------- |
@@ -33,23 +33,23 @@ Defines the complete visual language for Rakoi using **two brand colors** and a 
 
 | Path                                                                 | Purpose                                                                                                        |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `packages/web-ui/src/styles.css`                                     | `@theme` block with all Rakoi tokens in OKLch; `.dark {}` override block; compat aliases for shadcn names      |
-| `packages/web-ui/src/components/button.tsx`                          | 7 variants: default (gradient), secondary, outline, ghost, positive, destructive, link                         |
-| `packages/web-ui/src/components/badge.tsx`                           | 6 variants: default, accent, gold, positive, negative, outline                                                 |
-| `packages/web-ui/src/components/card.tsx`                            | surface/border tokens, display font for CardTitle                                                              |
-| `packages/web-ui/src/components/input.tsx`                           | accent focus ring, negative invalid state                                                                      |
-| `packages/web-ui/src/components/select.tsx`                          | surface-hover focus states, accent border on focus                                                             |
-| `packages/web-ui/src/components/dropdown-menu.tsx`                   | surface-hover focus, text-negative destructive variant                                                         |
-| `packages/web-ui/src/components/dialog.tsx`                          | bg-surface, display font title                                                                                 |
-| `packages/web-ui/src/components/alert-dialog.tsx`                    | same surface tokens                                                                                            |
-| `packages/web-ui/src/components/table.tsx`                           | border-subtle row separators, surface-raised footer                                                            |
-| `packages/web-ui/src/components/skeleton.tsx`                        | surface-raised pulse                                                                                           |
-| `packages/web-ui/src/components/sonner.tsx`                          | CSS vars mapped to Rakoi surface/border/radius tokens                                                          |
+| `packages/web-ui/src/legacy/styles.css`                              | `@theme` block with all Rakoi tokens in OKLch; `.dark {}` override block; compat aliases for shadcn names      |
+| `packages/web-ui/src/legacy/components/button.tsx`                   | 7 variants: default (gradient), secondary, outline, ghost, positive, destructive, link                         |
+| `packages/web-ui/src/legacy/components/badge.tsx`                    | 6 variants: default, accent, gold, positive, negative, outline                                                 |
+| `packages/web-ui/src/legacy/components/card.tsx`                     | surface/border tokens, display font for CardTitle                                                              |
+| `packages/web-ui/src/legacy/components/input.tsx`                    | accent focus ring, negative invalid state                                                                      |
+| `packages/web-ui/src/legacy/components/select.tsx`                   | surface-hover focus states, accent border on focus                                                             |
+| `packages/web-ui/src/legacy/components/dropdown-menu.tsx`            | surface-hover focus, text-negative destructive variant                                                         |
+| `packages/web-ui/src/legacy/components/dialog.tsx`                   | bg-surface, display font title                                                                                 |
+| `packages/web-ui/src/legacy/components/alert-dialog.tsx`             | same surface tokens                                                                                            |
+| `packages/web-ui/src/legacy/components/table.tsx`                    | border-subtle row separators, surface-raised footer                                                            |
+| `packages/web-ui/src/legacy/components/skeleton.tsx`                 | surface-raised pulse                                                                                           |
+| `packages/web-ui/src/legacy/components/sonner.tsx`                   | CSS vars mapped to Rakoi surface/border/radius tokens                                                          |
 | `apps/rakoi-web/src/routes/__root.tsx`                               | Removed Google Fonts links; favicon updated to `.svg`; OKLch critical styles                                   |
 | `apps/rakoi-web/public/logo.svg`                                     | Full brand logo: R + Andean llama + gold coin stack (cyan + gold; transparent bg)                              |
 | `apps/rakoi-web/public/favicon.svg`                                  | Square favicon 2056×2056: dark bg, R + llama in cyan, gold coins                                               |
 | `packages/web-ui/package.json`                                       | Added `@fontsource-variable/inter` and `@fontsource-variable/space-grotesk`                                    |
-| `packages/web-ui/src/components/avatar.tsx`                          | Avatar component: Root, Image, Fallback, Badge, Group, GroupCount; sm/default/lg size variants via `data-size` |
+| `packages/web-ui/src/legacy/components/avatar.tsx`                   | Avatar component: Root, Image, Fallback, Badge, Group, GroupCount; sm/default/lg size variants via `data-size` |
 | `apps/rakoi-web/src/components/user-menu.tsx`                        | Replaced inline initial-span with `Avatar size="sm"` + `AvatarFallback`                                        |
 | `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | `PaidByAvatar` component with CSS hover tooltip; MembersDrawer inline span replaced                            |
 
@@ -59,7 +59,7 @@ N/A — purely presentational.
 
 ### Key Logic
 
-All tokens are defined once in `packages/web-ui/src/styles.css` inside a `@theme` block (not `@theme inline` — see Gotchas). Tailwind v4 outputs every `--color-{name}` as a CSS custom property on `:root` and generates `bg-*`, `text-*`, `border-*` utilities that reference them via `var()`. Light palette values are the `@theme` defaults; a `.dark {}` block overrides all color tokens when `.dark` is on `<html>`. No `tailwind.config.js` is needed. Legacy shadcn token names are kept as compat aliases (e.g. `--color-background` mirrors `--color-bg`) so third-party components continue to work.
+All tokens are defined once in `packages/web-ui/src/legacy/styles.css` inside a `@theme` block (not `@theme inline` — see Gotchas). Tailwind v4 outputs every `--color-{name}` as a CSS custom property on `:root` and generates `bg-*`, `text-*`, `border-*` utilities that reference them via `var()`. Light palette values are the `@theme` defaults; a `.dark {}` block overrides all color tokens when `.dark` is on `<html>`. No `tailwind.config.js` is needed. Legacy shadcn token names are kept as compat aliases (e.g. `--color-background` mirrors `--color-bg`) so third-party components continue to work.
 
 ## Light / Dark Theming
 
@@ -67,7 +67,7 @@ Light palette is the `@theme` default (`:root`). `.dark {}` selector overrides a
 
 ### Scrollbar styling
 
-`packages/web-ui/src/styles.css` sets scrollbar colors globally using two APIs:
+`packages/web-ui/src/legacy/styles.css` sets scrollbar colors globally using two APIs:
 
 1. **Standard** (`scrollbar-color`, `scrollbar-width`) — Chrome 121+, Firefox. Takes precedence over webkit pseudo-elements in Chrome.
 2. **Webkit** (`::-webkit-scrollbar-*`) — Safari fallback.
@@ -118,7 +118,7 @@ Self-hosted via Fontsource npm packages (zero external DNS):
 | `@fontsource-variable/space-grotesk` | Space Grotesk Variable | `font-display`            |
 | `@fontsource-variable/inter`         | Inter Variable         | `font-body` / `font-sans` |
 
-Both are imported in `packages/web-ui/src/styles.css` and bundled by Vite. No `<link rel="stylesheet">` in `__root.tsx` — fonts load with the CSS bundle, not via a separate network request.
+Both are imported in `packages/web-ui/src/legacy/styles.css` and bundled by Vite. No `<link rel="stylesheet">` in `__root.tsx` — fonts load with the CSS bundle, not via a separate network request.
 
 ## Testing
 

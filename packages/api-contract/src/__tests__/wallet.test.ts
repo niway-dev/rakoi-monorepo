@@ -1,7 +1,12 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
-import { walletContract, pendingBillCardSchema, walletDashboardSchema } from "../wallet.contract";
-import type { PendingBillCardRow, WalletDashboardRow } from "../wallet.contract";
+import {
+  walletContract,
+  pendingBillCardSchema,
+  paidBillCardSchema,
+  walletDashboardSchema,
+} from "../wallet.contract";
+import type { PendingBillCardRow, PaidBillCardRow, WalletDashboardRow } from "../wallet.contract";
 import { contract } from "../index";
 
 describe("wallet.contract", () => {
@@ -133,6 +138,9 @@ describe("wallet.contract", () => {
             status: "pending",
           },
         ],
+        paidBills: [],
+        expectedIncome: [],
+        totalsByCurrency: [],
         recentEntries: [],
       };
 
@@ -141,6 +149,8 @@ describe("wallet.contract", () => {
       if (result.success) {
         expect(result.data.pendingBills).toHaveLength(1);
         expect(result.data.pendingBills[0]!.dueDate).toBeInstanceOf(Date);
+        expect(result.data.paidBills).toEqual([]);
+        expect(result.data.totalsByCurrency).toEqual([]);
       }
     });
 
@@ -154,6 +164,13 @@ describe("wallet.contract", () => {
     it("exposes skipEntry route", () => {
       expect(walletContract.skipEntry).toBeDefined();
       expectTypeOf(walletContract.skipEntry).not.toBeNever();
+    });
+
+    it("exposes unskipEntry as PATCH /wallet/entries/{id}/unskip", () => {
+      expect(walletContract.unskipEntry["~orpc"].route).toMatchObject({
+        method: "PATCH",
+        path: "/wallet/entries/{id}/unskip",
+      });
     });
 
     it("exposes deleteBill route", () => {
@@ -279,5 +296,199 @@ describe("wallet.contract", () => {
         recentEntries: Array<any>;
       }>();
     });
+  });
+});
+
+describe("wallet.contract — mobile wallet additions", () => {
+  it("validates a paid bill card with paidAt", () => {
+    const result = paidBillCardSchema.safeParse({
+      entryId: "le_1",
+      billEntryId: "rbe_1",
+      billId: "rb_1",
+      name: "Internet",
+      category: "services",
+      amount: 8990,
+      baseAmount: 8990,
+      currency: "PEN",
+      dueDate: "2026-05-10",
+      note: null,
+      status: "confirmed",
+      paidAt: "2026-05-09",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.paidAt).toBeInstanceOf(Date);
+      expect(result.data.entryId).toBe("le_1");
+    }
+  });
+
+  it("requires paidAt on a paid bill card", () => {
+    const result = paidBillCardSchema.safeParse({
+      entryId: "le_1",
+      billEntryId: "rbe_1",
+      billId: "rb_1",
+      name: "Internet",
+      category: "services",
+      amount: 8990,
+      baseAmount: 8990,
+      currency: "PEN",
+      dueDate: "2026-05-10",
+      note: null,
+      status: "confirmed",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts totalsByCurrency in the dashboard", () => {
+    const result = walletDashboardSchema.safeParse({
+      month: "2026-05",
+      totalIn: 100000,
+      totalOut: 50000,
+      netBalance: 50000,
+      pendingBills: [],
+      paidBills: [],
+      expectedIncome: [],
+      totalsByCurrency: [
+        { currency: "PEN", totalIn: 100000, totalOut: 50000 },
+        { currency: "USD", totalIn: 0, totalOut: 2000 },
+      ],
+      recentEntries: [],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data?.totalsByCurrency).toHaveLength(2);
+    }
+  });
+
+  it("accepts an optional paidOn on createBill", () => {
+    const parsed = walletContract.createBill["~orpc"].inputSchema!.safeParse({
+      name: "Internet",
+      amount: 8990,
+      currency: "PEN",
+      category: "services",
+      dueDayOfMonth: 10,
+      paidOn: "2026-05-09",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.paidOn).toBeInstanceOf(Date);
+    }
+  });
+
+  it("exposes GET /wallet/group-recurring", () => {
+    expect(walletContract.getGroupRecurring["~orpc"].route).toMatchObject({
+      method: "GET",
+      path: "/wallet/group-recurring",
+    });
+  });
+
+  it("exports PaidBillCardRow with paidAt as a string", () => {
+    expectTypeOf<PaidBillCardRow>().toMatchTypeOf<{
+      entryId: string | null;
+      billEntryId: string;
+      billId: string;
+      name: string;
+      category: string;
+      amount: number;
+      baseAmount: number;
+      currency: string;
+      dueDate: string;
+      note: string | null;
+      status: string;
+      paidAt: string;
+    }>();
+  });
+});
+
+describe("wallet contract recurring income", () => {
+  it("includes expectedIncome on the wallet dashboard, paid or not", () => {
+    const validData = {
+      month: "2026-05",
+      totalIn: 300000,
+      totalOut: 0,
+      netBalance: 300000,
+      pendingBills: [],
+      paidBills: [],
+      expectedIncome: [
+        {
+          entryId: "entry-income",
+          billEntryId: "rbe-income",
+          billId: "bill-income",
+          name: "Sueldo",
+          category: "salary",
+          amount: 300000,
+          baseAmount: 300000,
+          currency: "PEN",
+          dueDate: "2026-05-01",
+          note: null,
+          status: "pending",
+          paidAt: null,
+        },
+        {
+          entryId: "entry-income-paid",
+          billEntryId: "rbe-income-paid",
+          billId: "bill-income",
+          name: "Sueldo",
+          category: "salary",
+          amount: 300000,
+          baseAmount: 300000,
+          currency: "PEN",
+          dueDate: "2026-04-30",
+          note: null,
+          status: "confirmed",
+          paidAt: "2026-05-01T00:00:00.000Z",
+        },
+      ],
+      totalsByCurrency: [],
+      recentEntries: [],
+    };
+
+    const result = walletDashboardSchema.safeParse(validData);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.expectedIncome).toHaveLength(2);
+      expect(result.data.expectedIncome[0]!.paidAt).toBeNull();
+      expect(result.data.expectedIncome[1]!.paidAt).toBeInstanceOf(Date);
+    }
+  });
+});
+
+describe("wallet contract recurring income inputs", () => {
+  it("accepts an optional type on createBill", () => {
+    const base = {
+      name: "Sueldo",
+      amount: 300000,
+      currency: "PEN",
+      category: "salary",
+      dueDayOfMonth: 1,
+    };
+    const income = walletContract.createBill["~orpc"].inputSchema!.safeParse({
+      ...base,
+      type: "income",
+    });
+    expect(income.success).toBe(true);
+    if (income.success) expect(income.data.type).toBe("income");
+
+    const omitted = walletContract.createBill["~orpc"].inputSchema!.safeParse(base);
+    expect(omitted.success).toBe(true);
+    if (omitted.success) expect(omitted.data.type).toBeUndefined();
+
+    const invalid = walletContract.createBill["~orpc"].inputSchema!.safeParse({
+      ...base,
+      type: "transfer",
+    });
+    expect(invalid.success).toBe(false);
+  });
+
+  it("accepts an optional type filter on listBills", () => {
+    const inputSchema = walletContract.listBills["~orpc"].inputSchema!;
+    expect(inputSchema.safeParse({}).success).toBe(true);
+    expect(inputSchema.safeParse({ type: "expense" }).success).toBe(true);
+
+    const income = inputSchema.safeParse({ type: "income" });
+    expect(income.success).toBe(true);
+    if (income.success) expect(income.data.type).toBe("income");
+
+    expect(inputSchema.safeParse({ type: "transfer" }).success).toBe(false);
   });
 });

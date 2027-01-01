@@ -9,6 +9,13 @@
     "**/.source/**",
     "**/.astro/**",
     "**/.expo/**",
-    "expo-env.d.ts"
+    "expo-env.d.ts",
+    "packages/infra-db/src/migrations/meta/**",
+    "packages/web-ui/src/components/ui/*.tsx",
+    "!packages/web-ui/src/components/ui/sidebar.tsx",
+    "packages/web-ui/src/lib/popup.tsx",
+    "packages/web-ui/src/lib/field-control.tsx",
+    "packages/web-ui/src/lib/tokens.stylex.ts",
+    "packages/web-ui/src/lib/*.css"
   ]
 }

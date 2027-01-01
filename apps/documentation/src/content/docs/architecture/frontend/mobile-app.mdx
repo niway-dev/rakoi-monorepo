@@ -1,43 +1,52 @@
 ---
 title: Mobile App
-description: Expo React Native mobile app with tab navigation and Better Auth integration
+description: Expo React Native app with file-based routes, the Marea design and a small fetch client
 ---
 
 ## Overview
 
-The mobile app is built with **Expo** and **React Native**, providing a native mobile experience. It shares domain logic with the web app through the `@rakoi/domain` package.
+The mobile app (`apps/mobile`) is built with **Expo**, **React Native** and **Expo Router**. It talks
+to `rakoi-api` over HTTPS through `apiFetch` (`lib/api-client.ts`), a plain `fetch` with its response types
+written by hand in each feature. It does not use the oRPC client of the web app.
 
-## Tab Structure
+How the screens are drawn, the decisions behind them and where they differ from the design canvas
+live in the feature doc `docs/features/mobile-marea.md`.
 
-The app uses a bottom tab navigator with three tabs:
+## Routes
 
-| Tab         | Screen        | Description                                                      |
-| ----------- | ------------- | ---------------------------------------------------------------- |
-| **Home**    | `index.tsx`   | Lists your entities with status badges, key info, and pagination |
-| **Explore** | `explore.tsx` | Discovery and exploration features                               |
-| **Profile** | `profile.tsx` | User info display and sign-out                                   |
+| Route                                 | Screen                                          |
+| ------------------------------------- | ----------------------------------------------- |
+| `(auth)/sign-in`, `(auth)/sign-up`    | Access                                          |
+| `(tabs)/index`                        | **Grupos**: overall balance and groups          |
+| `(tabs)/wallet`                       | **Billetera**: personal income, expenses, bills |
+| `(tabs)/activity`                     | **Actividad**: payments, expenses, requests     |
+| `profile`                             | Theme and sign-out                              |
+| `join/index`, `join/[code]`           | Join with a code or from a link                 |
+| `group/new`                           | Create a group                                  |
+| `group/[groupId]`                     | Expenses of a group                             |
+| `group/[groupId]/new-expense`         | Add an expense                                  |
+| `group/[groupId]/expense/[expenseId]` | Expense detail, and `edit` under it             |
+| `group/[groupId]/balances`            | Who pays whom, and the payment sheet            |
+| `group/[groupId]/{members,invite}`    | People and invite code                          |
+| `group/[groupId]/{spending,summary}`  | Your share by expense, and the shared summary   |
 
-## Profile Screen
+`app/_layout.tsx` sends signed-out people to `sign-in` and signed-in people out of it.
 
-The Profile tab displays the authenticated user's information and provides account actions:
+## Folders
 
-- **User name** — displayed as a subtitle heading
-- **Email** — shown below the name
-- **Sign Out** — ends the session and redirects to the sign-in screen
+- `app/` — routes: layout and calls
+- `components/marea/` — the design system of the app
+- `features/{name}/` — hooks, sheets and pure logic of a feature
+- `lib/` — API client, auth, storage, formatting
 
-## Shared Domain Package
+Pure logic is tested with Vitest next to its file (`bunx vitest run` in `apps/mobile`).
 
-The mobile app imports **only** from `@rakoi/domain` — the pure domain package with zero infrastructure dependencies. This is safe because everything in it is pure data: constants, types, and Zod schemas.
+## Shared packages
 
-Currently imported:
-
-- `@rakoi/domain/constants` — `YOUR_ENTITY_STATUS_INFO`, status labels, colors, and display constants
-- `@rakoi/domain/schemas` — `createYourEntitySchema` for client-side form validation
-
-The mobile app **must never** import from `@rakoi/db` or `@rakoi/application`. These are server-only packages. An ESLint `no-restricted-imports` rule enforces this — see [Application Layer & Package Architecture](/docs/application-layer) for details.
-
-This ensures entity statuses are displayed consistently across the web and mobile apps, while keeping server code out of the mobile JS bundle.
+The app imports `@rakoi/domain` (constants, schemas, types). It must never import `@rakoi/infra-*` or
+`@rakoi/application`, which are server-only; a lint rule enforces it.
 
 ## Authentication
 
-Authentication is handled via **Better Auth** using the same auth client pattern as the web app. See [Full-Stack Authentication](/docs/authentication) for details on the auth architecture.
+Better Auth through its Expo client. The session is kept in the device's secure storage, and the API
+client sends it as a `Cookie` header.

@@ -2,9 +2,11 @@ export const INVITE_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const INVITE_CODE_LENGTH = 8;
 
 export function generateInviteCode(): string {
+  // The alphabet length divides 256, so `byte % length` has no bias.
+  const bytes = crypto.getRandomValues(new Uint8Array(INVITE_CODE_LENGTH));
   let code = "";
-  for (let i = 0; i < INVITE_CODE_LENGTH; i++) {
-    code += INVITE_CODE_CHARS[Math.floor(Math.random() * INVITE_CODE_CHARS.length)];
+  for (const byte of bytes) {
+    code += INVITE_CODE_CHARS[byte % INVITE_CODE_CHARS.length];
   }
   return code;
 }

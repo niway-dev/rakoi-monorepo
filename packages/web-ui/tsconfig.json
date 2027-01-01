@@ -8,11 +8,12 @@
     "declarationMap": true,
     "sourceMap": true,
     "jsx": "react-jsx",
-    "lib": ["ESNext", "DOM"],
-    "types": ["react"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["react", "node"],
     "paths": {
-      "@/*": ["./src/*"]
-    }
+      "@rakoi/web-ui/*": ["./src/*"]
+    },
+    "baseUrl": "."
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]

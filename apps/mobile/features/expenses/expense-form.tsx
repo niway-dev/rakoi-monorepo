@@ -1,313 +1,413 @@
 import { SPLIT_TYPES } from "@rakoi/domain/constants";
 import type { SplitType } from "@rakoi/domain/constants";
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Check, ChevronRight, Trash2 } from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import { useThemeColor } from "@/hooks/use-theme-color";
-import { centsToInput, parseAmountToCents } from "@/lib/format";
-import { buildSplits, resolveSplitMode, validateSplit } from "./build-expense-input";
-import type { CreateExpenseInput, ExpenseRow, GroupMember } from "./types";
-
-interface ExpenseFormProps {
-  groupId: string;
-  members: GroupMember[];
-  currentMemberId: string;
-  /** When present, the form is in edit mode and prefills from this expense. */
-  initial?: ExpenseRow;
-  submitting?: boolean;
-  submitLabel: string;
-  onSubmit: (input: CreateExpenseInput) => void;
-}
-
-const SPLIT_LABELS: Record<SplitType, string> = {
-  [SPLIT_TYPES.EVEN]: "Igual",
-  [SPLIT_TYPES.AMOUNTS]: "Montos",
-  [SPLIT_TYPES.EXTRAS]: "Extras",
-};
-const SPLIT_MODES: SplitType[] = [SPLIT_TYPES.EVEN, SPLIT_TYPES.AMOUNTS, SPLIT_TYPES.EXTRAS];
+import { AmountInput } from "@/components/marea/amount-input";
+import { useI18n } from "@/components/marea/i18n";
+import { Cta, IconButton, TextButton } from "@/components/marea/buttons";
+import { Field, FormError, RowAmountInput } from "@/components/marea/field";
+import { Icon } from "@/components/marea/icon";
+import { CardFact, CardLink, NumberCard } from "@/components/marea/number-card";
+import { ValueRow } from "@/components/marea/row";
+import { Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
+import { OptionSheet } from "@/components/marea/sheet";
+import { useMarea } from "@/components/marea/theme";
+import { Caption, Figure, Txt } from "@/components/marea/text";
+import { formatDay } from "@/lib/dates";
+import {
+  centsToInput,
+  currencyExponent,
+  formatAmount,
+  isLongFigure,
+  parseAmountToCents,
+  typedAmount,
+} from "@/lib/format";
+import { shortNames } from "@/lib/names";
+import {
+  buildPayers,
+  buildSplits,
+  evenSplitMembers,
+  parseMemberAmounts,
+  resolveSplitMode,
+  validateSplit,
+} from "./build-expense-input";
+import { assignedHint, extrasSentence, paidBySentence, payerLabel } from "./expense-view";
+import type { CreateExpenseInput, ExpenseRow, GroupDetailResult } from "./types";
 
 /**
- * Create/edit an expense with the three split models the API/domain support:
- * - **even**: split equally among the selected members.
- * - **amounts**: each member's exact share (must sum to the total).
- * - **extras**: an even shared pool + a per-member extra on top.
- * The split math is the shared `@rakoi/domain` engine — same as the web.
+ * The screen that creates or edits an expense. The split math is the shared
+ * `@rakoi/domain` engine, the same the web uses.
  */
 export function ExpenseForm({
-  groupId,
-  members,
-  currentMemberId,
+  detail,
   initial,
+  draft,
+  refreshing = false,
   submitting,
-  submitLabel,
+  submitError,
   onSubmit,
-}: ExpenseFormProps) {
-  const memberIds = useMemo(() => members.map((m) => m.id), [members]);
+  onDelete,
+}: {
+  detail: GroupDetailResult;
+  /** When present, the form edits this expense. */
+  initial?: ExpenseRow;
+  /** Values prefilled from Agregar; the form still creates a new expense. */
+  draft?: { amount: string; description: string };
+  /** The group is being refetched: saving now could leave someone out of the split. */
+  refreshing?: boolean;
+  submitting: boolean;
+  submitError: string | null;
+  onSubmit: (input: CreateExpenseInput) => void;
+  onDelete?: () => void;
+}) {
+  const { colors } = useMarea();
+  const { locale, t } = useI18n();
+  const splitOptions: { value: SplitType; label: string }[] = [
+    { value: SPLIT_TYPES.EVEN, label: t.expenseForm.splitOptions.even },
+    { value: SPLIT_TYPES.AMOUNTS, label: t.expenseForm.splitOptions.amounts },
+    { value: SPLIT_TYPES.EXTRAS, label: t.expenseForm.splitOptions.extras },
+  ];
+  const { group, members, currentMemberId } = detail;
+  const currency = group.currencyCode;
+  const decimalPlaces = currencyExponent(currency);
+  const memberIds = members.map((m) => m.id);
+  const names = shortNames(members, currentMemberId, t);
+  const initialMode = resolveSplitMode(initial?.splitType);
 
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : "");
-  const [payerId, setPayerId] = useState(initial?.paidBy[0]?.memberId ?? currentMemberId);
-  const [splitMode, setSplitMode] = useState<SplitType>(() => resolveSplitMode(initial?.splitType));
-  const [selected, setSelected] = useState<Set<string>>(() =>
-    initial &&
-    resolveSplitMode(initial?.splitType) === SPLIT_TYPES.EVEN &&
-    initial.splits.length > 0
-      ? new Set(initial.splits.map((s) => s.memberId))
-      : new Set(memberIds),
+  const [description, setDescription] = useState(initial?.description ?? draft?.description ?? "");
+  const [amount, setAmount] = useState(
+    initial
+      ? centsToInput(initial.amount, decimalPlaces)
+      : typedAmount(draft?.amount ?? "", decimalPlaces),
   );
+  // Null keeps the original payers of an expense that several people paid.
+  const [payerId, setPayerId] = useState<string | null>(() => {
+    if (!initial) return currentMemberId;
+    return initial.paidBy.length === 1 ? initial.paidBy[0]!.memberId : null;
+  });
+  const [splitMode, setSplitMode] = useState<SplitType>(initialMode);
+  const [toggledIds, setToggledIds] = useState<string[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
-    initial && resolveSplitMode(initial?.splitType) === SPLIT_TYPES.AMOUNTS
-      ? Object.fromEntries(initial.splits.map((s) => [s.memberId, centsToInput(s.amount)]))
-      : {},
-  );
-  const [extras, setExtras] = useState<Record<string, string>>(() =>
-    initial && resolveSplitMode(initial?.splitType) === SPLIT_TYPES.EXTRAS
+    initial && initialMode === SPLIT_TYPES.AMOUNTS
       ? Object.fromEntries(
-          initial.splits
-            .filter((s) => (s.extraAmount ?? 0) > 0)
-            .map((s) => [s.memberId, centsToInput(s.extraAmount)]),
+          initial.splits.map((s) => [s.memberId, centsToInput(s.amount, decimalPlaces)]),
         )
       : {},
   );
+  const [extras, setExtras] = useState<Record<string, string>>(() =>
+    initial && initialMode === SPLIT_TYPES.EXTRAS
+      ? Object.fromEntries(
+          initial.splits
+            .filter((s) => s.extraAmount > 0)
+            .map((s) => [s.memberId, centsToInput(s.extraAmount, decimalPlaces)]),
+        )
+      : {},
+  );
+  const [choosing, setChoosing] = useState<"payer" | "split" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const tint = useThemeColor({}, "tint");
-  const icon = useThemeColor({}, "icon");
-  const text = useThemeColor({}, "text");
+  const cents = parseAmountToCents(amount, decimalPlaces) ?? 0;
+  const selected = evenSplitMembers({
+    memberIds,
+    originalIds:
+      initial && initialMode === SPLIT_TYPES.EVEN && initial.splits.length > 0
+        ? initial.splits.map((s) => s.memberId)
+        : undefined,
+    toggledIds,
+  });
+  const amountsCents = parseMemberAmounts(amounts, memberIds, decimalPlaces);
+  const extrasCents = parseMemberAmounts(extras, memberIds, decimalPlaces);
+  const splitInputs = {
+    splitMode,
+    cents,
+    memberIds,
+    selectedIds: selected,
+    amountsCents,
+    extrasMap: new Map(Object.entries(extrasCents).filter(([, extra]) => extra > 0)),
+    currency,
+  };
+  const check = validateSplit(splitInputs, t);
+  const parts: Record<string, number> = check.valid
+    ? Object.fromEntries(buildSplits(splitInputs).map((s) => [s.memberId, s.amount]))
+    : {};
 
-  const cents = parseAmountToCents(amount) ?? 0;
+  const count = {
+    [SPLIT_TYPES.EVEN]: selected.length,
+    [SPLIT_TYPES.AMOUNTS]: Object.values(amountsCents).filter((part) => part > 0).length,
+    [SPLIT_TYPES.EXTRAS]: memberIds.length,
+  }[splitMode];
 
-  const amountsCents = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const m of members) map[m.id] = parseAmountToCents(amounts[m.id] ?? "") ?? 0;
-    return map;
-  }, [members, amounts]);
-  const amountsSum = Object.values(amountsCents).reduce((a, b) => a + b, 0);
+  const payer = payerId
+    ? (names[payerId] ?? initial?.paidBy[0]?.displayName ?? "")
+    : payerLabel(initial!, names, t);
 
-  const extrasMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const m of members) {
-      const e = parseAmountToCents(extras[m.id] ?? "") ?? 0;
-      if (e > 0) map.set(m.id, e);
-    }
-    return map;
-  }, [members, extras]);
-  const totalExtras = Array.from(extrasMap.values()).reduce((a, b) => a + b, 0);
-
-  const selectedIds = memberIds.filter((id) => selected.has(id));
-  const splitInputs = { splitMode, cents, memberIds, selectedIds, amountsCents, extrasMap };
+  const payerSentence = paidBySentence(
+    payerId ? [{ memberId: payerId, displayName: payer, amount: cents }] : initial!.paidBy,
+    names,
+    currentMemberId,
+    t,
+  );
 
   function handleSubmit() {
     const trimmed = description.trim();
-    if (!trimmed) return setError("Ponle una descripción al gasto.");
-    const check = validateSplit(splitInputs);
-    if (!check.valid) return setError(check.message ?? "Revisa la división.");
-
+    if (!check.valid) return setError(check.message ?? t.expenseForm.errors.reviewSplit);
+    if (!trimmed) return setError(t.expenseForm.errors.description);
+    const payers = buildPayers({ cents, payerId, initial: initial?.paidBy });
+    if (!payers) {
+      return setError(t.expenseForm.errors.multiplePayers);
+    }
     setError(null);
     onSubmit({
-      groupId,
+      groupId: group.id,
       description: trimmed,
       amount: cents,
       splitType: splitMode,
-      payers: [{ memberId: payerId, amount: cents }],
+      payers,
       splits: buildSplits(splitInputs),
     });
   }
 
-  function toggleSelected(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  function toggle(id: string) {
+    // Someone has to pay for it.
+    if (selected.length === 1 && selected[0] === id) return;
+    setToggledIds((current) =>
+      current.includes(id) ? current.filter((other) => other !== id) : [...current, id],
+    );
   }
 
-  const remaining = cents - amountsSum;
-  const sharedPool = cents - totalExtras;
-
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <ThemedText type="defaultSemiBold">Descripción</ThemedText>
-      <TextInput
-        value={description}
-        onChangeText={setDescription}
-        placeholder="Ej. Cena, Uber, mercado"
-        placeholderTextColor={icon}
-        style={[styles.input, { color: text, borderColor: icon }]}
-      />
-
-      <ThemedText type="defaultSemiBold" style={styles.label}>
-        Monto total
-      </ThemedText>
-      <TextInput
-        value={amount}
-        onChangeText={setAmount}
-        placeholder="0.00"
-        placeholderTextColor={icon}
-        keyboardType="decimal-pad"
-        style={[styles.input, { color: text, borderColor: icon }]}
-      />
-
-      <ThemedText type="defaultSemiBold" style={styles.label}>
-        Pagado por
-      </ThemedText>
-      <View style={styles.chips}>
-        {members.map((m) => {
-          const sel = m.id === payerId;
-          return (
-            <Pressable
-              key={m.id}
-              onPress={() => setPayerId(m.id)}
-              style={[
-                styles.chip,
-                { borderColor: sel ? tint : icon },
-                sel && { backgroundColor: tint },
-              ]}
-            >
-              <ThemedText style={sel ? styles.chipSelected : undefined}>{m.displayName}</ThemedText>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <ThemedText type="defaultSemiBold" style={styles.label}>
-        División
-      </ThemedText>
-      <View style={styles.chips}>
-        {SPLIT_MODES.map((mode) => {
-          const sel = mode === splitMode;
-          return (
-            <Pressable
-              key={mode}
-              onPress={() => setSplitMode(mode)}
-              style={[
-                styles.chip,
-                { borderColor: sel ? tint : icon },
-                sel && { backgroundColor: tint },
-              ]}
-            >
-              <ThemedText style={sel ? styles.chipSelected : undefined}>
-                {SPLIT_LABELS[mode]}
-              </ThemedText>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {splitMode === SPLIT_TYPES.EVEN ? (
-        <View style={styles.splitBox}>
-          <ThemedText style={[styles.hint, { color: icon }]}>
-            Tocá para incluir/excluir. Se divide igual entre {selected.size}.
-          </ThemedText>
-          {members.map((m) => {
-            const on = selected.has(m.id);
-            return (
-              <Pressable
-                key={m.id}
-                onPress={() => toggleSelected(m.id)}
-                style={[styles.memberRow, { borderBottomColor: icon }]}
-              >
-                <ThemedText style={{ color: on ? text : icon }}>{m.displayName}</ThemedText>
-                <ThemedText style={{ color: on ? tint : icon }}>{on ? "✓" : "○"}</ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : splitMode === SPLIT_TYPES.AMOUNTS ? (
-        <View style={styles.splitBox}>
-          {members.map((m) => (
-            <View key={m.id} style={[styles.memberRow, { borderBottomColor: icon }]}>
-              <ThemedText>{m.displayName}</ThemedText>
-              <TextInput
-                value={amounts[m.id] ?? ""}
-                onChangeText={(v) => setAmounts((p) => ({ ...p, [m.id]: v }))}
-                placeholder="0.00"
-                placeholderTextColor={icon}
-                keyboardType="decimal-pad"
-                style={[styles.memberInput, { color: text, borderColor: icon }]}
-              />
-            </View>
-          ))}
-          <ThemedText style={[styles.hint, { color: remaining === 0 ? tint : "#d93025" }]}>
-            {remaining === 0
-              ? "Cuadra exacto ✓"
-              : remaining > 0
-                ? `Faltan por asignar: ${(remaining / 100).toFixed(2)}`
-                : `Te pasaste: ${(-remaining / 100).toFixed(2)}`}
-          </ThemedText>
-        </View>
-      ) : (
-        <View style={styles.splitBox}>
-          <ThemedText style={[styles.hint, { color: icon }]}>
-            El extra de cada uno sale del total; el resto se divide igual.
-          </ThemedText>
-          {members.map((m) => (
-            <View key={m.id} style={[styles.memberRow, { borderBottomColor: icon }]}>
-              <ThemedText>{m.displayName}</ThemedText>
-              <TextInput
-                value={extras[m.id] ?? ""}
-                onChangeText={(v) => setExtras((p) => ({ ...p, [m.id]: v }))}
-                placeholder="+0.00"
-                placeholderTextColor={icon}
-                keyboardType="decimal-pad"
-                style={[styles.memberInput, { color: text, borderColor: icon }]}
-              />
-            </View>
-          ))}
-          <ThemedText style={[styles.hint, { color: sharedPool > 0 ? icon : "#d93025" }]}>
-            Pozo compartido: {(sharedPool / 100).toFixed(2)}
-          </ThemedText>
-        </View>
-      )}
-
-      {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
-
-      <Pressable
-        onPress={handleSubmit}
-        disabled={submitting}
-        style={[styles.submit, { backgroundColor: tint }, submitting && styles.submitDisabled]}
+    <>
+      <Screen
+        header={
+          <StackHeader close title={initial ? t.common.editExpense : t.common.newExpense}>
+            {onDelete ? (
+              <IconButton icon={Trash2} label={t.common.deleteExpense} onPress={onDelete} />
+            ) : null}
+          </StackHeader>
+        }
+        footer={
+          <>
+            <FormError>{error ?? submitError}</FormError>
+            <Cta
+              quiet
+              label={initial ? t.expenseForm.saveChanges : t.common.addExpense}
+              loading={submitting}
+              disabled={refreshing}
+              onPress={handleSubmit}
+            />
+          </>
+        }
       >
-        <ThemedText style={styles.submitText}>{submitting ? "Guardando…" : submitLabel}</ThemedText>
-      </Pressable>
-    </ScrollView>
+        <NumberCard
+          wide={isLongFigure(amount)}
+          label={initial ? t.expenseForm.cost : t.expenseForm.howMuch}
+          footer={
+            initial ? (
+              <>
+                <CardLink label={payerSentence} onPress={() => setChoosing("payer")} />
+                <CardFact>{formatDay(initial.createdAt, locale)}</CardFact>
+              </>
+            ) : (
+              <>
+                <CardFact>{group.name}</CardFact>
+                <CardFact>{t.expenseForm.between(count)}</CardFact>
+              </>
+            )
+          }
+        >
+          <AmountInput
+            label={t.expenseForm.totalAmount}
+            value={amount}
+            onChange={setAmount}
+            currency={currency}
+            color={colors.ink}
+            autoFocus={!initial}
+          />
+        </NumberCard>
+
+        <View style={styles.description}>
+          <Field
+            label={t.expenseForm.whatFor}
+            placeholder={t.expenseForm.whatForPlaceholder}
+            size={20}
+            value={description}
+            onChangeText={setDescription}
+          />
+        </View>
+        {initial ? null : (
+          <ValueRow
+            label={t.expenseForm.paidBy}
+            value={payer}
+            strong="value"
+            after={<Icon icon={ChevronRight} color={colors.text2} />}
+            onPress={() => setChoosing("payer")}
+          />
+        )}
+
+        <SectionHeading
+          top={16}
+          action={
+            <TextButton
+              label={
+                splitMode === SPLIT_TYPES.EVEN ? t.expenseForm.sameSplit : t.expenseForm.changeSplit
+              }
+              onPress={() => setChoosing("split")}
+            />
+          }
+        >
+          {t.expenseForm.splitHeadings[splitMode]}
+        </SectionHeading>
+        {splitMode === SPLIT_TYPES.EVEN
+          ? members.map((member) => (
+              <SelectableMember
+                key={member.id}
+                name={names[member.id]!}
+                selected={selected.includes(member.id)}
+                part={formatAmount(parts[member.id] ?? 0, currency)}
+                onPress={() => toggle(member.id)}
+              />
+            ))
+          : null}
+        {splitMode === SPLIT_TYPES.AMOUNTS ? (
+          <>
+            <Caption style={styles.hint}>
+              {assignedHint(
+                cents - Object.values(amountsCents).reduce((sum, part) => sum + part, 0),
+                cents,
+                currency,
+                t,
+              )}
+            </Caption>
+            {members.map((member) => (
+              <View key={member.id} style={styles.amountRow}>
+                <Txt weight={500} style={styles.fill}>
+                  {names[member.id]}
+                </Txt>
+                <RowAmountInput
+                  label={t.expenseForm.amountLabel(names[member.id] ?? member.displayName)}
+                  value={amounts[member.id] ?? ""}
+                  currency={currency}
+                  onChange={(value) => setAmounts((all) => ({ ...all, [member.id]: value }))}
+                />
+              </View>
+            ))}
+          </>
+        ) : null}
+        {splitMode === SPLIT_TYPES.EXTRAS ? (
+          <>
+            <Caption style={styles.hint}>
+              {cents > 0 && !check.valid
+                ? check.message
+                : extrasSentence({
+                    total: cents,
+                    extras: extrasCents,
+                    count: memberIds.length,
+                    names,
+                    currentMemberId,
+                    currency,
+                    t,
+                  })}
+            </Caption>
+            {members.map((member) => (
+              <View key={member.id} style={styles.amountRow}>
+                <View style={styles.fill}>
+                  <Txt weight={500}>{names[member.id]}</Txt>
+                  {check.valid ? (
+                    <Caption>
+                      {t.expenseForm.pays(formatAmount(parts[member.id] ?? 0, currency))}
+                    </Caption>
+                  ) : null}
+                </View>
+                <RowAmountInput
+                  prefix="+"
+                  label={t.expenseForm.extraLabel(names[member.id] ?? member.displayName)}
+                  value={extras[member.id] ?? ""}
+                  currency={currency}
+                  onChange={(value) => setExtras((all) => ({ ...all, [member.id]: value }))}
+                />
+              </View>
+            ))}
+          </>
+        ) : null}
+      </Screen>
+
+      {choosing === "payer" ? (
+        <OptionSheet
+          title={t.expenseForm.whoPaid}
+          options={members.map((m) => ({ value: m.id, label: names[m.id]! }))}
+          selected={payerId ?? undefined}
+          onSelect={setPayerId}
+          onClose={() => setChoosing(null)}
+        />
+      ) : null}
+      {choosing === "split" ? (
+        <OptionSheet
+          title={t.expenseForm.howSplit}
+          options={splitOptions}
+          selected={splitMode}
+          onSelect={setSplitMode}
+          onClose={() => setChoosing(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SelectableMember({
+  name,
+  selected,
+  part,
+  onPress,
+}: {
+  name: string;
+  selected: boolean;
+  part: string;
+  onPress: () => void;
+}) {
+  const { colors } = useMarea();
+  const { t } = useI18n();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={name}
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      style={styles.member}
+    >
+      <View
+        style={[
+          styles.box,
+          selected
+            ? { backgroundColor: colors.cyan, borderColor: colors.cyan }
+            : { borderColor: colors.borderStrong },
+        ]}
+      >
+        {selected ? <Icon icon={Check} size={14} color={colors.ink} /> : null}
+      </View>
+      <Txt weight={500} color={selected ? colors.text : colors.text2} style={styles.fill}>
+        {name}
+      </Txt>
+      <Figure color={selected ? colors.text : colors.text2}>
+        {selected ? part : t.expenseForm.noShare}
+      </Figure>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 8 },
-  label: { marginTop: 12 },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipSelected: { color: "#fff", fontWeight: "600" },
-  splitBox: { marginTop: 8, gap: 2 },
-  memberRow: {
-    flexDirection: "row",
+  fill: { flex: 1, minWidth: 0 },
+  description: { paddingTop: 20 },
+  hint: { marginBottom: 8 },
+  amountRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58 },
+  member: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52 },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    justifyContent: "center",
   },
-  memberInput: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    minWidth: 100,
-    textAlign: "right",
-    fontSize: 16,
-  },
-  hint: { fontSize: 13, marginTop: 6 },
-  error: { color: "#d93025", marginTop: 8 },
-  submit: { marginTop: 20, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  submitDisabled: { opacity: 0.6 },
-  submitText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

@@ -1,6 +1,10 @@
+import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import { Lock, LogIn, UserPlus } from "lucide-react";
-import { Button, Avatar, AvatarFallback, Card } from "@rakoi/web-ui";
+import { useTranslations } from "@rakoi/i18n";
+import { Button, Card } from "@rakoi/web-ui/v2";
+import { colors, layout, typography } from "@rakoi/web-ui/lib/tokens.stylex";
+import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { getMemberColor } from "@/lib/member-color";
 import { fakeAmount } from "@/lib/fake-amount";
 import { formatAmount } from "@/lib/format";
@@ -39,48 +43,35 @@ export function ExpenseBreakdownTeaser({
   currency,
   redirectPath,
 }: ExpenseBreakdownTeaserProps) {
-  const gridCols = `minmax(140px, 1fr) repeat(${members.length}, minmax(64px, 1fr)) minmax(70px, auto)`;
+  const t = useTranslations("publicPages");
+  const columns = `minmax(140px, 1fr) repeat(${members.length}, minmax(64px, 1fr)) minmax(70px, auto)`;
 
   return (
-    <section className="mb-6">
-      <h2 className="font-display font-bold text-base text-fg mb-3 flex items-center gap-2">
-        Expense Breakdown
-        <Lock className="size-3.5 text-fg-muted" />
+    <section {...stylex.props(styles.section)}>
+      <h2 {...stylex.props(text.title, styles.heading)}>
+        {t("breakdownTitle")}
+        <Lock size={14} aria-hidden="true" {...stylex.props(styles.muted)} />
       </h2>
 
-      <Card className="relative overflow-hidden">
-        {/* Fake grid (blurred by overlay) */}
-        <div className="overflow-auto" aria-hidden="true">
-          <div className="grid text-xs" style={{ gridTemplateColumns: gridCols }}>
-            {/* Header row */}
-            <div className="px-3 py-2 border-r border-b border-border-subtle font-mono uppercase tracking-wider text-fg-muted text-[10px]">
-              Expense ↓ / Person →
-            </div>
-            {members.map((m) => {
-              const color = getMemberColor(m.member_id);
-              return (
-                <div
-                  key={m.member_id}
-                  className="flex flex-col items-center justify-center gap-1 py-2 border-b border-l border-border-subtle"
-                >
-                  <Avatar size="sm">
-                    <AvatarFallback
-                      className={`${color.tw.bg} ${color.tw.text} text-[10px] font-bold`}
-                    >
-                      {m.display_name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className={`text-[10px] font-semibold ${color.tw.text}`}>
-                    {m.display_name.charAt(0).toUpperCase()}
-                  </span>
-                </div>
-              );
-            })}
-            <div className="px-2 py-2 border-b border-l border-border-subtle font-mono text-[10px] text-gold-400 text-right uppercase tracking-wide">
-              Total
-            </div>
+      <Card style={styles.card}>
+        {/* Made-up figures, blurred under the overlay and hidden from assistive technology. */}
+        <div aria-hidden="true" {...stylex.props(styles.scroller)}>
+          <div {...stylex.props(styles.grid(columns))}>
+            <div {...stylex.props(styles.cell, styles.corner)}>{t("breakdownCorner")}</div>
+            {members.map((m) => (
+              <div
+                key={m.member_id}
+                {...stylex.props(
+                  styles.cell,
+                  styles.member,
+                  styles.ink(getMemberColor(m.member_id).hex),
+                )}
+              >
+                {m.display_name.charAt(0).toUpperCase()}
+              </div>
+            ))}
+            <div {...stylex.props(styles.cell, styles.total)}>{t("breakdownTotal")}</div>
 
-            {/* Fake expense rows */}
             {Array.from({ length: FAKE_ROW_COUNT }, (_, row) => (
               <FakeExpenseRow
                 key={row}
@@ -88,35 +79,36 @@ export function ExpenseBreakdownTeaser({
                 label={FAKE_LABELS[row] ?? `Expense ${row + 1}`}
                 members={members}
                 currency={currency}
+                blankLabel={t("breakdownBlank")}
               />
             ))}
           </div>
         </div>
 
-        {/* Lock overlay */}
-        <div className="absolute inset-0 backdrop-blur-sm bg-surface/80 flex flex-col items-center justify-center gap-4 p-6 text-center">
-          <Lock className="size-6 text-fg-muted" />
+        <div {...stylex.props(styles.overlay)}>
+          <Lock size={24} aria-hidden="true" {...stylex.props(styles.muted)} />
           <div>
-            <p className="font-display font-bold text-sm text-fg mb-1">
-              See the full expense breakdown
-            </p>
-            <p className="text-xs text-fg-secondary leading-relaxed max-w-xs">
-              Sign up to see every expense, who paid what, and how amounts were split.
-            </p>
+            <p {...stylex.props(styles.lockedTitle)}>{t("breakdownLockedTitle")}</p>
+            <p {...stylex.props(styles.lockedDesc)}>{t("breakdownLockedDesc")}</p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2 w-full max-w-xs">
-            <Link to="/auth/signup" search={{ redirect: redirectPath }} className="flex-1">
-              <Button className="w-full" size="sm">
-                <UserPlus className="size-3.5" />
-                Sign up free
-              </Button>
-            </Link>
-            <Link to="/auth/login" search={{ redirect: redirectPath }} className="flex-1">
-              <Button variant="outline" className="w-full" size="sm">
-                <LogIn className="size-3.5" />
-                Log in
-              </Button>
-            </Link>
+          <div {...stylex.props(styles.actions)}>
+            <Button
+              nativeButton={false}
+              render={<Link to="/auth/signup" search={{ redirect: redirectPath }} />}
+              style={styles.action}
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              {t("signUpFree")}
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link to="/auth/login" search={{ redirect: redirectPath }} />}
+              style={styles.action}
+            >
+              <LogIn size={16} aria-hidden="true" />
+              {t("logIn")}
+            </Button>
           </div>
         </div>
       </Card>
@@ -129,11 +121,13 @@ function FakeExpenseRow({
   label,
   members,
   currency,
+  blankLabel,
 }: {
   row: number;
   label: string;
   members: TeaserMember[];
   currency: string;
+  blankLabel: string;
 }) {
   let rowTotal = 0;
   const cells = members.map((m) => {
@@ -146,32 +140,129 @@ function FakeExpenseRow({
 
   return (
     <>
-      <div
-        data-testid="fake-expense-row"
-        className="px-3 py-2.5 border-r border-b border-border-subtle text-fg-secondary truncate"
-      >
+      <div data-testid="fake-expense-row" {...stylex.props(styles.cell, styles.label)}>
         {label}
       </div>
-      {cells.map((cell) => {
-        const color = getMemberColor(cell.memberId);
-        return (
-          <div
-            key={cell.memberId}
-            className={`px-2 py-2.5 border-l border-b border-border-subtle text-right font-mono text-[11px] ${
-              cell.blank
-                ? "text-fg-muted"
-                : cell.payer
-                  ? `${color.tw.bg} ${color.tw.text} font-bold`
-                  : "text-fg-secondary"
-            }`}
-          >
-            {cell.blank ? "n/a" : formatAmount(cell.amount, currency)}
-          </div>
-        );
-      })}
-      <div className="px-2 py-2.5 border-l border-b border-border-subtle text-right font-mono text-[11px] text-gold-400">
+      {cells.map((cell) => (
+        <div
+          key={cell.memberId}
+          {...stylex.props(
+            styles.cell,
+            styles.figure,
+            cell.blank && styles.muted,
+            !cell.blank && cell.payer && styles.ink(getMemberColor(cell.memberId).hex),
+          )}
+        >
+          {cell.blank ? blankLabel : formatAmount(cell.amount, currency)}
+        </div>
+      ))}
+      <div {...stylex.props(styles.cell, styles.figure, styles.total)}>
         {formatAmount(rowTotal, currency)}
       </div>
     </>
   );
 }
+
+const styles = stylex.create({
+  section: {
+    marginBottom: layout.space6,
+  },
+  heading: {
+    alignItems: "center",
+    display: "flex",
+    fontSize: 16,
+    gap: layout.space2,
+    marginBottom: layout.space3,
+  },
+  muted: {
+    color: colors.mutedForeground,
+  },
+  card: {
+    // The overlay is taken out of the flow, so the card keeps room for it.
+    minHeight: 300,
+    overflow: "hidden",
+    paddingBlock: 0,
+    position: "relative",
+  },
+  scroller: {
+    overflow: "hidden",
+  },
+  grid: (columns: string) => ({
+    display: "grid",
+    fontSize: 12,
+    gridTemplateColumns: columns,
+  }),
+  cell: {
+    borderBottomColor: colors.border,
+    borderBottomStyle: "solid",
+    borderBottomWidth: 1,
+    borderInlineStartColor: colors.border,
+    borderInlineStartStyle: "solid",
+    borderInlineStartWidth: 1,
+    paddingBlock: layout.space3,
+    paddingInline: layout.space2,
+  },
+  corner: {
+    color: colors.mutedForeground,
+    fontSize: 10,
+    textTransform: "uppercase",
+  },
+  member: {
+    fontWeight: 700,
+    textAlign: "center",
+  },
+  ink: (hex: string) => ({
+    backgroundColor: `color-mix(in oklab, ${hex} 18%, transparent)`,
+    color: hex,
+    fontWeight: 700,
+  }),
+  label: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  figure: {
+    fontFamily: typography.fontMono,
+    fontSize: 11,
+    textAlign: "end",
+  },
+  total: {
+    textAlign: "end",
+  },
+  overlay: {
+    alignItems: "center",
+    backdropFilter: "blur(4px)",
+    backgroundColor: `color-mix(in oklab, ${colors.card} 82%, transparent)`,
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.space4,
+    inset: 0,
+    justifyContent: "center",
+    padding: layout.space6,
+    position: "absolute",
+    textAlign: "center",
+  },
+  lockedTitle: {
+    fontSize: 14,
+    fontWeight: 700,
+    margin: 0,
+    marginBottom: layout.space1,
+  },
+  lockedDesc: {
+    color: colors.mutedForeground,
+    fontSize: 13,
+    lineHeight: 1.5,
+    margin: 0,
+    maxWidth: 320,
+  },
+  actions: {
+    display: "flex",
+    flexDirection: { default: "column", "@media (min-width: 640px)": "row" },
+    gap: layout.space2,
+    maxWidth: 320,
+    width: "100%",
+  },
+  action: {
+    flexGrow: 1,
+  },
+});

@@ -1,0 +1,63 @@
+import { useLocalSearchParams } from "expo-router";
+import { StyleSheet, View } from "react-native";
+
+import { BarRow } from "@/components/marea/bar-row";
+import { useI18n } from "@/components/marea/i18n";
+import { CardFact, MoneyCard } from "@/components/marea/number-card";
+import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
+import { Notice, PendingScreen } from "@/components/marea/states";
+import { spendingByExpense } from "@/features/expenses/expense-view";
+import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
+import { errorMessage } from "@/lib/error-message";
+import { formatAmount } from "@/lib/format";
+
+/** What your share of the group went to. Expenses have no category to group by. */
+export default function SpendingScreen() {
+  const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { t } = useI18n();
+  const detail = useGroupDetail(groupId);
+  const balances = useGroupExpenses(groupId);
+  const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
+
+  if (!detail.data || !balances.data) {
+    const error = detail.error ?? balances.error;
+    return (
+      <PendingScreen
+        header={<StackHeader />}
+        error={error ? errorMessage(error, t.spending.loadError, t) : null}
+        onRetry={refresh}
+      />
+    );
+  }
+
+  const { group, currentMemberId } = detail.data;
+  const { expenses, totalExpenses } = balances.data;
+  const currency = group.currencyCode;
+  const { total, items } = spendingByExpense(expenses, currentMemberId);
+
+  return (
+    <Screen header={<StackHeader />} onRefresh={refresh}>
+      <PageTitle subtitle={group.name}>{t.spending.title}</PageTitle>
+      <MoneyCard
+        amount={total}
+        currency={currency}
+        label={t.spending.yourShare}
+        footer={<CardFact>{t.group.total(formatAmount(totalExpenses, currency))}</CardFact>}
+      />
+      <View style={styles.list}>
+        {items.map((item, i) => (
+          <BarRow
+            key={item.id}
+            name={item.description}
+            amount={formatAmount(item.amount, currency)}
+            ratio={item.ratio}
+            highlight={i === 0}
+          />
+        ))}
+      </View>
+      {items.length === 0 ? <Notice>{t.spending.empty}</Notice> : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ list: { paddingTop: 16 } });

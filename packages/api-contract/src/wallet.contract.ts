@@ -40,6 +40,7 @@ const recurringBillSchema = z.object({
   amount: z.number(),
   currency: z.string(),
   category: z.string(),
+  type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
   dueDayOfMonth: z.number(),
   active: z.boolean(),
   createdAt: z.coerce.date(),
@@ -72,12 +73,40 @@ const pendingBillCardSchema = z.object({
   status: z.string(),
 });
 
+const paidBillCardSchema = pendingBillCardSchema.extend({
+  paidAt: z.coerce.date(),
+});
+
+const incomeCardSchema = pendingBillCardSchema.extend({
+  paidAt: z.coerce.date().nullable(),
+});
+
+const totalsByCurrencySchema = z.object({
+  currency: z.string(),
+  totalIn: z.number(),
+  totalOut: z.number(),
+});
+
+const groupRecurringSchema = z.object({
+  configId: z.string(),
+  groupId: z.string(),
+  groupName: z.string(),
+  name: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+  frequency: z.string(),
+  userShare: z.number(),
+});
+
 const walletDashboardSchema = z.object({
   month: z.string(),
   totalIn: z.number(),
   totalOut: z.number(),
   netBalance: z.number(),
   pendingBills: z.array(pendingBillCardSchema),
+  paidBills: z.array(paidBillCardSchema),
+  expectedIncome: z.array(incomeCardSchema),
+  totalsByCurrency: z.array(totalsByCurrencySchema),
   recentEntries: z.array(ledgerEntrySchema),
 });
 
@@ -88,6 +117,11 @@ export const walletContract = {
     .route({ method: "GET", path: "/wallet/dashboard" })
     .input(z.object({ month: z.string().optional() }))
     .output(apiResponseSchema(walletDashboardSchema)),
+
+  getGroupRecurring: oc
+    .route({ method: "GET", path: "/wallet/group-recurring" })
+    .input(z.object({}))
+    .output(apiResponseSchema(z.array(groupRecurringSchema))),
 
   listEntries: oc
     .route({ method: "GET", path: "/wallet/entries" })
@@ -135,7 +169,11 @@ export const walletContract = {
 
   listBills: oc
     .route({ method: "GET", path: "/wallet/bills" })
-    .input(z.object({}))
+    .input(
+      z.object({
+        type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
+      }),
+    )
     .output(apiResponseSchema(z.array(recurringBillSchema))),
 
   createBill: oc
@@ -146,8 +184,10 @@ export const walletContract = {
         amount: z.number().int().positive(),
         currency: z.string(),
         category: z.string(),
+        type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
         dueDayOfMonth: z.number().int().min(1).max(31),
         active: z.boolean().optional(),
+        paidOn: z.coerce.date().optional(),
       }),
     )
     .output(apiResponseSchema(recurringBillSchema)),
@@ -169,6 +209,11 @@ export const walletContract = {
 
   skipEntry: oc
     .route({ method: "PATCH", path: "/wallet/entries/{id}/skip" })
+    .input(z.object({ id: z.string() }))
+    .output(apiResponseSchema(ledgerEntrySchema)),
+
+  unskipEntry: oc
+    .route({ method: "PATCH", path: "/wallet/entries/{id}/unskip" })
     .input(z.object({ id: z.string() }))
     .output(apiResponseSchema(ledgerEntrySchema)),
 
@@ -221,8 +266,18 @@ export type LedgerEntryRow = JsonifiedValue<z.infer<typeof ledgerEntrySchema>>;
 export type RecurringBillRow = JsonifiedValue<z.infer<typeof recurringBillSchema>>;
 export type RecurringBillEntryRow = JsonifiedValue<z.infer<typeof recurringBillEntrySchema>>;
 export type PendingBillCardRow = JsonifiedValue<z.infer<typeof pendingBillCardSchema>>;
+export type PaidBillCardRow = JsonifiedValue<z.infer<typeof paidBillCardSchema>>;
+export type IncomeCardRow = JsonifiedValue<z.infer<typeof incomeCardSchema>>;
+export type GroupRecurringRow = JsonifiedValue<z.infer<typeof groupRecurringSchema>>;
 export type WalletDashboardRow = JsonifiedValue<z.infer<typeof walletDashboardSchema>>;
 
 // ── Exported schemas (for testing and validation) ──
 
-export { pendingBillCardSchema, walletDashboardSchema };
+export {
+  pendingBillCardSchema,
+  paidBillCardSchema,
+  incomeCardSchema,
+  totalsByCurrencySchema,
+  groupRecurringSchema,
+  walletDashboardSchema,
+};

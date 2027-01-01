@@ -50,11 +50,13 @@ bun install
    | `BETTER_AUTH_SECRET` | fullstack-fn-only | `openssl rand -base64 32`               |
    | `BETTER_AUTH_URL`    | fullstack-fn-only | App URL (e.g., `http://localhost:3000`) |
 
-4. Push the database schema:
+4. Create the tables in a new database:
 
 ```bash
-bun run db:push
+bun run db:migrate
 ```
+
+If `db:push` created your database, run `DATABASE_URL="<url>" bun run db:baseline` once first.
 
 5. Start the development server:
 
@@ -97,10 +99,12 @@ rakoi/
 
 ### Database
 
-- `bun run db:push` -- Push schema changes to database
 - `bun run db:studio` -- Open Drizzle Studio (database GUI)
 - `bun run db:generate` -- Generate migration files
-- `bun run db:migrate` -- Run database migrations
+- `bun run db:migrate` -- Run database migrations; stops if one deletes something
+- `bun run db:migrate:deletions` -- Also run migrations that delete something, after the deploy
+- `bun run db:baseline` -- Adopt migrations on a database built with `db:push` (once)
+- `bun run db:push` -- Push the schema to a disposable database, never to production
 
 ### Code Quality
 

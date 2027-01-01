@@ -27,8 +27,8 @@ export function MarkdownContent({
   return (
     <div
       className={cn(
-        "markdown-content",
-        variant === "compact" && "markdown-content-compact",
+        "markdown-content-v2",
+        variant === "compact" && "markdown-content-v2-compact",
         className,
       )}
     >

@@ -30,6 +30,7 @@ import {
 import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
+import { formatMoneyForNotification } from "./format-money";
 
 const db = createDatabaseClient(env.DATABASE_URL);
 
@@ -109,7 +110,7 @@ export const paymentsRouter = impl.router({
   }),
 
   sendReminder: impl.sendReminder.use(authMiddleware).handler(async ({ input, context }) => {
-    const { groupId, debtorMemberId, amount } = input;
+    const { groupId, debtorMemberId, amount, currency } = input;
     const userId = context.user.id;
 
     const membership = await memberRepo.verifyActiveMembership(groupId, userId);
@@ -144,13 +145,16 @@ export const paymentsRouter = impl.router({
       });
     }
 
-    const displayAmount = (amount / 100).toFixed(2);
+    const displayAmount = formatMoneyForNotification(
+      amount,
+      currency ?? group?.currencyCode ?? "PEN",
+    );
 
     await notificationRepo.create({
       userId: debtor.userId,
       type: NOTIFICATION_TYPES.SETTLEMENT_REQUEST,
-      title: `${context.user.name} reminds you: S/${displayAmount}`,
-      body: `You owe S/${displayAmount} in ${group?.name ?? "a group"}`,
+      title: `${context.user.name} reminds you: ${displayAmount}`,
+      body: `You owe ${displayAmount} in ${group?.name ?? "a group"}`,
       data: JSON.stringify({
         group_id: groupId,
         amount,

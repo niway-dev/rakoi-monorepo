@@ -21,6 +21,12 @@ describe("recurringBillTable schema", () => {
   it("has deletedAt column", () => {
     expect(recurringBillTable.deletedAt).toBeDefined();
   });
+
+  it("has a not-null type column defaulting to expense", () => {
+    expect(recurringBillTable.type).toBeDefined();
+    expect(recurringBillTable.type.notNull).toBe(true);
+    expect(recurringBillTable.type.default).toBe("expense");
+  });
 });
 
 describe("ledgerEntryTable schema", () => {

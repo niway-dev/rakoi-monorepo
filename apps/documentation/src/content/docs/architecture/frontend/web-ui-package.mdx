@@ -14,6 +14,8 @@ tags:
 
 The `@rakoi/web-ui` package is a shared UI component library that provides reusable React components, styles, and utilities for all applications in the monorepo.
 
+> **Two generations live here while the web app moves to Web v2.** This page describes the Tailwind components, now in `src/legacy/` and still exported from `@rakoi/web-ui`. New screens import the StyleX components from `@rakoi/web-ui/v2`. The package README (`packages/web-ui/README.md`) explains how to use, add and update those. `components.json` now configures the CLI for v2 only, so the shadcn commands below no longer add legacy components.
+
 ## Overview
 
 The web-ui package centralizes:
@@ -83,10 +85,10 @@ Or from the root directory:
 npx shadcn@latest add dialog --cwd packages/web-ui
 ```
 
-3. **Export the component** from `src/index.ts`:
+3. **Export the component** from `src/legacy/index.ts`:
 
 ```tsx
-// packages/web-ui/src/index.ts
+// packages/web-ui/src/legacy/index.ts
 export * from "./components/dialog";
 ```
 
@@ -124,14 +126,14 @@ The design system is fully documented in **[Rakoi Design System](rakoi-design-sy
 
 Key facts:
 
-- All tokens are defined in `packages/web-ui/src/styles.css` inside a `@theme inline` block using **OKLch** color format.
+- All tokens are defined in `packages/web-ui/src/legacy/styles.css` inside a `@theme inline` block using **OKLch** color format.
 - Tailwind v4 auto-generates `bg-*`, `text-*`, `border-*` utilities from every `--color-{name}` variable — no `tailwind.config.js` needed.
 - Brand accent: Cyan `oklch(0.80 0.13 212)` — independent from green (positive) and red (negative) semantic tokens.
 - Compat aliases for legacy shadcn names (`--color-background`, `--color-primary`, etc.) are kept to avoid breaking third-party code.
 
 ### Adding a Custom Token
 
-Add to the `@theme inline` block in `packages/web-ui/src/styles.css`:
+Add to the `@theme inline` block in `packages/web-ui/src/legacy/styles.css`:
 
 ```css
 @theme inline {
@@ -190,16 +192,16 @@ import { Button } from "@rakoi/web-ui/components/button";
 
 ### 3. Add Components to Exports
 
-When adding new components, always export them from `src/index.ts`:
+When adding new components, always export them from `src/legacy/index.ts`:
 
 ```tsx
-// packages/web-ui/src/index.ts
+// packages/web-ui/src/legacy/index.ts
 export * from "./components/your-new-component";
 ```
 
 ### 4. Keep Styles Centralized
 
-All theme-related styles should be in `packages/web-ui/src/styles.css`. Don't duplicate theme variables in app-specific CSS files.
+All theme-related styles should be in `packages/web-ui/src/legacy/styles.css`. Don't duplicate theme variables in app-specific CSS files.
 
 ### 5. Use Theme Colors
 
@@ -244,25 +246,7 @@ If shadcn CLI can't find components:
 
 ### components.json
 
-Located at `packages/web-ui/components.json`. This file configures shadcn/ui:
-
-```json
-{
-  "style": "base-lyra",
-  "rsc": false,
-  "tsx": true,
-  "tailwind": {
-    "config": "tailwind.config.ts",
-    "css": "src/styles.css",
-    "baseColor": "neutral",
-    "cssVariables": true
-  },
-  "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils"
-  }
-}
-```
+Located at `packages/web-ui/components.json`. It points the shadcn CLI at the `@niway` registry and the v2 folders. See the package README.
 
 ### tailwind.config.ts
 

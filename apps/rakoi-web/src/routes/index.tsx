@@ -1,5 +1,9 @@
+import * as stylex from "@stylexjs/stylex";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button, Card, CardContent } from "@rakoi/web-ui";
+import { Button, Card, CardContent } from "@rakoi/web-ui/v2";
+import { colors, layout, radius } from "@rakoi/web-ui/lib/tokens.stylex";
+import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
+import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { ArrowRight, Layers, Shield, Smartphone, Users, Wallet } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 
@@ -11,6 +15,12 @@ export function HomePage() {
   const t = useTranslations("home");
   const context = Route.useRouteContext();
   const { isAuthenticated } = context;
+
+  const syllables = [
+    { syllable: t("name.ra"), word: t("name.rakiy"), meaning: t("name.toSplit") },
+    { syllable: t("name.ko"), word: t("name.qori"), meaning: t("name.money") },
+    { syllable: t("name.i"), word: t("name.ayni"), meaning: t("name.reciprocity") },
+  ];
 
   const features = [
     {
@@ -46,149 +56,296 @@ export function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-bg">
-      {/* Hero Section */}
-      <div className="relative container mx-auto px-4 py-20 md:py-28">
-        {/* Accent glow */}
-        <div
-          className="pointer-events-none absolute inset-0 flex items-start justify-center"
-          aria-hidden="true"
-        >
-          <div
-            className="w-[600px] h-[300px] rounded-full"
-            style={{
-              background:
-                "radial-gradient(ellipse at center, oklch(0.80 0.13 212 / 6%) 0%, transparent 70%)",
-              filter: "blur(40px)",
-            }}
-          />
-        </div>
-
-        <div className="max-w-2xl mx-auto text-center space-y-8 relative">
-          {/* Logo */}
-          <img src="/logo.svg" alt="Rakoi" className="h-16 w-auto mx-auto" />
-
-          {/* Headline */}
-          <div className="space-y-1">
-            <h1 className="font-display font-extrabold text-5xl md:text-6xl tracking-tight text-fg leading-[1.12]">
-              {t("hero.title")}
-            </h1>
-            <h2 className="font-display font-extrabold text-5xl md:text-6xl tracking-tight text-accent leading-[1.12]">
+    <div data-ui="v2" {...stylex.props(styles.page)}>
+      <section {...stylex.props(styles.hero)}>
+        <div aria-hidden="true" {...stylex.props(styles.glow)} />
+        <div {...stylex.props(styles.heroContent)}>
+          <img src="/logo.svg" alt="Rakoi" {...stylex.props(styles.logo)} />
+          <div>
+            <h1 {...stylex.props(text.title, styles.display)}>{t("hero.title")}</h1>
+            <h2 {...stylex.props(text.title, styles.display, styles.displayAccent)}>
               {t("hero.subtitle")}
             </h2>
           </div>
-
-          <p className="text-base text-fg-secondary max-w-[480px] mx-auto leading-relaxed">
-            {t("hero.desc")}
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          <p {...stylex.props(styles.lead)}>{t("hero.desc")}</p>
+          <div {...stylex.props(styles.actions)}>
             {isAuthenticated ? (
-              <Link to="/groups">
-                <Button size="lg">
-                  {t("hero.ctaDashboard")} <ArrowRight />
-                </Button>
-              </Link>
+              <Button size="lg" nativeButton={false} render={<Link to="/inbox" />}>
+                {t("hero.ctaDashboard")} <ArrowRight size={16} aria-hidden="true" />
+              </Button>
             ) : (
               <>
-                <Link to="/auth/signup">
-                  <Button size="lg">
-                    {t("hero.ctaStart")} <ArrowRight />
-                  </Button>
-                </Link>
-                <Link to="/auth/login">
-                  <Button size="lg" variant="outline">
-                    {t("hero.ctaSignIn")}
-                  </Button>
-                </Link>
+                <Button size="lg" nativeButton={false} render={<Link to="/auth/signup" />}>
+                  {t("hero.ctaStart")} <ArrowRight size={16} aria-hidden="true" />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link to="/auth/login" />}
+                >
+                  {t("hero.ctaSignIn")}
+                </Button>
               </>
             )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Brand Story Section */}
-      <div className="container mx-auto px-4 py-12">
-        <div className="max-w-2xl mx-auto text-center space-y-6">
-          <p className="text-xs uppercase tracking-widest text-fg-muted font-medium">
-            {t("name.heading")}
-          </p>
-          <h2 className="font-display font-bold text-2xl text-fg tracking-tight">
-            {t("name.subheading")}
-          </h2>
-          <p className="text-sm text-fg-secondary leading-relaxed max-w-lg mx-auto">
-            {t("name.from")}
-          </p>
-          <div className="grid grid-cols-3 gap-4 pt-2">
-            <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
-              <p className="font-display font-extrabold text-2xl text-accent">{t("name.ra")}</p>
-              <p className="text-xs font-medium text-fg">{t("name.rakiy")}</p>
-              <p className="text-xs text-fg-secondary">{t("name.toSplit")}</p>
-            </div>
-            <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
-              <p className="font-display font-extrabold text-2xl text-accent">{t("name.ko")}</p>
-              <p className="text-xs font-medium text-fg">{t("name.qori")}</p>
-              <p className="text-xs text-fg-secondary">{t("name.money")}</p>
-            </div>
-            <div className="space-y-2 p-4 rounded-xl border border-border bg-surface">
-              <p className="font-display font-extrabold text-2xl text-accent">{t("name.i")}</p>
-              <p className="text-xs font-medium text-fg">{t("name.ayni")}</p>
-              <p className="text-xs text-fg-secondary">{t("name.reciprocity")}</p>
-            </div>
-          </div>
+      <section {...stylex.props(styles.section, styles.story)}>
+        <p {...stylex.props(styles.eyebrow)}>{t("name.heading")}</p>
+        <h2 {...stylex.props(text.title, styles.sectionTitle)}>{t("name.subheading")}</h2>
+        <p {...stylex.props(styles.storyText)}>{t("name.from")}</p>
+        <ul {...stylex.props(styles.syllables)}>
+          {syllables.map((item) => (
+            <li key={item.syllable} {...stylex.props(styles.syllable)}>
+              <p {...stylex.props(styles.syllableMark)}>{item.syllable}</p>
+              <p {...stylex.props(styles.syllableWord)}>{item.word}</p>
+              <p {...stylex.props(styles.syllableMeaning)}>{item.meaning}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section {...stylex.props(styles.section, styles.features)}>
+        <h2 {...stylex.props(text.title, styles.sectionTitle)}>{t("features.heading")}</h2>
+        <div {...stylex.props(styles.featureGrid)}>
+          {features.map((feature) => (
+            <Card key={feature.title}>
+              <CardContent style={styles.feature}>
+                <div {...stylex.props(styles.featureIcon)}>
+                  <feature.icon size={16} aria-hidden="true" />
+                </div>
+                <h3 {...stylex.props(styles.featureTitle)}>{feature.title}</h3>
+                <p {...stylex.props(styles.featureText)}>{feature.description}</p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* Features Section */}
-      <div className="container mx-auto px-4 py-16">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="font-display font-bold text-2xl text-fg text-center mb-10 tracking-tight">
-            {t("features.heading")}
-          </h2>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {features.map((feature) => (
-              <Card key={feature.title}>
-                <CardContent className="space-y-3 p-5">
-                  <div className="size-9 rounded-lg bg-accent-muted border border-accent-border flex items-center justify-center">
-                    <feature.icon className="size-4 text-accent" />
-                  </div>
-                  <h3 className="font-display font-bold text-sm text-fg">{feature.title}</h3>
-                  <p className="text-fg-secondary text-xs/relaxed">{feature.description}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* CTA Section */}
-      <div className="container mx-auto px-4 py-16">
-        <Card
-          className="max-w-2xl mx-auto border-accent-border"
-          style={{ boxShadow: "0 0 40px oklch(0.80 0.13 212 / 6%)" }}
-        >
-          <CardContent className="text-center space-y-5 p-10">
-            <h2 className="font-display font-bold text-2xl text-fg tracking-tight">
+      <section {...stylex.props(styles.section, styles.cta)}>
+        <Card style={styles.ctaCard}>
+          <CardContent style={styles.ctaContent}>
+            <h2 {...stylex.props(text.title, styles.sectionTitle)}>
               {isAuthenticated ? t("cta.authenticatedHeading") : t("cta.anonymousHeading")}
             </h2>
-            <p className="text-fg-secondary text-sm">
+            <p {...stylex.props(styles.ctaText)}>
               {isAuthenticated ? t("cta.authenticatedSubheading") : t("cta.anonymousSubheading")}
             </p>
-            <Link to={isAuthenticated ? "/groups" : "/auth/signup"}>
-              <Button size="lg">
-                {isAuthenticated ? t("cta.authenticatedButton") : t("cta.anonymousButton")}{" "}
-                <ArrowRight />
-              </Button>
-            </Link>
+            <Button
+              size="lg"
+              nativeButton={false}
+              render={<Link to={isAuthenticated ? "/inbox" : "/auth/signup"} />}
+            >
+              {isAuthenticated ? t("cta.authenticatedButton") : t("cta.anonymousButton")}{" "}
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
           </CardContent>
         </Card>
-      </div>
+      </section>
 
-      {/* Footer */}
-      <footer className="container mx-auto px-4 py-8 border-t border-border">
-        <p className="text-center text-xs text-fg-muted">{t("footer")}</p>
+      <footer {...stylex.props(styles.footer)}>
+        <p {...stylex.props(styles.footerText)}>{t("footer")}</p>
       </footer>
     </div>
   );
 }
+
+const WIDE = "@media (min-width: 640px)";
+const MEDIUM = "@media (min-width: 768px)";
+const LARGE = "@media (min-width: 1024px)";
+
+const styles = stylex.create({
+  page: {
+    minHeight: "100vh",
+  },
+  hero: {
+    paddingBlock: { default: 80, [MEDIUM]: 112 },
+    paddingInline: layout.space4,
+    position: "relative",
+  },
+  glow: {
+    backgroundImage: `radial-gradient(ellipse at center, color-mix(in oklab, ${brand.cyan} 12%, transparent) 0%, transparent 70%)`,
+    height: 300,
+    insetInline: 0,
+    marginInline: "auto",
+    maxWidth: 600,
+    pointerEvents: "none",
+    position: "absolute",
+    top: 0,
+  },
+  heroContent: {
+    alignItems: "center",
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.space8,
+    marginInline: "auto",
+    maxWidth: 672,
+    position: "relative",
+    textAlign: "center",
+  },
+  logo: {
+    height: 64,
+    width: "auto",
+  },
+  display: {
+    fontSize: { default: 48, [MEDIUM]: 60 },
+    fontWeight: 800,
+    margin: 0,
+  },
+  displayAccent: {
+    color: brand.textAccent,
+  },
+  lead: {
+    color: colors.mutedForeground,
+    fontSize: 16,
+    lineHeight: 1.6,
+    margin: 0,
+    maxWidth: 480,
+  },
+  actions: {
+    alignItems: "center",
+    alignSelf: "center",
+    display: "flex",
+    flexDirection: { default: "column", [WIDE]: "row" },
+    gap: layout.space3,
+  },
+  section: {
+    boxSizing: "content-box",
+    marginInline: "auto",
+    paddingInline: layout.space4,
+    textAlign: "center",
+  },
+  story: {
+    maxWidth: 672,
+    paddingBlock: 48,
+  },
+  eyebrow: {
+    color: colors.mutedForeground,
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: "0.1em",
+    marginBottom: layout.space6,
+    marginTop: 0,
+    textTransform: "uppercase",
+  },
+  sectionTitle: {
+    fontSize: 24,
+  },
+  storyText: {
+    color: colors.mutedForeground,
+    fontSize: 14,
+    lineHeight: 1.6,
+    marginBlock: layout.space6,
+    marginInline: "auto",
+    maxWidth: 512,
+  },
+  syllables: {
+    display: "grid",
+    gap: layout.space4,
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    listStyleType: "none",
+    margin: 0,
+    padding: 0,
+  },
+  syllable: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    borderStyle: "solid",
+    borderWidth: 1,
+    padding: layout.space4,
+  },
+  syllableMark: {
+    color: brand.textAccent,
+    fontSize: 24,
+    fontWeight: 800,
+    margin: 0,
+  },
+  syllableWord: {
+    fontSize: 13,
+    fontWeight: 600,
+    marginBlock: layout.space2,
+  },
+  syllableMeaning: {
+    color: colors.mutedForeground,
+    fontSize: 13,
+    margin: 0,
+  },
+  features: {
+    maxWidth: 1024,
+    paddingBlock: 64,
+  },
+  featureGrid: {
+    display: "grid",
+    gap: 14,
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr)",
+      [MEDIUM]: "repeat(2, minmax(0, 1fr))",
+      [LARGE]: "repeat(3, minmax(0, 1fr))",
+    },
+    marginTop: 40,
+    textAlign: "start",
+  },
+  feature: {
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.space3,
+    padding: 20,
+  },
+  featureIcon: {
+    alignItems: "center",
+    backgroundColor: colors.secondary,
+    borderRadius: radius.lg,
+    color: brand.textAccent,
+    display: "flex",
+    height: 36,
+    justifyContent: "center",
+    width: 36,
+  },
+  featureTitle: {
+    fontSize: 14,
+    fontWeight: 700,
+    margin: 0,
+  },
+  featureText: {
+    color: colors.mutedForeground,
+    fontSize: 13,
+    lineHeight: 1.6,
+    margin: 0,
+  },
+  cta: {
+    maxWidth: 672,
+    paddingBlock: 64,
+  },
+  ctaCard: {
+    borderColor: brand.borderStrong,
+    boxShadow: `0 0 40px color-mix(in oklab, ${brand.cyan} 8%, transparent)`,
+  },
+  ctaContent: {
+    alignItems: "center",
+    display: "flex",
+    flexDirection: "column",
+    gap: 20,
+    padding: 40,
+  },
+  ctaText: {
+    color: colors.mutedForeground,
+    fontSize: 14,
+    margin: 0,
+  },
+  footer: {
+    borderTopColor: colors.border,
+    borderTopStyle: "solid",
+    borderTopWidth: 1,
+    paddingBlock: layout.space8,
+    paddingInline: layout.space4,
+  },
+  footerText: {
+    color: colors.mutedForeground,
+    fontSize: 12,
+    margin: 0,
+    textAlign: "center",
+  },
+});

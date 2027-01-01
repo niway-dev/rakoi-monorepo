@@ -22,6 +22,7 @@ export function createQueryClient() {
           queryKey: JSON.stringify(query.queryKey),
         });
         console.error("[QueryCache]", error);
+        if (query.meta?.reportsOwnErrors) return;
         toast.error("Something went wrong. Please try again.", {
           action: {
             label: "retry",

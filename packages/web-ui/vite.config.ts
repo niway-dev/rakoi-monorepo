@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import dts from "vite-plugin-dts";
-import { resolve } from "node:path";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { libInjectCss } from "vite-plugin-lib-inject-css";
 import tailwindcss from "@tailwindcss/vite";
@@ -11,21 +10,18 @@ export default defineConfig({
     tsconfigPaths(),
     react(),
     dts({
-      entryRoot: "src",
+      entryRoot: "src/legacy",
+      // Only the legacy Tailwind library is built; the v2 tree ships as source.
+      include: ["src/legacy/**/*"],
       outDir: "dist",
       insertTypesEntry: true,
     }),
     libInjectCss(),
     tailwindcss(),
   ],
-  resolve: {
-    alias: {
-      "@": resolve(__dirname, "./src"),
-    },
-  },
   build: {
     lib: {
-      entry: "src/index.ts",
+      entry: "src/legacy/index.ts",
       name: "WebUI",
       fileName: (format) => `index.${format}.js`,
       formats: ["es"],

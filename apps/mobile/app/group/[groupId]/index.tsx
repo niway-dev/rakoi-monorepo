@@ -1,95 +1,162 @@
-import { Stack, router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { Ellipsis, Share2, UserPlus } from "lucide-react-native";
+import { useState } from "react";
 
-import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { ExpenseListItem } from "@/features/expenses/expense-list-item";
+import { IconButton, TextButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
+import { Fab } from "@/components/marea/fab";
+import { People } from "@/components/marea/icon";
+import { CardFact, CardLink, MoneyCard } from "@/components/marea/number-card";
+import { Row, RowFigure } from "@/components/marea/row";
+import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
+import { OptionSheet } from "@/components/marea/sheet";
+import { Notice, PendingScreen } from "@/components/marea/states";
+import { myShare, payerLabel } from "@/features/expenses/expense-view";
 import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
-import { useThemeColor } from "@/hooks/use-theme-color";
-import { formatAmount } from "@/lib/format";
+import { balanceLabel, netLabel } from "@/features/groups/net-summary";
+import { formatDay } from "@/lib/dates";
+import { errorMessage } from "@/lib/error-message";
+import { formatAmount, splitAmount } from "@/lib/format";
+import { shortNames } from "@/lib/names";
+import { plural } from "@/lib/plural";
 
-export default function GroupExpensesScreen() {
+export default function GroupScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { locale, t } = useI18n();
   const detail = useGroupDetail(groupId);
-  const { data, isPending, isError, error, refetch, isRefetching } = useGroupExpenses(groupId);
-  const tint = useThemeColor({}, "tint");
-  const icon = useThemeColor({}, "icon");
+  const balances = useGroupExpenses(groupId);
+  const [showingMore, setShowingMore] = useState(false);
 
-  const title = detail.data?.group.name ?? "Gastos";
+  const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
+  // Adding an expense while the group refetches could leave a new member out of the split.
+  const refetching = detail.isFetching || balances.isFetching;
+
+  if (!detail.data || !balances.data) {
+    const error = detail.error ?? balances.error;
+    return (
+      <PendingScreen
+        header={<StackHeader />}
+        error={error ? errorMessage(error, t.group.openError, t) : null}
+        onRetry={refresh}
+      />
+    );
+  }
+
+  const { group, members, currentMemberId } = detail.data;
+  const { expenses, totalExpenses, memberBreakdown } = balances.data;
+  const currency = group.currencyCode;
+  const names = shortNames(members, currentMemberId, t);
+  const balance = memberBreakdown.find((m) => m.memberId === currentMemberId)?.balance ?? 0;
+  const amount = Math.abs(balance);
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen
-        options={{
-          title,
-          headerRight: () => (
-            <Pressable onPress={() => router.push(`/group/${groupId}/new-expense`)} hitSlop={12}>
-              <ThemedText style={[styles.add, { color: tint }]}>＋</ThemedText>
-            </Pressable>
-          ),
-        }}
-      />
-
-      {isPending ? (
-        <ThemedView style={styles.centered}>
-          <ActivityIndicator />
-        </ThemedView>
-      ) : isError ? (
-        <ThemedView style={styles.centered}>
-          <ThemedText style={styles.error}>{(error as Error).message}</ThemedText>
-        </ThemedView>
-      ) : (
-        <FlatList
-          data={data.expenses}
-          keyExtractor={(e) => e.id}
-          onRefresh={refetch}
-          refreshing={isRefetching}
-          ListHeaderComponent={
-            <ThemedView style={styles.summary}>
-              <ThemedText style={{ color: icon }}>Total del grupo</ThemedText>
-              <ThemedText type="title">
-                {formatAmount(data.totalExpenses, data.currencyCode)}
-              </ThemedText>
-              <View style={styles.links}>
-                <Pressable onPress={() => router.push(`/group/${groupId}/balances`)}>
-                  <ThemedText style={{ color: tint }}>Cuentas ›</ThemedText>
-                </Pressable>
-                <Pressable onPress={() => router.push(`/group/${groupId}/members`)}>
-                  <ThemedText style={{ color: tint }}>
-                    Miembros{detail.data ? ` (${detail.data.members.length})` : ""} ›
-                  </ThemedText>
-                </Pressable>
-                <Pressable onPress={() => router.push(`/group/${groupId}/invite`)}>
-                  <ThemedText style={{ color: tint }}>Invitar ›</ThemedText>
-                </Pressable>
-              </View>
-            </ThemedView>
-          }
-          ListEmptyComponent={
-            <ThemedView style={styles.centered}>
-              <ThemedText style={{ color: icon }}>
-                Aún no hay gastos. Toca ＋ para agregar el primero.
-              </ThemedText>
-            </ThemedView>
-          }
-          renderItem={({ item }) => (
-            <ExpenseListItem
-              expense={item}
-              currencyCode={data.currencyCode}
-              onPress={() => router.push(`/group/${groupId}/edit/${item.id}`)}
+    <>
+      <Screen
+        header={
+          <StackHeader>
+            <IconButton
+              icon={Share2}
+              label={t.group.shareSummary}
+              onPress={() => router.push(`/group/${groupId}/summary`)}
             />
-          )}
+            <IconButton
+              icon={Ellipsis}
+              label={t.group.moreOptions}
+              onPress={() => setShowingMore(true)}
+            />
+          </StackHeader>
+        }
+        fab={
+          <Fab
+            label={t.common.addExpense}
+            disabled={refetching}
+            onPress={() => router.push(`/group/${groupId}/new-expense`)}
+          />
+        }
+        onRefresh={refresh}
+      >
+        <PageTitle
+          subtitle={`${plural(members.length, t.nouns.people)} · ${plural(expenses.length, t.nouns.expenses)}`}
+        >
+          {group.name}
+        </PageTitle>
+        <MoneyCard
+          amount={amount}
+          currency={currency}
+          label={balance === 0 ? netLabel(0, t) : balanceLabel(balance, t)}
+          footer={
+            <>
+              <CardFact>{t.group.total(formatAmount(totalExpenses, currency))}</CardFact>
+              <CardLink
+                label={t.group.accounts}
+                onPress={() => router.push(`/group/${groupId}/balances`)}
+              />
+            </>
+          }
         />
-      )}
-    </ThemedView>
+
+        <SectionHeading
+          top={16}
+          action={
+            expenses.length > 0 ? (
+              <TextButton
+                label={t.group.whereItWent}
+                onPress={() => router.push(`/group/${groupId}/spending`)}
+              />
+            ) : null
+          }
+        >
+          {t.group.expenses}
+        </SectionHeading>
+        {expenses.map((expense, i) => {
+          const share = myShare(expense, currentMemberId);
+          return (
+            <Row
+              key={expense.id}
+              minHeight={70}
+              title={expense.description}
+              caption={`${payerLabel(expense, names, t)} · ${formatDay(expense.createdAt, locale)}`}
+              right={
+                <RowFigure
+                  caption={
+                    share > 0
+                      ? t.group.yourShare(splitAmount(share, currency).value)
+                      : t.group.notYourShare
+                  }
+                >
+                  {formatAmount(expense.amount, currency)}
+                </RowFigure>
+              }
+              last={i === expenses.length - 1}
+              onPress={() => router.push(`/group/${groupId}/expense/${expense.id}`)}
+            />
+          );
+        })}
+        {expenses.length === 0 ? (
+          members.length === 1 ? (
+            <Notice
+              action={t.group.invite}
+              onAction={() => router.push(`/group/${groupId}/invite`)}
+            >
+              {t.group.noMembers}
+            </Notice>
+          ) : (
+            <Notice>{t.group.noExpenses}</Notice>
+          )
+        ) : null}
+      </Screen>
+
+      {showingMore ? (
+        <OptionSheet
+          title={group.name}
+          options={[
+            { value: "members", label: t.group.members, icon: People },
+            { value: "invite", label: t.group.invite, icon: UserPlus },
+          ]}
+          onSelect={(screen) => router.push(`/group/${groupId}/${screen}`)}
+          onClose={() => setShowingMore(false)}
+        />
+      ) : null}
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  centered: { alignItems: "center", justifyContent: "center", padding: 32 },
-  summary: { paddingHorizontal: 16, paddingVertical: 16, gap: 2 },
-  links: { flexDirection: "row", gap: 20, marginTop: 10 },
-  add: { fontSize: 28, fontWeight: "600", paddingHorizontal: 4 },
-  error: { color: "#d93025" },
-});

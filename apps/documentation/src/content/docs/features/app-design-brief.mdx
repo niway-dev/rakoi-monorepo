@@ -181,6 +181,8 @@ el admin te mandó el link por WhatsApp antes de que entres al grupo.
 
 ### F. Recurring (suscripciones compartidas)
 
+> Reemplazado: ver la nota en la pantalla `/groups/{groupId}/recurring` más abajo.
+
 1. En `/groups/{groupId}/recurring` (link "Recurring payments" en el drawer).
 2. Admin click **Add** → form: nombre, monto, frecuencia
    (Weekly/Biweekly/Monthly/Yearly), día de cobro (1-28), payer, modo de
@@ -224,7 +226,7 @@ la sección 5.
 
 - **Propósito**: registro / inicio de sesión con email + password.
 - **Acciones**: submit form, link a la otra pantalla.
-- **Navegación**: → `/groups` (o `?redirect=` si viene de un link).
+- **Navegación**: → `/inbox` (o `?redirect=` si viene de un link).
 
 #### `/s/{slug}` — Resumen público de un grupo
 
@@ -301,6 +303,9 @@ la sección 5.
 
 #### `/groups/{groupId}/recurring` — Recurring payments
 
+> Reemplazada: la dirección redirige al grupo. La sección "Recurring" del grupo lista, pausa y
+> genera; el panel de agregar crea, semanal o mensual. Nada se genera solo.
+
 - **Propósito**: configurar gastos automáticos del grupo.
 - **Lista**: cards por config con nombre, monto, frecuencia, payer, número
   de participantes, badge de Active/Paused.
@@ -333,6 +338,8 @@ la sección 5.
 
 #### `/friends` — Gestionar amistades
 
+> Ya no es una pantalla: es una hoja sobre cualquier pantalla autenticada, y `/friends` redirige a `/inbox`.
+
 - **Propósito**: relaciones de amistad para auto-completar al agregar
   miembros.
 - **Tres tabs**:
@@ -344,6 +351,8 @@ la sección 5.
   desde acá.
 
 #### `/notifications` — Inbox
+
+> Ya no es una pantalla: `/notifications` redirige a `/inbox` ("Por resolver"), que muestra las notificaciones en "Novedades".
 
 - **Propósito**: notificaciones unificadas.
 - **Lista**: card por notificación con título, body opcional, time-ago, badge

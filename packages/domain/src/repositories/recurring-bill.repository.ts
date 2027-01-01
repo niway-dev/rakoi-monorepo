@@ -1,4 +1,13 @@
-import type { RecurringBill, RecurringBillEntry, PendingBillCard } from "../types/entities";
+import type {
+  RecurringBill,
+  RecurringBillEntry,
+  PendingBillCard,
+  PaidBillCard,
+  IncomeCard,
+} from "../types/entities";
+import type { LedgerEntryType } from "../constants/ledger";
+
+type TypeFilter = { type?: LedgerEntryType };
 
 export interface IRecurringBillRepository {
   createBill(data: {
@@ -7,17 +16,30 @@ export interface IRecurringBillRepository {
     amount: number;
     currency: string;
     category: string;
+    type?: LedgerEntryType;
     dueDayOfMonth: number;
     active?: boolean;
   }): Promise<RecurringBill>;
 
   findBillById(id: string): Promise<RecurringBill | null>;
 
-  findActiveBillsByUserId(userId: string): Promise<RecurringBill[]>;
+  findActiveBillsByUserId(userId: string, opts?: TypeFilter): Promise<RecurringBill[]>;
 
-  findPendingBillCardsForMonth(userId: string, month: string): Promise<PendingBillCard[]>;
+  findPendingBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: TypeFilter,
+  ): Promise<PendingBillCard[]>;
 
-  findAllBillsByUserId(userId: string): Promise<RecurringBill[]>;
+  findPaidBillCardsForMonth(
+    userId: string,
+    month: string,
+    opts?: TypeFilter,
+  ): Promise<PaidBillCard[]>;
+
+  findBillCardsForMonth(userId: string, month: string, opts?: TypeFilter): Promise<IncomeCard[]>;
+
+  findAllBillsByUserId(userId: string, opts?: TypeFilter): Promise<RecurringBill[]>;
 
   deleteBill(id: string, userId: string): Promise<void>;
 
@@ -40,10 +62,9 @@ export interface IRecurringBillRepository {
     dueDate: Date;
   }): Promise<RecurringBillEntry>;
 
-  findEntryByBillAndMonth(
-    recurringBillId: string,
-    month: string,
-  ): Promise<RecurringBillEntry | null>;
+  findEntryById(id: string): Promise<RecurringBillEntry | null>;
+
+  findEntriesByUserIdAndMonth(userId: string, month: string): Promise<RecurringBillEntry[]>;
 
   findPendingEntriesByUserId(userId: string, month: string): Promise<RecurringBillEntry[]>;
 

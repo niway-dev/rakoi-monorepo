@@ -8,6 +8,7 @@ export { FriendshipRepository } from "./friendship.repository";
 export { NotificationRepository } from "./notification.repository";
 export { ShareSummaryRepository } from "./share-summary.repository";
 export { PaymentRepository } from "./payment.repository";
+export { ExchangeRateRepository } from "./exchange-rate.repository";
 export { BillingPeriodRepository } from "./billing-period.repository";
 export { RecurringConfigRepository } from "./recurring-config.repository";
 export { LedgerEntryRepository } from "./ledger-entry.repository";

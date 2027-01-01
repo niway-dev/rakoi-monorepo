@@ -42,7 +42,6 @@ Replaces the one-click "Mark Paid" button with a full payment confirmation flow.
 | `apps/rakoi-web/src/server-functions/confirm-payment.ts`                | New: creditor confirms submitted payment                                                                   |
 | `apps/rakoi-web/src/server-functions/dispute-payment.ts`                | New: creditor disputes with optional reason                                                                |
 | `apps/rakoi-web/src/server-functions/get-group-balances.ts`             | Returns settlements with nested payment arrays                                                             |
-| `apps/rakoi-web/src/server-functions/collections.ts`                    | `markAsPaid` creates settlement + auto-confirmed payment                                                   |
 | `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/balances.tsx` | DebtCard with payment dialog, PendingPaymentCard, SettlementCard with progress bar                         |
 | `apps/rakoi-api/src/contract/groups.contract.ts`                        | Updated Zod schemas for new model                                                                          |
 | `apps/rakoi-api/src/modules/groups/groups.router.ts`                    | Updated to return settlements with payments                                                                |
@@ -59,13 +58,12 @@ Two flows: **Flow A** (debtor initiates) creates a payment with `payment_submitt
 
 ## Decisions
 
-| Decision                                                        | Why                                                                                                                                          | Alternatives Considered                                                                                                   |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Two-table design (settlement + payment)                         | Settlements are recalculated when expenses change; payments are immutable events. Separating them supports partial payments and audit trails | Single table with status transitions (original model)                                                                     |
-| Settlement created at payment time, not on balance view         | Ephemeral debts from `computeSimplifiedDebts` change with every expense. Persisting on every view would create stale records                 | Persist on every balance view (creates orphan settlements), persist on group create (doesn't account for expense changes) |
-| No `many(paymentTable)` in settlement Drizzle relations         | Avoids circular import between settlement.ts and payment.ts. Payments queried via PaymentRepository instead                                  | Merge both schemas into one file (breaks separation), use lazy imports (fragile)                                          |
-| `PAYMENT_METHODS` replaces `SETTLEMENT_METHODS`                 | Methods describe how payments are made, not settlements. Added `plin` as a common Peruvian payment app                                       | Keep on settlement (semantic mismatch)                                                                                    |
-| markAsPaid in collections creates settlement+payment atomically | The collections page doesn't have a pre-existing settlement to attach a payment to — must create both                                        | Require settlement creation as a separate step (worse UX)                                                                 |
+| Decision                                                | Why                                                                                                                                          | Alternatives Considered                                                                                                   |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Two-table design (settlement + payment)                 | Settlements are recalculated when expenses change; payments are immutable events. Separating them supports partial payments and audit trails | Single table with status transitions (original model)                                                                     |
+| Settlement created at payment time, not on balance view | Ephemeral debts from `computeSimplifiedDebts` change with every expense. Persisting on every view would create stale records                 | Persist on every balance view (creates orphan settlements), persist on group create (doesn't account for expense changes) |
+| No `many(paymentTable)` in settlement Drizzle relations | Avoids circular import between settlement.ts and payment.ts. Payments queried via PaymentRepository instead                                  | Merge both schemas into one file (breaks separation), use lazy imports (fragile)                                          |
+| `PAYMENT_METHODS` replaces `SETTLEMENT_METHODS`         | Methods describe how payments are made, not settlements. Added `plin` as a common Peruvian payment app                                       | Keep on settlement (semantic mismatch)                                                                                    |
 
 ## Gotchas & Warnings
 
@@ -98,6 +96,6 @@ bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
 
 ## Related
 
-- [Collections](../social/collections) — Cross-group debt dashboard, uses `markAsPaid` which now creates settlement+payment
+- [Collections](../social/collections) — Cross-group debt dashboard
 - [Domain Layer Contracts](../../architecture/domain-layer-contracts) — Updated with `Payment` entity and `IPaymentRepository`
 - [Payment Confirmations Plan](../../plans/payment-confirmations-plan) — Full specification document

@@ -17,16 +17,19 @@ description: UX improvements to the expense creation/edit form — hero amount i
 
 ## What It Does
 
+> The add sheet replaced this form. Layout details below (bottom bar, breakpoints, z-index) describe
+> the old one; the current behaviour is in `docs/features/web-v2.md`.
+
 The expense form was redesigned to make the amount the hero element. The amount input is now centered with a large display font (text-5xl), uses a text input with thousand-separator formatting (e.g., "1,000,000.25"), and the Save button is fixed to the bottom of the screen on mobile with the split summary legend. The description textarea was made taller for better usability.
 
 ## Implementation
 
 ### Files Changed
 
-| Path                                             | Purpose                                                                             |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `apps/rakoi-web/src/components/expense-form.tsx` | Hero amount input, text-based formatting, fixed bottom bar, improved split messages |
-| `apps/rakoi-web/src/lib/format.ts`               | Shared `formatAmount` utility with thousand separators                              |
+| Path                                                    | Purpose                                                |
+| ------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/rakoi-web/src/components/v2/add/expense-form.tsx` | The form that replaced it, inside the add sheet        |
+| `apps/rakoi-web/src/lib/format.ts`                      | Shared `formatAmount` utility with thousand separators |
 
 ### Domain Model
 
@@ -55,6 +58,7 @@ N/A — pure UI changes.
 - ⚠️ **`inputMode="decimal"` is essential** — without it, mobile keyboards show the full QWERTY layout instead of the numeric pad
 - ⚠️ **Comma stripping on parse** — the raw state (`amountStr`) never contains commas. Commas are only in the display value. All downstream calculations use `amountStr` directly.
 - ⚠️ **Fixed bottom bar z-index** — uses `z-40` to stay above content but below drawers (`z-50`). If new overlays are added, check stacking.
+- ⚠️ **Save waits for the member list** — a new expense cannot be saved while the group is being refetched (`isRefreshing`). Adding a member only starts that refetch, so saving earlier sent an even split without the new member.
 
 ## Dependencies
 

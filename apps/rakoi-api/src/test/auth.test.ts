@@ -111,3 +111,17 @@ describe("POST /api/auth/sign-out", () => {
     }
   });
 });
+
+describe("GET /api/auth/expo-authorization-proxy", () => {
+  it("returns 404", async () => {
+    const res = await req("/api/auth/expo-authorization-proxy");
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 404 with a trailing slash", async () => {
+    const res = await req("/api/auth/expo-authorization-proxy/");
+
+    expect(res.status).toBe(404);
+  });
+});

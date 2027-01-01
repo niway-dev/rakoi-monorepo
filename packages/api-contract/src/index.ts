@@ -3,15 +3,17 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { groupsContract } from "./groups.contract";
 import { paymentsContract } from "./payments.contract";
 import { notificationsContract } from "./notifications.contract";
-import { friendsContract } from "./friends.contract";
+import { friendsContract, searchUsersInputSchema } from "./friends.contract";
 import { sharingContract } from "./sharing.contract";
 import { recurringContract } from "./recurring.contract";
 import { walletContract } from "./wallet.contract";
+import { ratesContract } from "./rates.contract";
 
 export { groupsContract };
+export { ratesContract };
 export { paymentsContract };
 export { notificationsContract };
-export { friendsContract };
+export { friendsContract, searchUsersInputSchema };
 export { sharingContract };
 export { recurringContract };
 export { walletContract };
@@ -34,11 +36,17 @@ export type {
   Payment,
 } from "./groups.contract";
 
+export type { FriendRequestRow } from "./friends.contract";
+export type { NotificationRow } from "./notifications.contract";
+
 export type {
   LedgerEntryRow,
   RecurringBillRow,
   RecurringBillEntryRow,
   PendingBillCardRow,
+  PaidBillCardRow,
+  IncomeCardRow,
+  GroupRecurringRow,
   WalletDashboardRow,
 } from "./wallet.contract";
 
@@ -50,6 +58,7 @@ export const contract = oc.router({
   sharing: sharingContract,
   recurring: recurringContract,
   wallet: walletContract,
+  rates: ratesContract,
 });
 
 export type Contract = typeof contract;

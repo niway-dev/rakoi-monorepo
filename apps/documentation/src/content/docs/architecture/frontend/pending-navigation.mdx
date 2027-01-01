@@ -1,6 +1,6 @@
 ---
 title: Pending Navigation Indicator
-description: GlobalPendingIndicator + per-route pendingComponent pattern for route transition feedback
+description: PendingIndicator + per-route pendingComponent pattern for route transition feedback
 ---
 
 # Pending Navigation Indicator
@@ -9,24 +9,24 @@ description: GlobalPendingIndicator + per-route pendingComponent pattern for rou
 
 Two complementary patterns provide loading feedback during navigation:
 
-1. **GlobalPendingIndicator** — a thin accent bar at the top of every page, visible on any route transition
+1. **PendingIndicator** — a thin accent bar at the top of every page, visible on any route transition
 2. **Per-route `pendingComponent`** — a skeleton rendered while a specific route's loader is running
 
 The pattern was sourced from the `trip-planner` sibling project at `~/Niway/trip-planner/apps/web/`.
 
 ## Files
 
-| Path                                                                 | Purpose                                             |
-| -------------------------------------------------------------------- | --------------------------------------------------- |
-| `apps/rakoi-web/src/index.css`                                       | `@keyframes loading-bar` animation                  |
-| `apps/rakoi-web/src/routes/__root.tsx`                               | `GlobalPendingIndicator` component + render site    |
-| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Example route with `pendingComponent` + `pendingMs` |
+| Path                                                                 | Purpose                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `apps/rakoi-web/src/components/pending-indicator.tsx`                | `PendingIndicator` component, its styles and its keyframes |
+| `apps/rakoi-web/src/routes/__root.tsx`                               | Renders `PendingIndicator`                                 |
+| `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/index.tsx` | Example route with `pendingComponent` + `pendingMs`        |
 
 ## How It Works
 
 ### Global bar
 
-`GlobalPendingIndicator` uses `useRouterState({ select: (s) => s.isLoading })` to detect any in-flight navigation. When loading, it renders a fixed `h-0.5` div at `z-[60]` (above the header's `z-50`) with a half-width child that translates across using `loading-bar` keyframes. Returns `null` when not loading — no DOM cost at rest.
+`PendingIndicator` uses `useRouterState({ select: (s) => s.isLoading })` to detect any in-flight navigation. When loading, it renders a fixed 2px track at z-index 60 (above the header's 50) with a half-width bar that slides across. The bar stands still when the visitor prefers reduced motion. Returns `null` when not loading — no DOM cost at rest.
 
 The component is rendered inside `PostHogErrorBoundary` but outside the page layout `div`, so it doesn't affect document flow.
 
@@ -43,17 +43,15 @@ The group detail route uses `pendingMs: 0` because the SSR loader blocks and use
 
 ## Decisions
 
-| Decision                        | Why                                                                                                         | Alternatives Considered                                                           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `z-[60]` for indicator          | Must appear above fixed header (`z-50`)                                                                     | Same z-index as header (indicator hidden behind header)                           |
-| `bg-accent` bar color           | Matches brand; consistent with interactive accent usage                                                     | White or neutral (less branded)                                                   |
-| `pendingMs: 0` for group detail | Loader blocks navigation — immediate feedback is always correct                                             | `pendingMs: 200` (creates 200ms blank gap on slow loads)                          |
-| Keyframe in `index.css`         | Must be in global CSS scope; Tailwind `animate-*` utilities can't reference custom keyframes without config | `tailwind.config.ts` animation key (no config file in this project — Tailwind v4) |
+| Decision                        | Why                                                             | Alternatives Considered                                  |
+| ------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| z-index 60 for indicator        | Must appear above fixed header (50)                             | Same z-index as header (indicator hidden behind header)  |
+| Brand cyan bar color            | Matches brand; consistent with interactive accent usage         | White or neutral (less branded)                          |
+| `pendingMs: 0` for group detail | Loader blocks navigation — immediate feedback is always correct | `pendingMs: 200` (creates 200ms blank gap on slow loads) |
+| Keyframes in the component      | StyleX `keyframes` keeps them next to the styles that use them  | Global CSS in `index.css`                                |
 
 ## Gotchas & Warnings
 
-- ⚠️ `useRouterState` must be imported from `@tanstack/react-router` — it's on the same import line as `HeadContent`, `Outlet`, `Scripts`, etc. Easy to miss when adding to `__root.tsx`.
-- ⚠️ The `loading-bar` keyframe must live in `index.css` (global CSS). It cannot be defined in a component file or Tailwind config — this project uses Tailwind v4 with no `tailwind.config.ts`.
 - ⚠️ `pendingComponent` only fires when the loader is still pending. If data is already in the React Query cache, the loader resolves instantly and `pendingComponent` never mounts.
 
 ## Dependencies

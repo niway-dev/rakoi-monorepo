@@ -3,6 +3,8 @@ title: Groups Page Refactor (Two-Pane SPA)
 description: Rewrite of /groups as a two-pane SPA with segmented sidebar and group preview pane
 ---
 
+> **Out of date:** The two-pane groups page and `useGroupBalances` described here no longer exist. `/groups` now sits in the app shell, with the group list in its sidebar. See `docs/features/web-v2.md` in the repository.
+
 # Groups Page Refactor (Two-Pane SPA)
 
 ## Status
@@ -46,7 +48,7 @@ Replaces the original single-column `/groups` card grid with a two-pane desktop 
 | `apps/rakoi-web/src/lib/groups/groups-segments.ts`                     | `segmentGroups` + `applyGroupsFilter` — pure, side-effect-free                                                                                                               |
 | `apps/rakoi-web/src/lib/groups/groups-summary.ts`                      | `computeGroupsSummary` — aggregates owe/owed totals client-side                                                                                                              |
 | `packages/application/src/groups/list-groups.ts`                       | Added `expenseCount` to `GroupSummary`                                                                                                                                       |
-| `packages/web-ui/src/styles.css`                                       | Added `--color-warning` / `-muted` / `-border` tokens (amber)                                                                                                                |
+| `packages/web-ui/src/legacy/styles.css`                                | Added `--color-warning` / `-muted` / `-border` tokens (amber)                                                                                                                |
 | `apps/rakoi-web/src/index.css`                                         | `--app-header-height: 3.5rem` CSS var; global thin scrollbar styles                                                                                                          |
 
 ### Key Logic
@@ -73,7 +75,7 @@ Row selection is state-only (`selectedId` in the route) — no URL change on cli
 - ⚠️ All hooks (`useGroupsShell`, `useGroupBalances`) must be called before any early return in preview-pane components — React hook rules. `groups-preview-pane.tsx` calls `useGroupBalances` unconditionally then guards the render.
 - ⚠️ Tests for components that render dialogs (e.g., `GroupsSidebarHeader`) must `vi.mock` the dialog hooks (`useCreateGroup`, `useJoinGroup`) because those hooks call server functions that import neon() at module load.
 - ⚠️ `useGroupsShell` throws if used outside `<GroupsShellProvider>` — always render components under the provider in tests.
-- ⚠️ Warning color tokens (`--color-warning`, etc.) were added to `packages/web-ui/src/styles.css`, not to a consuming app — rebuild `web-ui` if classes don't resolve.
+- ⚠️ Warning color tokens (`--color-warning`, etc.) were added to `packages/web-ui/src/legacy/styles.css`, not to a consuming app — rebuild `web-ui` if classes don't resolve.
 - ⚠️ `min-h-dvh` (or `min-h-screen`) inside `<main class="pt-14">` creates a body-level scroll — the page height becomes `56px + 100dvh`. Always use `h-[calc(100dvh-var(--app-header-height))]` + `overflow-y-auto` for full-height scroll containers on mobile.
 - ⚠️ Members skeleton uses `bg-fg/10` for visibility — `bg-surface` on `bg-surface` is invisible. Always use a non-zero opacity relative to the card background.
 - ⚠️ Settle now / Request CTAs in `groups-preview-balance-hero.tsx` are commented out — do not remove the comment block, it contains the implementation for when settlements are built.

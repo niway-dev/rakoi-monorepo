@@ -1,162 +1,117 @@
 ---
 title: Data Migration Guide
-description: Step-by-step process for safe schema migrations using db:push and manual TypeScript migration scripts
+description: Step-by-step process to rename, move or remove data with Drizzle migrations and without losing anything
 ---
 
 # Data Migration Guide
 
-How to rename, move, or remove columns without losing data. Uses `db:push` (not drizzle-kit migrations) with manual TypeScript scripts for data transfer.
+How to change the schema without losing data. Every lasting database (production, and any other database you want to keep) changes through the SQL files in `packages/infra-db/src/migrations/`. The reasons behind this process are in `docs/features/database-migrations.md`.
 
-## When to Use This
+## Adding a table or column
 
-- Renaming a column (e.g., `from_member_id` → `debtor_id`)
-- Moving data between tables (e.g., `settlement.method` → `payment.method`)
-- Removing columns that have been replaced by new ones
-- Any schema change where existing production rows would lose data
+1. Edit the schema in `packages/infra-db/src/schema/`. On a table with rows, a new column must be nullable or have a default.
+2. Generate the SQL and read it:
 
-## The 5-Step Process
+   ```bash
+   bun run db:generate --name add_recurring_bill_type
+   ```
 
-### Step 1: Add new columns (keep old ones)
+3. Apply it to production **before** merging:
 
-Add the new columns to the Drizzle schema alongside the old ones. Mark old columns with `// @deprecated` comments. New columns should be **nullable** if the table already has rows (db:push can't add NOT NULL to populated tables).
+   ```bash
+   DATABASE_URL="<production url>" bun run db:migrate:ci
+   ```
+
+4. Merge. The deploy checks the database and then ships.
+
+## Renaming, moving or removing data
+
+Never do it in one change. Use one pull request per step, and deploy each one before starting the next.
+
+### Step 1: Expand
+
+Add the new column next to the old one, and write to both. Apply the migration before merging. If the old column is `NOT NULL`, make it nullable here too, because step 3 stops writing to it.
 
 ```ts
-// @deprecated — remove after data migration, replaced by debtorId
+// @deprecated: replaced by debtorId, removed in step 4
 fromMemberId: text("from_member_id"),
-// New column — temporarily nullable for migration
 debtorId: text("debtor_id"),
 ```
 
-Run `db:push`. The DB now has both old and new columns.
+### Step 2: Copy the data
 
-### Step 2: Write migration script
-
-Create a TypeScript file in `packages/infra-db/src/migrations/manual/` with the naming convention:
-
-```
-{YYYY-MM-DD}-{NNN}-{description}.ts
-```
-
-Example: `2026-03-18-001-settlement-column-migration.ts`
-
-Each file exports two functions:
-
-```ts
-// The migration — copies data from old to new columns
-export async function migrateSettlementColumns(db: DatabaseClient) {
-  // Idempotent: only update rows where new column is empty AND old has data
-  const result = await db.execute(sql`
-    UPDATE rakoi_settlement
-    SET debtor_id = from_member_id
-    WHERE from_member_id IS NOT NULL
-      AND (debtor_id IS NULL OR debtor_id = '')
-  `);
-  return { rowsMigrated: result.rowCount ?? 0 };
-}
-
-// The verification — checks nothing was missed
-export async function verifySettlementMigration(db: DatabaseClient) {
-  const check = await db.execute(sql`
-    SELECT count(*)::int AS count FROM rakoi_settlement
-    WHERE from_member_id IS NOT NULL AND debtor_id IS NULL
-  `);
-  return { unmigrated: check?.rows[0]?.count ?? -1, allClear: count === 0 };
-}
-```
-
-**Rules for migration functions:**
-
-- Always idempotent — `WHERE NOT EXISTS` or null checks so re-runs are safe
-- Never modify old columns — only READ from old, WRITE to new
-- Return counts so the runner can log progress
-- Verification must return 0 unmigrated rows to pass
-
-### Step 3: Write a runner script
-
-Create `{YYYY-MM-DD}-run-all.ts` that imports and executes all migrations for that date:
-
-```ts
-import { createDatabaseClient } from "../../client";
-import { migrateFoo, verifyFoo } from "./2026-03-18-001-foo";
-
-async function main() {
-  const db = createDatabaseClient(process.env.DATABASE_URL!);
-
-  console.log("--- 001: Foo Migration ---");
-  const results = await migrateFoo(db);
-  console.log("  Rows migrated:", results.rowsMigrated);
-
-  const verify = await verifyFoo(db);
-  console.log("  Verification:", verify.allClear ? "PASS" : "FAIL");
-
-  if (!verify.allClear) process.exit(1);
-
-  console.log("\nNext steps:");
-  console.log("  1. Remove deprecated columns from schemas");
-  console.log("  2. Run db:push to drop old columns");
-}
-main().catch((err) => { console.error(err); process.exit(1); });
-```
-
-Run from `packages/infra-db/`:
+Create an empty migration and write the copy by hand:
 
 ```bash
-DATABASE_URL="<url>" bun run src/migrations/manual/2026-03-18-run-all.ts
+bun run db:generate --custom --name copy_debtor_id
 ```
 
-### Step 4: Remove deprecated columns
+```sql
+UPDATE "rakoi_settlement" SET "debtor_id" = "from_member_id" WHERE "debtor_id" IS NULL;
+```
 
-After verification passes, update:
-
-1. **Drizzle schema** — remove `@deprecated` column definitions
-2. **Domain entity types** — remove deprecated fields from `entities.ts`
-3. **Server functions / types** — remove any references to old field names
-
-Type-check to catch any remaining references:
+Read from the old column and write to the new one. Do not change the old one. Apply it before merging:
 
 ```bash
-bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
-bunx tsc --noEmit -p apps/rakoi-api/tsconfig.json
+DATABASE_URL="<production url>" bun run db:migrate:ci
 ```
 
-### Step 5: db:push (drop old columns)
+Then confirm that nothing was left behind:
+
+```sql
+SELECT count(*) FROM "rakoi_settlement" WHERE "debtor_id" IS NULL AND "from_member_id" IS NOT NULL;
+```
+
+The result must be 0. For a copy that SQL cannot express, write a TypeScript script in `src/migrations/manual/`, as the existing ones do.
+
+### Step 3: Switch
+
+Read and write only the new column. Keep the old one in the schema and in the database.
+
+### Step 4: Contract
+
+Remove the old column from the schema and generate the migration. The tests reject it until each deletion says why it is safe:
+
+```sql
+-- destructive-ok: replaced by debtor_id, unused since the switch release
+ALTER TABLE "rakoi_settlement" DROP COLUMN "from_member_id";
+```
+
+Apply this one **after** the deploy of this pull request, because the version that is live before it still selects the column. `db:migrate` refuses to apply deletions, so they have their own command. Create a Neon branch of production as a backup first.
 
 ```bash
-DATABASE_URL="<url>" bun run db:push
+DATABASE_URL="<production url>" bun run db:migrate:deletions
 ```
 
-Drizzle will warn about data-loss (dropping columns). This is expected — data was already migrated to new columns.
+## Adopting a database built with db:push
 
-## File Structure
+Run this once per database. It records the baseline as applied and changes no application table. It refuses a database that lacks a table or column of the baseline. It does not compare types, constraints or indexes, so check those yourself.
 
+```bash
+DATABASE_URL="<url>" bun run db:baseline
 ```
-packages/infra-db/src/migrations/
-  manual/
-    2026-03-18-001-settlement-column-migration.ts
-    2026-03-18-002-group-recurring-config-migration.ts
-    2026-03-18-run-all.ts
-    2026-04-10-001-next-migration.ts      (future)
-    2026-04-10-run-all.ts                 (future)
-```
+
+## Production Guard
+
+The deploy never changes the database. Three checks catch a mistake:
+
+- **In the tests**: a schema change without a migration, a deletion without a reason, and a file that mixes additions and deletions all fail.
+- **On the pull request**: `schema-push-reminder.yml` comments on any PR that touches `packages/infra-db/src/schema/`.
+- **On the deploy**: `bun run db:check` fails if production lacks a table, a column or an addition. The old version stays live. Pending deletions only show a warning. It compares names only, not types, constraints or indexes.
 
 ## Gotchas
 
-- **NOT NULL columns on populated tables** — db:push rejects adding NOT NULL columns without defaults to tables with existing rows. Add as nullable first, migrate data, then flip to NOT NULL in a second push.
-- **db:push drops columns immediately** — unlike migration frameworks, there's no "pending" state. Once you push without a column, it's gone. Always migrate data BEFORE removing from schema.
-- **Migration scripts stay in the repo** — they serve as documentation of what happened. New developers running `db:push` on a fresh DB don't need them (fresh schema has the correct columns), but the scripts document the historical transition.
-- **Always create a plan doc** — for each migration, create a `plans/migration-*.mdx` with checkboxes. Update status to `completed` when done. This is the audit trail.
+- **A rename looks like a deletion plus an addition.** `db:generate` asks which one it is. Choose the addition and follow the steps above.
+- **Never edit a migration that was already applied.** Write a new one.
+- **Another migration merged first.** Drizzle skips files older than the last applied one. Delete your SQL file, its snapshot and its journal entry, and generate it again.
+- **`db:push` is only for disposable databases**, such as the shared CI test branch. It refuses to run on a database with a migration history.
 
 ## Checklist Template
 
-Copy this for each new migration:
-
 ```markdown
 ## Migration: {name}
-- [ ] Step 1: db:push with both old + new columns
-- [ ] Step 2: Run migration script — all verifications pass
-- [ ] Step 3: Remove deprecated columns from schemas + entity types
-- [ ] Step 4: Type-check passes
-- [ ] Step 5: db:push to drop old columns
-- [ ] App tested end-to-end
-- [ ] Plan doc status → completed
+- [ ] Expand: new column added, applied to production, deployed
+- [ ] Copy: data copied, verification returns 0
+- [ ] Switch: code uses only the new column, deployed
+- [ ] Contract: old column removed from the schema, deployed, then dropped
 ```

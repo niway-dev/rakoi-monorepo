@@ -1,14 +1,27 @@
 import { authClient } from "./auth-client";
 import { env } from "./env";
 
+/** A failed API answer: the message, and the HTTP status behind it. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 type FetchOptions = {
   params?: Record<string, string | number | boolean | undefined>;
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
 };
 
 export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const { params, method = "GET", body } = options;
+  const { params, method = "GET" } = options;
+  // The API validates the input of every write as an object, even an empty one.
+  const body = options.body ?? (method === "GET" || method === "DELETE" ? undefined : {});
 
   // Build URL with query params
   let url = `${env.EXPO_PUBLIC_API_URL}${endpoint}`;
@@ -26,7 +39,7 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   }
 
   // Get cookies from better-auth expo client for authenticated requests
-  const cookies = authClient.getCookie();
+  const cookies = await authClient.getCookie();
   const headers: Record<string, string> = {
     Cookie: cookies,
   };
@@ -43,8 +56,12 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: { message: "Request failed" } }));
-    throw new Error(error.error?.message || `HTTP ${response.status}`);
+    // The routes answer `{ message }` (oRPC); the middleware before them, `{ error: { message } }`.
+    const problem = await response.json().catch(() => null);
+    throw new ApiError(
+      problem?.message || problem?.error?.message || `HTTP ${response.status}`,
+      response.status,
+    );
   }
 
   return response.json();
