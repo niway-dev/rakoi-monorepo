@@ -11,7 +11,7 @@ permissions:
 jobs:
   reset:
     name: Truncate & re-sync test DB
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: testing
     steps:
       - name: Checkout code

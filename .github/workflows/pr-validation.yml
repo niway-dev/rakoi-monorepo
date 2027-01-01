@@ -15,7 +15,7 @@ permissions:
 jobs:
   validate:
     name: Validate PR
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: testing
     steps:
       - name: Checkout code
@@ -97,7 +97,7 @@ jobs:
   e2e:
     name: Playwright E2E
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: testing
     steps:
       - name: Checkout code

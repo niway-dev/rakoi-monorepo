@@ -19,11 +19,12 @@ There is one permanent Neon branch for tests (not an ephemeral branch per PR). B
 
 ## Runners
 
-Every workflow runs on GitHub-hosted runners (`ubuntu-latest`). Each job starts on a clean machine and downloads its dependencies.
+Every workflow runs on GitHub-hosted runners (`ubuntu-24.04`). Each job starts on a clean machine and downloads its dependencies.
 
 ### Decisions
 
 - **No self-hosted runner.** In a public repository, a pull request from a fork can run its own code on the runner, and a self-hosted machine keeps running after the job. GitHub-hosted runners are deleted after each job and are free for public repositories. Reopen only if the repository becomes private again.
+- **A fixed Ubuntu version.** `ubuntu-latest` moved to 26.04, where Playwright 1.59.1 cannot install Chromium. Change the version in every workflow together, once the Playwright in use supports the new one.
 
 ## Pull requests from forks
 

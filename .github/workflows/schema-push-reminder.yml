@@ -20,7 +20,7 @@ jobs:
     name: Remind to push schema
     # The token of a pull request from a fork cannot comment.
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Comment on the PR
         env:
