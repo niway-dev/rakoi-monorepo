@@ -10,6 +10,8 @@ async function createBill(page: import("@playwright/test").Page, name: string, a
   await page.getByTestId("bill-name").fill(name);
   await page.getByTestId("bill-amount").fill(amount);
   await page.getByTestId("bill-submit").click();
+  // The sheet closes once the bill is saved; the next step needs the screen behind it.
+  await expect(page.getByTestId("add-sheet")).toBeHidden({ timeout: 10_000 });
 }
 
 test("create a recurring bill — it appears as a card", async ({ page }) => {

@@ -38,9 +38,19 @@ type PayerPickerProps = {
   onChange: (payer: Payer) => void;
   /** Picking a single payer answers the question, so the list can fold. */
   onPicked: () => void;
+  /** A repeating expense cannot have several payers. */
+  onlyOne?: boolean;
 };
 
-export function PayerPicker({ id, draft, context, people, onChange, onPicked }: PayerPickerProps) {
+export function PayerPicker({
+  id,
+  draft,
+  context,
+  people,
+  onChange,
+  onPicked,
+  onlyOne,
+}: PayerPickerProps) {
   const t = useTranslations("addSheet");
   const { payer } = draft;
   const current = payer.several ? null : (payer.memberId ?? context.currentMemberId);
@@ -107,6 +117,7 @@ export function PayerPicker({ id, draft, context, people, onChange, onPicked }: 
           <button
             type="button"
             aria-pressed={payer.several}
+            disabled={onlyOne}
             {...stylex.props(formStyles.chip)}
             onClick={toggleSeveral}
           >
@@ -114,6 +125,7 @@ export function PayerPicker({ id, draft, context, people, onChange, onPicked }: 
           </button>
         </div>
       )}
+      {onlyOne && <p {...stylex.props(formStyles.note)}>{t("onePayer")}</p>}
     </div>
   );
 }

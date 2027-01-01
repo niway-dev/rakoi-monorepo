@@ -4,7 +4,7 @@ import { useTranslations } from "@rakoi/i18n";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakoi/web-ui/v2";
 import { EditExpense } from "./edit-expense";
-import { NewExpense } from "./new-expense";
+import { NewEntry } from "./new-entry";
 import { useAddSheet } from "./use-add-sheet";
 
 const styles = stylex.create({
@@ -39,7 +39,7 @@ const styles = stylex.create({
   },
 });
 
-/** The one place to add to a group, over whatever screen is behind it. */
+/** The one place to add from, over whatever screen is behind it. */
 export function AddSheet() {
   const sheet = useAddSheet();
   const t = useTranslations("addSheet");
@@ -49,11 +49,21 @@ export function AddSheet() {
   const panel = useRef<HTMLDivElement>(null);
 
   // What is shown stays while the sheet slides away, after the address is clear.
-  const [shown, setShown] = useState({ groupId: sheet.groupId, expenseId: sheet.expenseId });
-  if (sheet.open && (shown.groupId !== sheet.groupId || shown.expenseId !== sheet.expenseId)) {
-    setShown({ groupId: sheet.groupId, expenseId: sheet.expenseId });
+  const current = {
+    groupId: sheet.groupId,
+    expenseId: sheet.expenseId,
+    repeating: sheet.repeating,
+  };
+  const [shown, setShown] = useState(current);
+  if (
+    sheet.open &&
+    (shown.groupId !== current.groupId ||
+      shown.expenseId !== current.expenseId ||
+      shown.repeating !== current.repeating)
+  ) {
+    setShown(current);
   }
-  const { groupId, expenseId } = shown;
+  const { groupId, expenseId, repeating } = shown;
   const [dirty, setDirty] = useState(false);
 
   return (
@@ -83,7 +93,15 @@ export function AddSheet() {
             onDirtyChange={setDirty}
           />
         ) : (
-          <NewExpense routeGroupId={groupId} onSaved={sheet.finish} onDirtyChange={setDirty} />
+          // What was chosen belongs to the address it was chosen under: Back
+          // and Forward can change it with the sheet still open.
+          <NewEntry
+            key={`${groupId}:${repeating}`}
+            routeGroupId={groupId}
+            initialRepeat={repeating ? "monthly" : "none"}
+            onSaved={sheet.finish}
+            onDirtyChange={setDirty}
+          />
         )}
       </SheetContent>
     </Sheet>

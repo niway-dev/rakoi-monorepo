@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from "node:fs";
-import postcss from "postcss";
+import postcss, { type Declaration, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -17,6 +17,14 @@ const tokens = read("lib/tokens.css");
 const marea = read("lib/marea.css");
 
 type Scope = Record<string, string>;
+
+function rules(css: string): Rule[] {
+  const all: Rule[] = [];
+  postcss.parse(css).walkRules((rule) => {
+    all.push(rule);
+  });
+  return all;
+}
 
 /** The declarations of the rule whose selector list starts with `selector`. */
 function block(css: string, selector: string): Scope {
@@ -224,6 +232,23 @@ describe("marea.css", () => {
       "--popover": "var(--background)",
       "--popover-foreground": "var(--foreground)",
     });
+  });
+
+  // Screens that are not v2 reset `color-scheme` on the root, and the sheet would inherit it:
+  // a black calendar icon on the dark theme.
+  it("draws the native controls of a sheet in the dark theme", () => {
+    const dark = rules(marea).filter((rule) =>
+      rule.selector.includes('[data-slot="sheet-content"]'),
+    );
+    const schemes = dark.flatMap((rule) =>
+      rule.nodes
+        .filter((node) => node.type === "decl" && node.prop === "color-scheme")
+        .map((node) => [rule.selector, (node as Declaration).value]),
+    );
+    expect(schemes).toEqual([
+      [':is(.dark, [data-theme="dark"]) [data-slot="sheet-content"]', "dark"],
+      [':root:not(.light):not([data-theme="light"]) [data-slot="sheet-content"]', "dark"],
+    ]);
   });
 
   it("rounds a segmented tab list like a control", () => {

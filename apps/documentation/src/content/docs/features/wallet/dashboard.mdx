@@ -18,22 +18,22 @@ description: Monthly wallet view — net summary, pending bills with skip/mark-p
 
 ## What It Does
 
-`/wallet` is the user's monthly ledger view. It shows the month's net balance with separate in/out totals, surfaces unpaid recurring bills with quick actions (mark as paid, skip month), and lists every ledger entry for the month grouped by day with an income/expense filter and load-more pagination. A floating action button opens a full add-entry form, and a drawer lets the user confirm the exact amount when marking a bill as paid.
+`/wallet` is the user's monthly ledger view. It shows the month's net balance with separate in/out totals, surfaces unpaid recurring bills with quick actions (mark as paid, skip month), and lists every ledger entry for the month grouped by day with an income/expense filter and load-more pagination. A floating action button opens the add sheet on "My wallet" (`components/v2/add`), and a drawer lets the user confirm the exact amount when marking a bill as paid.
 
 ## Implementation
 
 ### Files Changed
 
-| Path                                                                            | Purpose                                                                                                                                     |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`                     | Full rewrite of the dashboard route — month state, oRPC query/mutations, all sub-components, dialogs, and the FAB live inline (~900 lines). |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/helpers.test.ts`     | Unit tests for `currentMonthStr`, `urgency`, `dayLabel`, `formatMoney`, `toDateKey`.                                                        |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/components.test.tsx` | Component tests for `CategoryIcon`, `AmountPill`, `SummaryCard`, `PendingBillRow`, `EntryRow`, `AddEntryDialog`, `MarkAsPaidDrawer`.        |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/index.test.tsx`      | Page-level integration tests covering query mocking, the four mutations, filter/pagination, dialogs, and the out-of-sync banner.            |
+| Path                                                                            | Purpose                                                                                                                                                   |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`                     | Dashboard route: month state, oRPC query/mutations, sub-components, edit and pay dialogs and the FAB, inline. Adding is the sheet in `components/v2/add`. |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/helpers.test.ts`     | Unit tests for `currentMonthStr`, `urgency`, `dayLabel`, `formatMoney`, `toDateKey`.                                                                      |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/components.test.tsx` | Component tests for `CategoryIcon`, `AmountPill`, `SummaryCard`, `PendingBillRow`, `EntryRow`, `MarkAsPaidDrawer`.                                        |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/index.test.tsx`      | Page-level integration tests covering query mocking, the four mutations, filter/pagination, dialogs, and the out-of-sync banner.                          |
 
 ### Domain Model
 
-Reads on `LedgerEntryRow` and `PendingBillCardRow` from `@rakoi/api-contract`. Writes through four mutations on the wallet contract: `createEntry` (FAB), `confirmEntry` (mark-as-paid drawer), `syncEntry` (out-of-sync banner Sync button), and `skipEntry` (pending bill Skip-month button). The route does not own any persistence; all writes go through the API.
+Reads on `LedgerEntryRow` and `PendingBillCardRow` from `@rakoi/api-contract`. Writes through mutations on the wallet contract: `confirmEntry` (mark-as-paid drawer), `syncEntry` (out-of-sync banner Sync button), and `skipEntry` (pending bill Skip-month button). The route does not own any persistence; all writes go through the API.
 
 ### Key Logic
 
@@ -41,13 +41,13 @@ The route holds `month` as a `YYYY-MM` string in `useState`, initialized from a 
 
 ## Decisions
 
-| Decision                                                                                                 | Why                                                                                                                                                                               | Alternatives Considered                                                                                                                   |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Single-file rewrite, all sub-components inline                                                           | Speed during MVP and easy revert — the page is one cohesive surface, no second consumer of these components yet                                                                   | Extracting `SummaryCard`, `PendingBillRow`, `EntryRow`, `AddEntryDialog`, `MarkAsPaidDrawer` into `apps/rakoi-web/src/components/wallet/` |
-| Helpers and sub-components `export`-ed even though they live next to `WalletPage`                        | Lets the `__tests__/` sibling exercise them in isolation without a separate components folder. TanStack Router only cares about the `Route` export — extra exports are harmless   | Extracting the helpers into a separate non-route module                                                                                   |
-| `useQuery(orpc.wallet.getDashboard.queryOptions(...))` directly instead of the `useWalletDashboard` hook | The hook adds indirection without value and the SSR loader needs the exact `queryOptions` to share a `queryKey`. Calling oRPC directly keeps the source-of-truth on the call site | Keeping the hook; passing `month` to the hook and exporting its `queryKey` builder                                                        |
-| `useEffect` for "reset form on dialog open" and "pre-fill amount on entry change"                        | The reference `dialogs.jsx` from the design pack used `useState(initializer)` and a direct `setAmount` during render — both are render-loop traps                                 | Initialize state via `useState(() => ...)` with a derived key, or `useReducer`                                                            |
-| PEN hardcoded as the SummaryCard currency                                                                | Multi-currency aggregation requires policy (one card per currency? FX conversion? user default?) that isn't in scope yet                                                          | Deriving currency from entries; per-currency summary cards                                                                                |
+| Decision                                                                                                 | Why                                                                                                                                                                               | Alternatives Considered                                                                                                 |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Single-file rewrite, all sub-components inline                                                           | Speed during MVP and easy revert — the page is one cohesive surface, no second consumer of these components yet                                                                   | Extracting `SummaryCard`, `PendingBillRow`, `EntryRow`, `MarkAsPaidDrawer` into `apps/rakoi-web/src/components/wallet/` |
+| Helpers and sub-components `export`-ed even though they live next to `WalletPage`                        | Lets the `__tests__/` sibling exercise them in isolation without a separate components folder. TanStack Router only cares about the `Route` export — extra exports are harmless   | Extracting the helpers into a separate non-route module                                                                 |
+| `useQuery(orpc.wallet.getDashboard.queryOptions(...))` directly instead of the `useWalletDashboard` hook | The hook adds indirection without value and the SSR loader needs the exact `queryOptions` to share a `queryKey`. Calling oRPC directly keeps the source-of-truth on the call site | Keeping the hook; passing `month` to the hook and exporting its `queryKey` builder                                      |
+| `useEffect` for "reset form on dialog open" and "pre-fill amount on entry change"                        | The reference `dialogs.jsx` from the design pack used `useState(initializer)` and a direct `setAmount` during render — both are render-loop traps                                 | Initialize state via `useState(() => ...)` with a derived key, or `useReducer`                                          |
+| PEN hardcoded as the SummaryCard currency                                                                | Multi-currency aggregation requires policy (one card per currency? FX conversion? user default?) that isn't in scope yet                                                          | Deriving currency from entries; per-currency summary cards                                                              |
 
 ## Gotchas & Warnings
 
@@ -59,12 +59,12 @@ The route holds `month` as a `YYYY-MM` string in `useState`, initialized from a 
 ### Testing gotchas
 
 - ⚠️ **Never call `vi.useFakeTimers()` in `beforeEach` for tests that use `waitFor` or React Query.** `waitFor` polls via `setTimeout`; with fake timers active, polls never advance and every test hangs until the per-test timeout. The integration suite at `__tests__/index.test.tsx` deliberately uses real timers and computes month labels dynamically from `currentMonthStr()` so it stays deterministic across calendar dates.
-- ⚠️ jsdom flags `<input type="number" step="0.01" min="0.01">` values as `stepMismatch` due to floating-point alignment quirks (e.g. `(5 - 0.01) / 0.01` isn't an integer in IEEE 754). Clicking a submit button silently fails — React's `onSubmit` never fires and the assertion timeouts look like UI bugs. Use `fireEvent.submit(form)` for the `AddEntryDialog` and `MarkAsPaidDrawer` forms in tests.
+- ⚠️ jsdom flags `<input type="number" step="0.01" min="0.01">` values as `stepMismatch` due to floating-point alignment quirks (e.g. `(5 - 0.01) / 0.01` isn't an integer in IEEE 754). Clicking a submit button silently fails — React's `onSubmit` never fires and the assertion timeouts look like UI bugs. Use `fireEvent.submit(form)` for the `MarkAsPaidDrawer` form in tests.
 - ⚠️ The drawer renders "Mark as paid" twice (uppercase label `<p>` + submit button). The pending bill row also has a "Mark as paid" button. Three duplicates in one DOM. Use `screen.getAllByRole("button", { name: /mark as paid/i })` and pick by position, or assert on `screen.getByLabelText(/confirmed amount/i)` to detect that the drawer opened.
 
 ## Dependencies
 
-None new. `lucide-react` was already a dependency of `apps/rakoi-web`. The mark-as-paid and add-entry flows use `Dialog`/`DialogContent`/`Input`/`Label`/`Button` from `@rakoi/web-ui` (no new components added there either).
+None new. `lucide-react` was already a dependency of `apps/rakoi-web`. The mark-as-paid flow uses `Dialog`/`DialogContent`/`Input`/`Label`/`Button` from `@rakoi/web-ui` (no new components added there either).
 
 ## Testing
 
@@ -72,14 +72,14 @@ None new. `lucide-react` was already a dependency of `apps/rakoi-web`. The mark-
 # Type-check
 bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
 
-# Wallet tests (helpers + components + page integration — 64 tests, ~1.6s)
+# Wallet tests (helpers + components + page integration)
 bun run test:web -- wallet
 
 # Manual: open /wallet in the running dev app, verify:
 # - month switcher updates label + refetches
 # - filter pills change the entry list and reset pagination
 # - "Load more" reveals the next 8 entries
-# - FAB opens the form; submitting adds an entry and closes the dialog
+# - FAB opens the add sheet; saving adds an entry and closes it
 # - "Mark as paid" opens the drawer with the bill pre-filled
 # - "Sync" on an out-of-sync entry calls the API; "Dismiss" hides the banner locally
 # - "Skip month" calls skipEntry and toasts success

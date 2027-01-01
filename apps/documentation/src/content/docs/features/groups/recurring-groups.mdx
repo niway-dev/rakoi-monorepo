@@ -9,7 +9,7 @@ description: Automated expense generation on fixed schedules with billing period
 
 - Domain: `packages/domain/src/constants/group-type.ts`, `recurring-frequency.ts`, `billing-period-status.ts`; `types/entities.ts` (Group, RecurringConfig, BillingPeriod); `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`
 - Infrastructure: `packages/infra-db/src/schema/recurring-config.ts`, `billing-period.ts`, `category.ts`; `repositories/recurring-config.repository.ts`, `billing-period.repository.ts`
-- Web UI: `apps/rakoi-web/src/routes/_authenticated/groups/$groupId/recurring.tsx`
+- Web UI: the group screen's "Recurring" section (`apps/rakoi-web/src/components/v2/group/recurring-section.tsx`) lists, pauses and generates; the add sheet (`components/v2/add`) creates. `/groups/$groupId/recurring` only redirects to the group.
 - Web API client: `api.recurring.*` via `apps/rakoi-web/src/lib/api-client.ts` (migrated from server functions 2026-05-03)
 - API contract: `packages/api-contract/src/recurring.contract.ts`
 - API router: `apps/rakoi-api/src/modules/recurring/recurring.router.ts`

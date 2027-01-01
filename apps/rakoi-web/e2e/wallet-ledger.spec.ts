@@ -15,6 +15,8 @@ async function addEntry(
   await page.getByTestId("entry-description").fill(opts.description);
   await page.getByTestId("entry-amount").fill(opts.amount);
   await page.getByTestId("entry-submit").click();
+  // The sheet closes once the entry is saved; the next step needs the screen behind it.
+  await expect(page.getByTestId("add-sheet")).toBeHidden({ timeout: 10_000 });
 }
 
 test("add an income entry — it shows in the list", async ({ page }) => {

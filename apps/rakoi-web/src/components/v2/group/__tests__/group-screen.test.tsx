@@ -738,13 +738,13 @@ describe("GroupScreen recurring", () => {
     );
   });
 
-  it("sends admins to the recurring screen to add one", async () => {
-    await renderScreen();
+  it("opens the sheet on a repeating expense for admins", async () => {
+    const { router } = await renderScreen();
 
-    expect(await screen.findByRole("link", { name: "Add recurring expense" })).toHaveAttribute(
-      "href",
-      "/groups/g-1/recurring",
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Add recurring expense" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ add: "repeat" }));
+    expect(router.state.location.pathname).toBe("/groups/g-1");
   });
 
   it("lets other members look but not change anything", async () => {
@@ -753,12 +753,22 @@ describe("GroupScreen recurring", () => {
     expect(
       await screen.findByRole("switch", { name: switchFor("Internet", "89.90") }),
     ).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("link", { name: "Add recurring expense" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add recurring expense" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Options for/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Details" })).toHaveAttribute(
-      "href",
-      "/groups/g-1/recurring",
+    expect(screen.queryByRole("link", { name: "Details" })).not.toBeInTheDocument();
+  });
+
+  it("says how many take part when not everyone does", async () => {
+    getConfigs.mockResolvedValue(
+      ok([
+        { ...config("r1", "Internet", 8990, "diego"), memberIds: '["me","diego"]' },
+        config("r2", "Netflix", 4490, "me"),
+      ]) as never,
     );
+    await renderScreen();
+
+    expect(await screen.findByText("Every month, Diego pays · 2 in the split")).toBeInTheDocument();
+    expect(screen.getByText("Every month, you pay")).toBeInTheDocument();
   });
 
   it("says when nothing repeats", async () => {

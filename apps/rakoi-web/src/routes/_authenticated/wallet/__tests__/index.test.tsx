@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { LedgerEntryRow, WalletDashboardRow } from "@rakoi/api-contract";
 
@@ -10,7 +9,6 @@ import type { LedgerEntryRow, WalletDashboardRow } from "@rakoi/api-contract";
 // Spies for each route. The `queryOptions` / `mutationOptions` factories
 // return objects shaped to satisfy `useQuery` / `useMutation`.
 const getDashboardFn = vi.fn();
-const createEntryFn = vi.fn();
 const confirmEntryFn = vi.fn();
 const syncEntryFn = vi.fn();
 const skipEntryFn = vi.fn();
@@ -25,11 +23,6 @@ vi.mock("@/lib/api-client", () => ({
         queryOptions: (opts?: { input?: { month?: string } }) => ({
           queryKey: ["wallet.getDashboard", { input: opts?.input ?? {} }],
           queryFn: () => getDashboardFn(opts?.input),
-        }),
-      },
-      createEntry: {
-        mutationOptions: () => ({
-          mutationFn: (input: unknown) => createEntryFn(input),
         }),
       },
       confirmEntry: {
@@ -87,6 +80,7 @@ vi.mock("@/components/wallet-tab-bar", () => ({
 
 // Imports happen after vi.mock so the mocked module is in place.
 import type { PendingBillCardRow } from "@rakoi/api-contract";
+import { renderInRouter } from "@/components/v2/shell/__tests__/render-in-router";
 import { WalletPage, currentMonthStr } from "../index";
 import { captureException } from "@/lib/analytics";
 
@@ -171,31 +165,13 @@ function makeDashboardResponse(overrides: Partial<WalletDashboardRow> = {}): {
   };
 }
 
-function renderPage() {
-  const qc = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: 0, staleTime: 0 },
-      mutations: { retry: false },
-    },
-  });
-  const result = render(
-    <QueryClientProvider client={qc}>
-      <WalletPage />
-    </QueryClientProvider>,
-  );
-  return { qc, ...result };
-}
-
-// Bypass jsdom's `step="0.01"` + `min="0.01"` validation, which fails on
-// floating-point alignment and silently blocks the submit event from firing.
-function submitForm(within: HTMLElement) {
-  const form = within.querySelector("form")!;
-  fireEvent.submit(form);
+async function renderPage() {
+  const view = await renderInRouter(<WalletPage />, "/wallet");
+  return { qc: view.queryClient, ...view };
 }
 
 beforeEach(() => {
   getDashboardFn.mockReset();
-  createEntryFn.mockReset();
   confirmEntryFn.mockReset();
   syncEntryFn.mockReset();
   skipEntryFn.mockReset();
@@ -209,16 +185,16 @@ beforeEach(() => {
 // ── Tests ───────────────────────────────────────────────────────
 
 describe("<WalletPage /> — loading & error states", () => {
-  it("renders the loading skeleton while the dashboard query is pending", () => {
+  it("renders the loading skeleton while the dashboard query is pending", async () => {
     // Never resolves — query stays pending.
     getDashboardFn.mockImplementation(() => new Promise(() => {}));
-    const { container } = renderPage();
+    const { container } = await renderPage();
     expect(container.querySelectorAll(".animate-pulse").length).toBe(3);
   });
 
   it("renders an error fallback when the query resolves with no data", async () => {
     getDashboardFn.mockResolvedValue({ data: null, error: { message: "boom" } });
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText(/failed to load wallet/i)).toBeInTheDocument());
   });
 });
@@ -226,7 +202,7 @@ describe("<WalletPage /> — loading & error states", () => {
 describe("<WalletPage /> — month switcher", () => {
   it("shifts to the previous month and re-queries with the new key", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
-    renderPage();
+    await renderPage();
 
     const initialMonth = currentMonthStr();
     const initialLabel = monthLabelFor(initialMonth);
@@ -246,7 +222,7 @@ describe("<WalletPage /> — month switcher", () => {
 
   it("shifts to the next month and re-queries", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
-    renderPage();
+    await renderPage();
 
     const initialMonth = currentMonthStr();
     // Wait for the page (not just the query call) so the button is mounted.
@@ -277,7 +253,7 @@ describe("<WalletPage /> — filter & pagination", () => {
         ],
       }),
     );
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Lunch")).toBeInTheDocument());
     expect(screen.getByText("Salary")).toBeInTheDocument();
 
@@ -297,7 +273,7 @@ describe("<WalletPage /> — filter & pagination", () => {
         ],
       }),
     );
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Lunch")).toBeInTheDocument());
 
     const user = userEvent.setup();
@@ -314,7 +290,7 @@ describe("<WalletPage /> — filter & pagination", () => {
       return makeEntry({ id: `e${i}`, description: `Entry ${i}`, date: d.toISOString() });
     });
     getDashboardFn.mockResolvedValue(makeDashboardResponse({ recentEntries: entries }));
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Entry 0")).toBeInTheDocument());
     expect(screen.getByText("Entry 7")).toBeInTheDocument();
     expect(screen.queryByText("Entry 8")).not.toBeInTheDocument();
@@ -330,61 +306,20 @@ describe("<WalletPage /> — filter & pagination", () => {
 
   it("renders an empty state when there are no entries this month", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse({ recentEntries: [] }));
-    renderPage();
+    await renderPage();
     // "noEntries" is the i18n key fallback; "noEntriesDesc" also contains "noEntries" so getAllByText
     await waitFor(() => expect(screen.getAllByText(/noEntries/i).length).toBeGreaterThanOrEqual(1));
   });
 });
 
-describe("<WalletPage /> — add entry flow", () => {
-  it("opens the AddEntryDialog when the FAB is clicked", async () => {
+describe("<WalletPage /> — adding", () => {
+  it("opens the add sheet from its button", async () => {
     getDashboardFn.mockResolvedValue(makeDashboardResponse());
-    renderPage();
-    // "addEntry" is the i18n key fallback for the FAB aria-label
-    await waitFor(() => expect(screen.getByLabelText(/addEntry/i)).toBeInTheDocument());
+    const { router } = await renderPage();
 
-    const user = userEvent.setup();
-    await user.click(screen.getByLabelText(/addEntry/i));
+    await userEvent.click(await screen.findByTestId("add-entry-fab"));
 
-    // wallet.addExpenseAction resolves to "↗ Expense"
-    expect(screen.getByRole("button", { name: /↗ Expense/i })).toBeInTheDocument();
-  });
-
-  it("calls the createEntry mutation with the submitted payload and shows success toast", async () => {
-    getDashboardFn.mockResolvedValue(makeDashboardResponse());
-    createEntryFn.mockResolvedValue({ data: makeEntry({ id: "new" }), error: null });
-    renderPage();
-    // "addEntry" is the i18n key fallback for the FAB aria-label
-    await waitFor(() => expect(screen.getByLabelText(/addEntry/i)).toBeInTheDocument());
-
-    const user = userEvent.setup();
-    await user.click(screen.getByLabelText(/addEntry/i));
-    await user.type(screen.getByLabelText(/description/i), "Coffee");
-    await user.type(screen.getByLabelText(/amount/i), "5");
-    // Bypass jsdom's flaky step alignment by dispatching submit directly.
-    submitForm(document.body);
-
-    await waitFor(() => expect(createEntryFn).toHaveBeenCalledTimes(1));
-    const payload = createEntryFn.mock.calls[0]![0] as { description: string; amount: number };
-    expect(payload.description).toBe("Coffee");
-    expect(payload.amount).toBe(500);
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("entryAdded"));
-  });
-
-  it("shows toast.error and captures the exception when createEntry fails", async () => {
-    getDashboardFn.mockResolvedValue(makeDashboardResponse());
-    createEntryFn.mockRejectedValue(new Error("network"));
-    renderPage();
-    await waitFor(() => expect(screen.getByLabelText(/addEntry/i)).toBeInTheDocument());
-
-    const user = userEvent.setup();
-    await user.click(screen.getByLabelText(/addEntry/i));
-    await user.type(screen.getByLabelText(/description/i), "Coffee");
-    await user.type(screen.getByLabelText(/amount/i), "5");
-    submitForm(document.body);
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("entryAddFailed"));
-    expect(captureException).toHaveBeenCalled();
+    await waitFor(() => expect(router.state.location.search).toEqual({ add: 1 }));
   });
 });
 
@@ -395,7 +330,7 @@ describe("<WalletPage /> — pending bills", () => {
         pendingBills: [makeBill({ entryId: "be1", name: "Netflix" })] as never,
       }),
     );
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
@@ -416,7 +351,7 @@ describe("<WalletPage /> — pending bills", () => {
       }),
     );
     confirmEntryFn.mockResolvedValue({ data: makeEntry(), error: null });
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
@@ -439,7 +374,7 @@ describe("<WalletPage /> — pending bills", () => {
       makeDashboardResponse({ pendingBills: [makeBill({ entryId: "be1" })] as never }),
     );
     skipEntryFn.mockResolvedValue({ data: makeEntry({ id: "be1" }), error: null });
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
@@ -456,7 +391,7 @@ describe("<WalletPage /> — pending bills", () => {
       makeDashboardResponse({ pendingBills: [makeBill({ entryId: "be1" })] as never }),
     );
     skipEntryFn.mockRejectedValue(new Error("network"));
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Netflix")).toBeInTheDocument());
 
     const user = userEvent.setup();
@@ -477,7 +412,7 @@ describe("<WalletPage /> — entry sync flow", () => {
       }),
     );
     syncEntryFn.mockResolvedValue({ data: makeEntry(), error: null });
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getByText("Stale entry")).toBeInTheDocument());
 
     const user = userEvent.setup();
@@ -495,7 +430,7 @@ describe("<WalletPage /> — entry sync flow", () => {
         ],
       }),
     );
-    renderPage();
+    await renderPage();
     // The banner uses its own copy — match it specifically so the description
     // (which would otherwise need to share the same keywords) stays free.
     await waitFor(() => expect(screen.getByText(/split updated upstream/i)).toBeInTheDocument());

@@ -262,6 +262,18 @@ describe("the signed-in layout", () => {
     expect(router.state.location.search).toEqual({ add: 1 });
   });
 
+  it("keeps an address that asks for a repeating one, and leaves it on closing", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderAt("/groups/g-1?add=repeat");
+
+    expect(await screen.findByRole("dialog", { name: "Add" })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ add: "repeat" });
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
   it("shows one sheet when the address asks for two", async () => {
     await renderAt("/groups/g-1?add=1&friends=list");
 

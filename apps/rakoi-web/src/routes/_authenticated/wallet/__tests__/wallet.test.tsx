@@ -2,18 +2,15 @@
  * Wallet i18n gap tests — Batch D
  *
  * Covers:
- * - Filter labels ("In" / "Out") rendered via i18n keys
- * - Category labels rendered via i18n keys (wallet.categories.*)
- * - Aria-labels for month navigation rendered via i18n keys
- * - Toast messages via i18n keys (amountUpdated / amountUpdateFailed)
- * - ConfirmDialog delete entry props via i18n keys
- * - BillCard "Due N of every month" via i18n key
- * - BillCard "Edit", "Pause", "Activate" via common / wallet i18n keys
+ * 1. Filter labels ("In" / "Out") rendered via i18n keys
+ * 2. Aria-labels for month navigation rendered via i18n keys
+ * 3. ConfirmDialog delete entry props via i18n keys
+ * 4. BillCard "Due N of every month" via i18n key
+ * 5. BillCard "Edit", "Pause", "Activate" via common / wallet i18n keys
  */
 
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RecurringBillRow } from "@rakoi/api-contract";
 
@@ -23,7 +20,6 @@ vi.mock("@/lib/api-client", () => ({
       getDashboard: {
         queryOptions: () => ({ queryKey: ["wallet", "dashboard"], queryFn: vi.fn() }),
       },
-      createEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       confirmEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       syncEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       skipEntry: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
@@ -36,7 +32,6 @@ vi.mock("@/lib/api-client", () => ({
       listBills: {
         queryOptions: () => ({ queryKey: ["wallet", "bills"], queryFn: vi.fn() }),
       },
-      createBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       updateBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       deleteBill: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
     },
@@ -46,6 +41,8 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
 vi.mock("@/components/wallet-tab-bar", () => ({ WalletTabBar: () => null }));
+// The page renders without a router here; index.test.tsx covers the sheet.
+vi.mock("@/components/v2/add/use-add-sheet", () => ({ useAddSheet: () => ({ show: vi.fn() }) }));
 vi.mock("@/components/confirm-dialog", () => ({
   ConfirmDialog: ({
     title,
@@ -88,7 +85,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { AddEntryDialog, WalletPage } from "../index";
+import { WalletPage } from "../index";
 import { BillCard } from "../bills";
 
 // ── Fixtures ─────────────────────────────────────────────────────
@@ -139,38 +136,7 @@ describe("WalletPage filter tabs use i18n keys", () => {
   });
 });
 
-// ── 2. Category labels from AddEntryDialog use i18n keys ──────────
-
-describe("AddEntryDialog category labels use i18n keys", () => {
-  it("renders expense category options using wallet.categories.* keys", () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-
-    const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
-    const options = Array.from(categorySelect.options).map((o) => o.text);
-
-    // After i18n, labels come from wallet.categories.* keys.
-    // Mock returns the key name, so we look for i18n key patterns or English labels.
-    expect(options.some((o) => /food/i.test(o))).toBe(true);
-    expect(options.some((o) => /transport/i.test(o))).toBe(true);
-    expect(options.some((o) => /entertainment/i.test(o))).toBe(true);
-  });
-
-  it("renders income category options when type is switched to income", async () => {
-    render(<AddEntryDialog open={true} onClose={() => {}} onSubmit={() => {}} isPending={false} />);
-
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /income/i }));
-
-    const categorySelect = screen.getByLabelText(/category/i) as unknown as HTMLSelectElement;
-    const options = Array.from(categorySelect.options).map((o) => o.text);
-
-    // Income categories: salary, freelance, income_other
-    expect(options.some((o) => /salary/i.test(o))).toBe(true);
-    expect(options.some((o) => /freelance/i.test(o))).toBe(true);
-  });
-});
-
-// ── 3. Aria-labels for month navigation use i18n keys ────────────
+// ── 2. Aria-labels for month navigation use i18n keys ────────────
 
 describe("WalletPage month navigation aria-labels use i18n keys", () => {
   it("renders prev month button with i18n-translated aria-label", () => {
@@ -186,7 +152,7 @@ describe("WalletPage month navigation aria-labels use i18n keys", () => {
   });
 });
 
-// ── 4. ConfirmDialog delete entry props use i18n keys ────────────
+// ── 3. ConfirmDialog delete entry props use i18n keys ────────────
 
 describe("WalletPage ConfirmDialog uses i18n keys for delete entry", () => {
   it("passes i18n-resolved strings to ConfirmDialog title, description, and confirmLabel", () => {
@@ -206,7 +172,7 @@ describe("WalletPage ConfirmDialog uses i18n keys for delete entry", () => {
   });
 });
 
-// ── 5. BillCard "Due N of every month" uses i18n key ────────────
+// ── 4. BillCard "Due N of every month" uses i18n key ────────────
 
 describe("BillCard due date line uses i18n key", () => {
   it("renders due date line with dueOrdinalEveryMonth i18n key", () => {
@@ -226,7 +192,7 @@ describe("BillCard due date line uses i18n key", () => {
   });
 });
 
-// ── 6. BillCard "Edit" / "Pause" / "Activate" use i18n keys ─────
+// ── 5. BillCard "Edit" / "Pause" / "Activate" use i18n keys ─────
 
 describe("BillCard action buttons use i18n keys", () => {
   it("renders 'Edit' button using common.edit i18n key", () => {

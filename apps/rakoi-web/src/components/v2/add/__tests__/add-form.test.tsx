@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderInRouter } from "../../shell/__tests__/render-in-router";
-import { ExpenseForm, type ExpenseFormProps } from "../expense-form";
+import { AddForm, type AddFormProps } from "../add-form";
 import type { StoredExpense } from "../expense-model";
 
 const members = [
@@ -11,7 +11,7 @@ const members = [
   { id: "carla", name: "Carla" },
 ];
 
-function props(over: Partial<ExpenseFormProps> = {}): ExpenseFormProps {
+function props(over: Partial<AddFormProps> = {}): AddFormProps {
   return {
     members,
     currentMemberId: "me",
@@ -27,10 +27,10 @@ function props(over: Partial<ExpenseFormProps> = {}): ExpenseFormProps {
   };
 }
 
-async function renderForm(over: Partial<ExpenseFormProps> = {}) {
-  const onSubmit = vi.fn<ExpenseFormProps["onSubmit"]>();
+async function renderForm(over: Partial<AddFormProps> = {}) {
+  const onSubmit = vi.fn<AddFormProps["onSubmit"]>();
   const all = props({ onSubmit, ...over });
-  renderInRouter(<ExpenseForm {...all} />, "/groups");
+  renderInRouter(<AddForm {...all} />, "/groups");
   await screen.findByTestId("expense-amount");
   return { ...all, onSubmit, user: userEvent.setup() };
 }
@@ -61,7 +61,7 @@ const base = {
   payers: [{ memberId: "me", amount: 10000 }],
 };
 
-describe("<ExpenseForm /> — a new expense", () => {
+describe("<AddForm /> — a new expense", () => {
   it("shows what each person owes, leftover cents first", async () => {
     const { user } = await renderForm();
     await fill(user);
@@ -221,7 +221,7 @@ describe("<ExpenseForm /> — a new expense", () => {
   });
 });
 
-describe("<ExpenseForm /> — the fields", () => {
+describe("<AddForm /> — the fields", () => {
   it("cannot be sent without an amount and a description", async () => {
     const { user } = await renderForm();
     await user.type(amount(), "10");
@@ -282,7 +282,7 @@ describe("<ExpenseForm /> — the fields", () => {
   });
 });
 
-describe("<ExpenseForm /> — editing", () => {
+describe("<AddForm /> — editing", () => {
   const stored = (over: Partial<StoredExpense>): StoredExpense => ({
     description: "Cena",
     amount: 10000,
@@ -397,7 +397,7 @@ describe("<ExpenseForm /> — editing", () => {
   });
 });
 
-describe("<ExpenseForm /> — group and people", () => {
+describe("<AddForm /> — group and people", () => {
   const groups = [
     { id: "g-1", name: "Cusco" },
     { id: "g-2", name: "Depa" },

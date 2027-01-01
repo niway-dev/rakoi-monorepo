@@ -21,11 +21,17 @@ declare module "@tanstack/react-router" {
 
 export const Route = createFileRoute("/_authenticated")({
   // `?friends=` opens the Friends sheet over any signed-in screen, `?add=1` the
-  // add sheet, and `?edit=` that sheet on an expense of the group on screen.
+  // add sheet (`?add=repeat` on a repeating one), and `?edit=` that sheet on an
+  // expense of the group on screen.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { friends?: FriendsTab; add?: 1; edit?: string; panel?: undefined } => {
-    const add = search.add === 1 || search.add === "1" ? 1 : undefined;
+  ): { friends?: FriendsTab; add?: 1 | "repeat"; edit?: string; panel?: undefined } => {
+    const add =
+      search.add === "repeat"
+        ? ("repeat" as const)
+        : search.add === 1 || search.add === "1"
+          ? (1 as const)
+          : undefined;
     const edit = typeof search.edit === "string" && search.edit ? search.edit : undefined;
     const friends =
       search.friends === "list" || search.friends === "requests" ? search.friends : undefined;

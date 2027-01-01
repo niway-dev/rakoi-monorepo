@@ -187,7 +187,7 @@ describe("<AddSheet /> — opening", () => {
   });
 
   it("asks which group when opened from a screen that is not one", async () => {
-    const { user } = await renderSheet("/wallet?add=1");
+    const { user } = await renderSheet("/groups?add=1");
     await dialog();
 
     expect(await screen.findByText("Pick a group to split this expense.")).toBeVisible();
@@ -203,7 +203,7 @@ describe("<AddSheet /> — opening", () => {
 
   it("picks the only group there is", async () => {
     vi.mocked(api.groups.listGroups).mockResolvedValue(ok([flat]) as never);
-    await renderSheet("/wallet?add=1");
+    await renderSheet("/groups?add=1");
 
     await rows();
     expect(await chip("Depa Jesús María")).toHaveAttribute("aria-pressed", "true");
