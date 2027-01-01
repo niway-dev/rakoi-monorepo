@@ -289,6 +289,29 @@ describe("Sidebar settled groups", () => {
     expect(await section()).toHaveTextContent("2");
   });
 
+  it("leaves the focus alone when a search that unpinned a group closes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.toggleGroupPin).mockResolvedValue({
+      data: { pinned: false },
+      error: null,
+    });
+    await renderSidebar();
+    await groupLink(/Fútbol/);
+    const search = screen.getByRole("button", { name: "Search groups" });
+    await user.click(search);
+    await user.type(screen.getByRole("searchbox", { name: "Search groups" }), "fút");
+
+    await user.click(screen.getByRole("button", { name: "Options for Fútbol" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Unpin group" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("img", { name: "Pinned" })).not.toBeInTheDocument(),
+    );
+    await user.click(search);
+
+    expect(await section()).toHaveTextContent("2");
+    expect(search).toHaveFocus();
+  });
+
   it("finds a settled group by name without opening the section", async () => {
     const user = userEvent.setup();
     await renderSidebar();

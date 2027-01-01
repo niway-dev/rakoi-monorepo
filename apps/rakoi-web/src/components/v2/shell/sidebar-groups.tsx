@@ -218,7 +218,8 @@ export function SidebarGroups({ groups, isPending, isError, onRetry }: SidebarGr
   }, [hasMoved]);
 
   const togglePin = (group: GroupSummary) => {
-    if (isSettled(group)) setMoving({ id: group.id, folded: folds(group) });
+    // A search shows one list, so there the row stays where it is.
+    if (!needle && isSettled(group)) setMoving({ id: group.id, folded: folds(group) });
     pinGroup.mutate(group.id);
   };
 
