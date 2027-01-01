@@ -19,7 +19,7 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
-vi.mock("sonner", () => ({
+vi.mock("@rakoi/web-ui/v2", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/analytics", () => ({

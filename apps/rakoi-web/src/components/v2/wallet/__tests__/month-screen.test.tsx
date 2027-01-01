@@ -64,9 +64,6 @@ vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
   captureException: vi.fn(),
 }));
-// The toast of the app's own query client.
-const failureToast = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: { error: failureToast } }));
 
 import { renderInRouter } from "@/components/v2/shell/__tests__/render-in-router";
 import { formatShellMoney, splitShellMoney } from "@/components/v2/shell/money";
@@ -406,7 +403,8 @@ describe("month", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Your wallet did not load.");
     await waitFor(() => expect(captureException).toHaveBeenCalled());
-    expect(failureToast).not.toHaveBeenCalled();
+    // Neither the screen nor the query client.
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("offers to try again when it does not load", async () => {

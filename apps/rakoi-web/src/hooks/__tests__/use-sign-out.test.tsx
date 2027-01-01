@@ -9,8 +9,11 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/auth/auth-client", () => ({ authClient: { signOut: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn(), reset: vi.fn() }));
+vi.mock("@rakoi/web-ui/v2", () => ({ toast: { error: vi.fn() } }));
 
+import { toast } from "@rakoi/web-ui/v2";
 import { groupKeys } from "@/hooks/use-groups";
+import { authClient } from "@/lib/auth/auth-client";
 import { useSignOut } from "../use-session";
 
 describe("useSignOut", () => {
@@ -27,5 +30,19 @@ describe("useSignOut", () => {
     await act(() => result.current.mutateAsync());
 
     expect(client.getQueryData(groupKeys.list())).toBeUndefined();
+  });
+
+  it("says so when signing out fails", async () => {
+    vi.mocked(authClient.signOut).mockRejectedValueOnce(new Error("down"));
+    const client = new QueryClient();
+    const { result } = renderHook(() => useSignOut(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await act(() => result.current.mutateAsync().catch(() => {}));
+
+    expect(toast.error).toHaveBeenCalledWith("Failed to sign out. Please try again.");
   });
 });
