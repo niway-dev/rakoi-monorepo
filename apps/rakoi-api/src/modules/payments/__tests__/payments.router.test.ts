@@ -175,4 +175,40 @@ describe("paymentsRouter sendReminder", () => {
     });
     expect(result).toEqual({ data: { success: true }, error: null });
   });
+
+  it("counts a stored reminder without currency as a non-PEN group's currency", async () => {
+    groupRepoMock.findById.mockResolvedValue({
+      id: "g_1",
+      name: "Depa",
+      currencyCode: "USD",
+    });
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1" }) },
+    ]);
+
+    await expect(
+      callHandler(paymentsRouter.sendReminder as never, {
+        input: baseInput,
+        context: ctx,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  });
+
+  it("treats an empty stored currency as the group's currency", async () => {
+    groupRepoMock.findById.mockResolvedValue({
+      id: "g_1",
+      name: "Depa",
+      currencyCode: "USD",
+    });
+    notificationRepoMock.findRecentByType.mockResolvedValue([
+      { data: JSON.stringify({ group_id: "g_1", currency: "" }) },
+    ]);
+
+    await expect(
+      callHandler(paymentsRouter.sendReminder as never, {
+        input: baseInput,
+        context: ctx,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  });
 });

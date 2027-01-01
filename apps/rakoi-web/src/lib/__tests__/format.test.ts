@@ -1,11 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { formatDate, formatNet } from "../format";
+import { formatAmount, formatDate, formatNet } from "../format";
 
 describe("formatDate", () => {
   it("formats an ISO date string in es-PE locale: short month + numeric day", () => {
     const formatted = formatDate("2026-04-08T12:00:00Z");
     expect(formatted.toLowerCase()).toContain("abr");
     expect(formatted).toContain("8");
+  });
+});
+
+describe("formatAmount", () => {
+  it("divides by the currency's exponent, not a fixed 100", () => {
+    expect(formatAmount(5000, "JPY")).toBe("¥5,000");
+    expect(formatAmount(5000, "CLP")).toBe("CLP$5,000");
+  });
+
+  it("still formats two-decimal currencies with centimos", () => {
+    expect(formatAmount(1000025, "PEN")).toBe("S/10,000.25");
+    expect(formatAmount(1250, "USD")).toBe("US$12.50");
   });
 });
 

@@ -137,7 +137,9 @@ export const paymentsRouter = impl.router({
         const parsed = JSON.parse(n.data ?? "{}");
         if (parsed.group_id !== groupId) return false;
         const storedCurrency =
-          typeof parsed.currency === "string" ? parsed.currency : (group?.currencyCode ?? "PEN");
+          typeof parsed.currency === "string" && parsed.currency !== ""
+            ? parsed.currency
+            : (group?.currencyCode ?? "PEN");
         return storedCurrency === currencyCode;
       } catch {
         return false;
