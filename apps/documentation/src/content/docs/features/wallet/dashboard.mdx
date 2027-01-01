@@ -1,95 +1,119 @@
 ---
 title: Wallet Dashboard
-description: Monthly wallet view — net summary, pending bills with skip/mark-paid actions, day-grouped entry list, and add-entry FAB.
+description: The wallet's "This month" screen — what is left per currency, the month's movements, and the bills with one-tap actions.
 ---
 
 # Wallet Dashboard
 
 ## Status
 
-| Field          | Value                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| Status         | ✅ Complete                                                                               |
-| Implemented    | 2026-05-10                                                                                |
-| Author         | Cristian Sotomayor                                                                        |
-| Parent Feature | [Wallet](index)                                                                           |
-| Source plan    | `docs/superpowers/plans/2026-05-10-wallet-ui-plan-b-dashboard.md`                         |
-| Depends on     | [API Layer (Plan A)](plan-a) — `skipEntry`, `PendingBillCardRow`, enriched `pendingBills` |
+| Field          | Value                                                                           |
+| -------------- | ------------------------------------------------------------------------------- |
+| Status         | ✅ Complete                                                                     |
+| Implemented    | 2026-05-10, rebuilt on the Marea design 2026-12-31                              |
+| Author         | Cristian Sotomayor                                                              |
+| Parent Feature | [Wallet](index)                                                                 |
+| Depends on     | [API Layer (Plan A)](plan-a), [Bill Corrections](bill-corrections) (API routes) |
 
 ## What It Does
 
-`/wallet` is the user's monthly ledger view. It shows the month's net balance with separate in/out totals, surfaces unpaid recurring bills with quick actions (mark as paid, skip month), and lists every ledger entry for the month grouped by day with an income/expense filter and load-more pagination. A floating action button opens the add sheet on "My wallet" (`components/v2/add`), and a drawer lets the user confirm the exact amount when marking a bill as paid.
+`/wallet` shows one month of the signed-in person's money, on the "This month" tab of "My wallet":
+
+- **Left in the month**, with what came in and went out, one figure per currency (soles first).
+- **Movements**: every confirmed entry of the month in a table, newest day first, with an
+  All / In / Out filter. A manual entry can be edited or deleted from its row menu, a paid bill
+  can be undone there, recurring income can be marked as not received, and a group share that fell
+  behind can be updated from the group, or the notice hidden for now.
+- **Bills this month**: how many of the month's bills are paid, each open bill with "Paid",
+  "Change amount" and "Skip this month", and skipped and paid ones with "Undo". On the current
+  month only, a line says which two bills come next month. Bills are money going out: income that
+  repeats is not one.
+
+The month is in the address (`?month=YYYY-MM`), from 1900-01 to 2100-12; the arrows stop there.
+A missing or malformed value, or one outside that range, means the current month. The "Recurring" tab is the older bills screen at `/wallet/bills`.
 
 ## Implementation
 
-### Files Changed
+| Path                                                     | Purpose                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `apps/rakoi-web/src/routes/_authenticated/wallet/`       | `index.tsx`: validates `month`, prefetches on the server, renders the screen. |
+| `apps/rakoi-web/src/components/v2/wallet/`               | The screen, its tables, cards, dialogs and mutations.                         |
+| `apps/rakoi-web/src/components/v2/wallet/month-model.ts` | Everything the screen works out from the dashboard response.                  |
+| `apps/rakoi-web/src/components/v2/add/edit-entry.tsx`    | Editing a manual entry in the add sheet.                                      |
 
-| Path                                                                            | Purpose                                                                                                                                                   |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/index.tsx`                     | Dashboard route: month state, oRPC query/mutations, sub-components, edit and pay dialogs and the FAB, inline. Adding is the sheet in `components/v2/add`. |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/helpers.test.ts`     | Unit tests for `currentMonthStr`, `urgency`, `dayLabel`, `formatMoney`, `toDateKey`.                                                                      |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/components.test.tsx` | Component tests for `CategoryIcon`, `AmountPill`, `SummaryCard`, `PendingBillRow`, `EntryRow`, `MarkAsPaidDrawer`.                                        |
-| `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/index.test.tsx`      | Page-level integration tests covering query mocking, the four mutations, filter/pagination, dialogs, and the out-of-sync banner.                          |
+### Key logic
 
-### Domain Model
-
-Reads on `LedgerEntryRow` and `PendingBillCardRow` from `@rakoi/api-contract`. Writes through mutations on the wallet contract: `confirmEntry` (mark-as-paid drawer), `syncEntry` (out-of-sync banner Sync button), and `skipEntry` (pending bill Skip-month button). The route does not own any persistence; all writes go through the API.
-
-### Key Logic
-
-The route holds `month` as a `YYYY-MM` string in `useState`, initialized from a shared `currentMonthStr()` helper that the SSR loader also uses so the prefetched query cache hydrates without a re-fetch. The dashboard query refetches automatically when `month` changes because the `queryKey` changes. Entries are sorted, filtered (`all`/`income`/`expense`), paginated client-side (8 per page), and grouped by date key for day headers — all via `useMemo` derivations from the single query result. The "Dismiss" action on out-of-sync entries uses `queryClient.setQueryData` to flip `syncStatus` locally without a server round-trip. Pending bill actions and mutation success callbacks always invalidate the dashboard query for the active month.
+- The screen reads `wallet.getDashboard` for the month and, for "Coming up", `wallet.listBills`.
+  The loader, the screen, the sidebar and the edit sheet all build the query with
+  `walletMonthOptions` (`hooks/use-wallet-dashboard.ts`), so the server's cache hydrates and a
+  failure shows no toast whoever read the month last.
+- Only the server waits for the month in the loader. In the browser the screen fetches it, and the
+  route reads the month from the address being gone to, so the header changes on the press and each
+  month is asked for once.
+- Without `?month=`, the server and the first client render take the server's UTC month and year;
+  the person's own take over after hydration (`use-days.ts`).
+- Totals come from the response's `totalsByCurrency`, shown soles first. Its `totalIn` /
+  `totalOut` / `netBalance` add soles to dollars and are not used.
+- The card lists `pendingBills` and `paidBills`, which the API limits to expenses. A recurring
+  entry in `recentEntries` that is income reads "Recurring income" in Movements.
+- The web does not show `expectedIncome` (recurring income not received yet). Marking income as
+  not received puts it back there, so it leaves the web screen; the mobile app can confirm it
+  again.
+- The response promises no order. Movements sort by day, then creation time, then id.
+- A picked day is stored as midnight UTC and is read in UTC. A group share carries the moment the
+  expense was written, so it is read in the person's time zone after hydration.
+- `paidAt` is the moment of a payment, except for a bill added as already paid, where it is the
+  day picked. A value at exactly midnight UTC is read as a picked day.
+- "Paid" sends the amount and the note on the card to `confirmEntry`: what "Change amount" saved
+  lives on the bill entry, not on the ledger entry being confirmed. "Undo" on a paid bill calls
+  `unconfirmBillEntry` with the ledger entry id (`entryId`; disabled without one), and so does
+  "Mark as not received"; "Undo" on a skipped one calls `unskipEntry`.
+  "Change amount" calls `updateBillEntryOverride` with the bill entry id.
+- Skipped bills are left out of "2 of 3".
+- "Hide for now" on a group share only edits the cached response; the next fetch brings the notice
+  back.
+- When a change removes the control in use (pay, skip, undo, delete, undo payment, mark as not
+  received, hide), focus goes
+  to the row's remaining control, or to the section's heading (`keep-focus.ts`).
 
 ## Decisions
 
-| Decision                                                                                                 | Why                                                                                                                                                                               | Alternatives Considered                                                                                                 |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Single-file rewrite, all sub-components inline                                                           | Speed during MVP and easy revert — the page is one cohesive surface, no second consumer of these components yet                                                                   | Extracting `SummaryCard`, `PendingBillRow`, `EntryRow`, `MarkAsPaidDrawer` into `apps/rakoi-web/src/components/wallet/` |
-| Helpers and sub-components `export`-ed even though they live next to `WalletPage`                        | Lets the `__tests__/` sibling exercise them in isolation without a separate components folder. TanStack Router only cares about the `Route` export — extra exports are harmless   | Extracting the helpers into a separate non-route module                                                                 |
-| `useQuery(orpc.wallet.getDashboard.queryOptions(...))` directly instead of the `useWalletDashboard` hook | The hook adds indirection without value and the SSR loader needs the exact `queryOptions` to share a `queryKey`. Calling oRPC directly keeps the source-of-truth on the call site | Keeping the hook; passing `month` to the hook and exporting its `queryKey` builder                                      |
-| `useEffect` for "reset form on dialog open" and "pre-fill amount on entry change"                        | The reference `dialogs.jsx` from the design pack used `useState(initializer)` and a direct `setAmount` during render — both are render-loop traps                                 | Initialize state via `useState(() => ...)` with a derived key, or `useReducer`                                          |
-| PEN hardcoded as the SummaryCard currency                                                                | Multi-currency aggregation requires policy (one card per currency? FX conversion? user default?) that isn't in scope yet                                                          | Deriving currency from entries; per-currency summary cards                                                              |
+| Decision                                               | Why                                                                                                      | Alternatives Considered                      |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Each currency is shown on its own                      | Soles and dollars cannot be added without a rate, and there is none.                                     | One total in soles (what the old screen did) |
+| Every entry of the month is listed, with no pagination | A month of one person's entries is short, and a page break hid new entries among others of the same day. | Keeping "Load more"                          |
+| "Paid" is one tap; another amount is set first         | Most bills cost what they usually cost. "Undo" covers a wrong tap.                                       | A confirmation dialog with amount and note   |
+| Editing an entry uses the add sheet                    | The form already exists there.                                                                           | A second, smaller edit dialog                |
 
 ## Gotchas & Warnings
 
-- ⚠️ The SSR loader and the component MUST initialize from the same `currentMonthStr()` helper. If they drift (e.g., loader uses UTC, component uses local time around midnight), the `queryKey` mismatches and the user sees a skeleton flash on first paint.
-- ⚠️ `LedgerEntryRow.date` and `PendingBillCardRow.dueDate` arrive as **strings** over the wire — Zod's `z.coerce.date()` declares `Date` in the inferred type, but `JsonifiedValue<>` wraps it back to `string` to match the actual JSON response. The page uses `toDateKey()` helper to normalize both shapes; do not call `.toISOString()` on these without a `typeof` guard.
-- ⚠️ The web app has `noUnusedLocals` and `noUnusedParameters` enabled in `tsconfig.json`. If you add an import or prop, make sure it's used — the build fails otherwise.
-- ⚠️ "Dismiss" on the out-of-sync banner mutates the React Query cache directly with `setQueryData` (no server call). The next refetch will revert it if the entry is still genuinely out of sync upstream. That's fine for a transient UI dismissal but don't expect it to persist.
-
-### Testing gotchas
-
-- ⚠️ **Never call `vi.useFakeTimers()` in `beforeEach` for tests that use `waitFor` or React Query.** `waitFor` polls via `setTimeout`; with fake timers active, polls never advance and every test hangs until the per-test timeout. The integration suite at `__tests__/index.test.tsx` deliberately uses real timers and computes month labels dynamically from `currentMonthStr()` so it stays deterministic across calendar dates.
-- ⚠️ jsdom flags `<input type="number" step="0.01" min="0.01">` values as `stepMismatch` due to floating-point alignment quirks (e.g. `(5 - 0.01) / 0.01` isn't an integer in IEEE 754). Clicking a submit button silently fails — React's `onSubmit` never fires and the assertion timeouts look like UI bugs. Use `fireEvent.submit(form)` for the `MarkAsPaidDrawer` form in tests.
-- ⚠️ The drawer renders "Mark as paid" twice (uppercase label `<p>` + submit button). The pending bill row also has a "Mark as paid" button. Three duplicates in one DOM. Use `screen.getAllByRole("button", { name: /mark as paid/i })` and pick by position, or assert on `screen.getByLabelText(/confirmed amount/i)` to detect that the drawer opened.
-
-## Dependencies
-
-None new. `lucide-react` was already a dependency of `apps/rakoi-web`. The mark-as-paid flow uses `Dialog`/`DialogContent`/`Input`/`Label`/`Button` from `@rakoi/web-ui` (no new components added there either).
+- ⚠️ A group share has no group name in the response, so a row shows the expense's description and
+  the type "Group".
+- ⚠️ The server creates bill entries when the month asked for is the current one in any time zone.
+  Another month shows the entries it already has.
+- ⚠️ A paid bill whose recurring item was deleted leaves "Bills this month"; its payment stays in
+  Movements.
+- ⚠️ The server selects a month by UTC boundaries, so a group share written late on the last evening
+  of a month in Lima belongs to the next one.
+- ⚠️ A pending bill can arrive without a ledger entry (`entryId: null`). "Paid" and "Skip this month"
+  are disabled then.
+- ⚠️ Bill entries are described as "Name — December 2026" by the server. The screen removes the
+  month from the name.
+- ⚠️ A failed first load is shown only after hydration: the server can fail where the browser loads,
+  and the two first paints have to match.
 
 ## Testing
 
 ```bash
-# Type-check
-bunx tsc --noEmit -p apps/rakoi-web/tsconfig.json
-
-# Wallet tests (helpers + components + page integration)
 bun run test:web -- wallet
-
-# Manual: open /wallet in the running dev app, verify:
-# - month switcher updates label + refetches
-# - filter pills change the entry list and reset pagination
-# - "Load more" reveals the next 8 entries
-# - FAB opens the add sheet; saving adds an entry and closes it
-# - "Mark as paid" opens the drawer with the bill pre-filled
-# - "Sync" on an out-of-sync entry calls the API; "Dismiss" hides the banner locally
-# - "Skip month" calls skipEntry and toasts success
+bun run test:e2e -- wallet-ledger wallet-bills
 ```
 
-Test files: `apps/rakoi-web/src/routes/_authenticated/wallet/__tests__/{helpers,components,index}.test.{ts,tsx}`.
+Test files: `apps/rakoi-web/src/components/v2/wallet/__tests__/` and
+`apps/rakoi-web/e2e/wallet-{ledger,bills}.spec.ts`.
 
 ## Related
 
-- [Wallet](index) — parent feature index
-- [API Layer (Plan A)](plan-a) — backend dependencies (SKIPPED status, `PendingBillCard`, `skipEntry`, `deleteBill`, all-bills listing)
-- `docs/superpowers/plans/2026-05-10-wallet-ui-plan-b-dashboard.md` — the plan this page implements
-- `docs/superpowers/plans/2026-05-10-wallet-ui-plan-c-bills.md` — followup work for the bills management page
+- [Wallet](index)
+- [Entry Editing](entry-editing)
+- [Bill Corrections](bill-corrections)

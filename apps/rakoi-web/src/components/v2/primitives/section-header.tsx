@@ -20,10 +20,24 @@ const styles = stylex.create({
   },
 });
 
-export function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
+export function SectionHeader({
+  title,
+  action,
+  focusKey,
+}: {
+  title: string;
+  action?: ReactNode;
+  /** Names the heading so a change that removes a row can leave focus on it. */
+  focusKey?: string;
+}) {
   return (
     <div {...stylex.props(styles.root)}>
-      <h2 {...stylex.props(text.title, styles.title)}>{title}</h2>
+      <h2
+        {...stylex.props(text.title, styles.title)}
+        {...(focusKey && { tabIndex: -1, "data-focus-heading": focusKey })}
+      >
+        {title}
+      </h2>
       {action}
     </div>
   );

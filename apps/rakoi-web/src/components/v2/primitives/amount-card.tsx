@@ -28,6 +28,8 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     minHeight: 126,
+    // Clear of the footer's line when the figures stack past the minimum.
+    paddingBlockEnd: 12,
     paddingBlockStart: 18,
     paddingInline: 20,
     position: "relative",

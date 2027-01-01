@@ -15,13 +15,14 @@ declare module "@tanstack/react-router" {
 
 type AddSearch = { add?: 1 | "repeat"; edit?: string };
 
-/** Where what was saved can be seen. */
-export type SavedTo = { groupId: string } | { screen: "wallet" | "bills" };
+/** Where what was saved can be seen; `month`, when it left the one on screen. */
+export type SavedTo = { groupId: string } | { screen: "wallet" | "bills"; month?: string };
 
 /**
  * The add sheet lives in the address: `?add=1` on any signed-in screen,
- * `?add=repeat` to start on a repeating one, or `?edit=<expense>` on a group. Closing never leaves an entry behind, as with
- * the people sheet: it goes back when the sheet was opened from the screen, and
+ * `?add=repeat` to start on a repeating one, or `?edit=<id>` for an expense on
+ * its group and for an entry on the wallet's month. Closing never leaves an
+ * entry behind, as with the people sheet: it goes back when the sheet was opened from the screen, and
  * replaces the URL when a link opened it.
  */
 export function useAddSheet() {
@@ -34,10 +35,15 @@ export function useAddSheet() {
     select: (params) => (params as { groupId?: string }).groupId,
   });
   const openedHere = useRouterState({ select: (s) => Boolean(s.location.state.addSheet) });
-  // An expense can only be edited over its own group.
+  // An expense can only be edited over its own group, and a wallet entry over
+  // the month it is in.
+  const onMonth = useRouterState({
+    select: (s) => s.location.pathname.replace(/\/$/, "") === "/wallet",
+  });
   const expenseId = groupId ? edit : undefined;
+  const entryId = onMonth ? edit : undefined;
 
-  const go = (next: AddSearch, replace: boolean) =>
+  const go = (next: AddSearch & { month?: string }, replace: boolean) =>
     void navigate({
       to: ".",
       search: ((previous: Record<string, unknown>) => ({
@@ -58,15 +64,27 @@ export function useAddSheet() {
     return Boolean(search.add || search.edit);
   };
   const close = () => (openedHere ? router.history.back() : go({}, true));
+  /** Closes onto another month, in place of the one the sheet was over. */
+  const closeOnto = (month: string) => {
+    if (!openedHere) return go({ month }, true);
+    // Back first, so that Back from the new month skips the one left behind.
+    const unsubscribe = router.history.subscribe(() => {
+      unsubscribe();
+      queueMicrotask(() => go({ month }, true));
+    });
+    router.history.back();
+  };
 
   return {
-    open: Boolean(add) || Boolean(expenseId),
+    open: Boolean(add) || Boolean(expenseId) || Boolean(entryId),
     /** Asked to start on a repeating one, as from the bills. */
     repeating: add === "repeat",
     /** The group on screen, if it is one. */
     groupId,
-    /** Set while editing. */
+    /** Set while editing an expense. */
     expenseId,
+    /** Set while editing a wallet entry. */
+    entryId,
     show: () => go({ add: 1 }, false),
     showRepeating: () => go({ add: "repeat" }, false),
     edit: (id: string) => go({ edit: id }, false),
@@ -87,7 +105,9 @@ export function useAddSheet() {
       // Entries show in the month view; bills are a tab of the wallet.
       const showsIt =
         savedTo.screen === "wallet" ? pathname === "/wallet" : pathname.startsWith("/wallet");
-      if (showsIt) return void close();
+      if (showsIt) {
+        return void (savedTo.month ? closeOnto(savedTo.month) : close());
+      }
       void navigate({
         to: savedTo.screen === "wallet" ? "/wallet" : "/wallet/bills",
         replace: true,

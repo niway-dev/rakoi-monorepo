@@ -1,6 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// What the wallet's month holds; a test can replace it.
+const month = vi.hoisted(() => ({
+  totals: [] as object[],
+  asked: [] as unknown[],
+}));
+
+// The server and the browser's first paint have not hydrated yet.
+const page = vi.hoisted(() => ({ hydrated: true }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useHydrated: () => page.hydrated,
+}));
 
 vi.mock("@/lib/api-client", () => ({
   api: {
@@ -15,9 +28,16 @@ vi.mock("@/lib/api-client", () => ({
   orpc: {
     wallet: {
       getDashboard: {
-        queryOptions: () => ({
+        queryOptions: ({ input }: { input: unknown }) => ({
           queryKey: ["wallet-dashboard"],
-          queryFn: async () => ({ data: { netBalance: 208086 }, error: null }),
+          // The server's own total adds soles to dollars.
+          queryFn: async () => {
+            month.asked.push(input);
+            return {
+              data: { netBalance: 999999, totalsByCurrency: month.totals },
+              error: null,
+            };
+          },
         }),
       },
     },
@@ -57,7 +77,12 @@ function renderSidebar(path = "/groups") {
 
 const groupLink = (name: RegExp) => screen.findByRole("link", { name });
 
+const soles = { currency: "PEN", totalIn: 208086, totalOut: 0 };
+
 beforeEach(() => {
+  month.totals = [soles];
+  month.asked = [];
+  page.hydrated = true;
   vi.clearAllMocks();
   vi.mocked(api.groups.listGroups).mockResolvedValue({ data: GROUPS, error: null });
   vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
@@ -213,6 +238,15 @@ describe("Sidebar navigation", () => {
     expect(wallet).toHaveAttribute("aria-current", "page");
   });
 
+  it("shows each of the wallet's currencies on its own", async () => {
+    // In the server's order.
+    month.totals = [soles, { currency: "USD", totalIn: 0, totalOut: 1499 }];
+    await renderSidebar();
+
+    const wallet = await screen.findByRole("link", { name: /My wallet.*2,080\.86.*14\.99/ });
+    expect(wallet).not.toHaveTextContent("9,999.99");
+  });
+
   it("reaches every control with the keyboard", async () => {
     const user = userEvent.setup();
     await renderSidebar();
@@ -324,5 +358,29 @@ describe("Sidebar new and join group", () => {
     expect(track).toHaveBeenCalledWith("group_join_failed");
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "join_group" });
+  });
+});
+
+describe("Sidebar wallet month", () => {
+  // 8 pm on New Year's Eve in Lima, already January where the server is.
+  beforeEach(() => {
+    vi.stubEnv("TZ", "America/Lima");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-01T01:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["the server's until the page takes over", false, "2027-01"],
+    ["the person's once it has", true, "2026-12"],
+  ])("asks for %s", async (_, hydrated, asked) => {
+    page.hydrated = hydrated;
+    await renderSidebar();
+
+    await waitFor(() => expect(month.asked).toEqual([{ month: asked }]));
   });
 });

@@ -4,13 +4,14 @@ import { gotoHydrated } from "./fixtures/hydrate";
 
 // Wallet runs as the shared authenticated user, so entries accumulate across
 // tests. Always assert on unique descriptions (not counts/totals) to stay
-// deterministic. Currency/category/date use form defaults.
+// deterministic. Currency/category/date use form defaults. The month view shows
+// every entry, so a new one is on screen however many came before it.
 
 async function addEntry(
   page: import("@playwright/test").Page,
   opts: { type: "income" | "expense"; description: string; amount: string },
 ) {
-  await page.getByTestId("add-entry-fab").click();
+  await page.getByTestId("add-expense").click();
   await page.getByTestId(`entry-type-${opts.type}`).click();
   await page.getByTestId("entry-description").fill(opts.description);
   await page.getByTestId("entry-amount").fill(opts.amount);
@@ -40,15 +41,16 @@ test("edit a manual entry's amount", async ({ page }) => {
 
   const row = page.getByTestId("entry-row").filter({ hasText: desc });
   await expect(row).toBeVisible({ timeout: 10_000 });
-  await row.getByTestId("entry-edit").click();
+  // The concept opens the row's menu.
+  await row.getByRole("button", { name: `Options for ${desc}` }).click();
+  await page.getByTestId("entry-edit").click();
 
-  await page.getByTestId("edit-entry-amount").fill("37.77");
-  await page.getByTestId("edit-entry-submit").click();
+  await page.getByTestId("entry-amount").fill("37.77");
+  await page.getByTestId("entry-submit").click();
+  await expect(page.getByTestId("add-sheet")).toBeHidden({ timeout: 10_000 });
 
   // The row now reflects the new amount.
-  await expect(page.getByTestId("entry-row").filter({ hasText: desc })).toContainText("37.77", {
-    timeout: 10_000,
-  });
+  await expect(row).toContainText("37.77", { timeout: 10_000 });
 });
 
 test("delete a manual entry", async ({ page }) => {
@@ -58,24 +60,26 @@ test("delete a manual entry", async ({ page }) => {
 
   const row = page.getByTestId("entry-row").filter({ hasText: desc });
   await expect(row).toBeVisible({ timeout: 10_000 });
-  await row.getByTestId("entry-delete").click();
+  await row.getByRole("button", { name: `Options for ${desc}` }).click();
+  await page.getByTestId("entry-delete").click();
   await page.getByTestId("confirm-dialog-confirm").click();
 
-  await expect(page.getByTestId("entry-row").filter({ hasText: desc })).toHaveCount(0, {
-    timeout: 10_000,
-  });
+  await expect(row).toHaveCount(0, { timeout: 10_000 });
 });
 
 test("month navigation changes the visible month", async ({ page }) => {
   await gotoHydrated(page, "/wallet");
   const label = page.getByTestId("month-label");
-  const current = await label.textContent();
+  // Wait for the browser's own month: the server renders the UTC one, which
+  // differs for a few hours around the end of a month.
+  const current = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  await expect(label).toHaveText(current);
 
   await page.getByTestId("month-prev").click();
-  await expect(label).not.toHaveText(current ?? "");
+  await expect(label).not.toHaveText(current);
 
   await page.getByTestId("month-next").click();
-  await expect(label).toHaveText(current ?? "");
+  await expect(label).toHaveText(current);
 });
 
 test("filters show only income or only expense entries", async ({ page }) => {

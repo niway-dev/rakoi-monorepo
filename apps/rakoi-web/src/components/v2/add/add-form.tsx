@@ -8,6 +8,7 @@ import {
   type LedgerCategory,
   type LedgerEntryType,
 } from "@rakoi/domain/constants";
+import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
@@ -30,6 +31,7 @@ import { DestinationChips } from "./destination-chips";
 import {
   buildExpense,
   draftFromExpense,
+  formatAmountInput,
   newDraft,
   payersFor,
   sanitizeAmount,
@@ -48,7 +50,12 @@ import { RepeatField } from "./repeat-field";
 import { SplitSection } from "./split-section";
 import { useReportDirty } from "./use-report-dirty";
 import { WalletFields } from "./wallet-fields";
-import { buildBill, buildEntry, type WalletFields as WalletValues } from "./wallet-model";
+import {
+  buildBill,
+  buildEntry,
+  type EntryPayload,
+  type WalletFields as WalletValues,
+} from "./wallet-model";
 
 const styles = stylex.create({
   form: {
@@ -154,6 +161,18 @@ const newAddDraft = (expense: ExpenseDraft, repeat: Repeat): AddDraft => ({
   monthDay: null,
 });
 
+const draftFromEntry = (entry: LedgerEntryRow): AddDraft => ({
+  ...newAddDraft(newDraft(), "none"),
+  type: entry.type,
+  amount: formatAmountInput(entry.amount, entry.currency),
+  walletCurrency: entry.currency as Currency,
+  category: entry.category as LedgerCategory,
+  description: entry.description,
+  // A wallet day is stored as its own midnight UTC.
+  day: entry.date.slice(0, 10),
+  note: entry.note ?? "",
+});
+
 export type AddFormProps = {
   /** In the order to show them; `undefined` until the group has loaded. */
   members: ReadonlyArray<{ id: string; name: string }> | undefined;
@@ -176,6 +195,9 @@ export type AddFormProps = {
   initialRepeat?: Repeat;
   /** The expense being edited. The members must be there on first render. */
   expense?: StoredExpense;
+  /** The wallet entry being edited. It stays in the wallet and does not repeat. */
+  entry?: LedgerEntryRow;
+  onSaveEntry?: (entry: EntryPayload) => void;
   isPending: boolean;
   /** The member list is being fetched again: saving could leave someone out. */
   isRefreshing: boolean;
@@ -210,6 +232,8 @@ export function AddForm({
   groupsState,
   initialRepeat = "none",
   expense,
+  entry: storedEntry,
+  onSaveEntry,
   isPending,
   isRefreshing,
   failure,
@@ -230,7 +254,9 @@ export function AddForm({
   const groupContext: ExpenseContext = { memberIds, currentMemberId, currency: groupCurrency };
 
   const [draft, setDraft] = useState<AddDraft>(() =>
-    newAddDraft(expense ? draftFromExpense(expense, groupContext) : newDraft(), initialRepeat),
+    storedEntry
+      ? draftFromEntry(storedEntry)
+      : newAddDraft(expense ? draftFromExpense(expense, groupContext) : newDraft(), initialRepeat),
   );
   const [asOpened] = useState(() => JSON.stringify(draft));
   const [namingPerson, setNamingPerson] = useState(false);
@@ -248,7 +274,7 @@ export function AddForm({
   };
 
   const income = draft.type === LEDGER_ENTRY_TYPE.INCOME;
-  const toWallet = income || walletPicked;
+  const toWallet = income || walletPicked || !!storedEntry;
   const currency = toWallet ? draft.walletCurrency : groupCurrency;
   const context: ExpenseContext = { ...groupContext, currency };
 
@@ -340,7 +366,9 @@ export function AddForm({
         if (bill) onCreate?.({ kind: "bill", bill });
       } else {
         const entry = buildEntry(wallet);
-        if (entry) onCreate?.({ kind: "entry", entry });
+        if (!entry) return;
+        if (storedEntry) onSaveEntry?.(entry);
+        else onCreate?.({ kind: "entry", entry });
       }
       return;
     }
@@ -383,7 +411,7 @@ export function AddForm({
   return (
     <form {...stylex.props(styles.form)} onSubmit={submit} noValidate>
       <div {...stylex.props(styles.body)}>
-        {onCreate && (
+        {(onCreate || storedEntry) && (
           <div {...stylex.props(styles.type)}>
             <SegmentedControl
               wide
@@ -489,7 +517,7 @@ export function AddForm({
           />
         </label>
 
-        {!income && (
+        {!income && !storedEntry && (
           <DestinationChips
             groups={groups}
             groupId={groupId}
@@ -534,7 +562,7 @@ export function AddForm({
             {repeat === "monthly" && billDay > 28 && (
               <p {...stylex.props(formStyles.note)}>{t("billShortMonth")}</p>
             )}
-            {!income && groups.length === 0 && !groupsState && <NoGroups />}
+            {!income && !storedEntry && groups.length === 0 && !groupsState && <NoGroups />}
           </>
         ) : !groupId ? (
           groups.length > 0 ? (
@@ -590,7 +618,7 @@ export function AddForm({
           data-testid={`${testIds}-submit`}
           disabled={!ready || isPending}
         >
-          {isPending ? t("saving") : t(expense ? "save" : "add")}
+          {isPending ? t("saving") : t(expense || storedEntry ? "save" : "add")}
         </Button>
       </div>
     </form>

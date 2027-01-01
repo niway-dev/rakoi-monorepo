@@ -23,7 +23,10 @@ vi.mock("@/lib/api-client", () => ({
       getDashboard: {
         queryOptions: () => ({
           queryKey: ["wallet-dashboard"],
-          queryFn: async () => ({ data: { netBalance: 0 }, error: null }),
+          queryFn: async () => {
+            const { dashboard } = await import("@/components/v2/wallet/__tests__/fixtures");
+            return { data: dashboard(), error: null };
+          },
         }),
       },
     },

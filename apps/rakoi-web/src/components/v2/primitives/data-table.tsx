@@ -4,6 +4,8 @@ import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Table, TableBody, TableFooter, TableHeader, TableRow } from "@rakoi/web-ui/v2";
 
+const NARROW = "@media (max-width: 560px)";
+
 const styles = stylex.create({
   table: {
     color: colors.foreground,
@@ -57,6 +59,10 @@ const styles = stylex.create({
   numeric: {
     textAlign: "right",
   },
+  // For a column the phone has no room for: the row says it another way there.
+  wideOnly: {
+    display: { default: "table-cell", [NARROW]: "none" },
+  },
 });
 
 export type DataTableProps = {
@@ -91,24 +97,39 @@ export const DataTableFooter = ({ children }: { children: ReactNode }) => (
 export const DataTableRow = ({
   children,
   onClick,
+  testId,
 }: {
   children: ReactNode;
+  testId?: string;
   /** A shortcut for the pointer; the row still needs a link or a button. */
   onClick?: MouseEventHandler<HTMLTableRowElement>;
 }) => (
-  <TableRow onClick={onClick} style={[styles.row, onClick && styles.clickableRow]}>
+  <TableRow
+    data-testid={testId}
+    onClick={onClick}
+    style={[styles.row, onClick && styles.clickableRow]}
+  >
     {children}
   </TableRow>
 );
 
-type CellProps = Omit<ComponentProps<"td">, "className" | "style"> & { numeric?: boolean };
+type CellProps = Omit<ComponentProps<"td">, "className" | "style"> & {
+  numeric?: boolean;
+  /** Hidden on a narrow phone. */
+  wideOnly?: boolean;
+};
 
-export function DataTableHeadCell({ numeric, ...props }: CellProps) {
+export function DataTableHeadCell({ numeric, wideOnly, ...props }: CellProps) {
   return (
     <th
       scope="col"
       {...props}
-      {...stylex.props(styles.cell, styles.headCell, numeric && styles.numeric)}
+      {...stylex.props(
+        styles.cell,
+        styles.headCell,
+        numeric && styles.numeric,
+        wideOnly && styles.wideOnly,
+      )}
     />
   );
 }
@@ -117,6 +138,7 @@ export function DataTableCell({
   numeric,
   header,
   footer,
+  wideOnly,
   ...props
 }: CellProps & { header?: boolean; footer?: boolean }) {
   const Cell = header ? "th" : "td";
@@ -129,6 +151,7 @@ export function DataTableCell({
         header && styles.rowHeader,
         footer && styles.footerCell,
         numeric && styles.numeric,
+        wideOnly && styles.wideOnly,
       )}
     />
   );

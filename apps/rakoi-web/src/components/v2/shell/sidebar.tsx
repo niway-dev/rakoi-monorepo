@@ -11,6 +11,8 @@ import { api } from "@/lib/api-client";
 import type { Theme } from "@/server-functions/get-theme";
 import { NavRow } from "../primitives/nav-row";
 import { visuallyHidden } from "../primitives/visually-hidden";
+import { currencyTotals } from "../wallet/month-model";
+import { useDays } from "../wallet/use-days";
 import { AddButton } from "./add-button";
 import { formatShellMoney } from "./money";
 import { ProfileMenu } from "./profile-menu";
@@ -83,6 +85,10 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     whiteSpace: "nowrap",
   },
+  line: {
+    display: "block",
+    textAlign: "right",
+  },
 });
 
 export type SidebarProps = {
@@ -91,16 +97,12 @@ export type SidebarProps = {
   onOpenFriends: () => void;
 };
 
-const currentMonth = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-};
-
 export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
   const t = useTranslations();
   const groupsQuery = useGroups();
   // The wallet page reads the same month, so the two share one request.
-  const wallet = useWalletDashboard(currentMonth()).data?.data;
+  const { today } = useDays();
+  const wallet = useWalletDashboard(today.slice(0, 7)).data?.data;
   const { data: unreadResponse } = useQuery({
     queryKey: ["unread-count"],
     queryFn: () => api.notifications.getUnreadCount({}),
@@ -148,8 +150,13 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
           icon={<Wallet size={22} />}
           trailing={
             wallet ? (
+              // One figure per currency: the server's total adds them together.
               <span {...stylex.props(styles.figure)}>
-                {formatShellMoney(wallet.netBalance, "PEN")}
+                {currencyTotals(wallet.totalsByCurrency).map(({ currency, net }) => (
+                  <span key={currency} {...stylex.props(styles.line)}>
+                    {formatShellMoney(net, currency)}
+                  </span>
+                ))}
               </span>
             ) : null
           }

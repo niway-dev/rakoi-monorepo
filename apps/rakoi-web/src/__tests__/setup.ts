@@ -98,20 +98,10 @@ const I18N_KEY_MAP: Record<string, string> = {
   "createDialog.creating": "Creating...",
   "createDialog.create": "Create",
   "createDialog.failed": "Failed to create group",
-  // wallet — i18n gap batch D
-  filterIn: "In",
-  filterOut: "Out",
-  prevMonth: "Previous month",
-  nextMonth: "Next month",
-  amountUpdated: "Amount updated for this month",
-  amountUpdateFailed: "Failed to update amount",
-  deleteEntryTitle: "Delete entry?",
-  deleteEntryDesc: "This action can't be undone.",
+  // wallet
   pause: "Pause",
   activate: "Activate",
   dueOrdinalEveryMonth: "Due {ordinal} of every month",
-  addIncomeAction: "↘ Income",
-  addExpenseAction: "↗ Expense",
   // wallet.categories
   "categories.salary": "Salary",
   "categories.freelance": "Freelance",
@@ -146,7 +136,15 @@ function interpolate(template: string, params?: Record<string, string>): string 
 
 // These namespaces read the real English messages, so a missing key fails a
 // test instead of rendering as a made-up label.
-const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp", "peopleSettings", "addSheet"];
+const REAL_NAMESPACES = [
+  "publicPages",
+  "groupScreen",
+  "settleUp",
+  "peopleSettings",
+  "addSheet",
+  "walletMonth",
+  "wallet",
+];
 
 function realMessage(namespace: string, key: string): string {
   // A key may reach into a nested object, such as "categories.travel".

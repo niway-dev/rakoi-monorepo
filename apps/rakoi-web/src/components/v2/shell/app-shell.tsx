@@ -37,6 +37,11 @@ const styles = stylex.create({
     // Fixed bars of older screens start after the sidebar.
     "--app-sidebar-width": { default: "328px", [PHONE]: "0px" },
   },
+  // Under the top bar the two wrap onto their own lines, which would otherwise
+  // share the spare height and push a short screen down the phone.
+  underTopBar: {
+    alignContent: { default: "normal", [PHONE]: "flex-start" },
+  },
   aside: {
     backgroundColor: colors.background,
     borderRightColor: colors.border,
@@ -171,7 +176,7 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
   };
 
   return (
-    <div {...stylex.props(styles.root)}>
+    <div {...stylex.props(styles.root, !onHome && styles.underTopBar)}>
       {!onHome && (
         <header {...stylex.props(styles.topBar)}>
           <Link to="/groups" {...stylex.props(styles.brand)}>

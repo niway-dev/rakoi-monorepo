@@ -24,7 +24,13 @@ const PATHS = [
 ];
 
 /** Renders `ui` in a real router, so links, active states and params behave. */
-export async function renderInRouter(ui: ReactNode, path = "/groups") {
+export async function renderInRouter(
+  ui: ReactNode,
+  path = "/groups",
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
+) {
   // jsdom has no scrolling, which the router restores after each navigation.
   window.scrollTo = vi.fn();
   const root = createRootRoute({
@@ -42,7 +48,6 @@ export async function renderInRouter(ui: ReactNode, path = "/groups") {
     ),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router as never} />
