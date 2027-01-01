@@ -19,12 +19,16 @@ export function dayBefore(day: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** "Dec 5", with the year when it is not this one and `withYear` is left on. */
-export function formatDay(day: string, locale: string, withYear = true): string {
+/**
+ * "Dec 5", with the year when it is not the one of `asOf`; `null` never writes
+ * it. A screen the server also renders passes the day of `useDays`, so both
+ * write the same.
+ */
+export function formatDay(day: string, locale: string, asOf: string | null = today()): string {
   return new Intl.DateTimeFormat(locale === "es" ? "es-PE" : locale, {
     day: "numeric",
     month: "short",
-    ...(withYear && day.slice(0, 4) !== today().slice(0, 4) && { year: "numeric" }),
+    ...(asOf && day.slice(0, 4) !== asOf.slice(0, 4) && { year: "numeric" }),
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00.000Z`));
 }

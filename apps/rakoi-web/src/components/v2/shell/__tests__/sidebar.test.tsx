@@ -1,9 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // What the wallet's month holds; a test can replace it.
-const month = vi.hoisted(() => ({ entries: [] as object[] }));
+const month = vi.hoisted(() => ({
+  entries: [] as object[],
+  asked: [] as unknown[],
+}));
+
+// The server and the browser's first paint have not hydrated yet.
+const page = vi.hoisted(() => ({ hydrated: true }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useHydrated: () => page.hydrated,
+}));
 
 vi.mock("@/lib/api-client", () => ({
   api: {
@@ -18,13 +28,16 @@ vi.mock("@/lib/api-client", () => ({
   orpc: {
     wallet: {
       getDashboard: {
-        queryOptions: () => ({
+        queryOptions: ({ input }: { input: unknown }) => ({
           queryKey: ["wallet-dashboard"],
           // The server's own total adds soles to dollars.
-          queryFn: async () => ({
-            data: { netBalance: 999999, recentEntries: month.entries },
-            error: null,
-          }),
+          queryFn: async () => {
+            month.asked.push(input);
+            return {
+              data: { netBalance: 999999, recentEntries: month.entries },
+              error: null,
+            };
+          },
         }),
       },
     },
@@ -68,6 +81,8 @@ const soles = { currency: "PEN", type: "income", amount: 208086 };
 
 beforeEach(() => {
   month.entries = [soles];
+  month.asked = [];
+  page.hydrated = true;
   vi.clearAllMocks();
   vi.mocked(api.groups.listGroups).mockResolvedValue({ data: GROUPS, error: null });
   vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
@@ -342,5 +357,29 @@ describe("Sidebar new and join group", () => {
     expect(track).toHaveBeenCalledWith("group_join_failed");
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), { source: "join_group" });
+  });
+});
+
+describe("Sidebar wallet month", () => {
+  // 8 pm on New Year's Eve in Lima, already January where the server is.
+  beforeEach(() => {
+    vi.stubEnv("TZ", "America/Lima");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-01T01:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["the server's until the page takes over", false, "2027-01"],
+    ["the person's once it has", true, "2026-12"],
+  ])("asks for %s", async (_, hydrated, asked) => {
+    page.hydrated = hydrated;
+    await renderSidebar();
+
+    await waitFor(() => expect(month.asked).toEqual([{ month: asked }]));
   });
 });

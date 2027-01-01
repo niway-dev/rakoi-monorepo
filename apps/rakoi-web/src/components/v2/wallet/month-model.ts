@@ -16,8 +16,14 @@ import { dayBefore } from "../add/days";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** The months the wallet goes to: a year outside them is a mistake in the address. */
+export const FIRST_MONTH = "1900-01";
+export const LAST_MONTH = "2100-12";
+
 export const parseMonth = (value: unknown): string | undefined =>
-  typeof value === "string" && MONTH.test(value) ? value : undefined;
+  typeof value === "string" && MONTH.test(value) && value >= FIRST_MONTH && value <= LAST_MONTH
+    ? value
+    : undefined;
 
 export function shiftMonth(month: string, by: number): string {
   const date = new Date(`${month}-01T00:00:00.000Z`);

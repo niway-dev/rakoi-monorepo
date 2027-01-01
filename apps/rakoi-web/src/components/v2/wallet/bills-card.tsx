@@ -14,6 +14,7 @@ import { formatDay } from "../add/days";
 import { formStyles } from "../add/form-styles";
 import { formatShellMoney } from "../shell/money";
 import { ChangeAmountDialog } from "./change-amount-dialog";
+import { keepFocus } from "./keep-focus";
 import { billsOfMonth, comingUp, dueLine, entryName, monthName, oneStop } from "./month-model";
 import type { WalletActions } from "./use-wallet-actions";
 
@@ -148,7 +149,12 @@ export function BillsCard({
   return (
     <section aria-labelledby={titleId} {...stylex.props(styles.root)}>
       <div {...stylex.props(styles.header)}>
-        <h2 id={titleId} {...stylex.props(text.title, styles.title)}>
+        <h2
+          id={titleId}
+          tabIndex={-1}
+          data-focus-heading="bills"
+          {...stylex.props(text.title, styles.title)}
+        >
           {t("bills")}
         </h2>
         {total > 0 && (
@@ -239,9 +245,17 @@ function OpenBill({
   const due = dueLine(bill.dueDate, today);
   const overdue = due.state === "overdueOn" || due.state === "overdueYesterday";
   const busy = actions.pay.isPending || actions.skip.isPending;
+  // This row's own entry is on its way: its amount is no longer open to change.
+  const leaving = [actions.pay, actions.skip].some(
+    (action) => action.isPending && action.variables?.id === entryId,
+  );
 
   return (
-    <li data-testid="pending-bill-row" {...stylex.props(styles.item)}>
+    <li
+      data-testid="pending-bill-row"
+      data-focus-row={entryId ?? undefined}
+      {...stylex.props(styles.item)}
+    >
       <div {...stylex.props(styles.line)}>
         <span {...stylex.props(styles.name)}>
           <span id={nameId} {...stylex.props(styles.openName)}>
@@ -256,7 +270,7 @@ function OpenBill({
             </span>
           ) : (
             <span {...stylex.props(styles.detail, overdue && styles.overdue)}>
-              {t(due.state, { date: formatDay(due.day, locale) })}
+              {t(due.state, { date: formatDay(due.day, locale, today) })}
             </span>
           )}
         </span>
@@ -266,7 +280,10 @@ function OpenBill({
             style={styles.button}
             aria-label={t("undoFor", { what: bill.name })}
             disabled={!entryId || actions.unskip.isPending}
-            onClick={() => entryId && actions.unskip.mutate({ id: entryId })}
+            onClick={() =>
+              entryId &&
+              actions.unskip.mutate({ id: entryId }, { onSettled: keepFocus("bills", entryId) })
+            }
           >
             {t("undo")}
           </Button>
@@ -277,9 +294,19 @@ function OpenBill({
             data-testid="pending-mark-paid"
             aria-describedby={nameId}
             disabled={!entryId || busy}
-            // The amount goes along: a change made for this month lives on the
-            // bill, not on the entry being confirmed.
-            onClick={() => entryId && actions.pay.mutate({ id: entryId, amount: bill.amount })}
+            // The amount and the note go along: a change made for this month
+            // lives on the bill, not on the entry being confirmed.
+            onClick={() =>
+              entryId &&
+              actions.pay.mutate(
+                {
+                  id: entryId,
+                  amount: bill.amount,
+                  ...(bill.note && { note: bill.note }),
+                },
+                { onSettled: keepFocus("bills", entryId) },
+              )
+            }
           >
             {t("iPaid")}
           </Button>
@@ -291,6 +318,7 @@ function OpenBill({
             variant="link"
             style={formStyles.textButton}
             aria-describedby={nameId}
+            disabled={leaving}
             onClick={onChangeAmount}
           >
             {t("changeAmount")}
@@ -301,7 +329,10 @@ function OpenBill({
             data-testid="pending-skip"
             aria-describedby={nameId}
             disabled={!entryId || busy}
-            onClick={() => entryId && actions.skip.mutate({ id: entryId })}
+            onClick={() =>
+              entryId &&
+              actions.skip.mutate({ id: entryId }, { onSettled: keepFocus("bills", entryId) })
+            }
           >
             {t("skip")}
           </Button>
@@ -330,13 +361,13 @@ function PaidBill({
   const day = instantDay(entry.confirmedAt ?? entry.date);
 
   return (
-    <li {...stylex.props(styles.item)}>
+    <li data-focus-row={entry.id} {...stylex.props(styles.item)}>
       <div {...stylex.props(styles.line)}>
         <Check size={18} aria-hidden="true" {...stylex.props(styles.check)} />
         <span {...stylex.props(styles.name)}>
           <span {...stylex.props(styles.paidName)}>{name}</span>
           <span {...stylex.props(styles.detail)}>
-            {day === today ? t("paidToday") : t("paidOn", { date: formatDay(day, locale) })}
+            {day === today ? t("paidToday") : t("paidOn", { date: formatDay(day, locale, today) })}
           </span>
         </span>
         <span {...stylex.props(styles.paidEnd)}>
@@ -348,7 +379,9 @@ function PaidBill({
             style={[formStyles.textButton, styles.paidUndo]}
             aria-label={t("undoFor", { what: name })}
             disabled={actions.unpay.isPending}
-            onClick={() => actions.unpay.mutate({ id: entry.id })}
+            onClick={() =>
+              actions.unpay.mutate({ id: entry.id }, { onSettled: keepFocus("bills", entry.id) })
+            }
           >
             {t("undo")}
           </Button>
@@ -363,7 +396,10 @@ function ComingUp({ month }: { month: string }) {
   const { locale } = useLocale();
   const bills = useQuery(orpc.wallet.listBills.queryOptions({ input: {} }));
   const [first, second] = comingUp(bills.data?.data ?? [], month).map((bill) =>
-    t("comingItem", { name: bill.name, date: formatDay(bill.day, locale, false) }),
+    t("comingItem", {
+      name: bill.name,
+      date: formatDay(bill.day, locale, null),
+    }),
   );
   if (!first) return null;
 

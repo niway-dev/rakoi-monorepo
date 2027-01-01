@@ -674,7 +674,7 @@
     "undoPayment": "Undo payment",
     "outOfDate": "The group expense changed",
     "updateFromGroup": "Update from the group",
-    "ignoreChange": "Ignore the change",
+    "hideForNow": "Hide for now",
     "bills": "Bills this month",
     "progress": "{paid} of {total}",
     "progressLabel": "Bills paid",

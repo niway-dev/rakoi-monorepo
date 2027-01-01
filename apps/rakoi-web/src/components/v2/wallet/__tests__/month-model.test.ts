@@ -25,6 +25,15 @@ describe("the month in the address", () => {
     }
   });
 
+  // Year 50 reads back from the server as 1950, and past 9999 there is no next month.
+  it("takes no year outside 1900 to 2100", () => {
+    expect(parseMonth("1900-01")).toBe("1900-01");
+    expect(parseMonth("2100-12")).toBe("2100-12");
+    for (const out of ["0050-01", "1899-12", "2101-01", "9999-12"]) {
+      expect(parseMonth(out)).toBeUndefined();
+    }
+  });
+
   it("moves across a year", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2027-01", -1)).toBe("2026-12");

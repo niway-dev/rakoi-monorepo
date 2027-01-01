@@ -7,7 +7,7 @@ import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button } from "@rakoi/web-ui/v2";
 import { useAddSheet } from "../add/use-add-sheet";
 import { SegmentedControl } from "../primitives/segmented-control";
-import { monthTitle, shiftMonth } from "./month-model";
+import { FIRST_MONTH, LAST_MONTH, monthTitle, shiftMonth } from "./month-model";
 
 /** The width under which the shell hides its sidebar, and with it its Add button. */
 const PHONE = "@media (max-width: 887px)";
@@ -102,6 +102,7 @@ export function WalletHeader({
               style={styles.step}
               aria-label={t("prevMonth")}
               data-testid="month-prev"
+              disabled={month <= FIRST_MONTH}
               onClick={() => onMonthChange(shiftMonth(month, -1))}
             >
               <ChevronLeft size={20} aria-hidden="true" />
@@ -114,6 +115,7 @@ export function WalletHeader({
               style={styles.step}
               aria-label={t("nextMonth")}
               data-testid="month-next"
+              disabled={month >= LAST_MONTH}
               onClick={() => onMonthChange(shiftMonth(month, 1))}
             >
               <ChevronRight size={20} aria-hidden="true" />

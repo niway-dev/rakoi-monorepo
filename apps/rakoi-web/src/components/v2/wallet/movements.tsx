@@ -32,6 +32,7 @@ import { SectionHeader } from "../primitives/section-header";
 import { SegmentedControl, SegmentedPanel } from "../primitives/segmented-control";
 import { formatShellMoney } from "../shell/money";
 import { DeleteEntryDialog } from "./delete-entry-dialog";
+import { keepFocus } from "./keep-focus";
 import { entryName, movementsOf, type MovementFilter } from "./month-model";
 import type { WalletActions } from "./use-wallet-actions";
 
@@ -107,6 +108,8 @@ const EMPTY_KEYS = { all: "emptyAll", in: "emptyIn", out: "emptyOut" } as const;
 
 export function Movements({
   entries,
+  filter,
+  onFilterChange,
   month,
   today,
   instantDay,
@@ -114,6 +117,8 @@ export function Movements({
   onIgnore,
 }: {
   entries: LedgerEntryRow[];
+  filter: MovementFilter;
+  onFilterChange: (filter: MovementFilter) => void;
   month: string;
   today: string;
   instantDay: (iso: string) => string;
@@ -122,7 +127,6 @@ export function Movements({
   onIgnore: (id: string) => void;
 }) {
   const t = useTranslations("walletMonth");
-  const [filter, setFilter] = useState<MovementFilter>("all");
   const [deleting, setDeleting] = useState<{ id: string; what: string } | null>(null);
   const movements = movementsOf(entries, filter, instantDay);
 
@@ -130,13 +134,15 @@ export function Movements({
     <SegmentedControl
       label={t("filterLabel")}
       value={filter}
-      onValueChange={setFilter}
+      onValueChange={onFilterChange}
       options={[
         { value: "all", label: t("filterAll"), testId: "filter-all" },
         { value: "in", label: t("filterIn"), testId: "filter-income" },
         { value: "out", label: t("filterOut"), testId: "filter-expense" },
       ]}
-      renderList={(list) => <SectionHeader title={t("movements")} action={list} />}
+      renderList={(list) => (
+        <SectionHeader title={t("movements")} action={list} focusKey="movements" />
+      )}
     >
       <SegmentedPanel value={filter}>
         {movements.length === 0 ? (
@@ -172,9 +178,18 @@ export function Movements({
         <DeleteEntryDialog
           what={deleting.what}
           isDeleting={actions.remove.isPending}
-          onDelete={() =>
-            actions.remove.mutate({ id: deleting.id }, { onSuccess: () => setDeleting(null) })
-          }
+          onDelete={() => {
+            const refocus = keepFocus("movements");
+            actions.remove.mutate(
+              { id: deleting.id },
+              {
+                onSuccess: () => {
+                  setDeleting(null);
+                  refocus();
+                },
+              },
+            );
+          }}
           onClose={() => setDeleting(null)}
         />
       )}
@@ -213,12 +228,19 @@ function MovementRow({
     entry.syncStatus === LEDGER_SYNC_STATUS.OUT_OF_SYNC;
 
   const date =
-    day === today ? t("today") : day === dayBefore(today) ? t("yesterday") : formatDay(day, locale);
+    day === today
+      ? t("today")
+      : day === dayBefore(today)
+        ? t("yesterday")
+        : formatDay(day, locale, today);
   const type = bill
     ? t("typeBill")
     : entry.source === LEDGER_ENTRY_SOURCE.GROUP_EXPENSE
       ? t("typeGroup")
-      : tWallet(CATEGORY_KEYS[entry.category as LedgerCategory] ?? "categories.expenseOther");
+      : tWallet(
+          CATEGORY_KEYS[entry.category as LedgerCategory] ??
+            (income ? "categories.incomeOther" : "categories.expenseOther"),
+        );
 
   return (
     <DataTableRow testId="entry-row">
@@ -260,7 +282,10 @@ function MovementRow({
                 {bill && (
                   <DropdownMenuItem
                     style={styles.menuItem}
-                    onClick={() => actions.unpay.mutate({ id: entry.id })}
+                    disabled={actions.unpay.isPending}
+                    onClick={() =>
+                      actions.unpay.mutate({ id: entry.id }, { onSettled: keepFocus("movements") })
+                    }
                   >
                     {t("undoPayment")}
                   </DropdownMenuItem>
@@ -269,12 +294,22 @@ function MovementRow({
                   <>
                     <DropdownMenuItem
                       style={styles.menuItem}
-                      onClick={() => actions.sync.mutate({ id: entry.id })}
+                      disabled={actions.sync.isPending}
+                      onClick={() =>
+                        actions.sync.mutate({ id: entry.id }, { onSettled: keepFocus("movements") })
+                      }
                     >
                       {t("updateFromGroup")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem style={styles.menuItem} onClick={() => onIgnore(entry.id)}>
-                      {t("ignoreChange")}
+                    <DropdownMenuItem
+                      style={styles.menuItem}
+                      onClick={() => {
+                        const refocus = keepFocus("movements");
+                        onIgnore(entry.id);
+                        refocus();
+                      }}
+                    >
+                      {t("hideForNow")}
                     </DropdownMenuItem>
                   </>
                 )}

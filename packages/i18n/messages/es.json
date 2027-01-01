@@ -674,7 +674,7 @@
     "undoPayment": "Deshacer el pago",
     "outOfDate": "El gasto del grupo cambió",
     "updateFromGroup": "Actualizar desde el grupo",
-    "ignoreChange": "Ignorar el cambio",
+    "hideForNow": "Ocultar por ahora",
     "bills": "Cuentas del mes",
     "progress": "{paid} de {total}",
     "progressLabel": "Cuentas pagadas",

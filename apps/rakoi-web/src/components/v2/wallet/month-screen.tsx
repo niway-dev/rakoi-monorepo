@@ -1,3 +1,4 @@
+import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
@@ -6,12 +7,12 @@ import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { LEDGER_SYNC_STATUS } from "@rakoi/domain/constants";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Skeleton } from "@rakoi/web-ui/v2";
-import { orpc } from "@/lib/api-client";
+import { walletMonthOptions } from "@/hooks/use-wallet-dashboard";
 import { LoadFailure } from "../group/load-failure";
 import { AmountCard } from "../primitives/amount-card";
 import { formatShellMoney, splitShellMoney } from "../shell/money";
 import { BillsCard } from "./bills-card";
-import { monthName, totalsByCurrency } from "./month-model";
+import { monthName, totalsByCurrency, type MovementFilter } from "./month-model";
 import { Movements } from "./movements";
 import { useDays } from "./use-days";
 import { useWalletActions } from "./use-wallet-actions";
@@ -74,9 +75,10 @@ export function MonthScreen({
   const queryClient = useQueryClient();
   const { today, instantDay } = useDays();
   const shown = month ?? today.slice(0, 7);
-  const options = orpc.wallet.getDashboard.queryOptions({ input: { month: shown } });
-  // The screen says when this fails, so no toast on top.
-  const dashboard = useQuery({ ...options, meta: { reportsOwnErrors: true } });
+  const options = walletMonthOptions(shown);
+  const dashboard = useQuery(options);
+  // Kept here, so it stays while the next month loads.
+  const [filter, setFilter] = useState<MovementFilter>("all");
   const data = dashboard.data?.data;
   const actions = useWalletActions();
   const hydrated = useHydrated();
@@ -119,6 +121,8 @@ export function MonthScreen({
             <section {...stylex.props(styles.main)}>
               <Movements
                 entries={data.recentEntries}
+                filter={filter}
+                onFilterChange={setFilter}
                 month={shown}
                 today={today}
                 instantDay={instantDay}

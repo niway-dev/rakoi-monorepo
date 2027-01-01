@@ -60,11 +60,19 @@ vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
   toast,
 }));
 
-vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({
+  track: vi.fn(),
+  captureException: vi.fn(),
+}));
+// The toast of the app's own query client.
+const failureToast = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: failureToast } }));
 
 import { renderInRouter } from "@/components/v2/shell/__tests__/render-in-router";
 import { formatShellMoney, splitShellMoney } from "@/components/v2/shell/money";
+import { useWalletDashboard } from "@/hooks/use-wallet-dashboard";
 import { captureException } from "@/lib/analytics";
+import { createQueryClient } from "@/lib/query-client";
 import { MonthScreen } from "../month-screen";
 import { billRow, dashboard, entryRow, pendingRow } from "./fixtures";
 
@@ -93,7 +101,8 @@ const share = entryRow({
   category: "group_expense",
   description: "Airbnb",
   amount: 37100,
-  date: "2026-12-29T17:00:00.000Z",
+  // 9 pm on the 29th in Lima, already the 30th in UTC.
+  date: "2026-12-30T02:00:00.000Z",
 });
 const netflix = entryRow({
   id: "netflix",
@@ -125,6 +134,7 @@ const dollars = formatShellMoney(1499, "USD").replace(/\u00a0/g, " ");
 const card = () => screen.findByRole("region", { name: "Bills this month" });
 
 beforeEach(() => {
+  vi.stubEnv("TZ", "America/Lima");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 31, 15, 0));
   vi.clearAllMocks();
@@ -145,7 +155,27 @@ beforeEach(() => {
   }
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+// 8 pm on New Year's Eve in Lima: the server, on UTC, is already in January.
+const newYearInUtc = () => vi.setSystemTime(new Date("2027-01-01T01:00:00.000Z"));
+
+/** A change that has been asked for and not answered. */
+const unanswered = () => new Promise<never>(() => {});
+
+/** The bill "Luz" as the ledger has it once paid. */
+const paidLight = entryRow({
+  id: "e-luz",
+  source: "recurring_bill",
+  sourceId: "be-luz",
+  description: "Luz — December 2026",
+  amount: 11240,
+  date: "2026-12-30T00:00:00.000Z",
+  confirmedAt: "2026-12-31T20:00:00.000Z",
+});
 
 describe("what is left", () => {
   it("shows each currency on its own, never added together", async () => {
@@ -172,6 +202,34 @@ describe("movements", () => {
       `NetflixDec 15Transport− ${dollars}`,
       "CelularDec 12Recurring− S/ 89.90",
     ]);
+  });
+
+  it("calls an income of no known kind other income", async () => {
+    month = dashboard({
+      recentEntries: [{ ...salary, category: "something_new" }],
+    });
+    await open();
+
+    expect(rows(await table())).toEqual(["SueldoDec 28Other income+ S/ 4,200.00"]);
+  });
+
+  // The server writes its page on UTC; hydration has to find the same text.
+  it("writes the year the server would until the page takes over", async () => {
+    newYearInUtc();
+    page.hydrated = false;
+    await open("2026-12");
+
+    expect(rows(await table())).toContain("SueldoDec 28, 2026Salary+ S/ 4,200.00");
+    expect(await card()).toHaveTextContent("Paid Dec 12, 2026");
+  });
+
+  it("writes it the person's way once it has", async () => {
+    newYearInUtc();
+    await open("2026-12");
+
+    expect(rows(await table())).toContain("SueldoDec 28Salary+ S/ 4,200.00");
+    expect(await card()).toHaveTextContent("Paid Dec 12");
+    expect(await card()).not.toHaveTextContent("2026");
   });
 
   it("keeps what came in or went out", async () => {
@@ -219,7 +277,7 @@ describe("movements", () => {
     expect(screen.queryByRole("button", { name: "Options for Airbnb" })).not.toBeInTheDocument();
   });
 
-  it("updates a group share that fell behind, or ignores the change", async () => {
+  it("updates a group share that fell behind, or hides the notice for now", async () => {
     const user = userEvent.setup();
     month = dashboard({ recentEntries: [{ ...share, syncStatus: "out_of_sync" }] });
     await open();
@@ -230,7 +288,7 @@ describe("movements", () => {
     await waitFor(() => expect(api.syncEntry).toHaveBeenCalledWith({ id: "share" }));
 
     await user.click(screen.getByRole("button", { name: "Options for Airbnb" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Ignore the change" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Hide for now" }));
     await waitFor(() =>
       expect(screen.queryByText("The group expense changed")).not.toBeInTheDocument(),
     );
@@ -251,6 +309,52 @@ describe("month", () => {
     await user.click(screen.getByRole("button", { name: "Next month" }));
     await user.click(screen.getByRole("button", { name: "Next month" }));
     await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ month: "2027-01" }));
+  });
+
+  it("keeps the filter while the next month loads", async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(within(await screen.findByRole("tablist", { name: "Show" })).getByText("In"));
+
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ month: "2026-11" }));
+    await table();
+    expect(screen.getByRole("tab", { name: "In" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it.each([
+    ["1900-01", "Previous month", "Next month"],
+    ["2100-12", "Next month", "Previous month"],
+  ])("goes no further than %s", async (start, stopped, free) => {
+    await open(start);
+
+    expect(await screen.findByRole("button", { name: stopped })).toBeDisabled();
+    expect(screen.getByRole("button", { name: free })).toBeEnabled();
+  });
+
+  // The query keeps one reader's options, so the sidebar's have to agree.
+  it("leaves a failure to the page even when the sidebar reads the same month", async () => {
+    function SidebarReading() {
+      useWalletDashboard("2026-12");
+      return null;
+    }
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api.getDashboard.mockRejectedValue(new Error("down"));
+    await renderInRouter(
+      <>
+        <Screen />
+        <SidebarReading />
+      </>,
+      "/wallet",
+      queryClient,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your wallet did not load.");
+    await waitFor(() => expect(captureException).toHaveBeenCalled());
+    expect(failureToast).not.toHaveBeenCalled();
   });
 
   it("offers to try again when it does not load", async () => {
@@ -319,18 +423,65 @@ describe("bills this month", () => {
     expect(toast.success).toHaveBeenCalledWith("Marked as paid");
   });
 
-  it("skips this month, and takes the skip back", async () => {
+  it("skips this month", async () => {
     const user = userEvent.setup();
     await open();
 
     await user.click(within(await card()).getByTestId("pending-skip"));
-    await waitFor(() => expect(api.skipEntry).toHaveBeenCalledWith({ id: "e-luz" }));
 
+    await waitFor(() => expect(api.skipEntry).toHaveBeenCalledWith({ id: "e-luz" }));
+  });
+
+  it("takes a skip back", async () => {
+    const user = userEvent.setup();
     month = dashboard({ pendingBills: [pendingRow({ status: "skipped" })] });
     await open();
+
     await screen.findByText("Skipped in December");
     await user.click(screen.getByRole("button", { name: "Undo Luz" }));
+
     await waitFor(() => expect(api.unskipEntry).toHaveBeenCalledWith({ id: "e-luz" }));
+  });
+
+  it("keeps the bill's note on the payment", async () => {
+    const user = userEvent.setup();
+    month = dashboard({ pendingBills: [pendingRow({ note: "Verano" })] });
+    await open();
+
+    await user.click(within(await card()).getByTestId("pending-mark-paid"));
+
+    await waitFor(() =>
+      expect(api.confirmEntry).toHaveBeenCalledWith({
+        id: "e-luz",
+        amount: 11240,
+        note: "Verano",
+      }),
+    );
+  });
+
+  it.each([
+    ["paid", "pending-mark-paid", "confirmEntry"],
+    ["skipped", "pending-skip", "skipEntry"],
+  ] as const)("does not change the amount of a bill being %s", async (_, press, call) => {
+    const user = userEvent.setup();
+    month = dashboard({
+      pendingBills: [
+        pendingRow(),
+        pendingRow({ entryId: "e-gas", billEntryId: "be-gas", name: "Gas" }),
+      ],
+    });
+    api[call].mockImplementation(unanswered);
+    await open();
+
+    const [luz, gas] = within(await card()).getAllByTestId("pending-bill-row");
+    const gasRow = gas!.textContent!.startsWith("Gas") ? gas! : luz!;
+    const luzRow = gasRow === gas ? luz! : gas!;
+    await user.click(within(luzRow).getByTestId(press));
+
+    await waitFor(() =>
+      expect(within(luzRow).getByRole("button", { name: "Change amount" })).toBeDisabled(),
+    );
+    expect(within(gasRow).getByRole("button", { name: "Change amount" })).toBeEnabled();
   });
 
   it("takes a payment back", async () => {
@@ -341,6 +492,32 @@ describe("bills this month", () => {
 
     await waitFor(() => expect(api.unconfirmBillEntry).toHaveBeenCalledWith({ id: "phone" }));
     expect(toast.success).toHaveBeenCalledWith("Payment undone");
+  });
+
+  it.each([
+    ["Undo payment", "unconfirmBillEntry", () => paidPhone, "Options for Celular"],
+    [
+      "Update from the group",
+      "syncEntry",
+      () => ({ ...share, syncStatus: "out_of_sync" }),
+      "Options for Airbnb",
+    ],
+  ] as const)("does not ask to %s twice", async (item, call, entry, options) => {
+    const user = userEvent.setup();
+    month = dashboard({ recentEntries: [entry()] });
+    api[call].mockImplementation(unanswered);
+    await open();
+    await table();
+
+    await user.click(screen.getByRole("button", { name: options }));
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+    await waitFor(() => expect(api[call]).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: options }));
+
+    expect(await screen.findByRole("menuitem", { name: item })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("changes this month's amount", async () => {
@@ -408,5 +585,131 @@ describe("bills this month", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not mark it as paid"));
     expect(captureException).toHaveBeenCalledWith(error, { source: "wallet:confirmEntry" });
+  });
+});
+
+describe("the keyboard's place", () => {
+  /** The change goes through, and the month comes back as `after`. */
+  const becomes = (call: keyof typeof api, after: () => WalletDashboardRow) =>
+    api[call].mockImplementation(async () => {
+      month = after();
+      return ok({ ok: true });
+    });
+
+  const press = async (button: HTMLElement) => {
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+  };
+
+  const focused = (name: string | RegExp, role = "button") =>
+    waitFor(() => expect(screen.getByRole(role, { name })).toHaveFocus());
+
+  beforeEach(() => {
+    month = dashboard({ pendingBills: [pendingRow()] });
+  });
+
+  it("follows a bill that was paid to its Undo", async () => {
+    becomes("confirmEntry", () => dashboard({ recentEntries: [paidLight] }));
+    await open();
+
+    await press(within(await card()).getByTestId("pending-mark-paid"));
+
+    await focused("Undo Luz");
+  });
+
+  it("follows a skipped bill to its Undo, and back to paying it", async () => {
+    becomes("skipEntry", () => dashboard({ pendingBills: [pendingRow({ status: "skipped" })] }));
+    becomes("unskipEntry", () => dashboard({ pendingBills: [pendingRow()] }));
+    await open();
+
+    await press(within(await card()).getByTestId("pending-skip"));
+    await focused("Undo Luz");
+
+    await press(screen.getByRole("button", { name: "Undo Luz" }));
+    await focused("I paid it");
+  });
+
+  it("follows a payment taken back to paying it", async () => {
+    month = dashboard({ recentEntries: [paidLight] });
+    becomes("unconfirmBillEntry", () => dashboard({ pendingBills: [pendingRow()] }));
+    await open();
+
+    await press(within(await card()).getByRole("button", { name: "Undo Luz" }));
+
+    await focused("I paid it");
+  });
+
+  it("goes back to the button when the change fails", async () => {
+    let fail = () => {};
+    api.confirmEntry.mockImplementation(
+      () => new Promise((_, reject) => (fail = () => reject(new Error("down")))),
+    );
+    await open();
+
+    await press(within(await card()).getByTestId("pending-mark-paid"));
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("pending-bill-row")).getByTestId("pending-mark-paid"),
+      ).toBeDisabled(),
+    );
+    // A browser takes the focus off a disabled button, which jsdom does not.
+    (document.activeElement as HTMLElement).blur();
+    fail();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await focused("I paid it");
+  });
+
+  it("goes to the movements once an entry is deleted", async () => {
+    month = dashboard({ recentEntries: [taxi, salary] });
+    becomes("deleteEntry", () => dashboard({ recentEntries: [salary] }));
+    await open();
+    await table();
+
+    await press(screen.getByRole("button", { name: "Options for Taxi" }));
+    await press(await screen.findByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await press(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await focused("Movements", "heading");
+  });
+
+  it.each([
+    ["the notice is hidden", "Hide for now"],
+    ["the share is updated", "Update from the group"],
+  ])("goes to the movements once %s", async (_, item) => {
+    const stale = { ...share, syncStatus: "out_of_sync" };
+    month = dashboard({ recentEntries: [stale] });
+    becomes("syncEntry", () => dashboard({ recentEntries: [share] }));
+    await open();
+    await table();
+
+    await press(screen.getByRole("button", { name: "Options for Airbnb" }));
+    await press(await screen.findByRole("menuitem", { name: item }));
+
+    await focused("Movements", "heading");
+  });
+
+  it("is left alone when the person has moved on", async () => {
+    let answer = () => {};
+    api.confirmEntry.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => {
+            month = dashboard({ recentEntries: [paidLight] });
+            resolve(ok({ ok: true }));
+          };
+        }),
+    );
+    await open();
+
+    await press(within(await card()).getByTestId("pending-mark-paid"));
+    const elsewhere = screen.getByRole("button", { name: "Previous month" });
+    elsewhere.focus();
+    answer();
+
+    await screen.findByRole("button", { name: "Undo Luz" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(elsewhere).toHaveFocus();
   });
 });
