@@ -5,7 +5,20 @@ import type { ExpenseRow, GroupDetailResult } from "@rakoi/api-contract";
 
 vi.mock("@/lib/api-client", () => ({
   api: {
-    groups: { getBalances: vi.fn() },
+    // The group screen also mounts the people and settings sheet.
+    groups: {
+      getBalances: vi.fn(),
+      updateGroup: vi.fn(),
+      deleteGroup: vi.fn(),
+      addOfflineMember: vi.fn(),
+      removeGroupMember: vi.fn(),
+      regenerateInviteCode: vi.fn(),
+      updateInviteSettings: vi.fn(),
+    },
+    sharing: {
+      getGroupShareLink: vi.fn().mockResolvedValue({ data: { slug: null }, error: null }),
+      generateShareSummary: vi.fn(),
+    },
     recurring: {
       getRecurringConfigs: vi.fn(),
       toggleRecurringConfig: vi.fn(),
@@ -179,12 +192,11 @@ const getConfigs = vi.mocked(api.recurring.getRecurringConfigs);
 const toggle = vi.mocked(api.recurring.toggleRecurringConfig);
 const generate = vi.mocked(api.recurring.generateBillingPeriod);
 
-const onOpenPeople = vi.fn();
 /** The accessible name of the balance card, whichever way the balance goes. */
 const CARD = /^(You're owed|You owe|Settled)$/;
 
 async function renderScreen(data: GroupDetailResult = detail(), path = "/groups/g-1") {
-  return renderInRouter(<GroupScreen detail={data} onOpenPeople={onOpenPeople} />, path);
+  return renderInRouter(<GroupScreen detail={data} />, path);
 }
 
 // The formatter joins the sign and the figure with a non-breaking space.
@@ -222,13 +234,49 @@ describe("GroupScreen header", () => {
     );
   });
 
-  it("opens people and settings", async () => {
+  it("labels the people and settings button", async () => {
     await renderScreen();
+    expect(screen.getByTestId("open-members")).toHaveTextContent("People & settings");
+  });
+});
+
+describe("GroupScreen people and settings", () => {
+  const params = (router: { state: { location: { search: unknown } } }) =>
+    router.state.location.search as { panel?: string; view?: string };
+
+  it("opens the sheet from the header button and names it in the URL", async () => {
+    const { router } = await renderScreen(detail(), "/groups/g-1?view=person");
+    expect(screen.queryByTestId("people-panel")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId("open-members"));
 
-    expect(screen.getByTestId("open-members")).toHaveTextContent("People & settings");
-    expect(onOpenPeople).toHaveBeenCalledOnce();
+    expect(await screen.findByTestId("people-panel")).toBeInTheDocument();
+    expect(params(router)).toEqual({ panel: "people", view: "person" });
+  });
+
+  it("closes without leaving an entry to go back through", async () => {
+    const { router } = await renderScreen();
+    const back = vi.spyOn(router.history, "back");
+    await userEvent.click(screen.getByTestId("open-members"));
+    const sheet = within(await screen.findByTestId("people-panel"));
+
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(params(router).panel).toBeUndefined());
+    expect(back).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByTestId("people-panel")).not.toBeInTheDocument());
+  });
+
+  it("opens from a direct link and closes in place", async () => {
+    const { router } = await renderScreen(detail(), "/groups/g-1?panel=people");
+    const back = vi.spyOn(router.history, "back");
+    const sheet = within(await screen.findByTestId("people-panel"));
+
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(params(router).panel).toBeUndefined());
+    expect(back).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/groups/g-1");
   });
 });
 

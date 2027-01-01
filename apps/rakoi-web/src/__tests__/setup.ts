@@ -148,12 +148,17 @@ function interpolate(template: string, params?: Record<string, string>): string 
 
 // These namespaces read the real English messages, so a missing key fails a
 // test instead of rendering as a made-up label.
-const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp"];
+const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp", "peopleSettings"];
 
 function realMessage(namespace: string, key: string): string {
-  const messages = (en as Record<string, unknown>)[namespace] as Record<string, string> | undefined;
-  const message = messages?.[key];
-  if (message === undefined) throw new Error(`${namespace}.${key} is not in en.json`);
+  // A key may reach into a nested object, such as "categories.travel".
+  const message = key
+    .split(".")
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      (en as Record<string, unknown>)[namespace],
+    );
+  if (typeof message !== "string") throw new Error(`${namespace}.${key} is not in en.json`);
   return message;
 }
 
