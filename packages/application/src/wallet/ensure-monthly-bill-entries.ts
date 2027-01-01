@@ -31,15 +31,19 @@ export const ensureMonthlyBillEntries = (
       catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:findBills" }),
     });
 
+    if (activeBills.length === 0) return [];
+
+    // One read for the whole month: this runs each time a dashboard is asked for.
+    const existing = yield* Effect.tryPromise({
+      try: () => billRepo.findEntriesByUserIdAndMonth(userId, month),
+      catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:findEntries" }),
+    });
+    const withEntry = new Set(existing.map((entry) => entry.recurringBillId));
+
     const created: RecurringBillEntry[] = [];
 
     for (const bill of activeBills) {
-      const existing = yield* Effect.tryPromise({
-        try: () => billRepo.findEntryByBillAndMonth(bill.id, month),
-        catch: () => new InternalError({ operation: "ensureMonthlyBillEntries:findEntry" }),
-      });
-
-      if (existing) continue;
+      if (withEntry.has(bill.id)) continue;
 
       const dueDate = getDueDate(year, mon, bill.dueDayOfMonth);
 

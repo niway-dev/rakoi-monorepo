@@ -241,19 +241,17 @@ export class RecurringBillRepository implements IRecurringBillRepository {
     return entry ?? null;
   }
 
-  async findEntryByBillAndMonth(recurringBillId: string, month: string) {
-    const [entry] = await this.db
+  async findEntriesByUserIdAndMonth(userId: string, month: string) {
+    return this.db
       .select()
       .from(recurringBillEntryTable)
       .where(
         and(
-          eq(recurringBillEntryTable.recurringBillId, recurringBillId),
+          eq(recurringBillEntryTable.userId, userId),
           eq(recurringBillEntryTable.month, month),
           isNull(recurringBillEntryTable.deletedAt),
         ),
-      )
-      .limit(1);
-    return entry ?? null;
+      );
   }
 
   async findPendingEntriesByUserId(userId: string, month: string) {

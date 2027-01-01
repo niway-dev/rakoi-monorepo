@@ -171,7 +171,7 @@ export function mockRecurringBillRepo(): IRecurringBillRepository {
     updateBill: vi.fn(),
     createEntry: vi.fn(),
     findEntryById: vi.fn(),
-    findEntryByBillAndMonth: vi.fn(),
+    findEntriesByUserIdAndMonth: vi.fn(),
     findPendingEntriesByUserId: vi.fn(),
     markEntryPaid: vi.fn(),
     updateBillEntryOverride: vi.fn(),

@@ -63,7 +63,7 @@ describe("ensureMonthlyBillEntries", () => {
     const billRepo = mockRecurringBillRepo();
 
     vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([activeBill]);
-    vi.mocked(billRepo.findEntryByBillAndMonth).mockResolvedValue(null);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth).mockResolvedValue([]);
     vi.mocked(billRepo.createEntry).mockResolvedValue(createdBillEntry);
     vi.mocked(ledgerRepo.create).mockResolvedValue(createdLedgerEntry);
 
@@ -107,7 +107,7 @@ describe("ensureMonthlyBillEntries", () => {
     };
 
     vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([incomeBill]);
-    vi.mocked(billRepo.findEntryByBillAndMonth).mockResolvedValue(null);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth).mockResolvedValue([]);
     vi.mocked(billRepo.createEntry).mockResolvedValue({
       ...createdBillEntry,
       recurringBillId: "bill-income",
@@ -145,7 +145,7 @@ describe("ensureMonthlyBillEntries", () => {
     };
 
     vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([activeBill, incomeBill]);
-    vi.mocked(billRepo.findEntryByBillAndMonth).mockResolvedValue(null);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth).mockResolvedValue([]);
     vi.mocked(billRepo.createEntry).mockImplementation(async (data) => ({
       ...createdBillEntry,
       id: `entry-${data.recurringBillId}`,
@@ -172,7 +172,7 @@ describe("ensureMonthlyBillEntries", () => {
     const billRepo = mockRecurringBillRepo();
 
     vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([activeBill]);
-    vi.mocked(billRepo.findEntryByBillAndMonth).mockResolvedValue(createdBillEntry);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth).mockResolvedValue([createdBillEntry]);
 
     const result = await Effect.runPromise(
       ensureMonthlyBillEntries("user-1", "2026-05").pipe(
@@ -184,6 +184,39 @@ describe("ensureMonthlyBillEntries", () => {
     expect(result).toHaveLength(0);
     expect(ledgerRepo.create).not.toHaveBeenCalled();
     expect(billRepo.createEntry).not.toHaveBeenCalled();
+  });
+
+  it("looks the month up once, however many bills there are", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    const missing = { ...activeBill, id: "bill-3" };
+
+    vi.mocked(billRepo.findActiveBillsByUserId).mockResolvedValue([
+      activeBill,
+      { ...activeBill, id: "bill-2" },
+      missing,
+    ]);
+    vi.mocked(billRepo.findEntriesByUserIdAndMonth).mockResolvedValue([
+      createdBillEntry,
+      { ...createdBillEntry, id: "bill-entry-2", recurringBillId: "bill-2" },
+    ]);
+    vi.mocked(billRepo.createEntry).mockResolvedValue({
+      ...createdBillEntry,
+      id: "bill-entry-3",
+      recurringBillId: "bill-3",
+    });
+    vi.mocked(ledgerRepo.create).mockResolvedValue(createdLedgerEntry);
+
+    const result = await Effect.runPromise(
+      ensureMonthlyBillEntries("user-1", "2026-05").pipe(
+        Effect.provide(Layer.succeed(LedgerEntryRepo, ledgerRepo)),
+        Effect.provide(Layer.succeed(RecurringBillRepo, billRepo)),
+      ),
+    );
+
+    expect(billRepo.findEntriesByUserIdAndMonth).toHaveBeenCalledTimes(1);
+    expect(billRepo.findEntriesByUserIdAndMonth).toHaveBeenCalledWith("user-1", "2026-05");
+    expect(result.map((entry) => entry.recurringBillId)).toEqual(["bill-3"]);
   });
 
   it("returns empty array when user has no active bills", async () => {
