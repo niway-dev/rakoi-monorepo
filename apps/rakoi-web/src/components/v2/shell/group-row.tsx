@@ -93,6 +93,10 @@ const styles = stylex.create({
     flexDirection: "column",
     flexShrink: 0,
   },
+  // Keeps "you owe" and "you're owed" apart when a row holds both.
+  blocks: {
+    gap: 6,
+  },
   amount: {
     fontSize: 15,
     fontVariantNumeric: "tabular-nums",
@@ -200,7 +204,7 @@ export function GroupRow({ group, onTogglePin }: GroupRowProps) {
         {blocks.length === 0 ? (
           <span {...stylex.props(styles.settled)}>{t("shell.settled")}</span>
         ) : (
-          <span {...stylex.props(styles.balance)}>
+          <span {...stylex.props(styles.balance, styles.blocks)}>
             {blocks.map((block, index) => (
               <span key={block.direction} {...stylex.props(styles.balance)}>
                 {index > 0 && <span {...stylex.props(visuallyHidden.root)}> </span>}
