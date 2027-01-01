@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/niway-dev/rakoi-monorepo/compare/v1.1.0...v1.2.0) (2027-01-01)
+
+
+### Features
+
+* **web:** scroll only the group list and fold settled groups away ([#136](https://github.com/niway-dev/rakoi-monorepo/issues/136)) ([1e1c8af](https://github.com/niway-dev/rakoi-monorepo/commit/1e1c8aff985e2928a0df02cc3a520ba801f822a8))
+
 ## [1.1.0](https://github.com/niway-dev/rakoi-monorepo/compare/v1.0.0...v1.1.0) (2027-01-01)
 
 
