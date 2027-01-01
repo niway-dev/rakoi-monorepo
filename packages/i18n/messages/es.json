@@ -173,22 +173,6 @@
     "rejected": "Solicitud de amistad rechazada",
     "loadRequestsFailed": "No se pudieron cargar las solicitudes"
   },
-  "notifications": {
-    "title": "Notificaciones",
-    "markAllRead": "Marcar todo como leído",
-    "marking": "Marcando...",
-    "loadFailed": "No se pudieron cargar las notificaciones",
-    "empty": "No hay notificaciones",
-    "emptyDesc": "Estás al día. Las notificaciones aparecerán aquí cuando ocurra algo.",
-    "allMarkedRead": "Todas las notificaciones marcadas como leídas",
-    "markReadFailed": "No se pudo marcar la notificación como leída",
-    "markAllFailed": "No se pudieron marcar todas como leídas",
-    "justNow": "ahora mismo",
-    "minutesAgo": "hace {n}m",
-    "hoursAgo": "hace {n}h",
-    "yesterday": "ayer",
-    "daysAgo": "hace {n}d"
-  },
   "join": {
     "invalidLink": "Enlace inválido o expirado",
     "invalidLinkDesc": "Este enlace es inválido o ya expiró.",
@@ -276,7 +260,7 @@
   },
   "publicPages": {
     "notifications": "Notificaciones",
-    "notificationsCount": "Notificaciones, {count} sin leer",
+    "inbox": "Por resolver",
     "language": "Idioma",
     "account": "Menú de cuenta, {name}",
     "summaryNotFound": "Resumen no encontrado",
@@ -326,7 +310,7 @@
     "menuTitle": "Menú",
     "add": "Agregar",
     "inbox": "Por resolver",
-    "unread": "{count} sin leer",
+    "waiting": "{count} por resolver",
     "myWallet": "Mi billetera",
     "groups": "Grupos",
     "searchGroups": "Buscar grupo",

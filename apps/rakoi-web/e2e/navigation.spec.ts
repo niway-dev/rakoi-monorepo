@@ -13,10 +13,13 @@ test("sidebar navigates between the wallet, the inbox and groups", async ({ page
   await expect(page).toHaveURL(/\/wallet/);
 
   await nav.getByRole("link", { name: /inbox/i }).click();
-  await expect(page).toHaveURL(/\/notifications/);
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
 
+  await nav.getByRole("link", { name: /my wallet/i }).click();
+  await expect(page).toHaveURL(/\/wallet/);
   await page.getByRole("link", { name: "Rakoi" }).click();
-  await expect(page).toHaveURL(/\/groups$/);
+  await expect(page).toHaveURL(/\/inbox$/);
 });
 
 test("the sidebar renders the create-group entry point", async ({ page }) => {
@@ -26,6 +29,11 @@ test("the sidebar renders the create-group entry point", async ({ page }) => {
 
 test("the old friends address opens the friends sheet", async ({ page }) => {
   await gotoHydrated(page, "/friends");
-  await expect(page).toHaveURL(/\/groups\?friends=list/);
+  await expect(page).toHaveURL(/\/inbox\?friends=list/);
   await expect(page.getByRole("dialog", { name: /friends/i })).toBeVisible();
+});
+
+test("the old notifications address opens the inbox", async ({ page }) => {
+  await gotoHydrated(page, "/notifications");
+  await expect(page).toHaveURL(/\/inbox$/);
 });

@@ -5,12 +5,17 @@ import { useState } from "react";
 
 vi.mock("@/lib/api-client", () => ({
   api: {
-    groups: { listGroups: vi.fn() },
-    notifications: { getUnreadCount: vi.fn() },
+    groups: { listGroups: vi.fn(), getBalances: vi.fn() },
     friends: { listFriends: vi.fn(), listPendingRequests: vi.fn() },
   },
   orpc: {
     wallet: {
+      listBills: {
+        queryOptions: () => ({
+          queryKey: ["wallet-bills"],
+          queryFn: async () => ({ data: [], error: null }),
+        }),
+      },
       getDashboard: {
         queryOptions: () => ({
           queryKey: ["wallet-dashboard"],
@@ -30,6 +35,7 @@ import { toast } from "@rakoi/web-ui/v2";
 
 import { AppToasters } from "@/components/app-toasters";
 import { api } from "@/lib/api-client";
+import { inboxGroup } from "../../inbox/__tests__/fixtures";
 import { AppShell } from "../app-shell";
 import type { FriendsTab } from "../types";
 import { groupSummary, renderInRouter } from "./render-in-router";
@@ -77,8 +83,8 @@ beforeEach(() => {
     data: [groupSummary({ id: "g-1" })],
     error: null,
   });
-  vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
-    data: { count: 0 },
+  vi.mocked(api.groups.getBalances).mockResolvedValue({
+    data: inboxGroup("g-1", "Quiet").balances!,
     error: null,
   });
   vi.mocked(api.friends.listFriends).mockResolvedValue({ data: [], error: null });
@@ -160,7 +166,7 @@ describe("AppShell", () => {
 
   it.each([
     ["the open group", "/groups/g-1", /Viaje a Cusco/],
-    ["Inbox on the inbox", "/notifications", /Inbox/],
+    ["Inbox on the inbox", "/inbox", /Inbox/],
     ["My wallet on the wallet", "/wallet", /My wallet/],
   ])("closes the menu when picking %s", async (_case, path, name) => {
     const user = userEvent.setup();
@@ -204,7 +210,7 @@ describe("AppShell", () => {
     const menu = await screen.findByRole("dialog", { name: "Menu" });
     await user.click(within(menu).getByRole("link", { name: /Inbox/ }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/notifications"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/inbox"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -243,6 +249,13 @@ describe("AppShell", () => {
     await user.click(await screen.findByRole("button", { name: "Close menu" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("takes the brand name in the top bar to the inbox", async () => {
+    await renderShell("/wallet");
+
+    const bar = within(screen.getByRole("banner"));
+    expect(bar.getByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/inbox");
   });
 
   // On a phone the group list is the home screen itself, so it needs no menu.

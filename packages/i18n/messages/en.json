@@ -173,22 +173,6 @@
     "rejected": "Friend request rejected",
     "loadRequestsFailed": "Failed to load requests"
   },
-  "notifications": {
-    "title": "Notifications",
-    "markAllRead": "Mark all as read",
-    "marking": "Marking...",
-    "loadFailed": "Failed to load notifications",
-    "empty": "No notifications",
-    "emptyDesc": "You're all caught up. Notifications will appear here when something happens.",
-    "allMarkedRead": "All notifications marked as read",
-    "markReadFailed": "Failed to mark notification as read",
-    "markAllFailed": "Failed to mark all as read",
-    "justNow": "just now",
-    "minutesAgo": "{n}m ago",
-    "hoursAgo": "{n}h ago",
-    "yesterday": "yesterday",
-    "daysAgo": "{n}d ago"
-  },
   "join": {
     "invalidLink": "Invalid or expired link",
     "invalidLinkDesc": "This link is invalid or has already expired.",
@@ -276,7 +260,7 @@
   },
   "publicPages": {
     "notifications": "Notifications",
-    "notificationsCount": "Notifications, {count} unread",
+    "inbox": "Inbox",
     "language": "Language",
     "account": "Account menu, {name}",
     "summaryNotFound": "Summary not found",
@@ -326,7 +310,7 @@
     "menuTitle": "Menu",
     "add": "Add",
     "inbox": "Inbox",
-    "unread": "{count} unread",
+    "waiting": "{count} waiting",
     "myWallet": "My wallet",
     "groups": "Groups",
     "searchGroups": "Search groups",

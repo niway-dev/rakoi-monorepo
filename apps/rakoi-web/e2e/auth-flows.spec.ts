@@ -6,7 +6,7 @@ import { gotoHydrated } from "./fixtures/hydrate";
 // storage state rather than the shared authenticated session.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("sign-up lands on the groups page", async ({ page }) => {
+test("sign-up lands on the inbox", async ({ page }) => {
   const email = uniqueEmail("signup-flow");
 
   await gotoHydrated(page, "/auth/signup");
@@ -15,10 +15,10 @@ test("sign-up lands on the groups page", async ({ page }) => {
   await page.getByLabel(/password/i).fill("Password-123!");
   await page.getByRole("button", { name: /sign up/i }).click();
 
-  await expect(page).toHaveURL(/\/groups/);
+  await expect(page).toHaveURL(/\/inbox/);
 });
 
-test("sign-in with valid credentials lands on the groups page", async ({ page }) => {
+test("sign-in with valid credentials lands on the inbox", async ({ page }) => {
   const email = uniqueEmail("signin-flow");
   const password = "Password-123!";
 
@@ -28,7 +28,7 @@ test("sign-in with valid credentials lands on the groups page", async ({ page })
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign up/i }).click();
-  await expect(page).toHaveURL(/\/groups/);
+  await expect(page).toHaveURL(/\/inbox/);
 
   await page.context().clearCookies();
 
@@ -41,7 +41,7 @@ test("sign-in with valid credentials lands on the groups page", async ({ page })
     .getByRole("button", { name: /sign in/i })
     .click();
 
-  await expect(page).toHaveURL(/\/groups/);
+  await expect(page).toHaveURL(/\/inbox/);
 });
 
 test("sign-in with a wrong password keeps the user on the login page", async ({ page }) => {
@@ -53,7 +53,7 @@ test("sign-in with a wrong password keeps the user on the login page", async ({ 
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign up/i }).click();
-  await expect(page).toHaveURL(/\/groups/);
+  await expect(page).toHaveURL(/\/inbox/);
 
   await page.context().clearCookies();
 

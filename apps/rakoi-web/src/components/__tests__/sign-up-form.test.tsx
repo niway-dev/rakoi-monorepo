@@ -272,9 +272,9 @@ describe("<SignUpForm /> — redirect after success", () => {
 
   it.each([
     ["/groups/1?tab=a#b", "/groups/1?tab=a#b"],
-    ["https://evil.example", "/groups"],
-    ["//evil.example", "/groups"],
-    [undefined, "/groups"],
+    ["https://evil.example", "/inbox"],
+    ["//evil.example", "/inbox"],
+    [undefined, "/inbox"],
   ])("sends the redirect param %j to %j", async (redirectTo, expected) => {
     render(<SignUpForm redirectTo={redirectTo} />);
     const user = userEvent.setup();

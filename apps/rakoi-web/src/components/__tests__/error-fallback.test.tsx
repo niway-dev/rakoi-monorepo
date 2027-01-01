@@ -41,8 +41,8 @@ describe("<ErrorFallback />", () => {
   it("offers a way home and a reload", async () => {
     const user = userEvent.setup();
     render(<ErrorFallback error={null} />);
-    expect(screen.getByRole("link", { name: "Go to home" })).toHaveAttribute("href", "/groups");
-    expect(screen.getByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/groups");
+    expect(screen.getByRole("link", { name: "Go to home" })).toHaveAttribute("href", "/inbox");
+    expect(screen.getByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/inbox");
     await user.click(screen.getByRole("button", { name: "Reload page" }));
     expect(location.reload).toHaveBeenCalledTimes(1);
   });

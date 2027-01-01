@@ -25,7 +25,7 @@ export function ErrorFallback({ error }: { error: unknown }) {
   return (
     <div data-ui="v2" {...stylex.props(styles.root)}>
       <header {...stylex.props(styles.header)}>
-        <a href="/groups" {...stylex.props(styles.brand)}>
+        <a href="/inbox" {...stylex.props(styles.brand)}>
           <img src="/logo.svg" alt="Rakoi" {...stylex.props(styles.logo)} />
           <span aria-hidden="true" {...stylex.props(text.title, styles.wordmark)}>
             Rakoi
@@ -45,7 +45,7 @@ export function ErrorFallback({ error }: { error: unknown }) {
           <p {...stylex.props(styles.description)}>{t("errorDesc")}</p>
           <div {...stylex.props(styles.actions)}>
             <Button onClick={() => window.location.reload()}>{t("errorReload")}</Button>
-            <a href="/groups" {...stylex.props(styles.home)}>
+            <a href="/inbox" {...stylex.props(styles.home)}>
               {t("errorHome")}
             </a>
           </div>

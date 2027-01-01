@@ -14,12 +14,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api-client", () => ({
   api: {
-    groups: { listGroups: vi.fn() },
-    notifications: { getUnreadCount: vi.fn() },
+    groups: { listGroups: vi.fn(), getBalances: vi.fn() },
     friends: { listFriends: vi.fn(), listPendingRequests: vi.fn() },
   },
   orpc: {
     wallet: {
+      listBills: {
+        queryOptions: () => ({
+          queryKey: ["wallet-bills"],
+          queryFn: async () => ({ data: [], error: null }),
+        }),
+      },
       getDashboard: {
         queryOptions: () => ({
           queryKey: ["wallet-dashboard"],
@@ -41,6 +46,7 @@ import { usesShell } from "@/components/v2/shell/uses-shell";
 import { Route as LayoutRoute } from "../_authenticated";
 import { Route as FriendsRoute } from "../_authenticated/friends/index";
 import { GroupsIndex } from "../_authenticated/groups/index";
+import { Route as NotificationsRoute } from "../_authenticated/notifications/index";
 
 async function renderAt(url: string, beforeEveryLoad?: () => Promise<void>) {
   window.scrollTo = vi.fn();
@@ -64,13 +70,20 @@ async function renderAt(url: string, beforeEveryLoad?: () => Promise<void>) {
     path: "/friends",
     beforeLoad: FriendsRoute.options.beforeLoad as never,
   }) as unknown as AnyRoute;
+  const notifications = createRoute({
+    getParentRoute: () => layout,
+    path: "/notifications",
+    beforeLoad: NotificationsRoute.options.beforeLoad as never,
+  }) as unknown as AnyRoute;
   const router = createRouter({
     routeTree: root.addChildren([
       layout.addChildren([
         createRoute({ getParentRoute: () => layout, path: "/groups", component: GroupsIndex }),
         page("/groups/$groupId", "group screen"),
         page("/join/$inviteCode", "join screen"),
+        page("/inbox", "inbox screen"),
         friends,
+        notifications,
       ]),
     ]),
     history: createMemoryHistory({ initialEntries: [url] }),
@@ -92,10 +105,6 @@ async function renderAt(url: string, beforeEveryLoad?: () => Promise<void>) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.groups.listGroups).mockResolvedValue({ data: [], error: null });
-  vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
-    data: { count: 0 },
-    error: null,
-  });
   vi.mocked(api.friends.listFriends).mockResolvedValue({ data: [], error: null });
   vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
     data: { received: [], sent: [] },
@@ -254,8 +263,15 @@ describe("the signed-in layout", () => {
     const { router } = await renderAt("/friends");
 
     expect(await screen.findByRole("dialog", { name: "Friends" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/groups");
+    expect(router.state.location.pathname).toBe("/inbox");
     expect(router.state.location.search).toEqual({ friends: "list" });
+  });
+
+  it("sends the old notifications page to the inbox", async () => {
+    const { router } = await renderAt("/notifications");
+
+    expect(await screen.findByText("inbox screen")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/inbox");
   });
 
   it("opens the add sheet from the address, and reads it as a number", async () => {

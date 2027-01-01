@@ -22,14 +22,21 @@ vi.mock("@/lib/api-client", () => ({
       createGroup: vi.fn(),
       joinGroup: vi.fn(),
       toggleGroupPin: vi.fn(),
+      getBalances: vi.fn(),
     },
-    notifications: { getUnreadCount: vi.fn() },
+    friends: { listPendingRequests: vi.fn() },
   },
   orpc: {
     wallet: {
+      listBills: {
+        queryOptions: () => ({
+          queryKey: ["wallet-bills"],
+          queryFn: async () => ({ data: [], error: null }),
+        }),
+      },
       getDashboard: {
         queryOptions: ({ input }: { input: unknown }) => ({
-          queryKey: ["wallet-dashboard"],
+          queryKey: ["wallet-dashboard", input],
           // The server's own total adds soles to dollars.
           queryFn: async () => {
             month.asked.push(input);
@@ -53,6 +60,7 @@ vi.mock("@rakoi/web-ui/v2", async (importOriginal) => {
 import { toast } from "@rakoi/web-ui/v2";
 import { api } from "@/lib/api-client";
 import { captureException, track } from "@/lib/analytics";
+import { inboxGroup, LUCIA, ME, request } from "../../inbox/__tests__/fixtures";
 import { Sidebar } from "../sidebar";
 import { groupSummary, renderInRouter } from "./render-in-router";
 
@@ -77,6 +85,18 @@ function renderSidebar(path = "/groups") {
 
 const groupLink = (name: RegExp) => screen.findByRole("link", { name });
 
+/** A group where someone says they paid me. */
+const waiting = inboxGroup("g-owed", "Viaje a Cusco", {
+  debts: [[LUCIA, ME, 5000]],
+  payments: [{ from: LUCIA, to: ME, amount: 5000 }],
+});
+
+const requests = (count: number) =>
+  vi.mocked(api.friends.listPendingRequests).mockResolvedValue({
+    data: { received: Array.from({ length: count }, (_, i) => request(`f-${i}`)), sent: [] },
+    error: null,
+  });
+
 const soles = { currency: "PEN", totalIn: 208086, totalOut: 0 };
 
 beforeEach(() => {
@@ -85,10 +105,11 @@ beforeEach(() => {
   page.hydrated = true;
   vi.clearAllMocks();
   vi.mocked(api.groups.listGroups).mockResolvedValue({ data: GROUPS, error: null });
-  vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
-    data: { count: 3 },
+  vi.mocked(api.groups.getBalances).mockImplementation(async ({ groupId }) => ({
+    data: (groupId === "g-owed" ? waiting : inboxGroup(groupId, "Quiet")).balances!,
     error: null,
-  });
+  }));
+  requests(1);
 });
 
 describe("Sidebar groups", () => {
@@ -200,34 +221,41 @@ describe("Sidebar groups", () => {
 });
 
 describe("Sidebar navigation", () => {
-  it("shows the unread count on Inbox", async () => {
+  it("counts on Inbox what is waiting on me", async () => {
     await renderSidebar();
 
-    const inbox = await screen.findByRole("link", { name: /Inbox.*3 unread/ });
-    expect(inbox).toHaveAttribute("href", "/notifications");
+    // One payment to confirm and one friend request.
+    const inbox = await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
+    expect(inbox).toHaveAttribute("href", "/inbox");
   });
 
-  it("drops the badge when nothing is unread", async () => {
-    vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
-      data: { count: 0 },
+  it("drops the badge when nothing is waiting", async () => {
+    requests(0);
+    vi.mocked(api.groups.getBalances).mockImplementation(async ({ groupId }) => ({
+      data: inboxGroup(groupId, "Quiet").balances!,
       error: null,
-    });
+    }));
+
     const { queryClient } = await renderSidebar();
 
-    await waitFor(() => expect(queryClient.getQueryData(["unread-count"])).toBeDefined());
-    const inbox = screen.getByRole("link", { name: /Inbox/ });
-    expect(inbox).not.toHaveTextContent("unread");
-    expect(inbox).not.toHaveTextContent("0");
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await waitFor(() => expect(api.groups.getBalances).toHaveBeenCalled());
+    expect(screen.getByRole("link", { name: /Inbox/ })).not.toHaveTextContent("waiting");
   });
 
-  it("caps the badge at 99+", async () => {
-    vi.mocked(api.notifications.getUnreadCount).mockResolvedValue({
-      data: { count: 120 },
-      error: null,
-    });
+  it("takes the brand name home, to the inbox", async () => {
     await renderSidebar();
 
-    expect(await screen.findByRole("link", { name: /Inbox.*120 unread/ })).toHaveTextContent("99+");
+    expect(await screen.findByRole("link", { name: "Rakoi" })).toHaveAttribute("href", "/inbox");
+  });
+
+  it("stops the badge at 99+", async () => {
+    requests(119);
+    await renderSidebar();
+
+    expect(await screen.findByRole("link", { name: /Inbox.*120 waiting/ })).toHaveTextContent(
+      "99+",
+    );
   });
 
   it("shows the wallet net amount and marks it current on wallet pages", async () => {
@@ -374,13 +402,18 @@ describe("Sidebar wallet month", () => {
     vi.unstubAllEnvs();
   });
 
+  // The month before is for the badge: its unpaid bills are still waiting.
   it.each([
-    ["the server's until the page takes over", false, "2027-01"],
-    ["the person's once it has", true, "2026-12"],
+    ["the server's until the page takes over", false, ["2026-12", "2027-01"]],
+    ["the person's once it has", true, ["2026-11", "2026-12"]],
   ])("asks for %s", async (_, hydrated, asked) => {
     page.hydrated = hydrated;
     await renderSidebar();
 
-    await waitFor(() => expect(month.asked).toEqual([{ month: asked }]));
+    await waitFor(() =>
+      expect((month.asked as { month: string }[]).map((input) => input.month).sort()).toEqual(
+        asked,
+      ),
+    );
   });
 });
