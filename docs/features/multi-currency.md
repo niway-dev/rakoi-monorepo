@@ -66,8 +66,7 @@ show "≈ total" only with every rate.
   reuses an open settlement and accepts no partial or second payment unless the first is disputed or deleted, though
   it may cover only part of the pair's open debt. _Rejected:_ partial or repeated payments on one cross settlement.
   _Reopen when:_ people need installments at one frozen rate.
-- **A settlement freezes a direct pair rate derived from the USD pivot.** The prefilled rate is editable
-  (`rate_source: manual` when edited); only USD→X rows exist, so a pair uses `rate(USD→to) / rate(USD→from)` in BigInt
+- **A settlement freezes a direct pair rate derived from the USD pivot.** The prefilled rate will be editable (planned: `rate_source: manual` only when edited; today it is always `manual`); only USD→X rows exist, so a pair uses `rate(USD→to) / rate(USD→from)` in BigInt
   with the currency's exponent and banker's rounding, and the reduction uses the confirmed amount in `fromCurrency`,
   never a back-conversion. _Rejected:_ the day's rate, storing every pair, or floats. _Reopen when:_ a provider
   supplies direct pair quotes or the settled rate.
@@ -79,14 +78,15 @@ show "≈ total" only with every rate.
   which would freeze a currency after a real devaluation. _Reopen when:_ a real move exceeds tenfold or the provider
   guarantees sane data.
 - **Separated by currency is the default, including the public share page.** A "≈" total is display-only with its
-  rate date, and a missing rate hides that currency rather than counting zero; non-users see exact debts with no
-  unchosen rate. _Rejected:_ one converted figure as a ledger total or on the share page. _Reopen when:_ people want
+  rate date, and a missing rate hides the whole total rather than counting that currency as zero;
+  non-users see exact debts with no unchosen rate. The share page and group "≈" totals are planned. _Rejected:_ one converted figure as a ledger total or on the share page. _Reopen when:_ people want
   one exact total in another currency.
-- **The currency set is a closed list of ten, validated with a Zod enum.** Adding one follows a checklist: code, ISO
+- **The currency set is a closed list of ten, validated with a Zod enum (planned on every input).** Adding one follows a checklist: code, ISO
   4217 exponent, rate coverage, formatting tests. _Rejected:_ free-form currency strings. _Reopen when:_ a needed
   currency is missing or lacks rate coverage.
 - **A group's currency cannot change, and `base_currency` is unused.** `updateGroup` takes only name and category;
-  new expenses start at the group's `currency_code`. _Rejected:_ the original editable `baseCurrency` for picker and
+  new expenses start at the group's `currency_code`, and the picker is one flat list with no "recently used" ordering
+  (less state, fewer surprises). _Rejected:_ the original editable `baseCurrency` for picker and
   consolidated defaults. _Reopen when:_ a group needs another display currency.
 - **An expense's currency is locked once a later payment exists in that currency (planned).** A confirmed or submitted
   payment in the old currency (settlement currency coalesced to the group's) dated on or after the expense blocks a
@@ -96,10 +96,9 @@ show "≈ total" only with every rate.
 
 ## Gotchas
 
-- `constants/currency.ts` lists only PEN and USD while `money/currency.ts` lists ten; wallet and reminder inputs use
-  the short list and `CURRENCY_INFO` only knows PEN and USD.
-- Never divide money by 100. Older web screens and the web wallet picker still assume two decimals; mobile offers
-  eight currencies and leaves out JPY and CLP for that reason.
+- `constants/currency.ts` lists only PEN and USD while `money/currency.ts` lists ten; `wallet.updateEntry` and `payments.sendReminder` validate against the short list (so an entry created in EUR cannot be updated with `currency: "EUR"`), and `CURRENCY_INFO` only knows PEN and USD.
+- Never divide money by 100. `apps/rakoi-web/src/lib/format.ts` (used by the share page) and
+  `routes/s/$slug.tsx` still assume two decimals; mobile's currency limits are in [mobile-marea](./mobile-marea.md).
 - Legacy fields (`memberBreakdown`, `simplifiedDebts`, `totalExpenses`, `userBalance`, share snapshot totals) still
   add currencies together; read `balancesByCurrency` and `simplifiedDebtsByCurrency` instead. The group list,
   sidebar and mobile screens still read the legacy ones.
