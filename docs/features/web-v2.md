@@ -65,8 +65,10 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
     group's recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
     the form state and is split by destination; `expense-model.ts` and `add-model.ts` turn it into one
     payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx`,
-    `edit-expense.tsx` and `edit-entry.tsx` run the mutations. An entry saved with a date in another
-    month takes the wallet to that month. `?add` and `?edit` drop `?friends` and `?panel` from the
+    `edit-expense.tsx` and `edit-entry.tsx` run the mutations. An edited entry moved to another
+    month takes the wallet to that month. A wallet entry added from the recurring tab, which does not
+    list it, goes to the month; Back then returns to the tab without the sheet. A bill added from
+    either tab stays there, since both list it. `?add` and `?edit` drop `?friends` and `?panel` from the
     address, so closing the sheet opens no other one.
 11. Creating and editing happen only in the sheet. `/groups/$groupId/recurring` redirects to the
     group, whose "Recurring" section lists, pauses and generates.
@@ -78,7 +80,8 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
     current month's dashboard. `recurring-model.ts` adds up a month per currency and finds the next
     dates; weekly, biweekly and yearly group shares are converted to a month (52/12, 26/12, 1/12).
     `recurring-table.tsx` lists bills, each with its switch, and read-only group shares that link to
-    their group. `edit-bill.tsx` changes one bill in the sheet. `/wallet/bills` redirects here.
+    their group. A share with a frequency the web does not know is listed, and left out of the count
+    and the totals. `edit-bill.tsx` changes one bill in the sheet. `/wallet/bills` redirects here.
 
 ## Decisions
 
@@ -182,7 +185,16 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   in. The web does not show recurring income that has not been received (`expectedIncome`).
 - `updateBill` gives an unpaid bill of the current month the new amount, unless that month has its
   own amount. A new day applies from next month. This month's entry keeps its currency, so after a
-  currency change it shows the new number in the old currency; the sheet warns.
+  currency change it shows the new number in the old currency; the sheet warns. A skipped month
+  behaves the same way if it is included again, and the sheet says so.
+- A month's own amount that equals the bill's amount cannot be told apart from no own amount: the
+  dashboard card carries only the two figures. The sheet then says a new amount applies to this
+  month too, which is wrong in that case.
+- The edit sheet takes one change at a time: save, skip or include, pause or resume, and delete hold
+  each other while one is on its way (`useIsMutating` on the bill's and the month entry's ids). Held
+  buttons use `aria-disabled`, since `disabled` drops the keyboard.
+- A new mutation that changes bills or group recurring items must invalidate `orpc.wallet.key()`,
+  which the recurring tab reads both from.
 - Pausing a bill keeps this month's entry. `deleteBill` also removes the bill's month entries and
   pending movements, so a paid card leaves "Bills this month"; paid movements stay.
 - `getGroupRecurring` returns no billing day, so a group share shows how often it repeats.
