@@ -25,9 +25,11 @@ invitation and the summary, and lets an admin rename or delete the group. "Add" 
 the current screen to record money. A group expense takes the group, the amount, who paid and how it
 is split, and an admin can make it repeat every week or month. "My wallet" takes an expense or an
 income with a category, date, currency and note, and a repeating expense there is a monthly bill.
-The same sheet edits and deletes a group expense, and edits a wallet entry. "My wallet" shows one
-month: what is left in each currency, every movement, and the bills, which are paid, skipped or
-changed from there. The landing, sign-in, join and shared summary screens have their own header.
+The same sheet edits and deletes a group expense, edits a wallet entry, and changes, pauses, skips
+or deletes a bill. "My wallet" shows one month: what is left in each currency, every movement, and
+the bills, which are paid or skipped from there. Its "Recurring" tab shows what repeats: your bills,
+your share of what repeats in your groups, what that adds up to per month and what comes next. The
+landing, sign-in, join and shared summary screens have their own header.
 Screens not yet rebuilt keep their old look inside the sidebar layout.
 
 ## How it works
@@ -57,22 +59,26 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
    debt's currency and then a payment on it. A payment made by the creditor counts at once; one made
    by the debtor waits until the creditor confirms it. "History" lists every payment.
 10. The add sheet (`components/v2/add`, mounted by `_authenticated.tsx`) opens with `?add=1` on any
-    signed-in address, or `?edit=<id>` with an expense on its group and an entry on `/wallet`, with
-    the same history rule as the friends sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
-    `?add=repeat` is the same sheet with "Every month" already chosen; the bills tab and the group's
-    recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
+    signed-in address, or `?edit=<id>` with an expense on its group, an entry on `/wallet` and a bill
+    on `/wallet?tab=recurring`, with the same history rule as the friends sheet. `expenses/new` and `expenses/$expenseId/edit` redirect to those addresses.
+    `?add=repeat` is the same sheet with "Every month" already chosen; the recurring tab and the
+    group's recurring "+" use it. The sheet opens on "My wallet" from the wallet screens. `add-form.tsx` owns
     the form state and is split by destination; `expense-model.ts` and `add-model.ts` turn it into one
     payload: a group expense, a wallet entry, a bill or a recurring item. `new-entry.tsx`,
     `edit-expense.tsx` and `edit-entry.tsx` run the mutations. An entry saved with a date in another
     month takes the wallet to that month. `?add` and `?edit` drop `?friends` and `?panel` from the
     address, so closing the sheet opens no other one.
-11. Creating happens only in the sheet. The bills tab still views, edits and deletes in its old
-    screen. `/groups/$groupId/recurring` redirects to the group, whose "Recurring" section lists,
-    pauses and generates.
+11. Creating and editing happen only in the sheet. `/groups/$groupId/recurring` redirects to the
+    group, whose "Recurring" section lists, pauses and generates.
 12. `/wallet` (`components/v2/wallet`) reads the dashboard of the month in `?month=`.
     `month-model.ts` orders the server's totals per currency, the movements and the bills;
     `use-wallet-actions.ts` holds the changes. The sidebar shows the current month's amount, one line
-    per currency. The "Recurring" tab is `/wallet/bills`.
+    per currency.
+13. `/wallet?tab=recurring` (`recurring-screen.tsx`) reads `listBills`, `getGroupRecurring` and the
+    current month's dashboard. `recurring-model.ts` adds up a month per currency and finds the next
+    dates; weekly, biweekly and yearly group shares are converted to a month (52/12, 26/12, 1/12).
+    `recurring-table.tsx` lists bills, each with its switch, and read-only group shares that link to
+    their group. `edit-bill.tsx` changes one bill in the sheet. `/wallet/bills` redirects here.
 
 ## Decisions
 
@@ -134,7 +140,7 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   requires the field. _Rejected:_ a day-of-month question for something weekly. _Reopen when:_ the
   server generates weekly items by itself and needs a chosen day.
 - **A new bill is always active.** The old dialog could create it paused. _Rejected:_ an "Active"
-  switch on a form that adds; pause it from the bills tab. _Reopen when:_ people create paused bills.
+  switch on a form that adds; pause it from the recurring tab. _Reopen when:_ people create paused bills.
 - **Income goes only to "My wallet" and cannot repeat.** The API has neither group income nor
   recurring income. _Reopen when:_ it does.
 - **An edit that leaves the amount and the split alone sends the stored split.** _Rejected:_
@@ -154,6 +160,17 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   wrong amount.
 - **On a phone the wallet has its own "Add" button in the header.** _Rejected:_ the old floating
   button. _Reopen when:_ phone navigation is designed.
+- **The recurring tab has no "Coming in" section.** The server does not show recurring income that
+  has not been received. _Rejected:_ placeholder figures. _Reopen when:_ it does.
+- **Paused bills stay in the list, marked "Paused".** The name search and the "Show inactive" toggle
+  are gone. _Rejected:_ hiding them, which the design drops. _Reopen when:_ people have too many
+  bills to scan.
+- **The edit sheet has no "from when" choice and no frequency.** `updateBill` only rewrites the bill,
+  and wallet bills are monthly; the sheet says what the change reaches instead. _Rejected:_ controls
+  the server cannot honour. _Reopen when:_ the endpoint takes an effective month.
+- **The wallet's header is the same width on both tabs.** On a phone the tabs sit above the month
+  stepper. _Rejected:_ the design's stepper above the tabs, which moves them between tabs.
+  _Reopen when:_ the recurring tab has a month too.
 
 ## Gotchas
 
@@ -163,6 +180,14 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   filter still cuts at UTC midnight.
 - The wallet's recurring entries are bills when money goes out and recurring income when it comes
   in. The web does not show recurring income that has not been received (`expectedIncome`).
+- `updateBill` gives an unpaid bill of the current month the new amount, unless that month has its
+  own amount. A new day applies from next month. This month's entry keeps its currency, so after a
+  currency change it shows the new number in the old currency; the sheet warns.
+- Pausing a bill keeps this month's entry. `deleteBill` also removes the bill's month entries and
+  pending movements, so a paid card leaves "Bills this month"; paid movements stay.
+- `getGroupRecurring` returns no billing day, so a group share shows how often it repeats.
+- A control that removes its own row needs somewhere to send the keyboard: `keep-focus.ts`, or the
+  sheet's `finalFocus` when the row was behind the sheet.
 - `data-ui="v2"` on any element restyles the whole document. Set it on a screen only when that screen
   and its popups all use v2 components.
 - Tailwind classes cannot override StyleX, and CSS outside a layer wins over StyleX.

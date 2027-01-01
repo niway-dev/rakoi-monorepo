@@ -16,7 +16,7 @@ A per-user financial ledger separate from the Splits module. The wallet tracks p
 - Infrastructure: `packages/infra-db/src/repositories/ledger-entry.repository.ts`, `recurring-bill.repository.ts`
 - API contract: `packages/api-contract/src/wallet.contract.ts`
 - API router: `apps/rakoi-api/src/modules/wallet/wallet.router.ts`
-- Web UI: `apps/rakoi-web/src/routes/_authenticated/wallet/` — `index.tsx` (this month, drawn by `components/v2/wallet`), `bills.tsx` (bills management)
+- Web UI: `apps/rakoi-web/src/routes/_authenticated/wallet/` — `index.tsx` (this month, and what repeats with `?tab=recurring`, both drawn by `components/v2/wallet`), `bills.tsx` (redirect to that tab)
 - Web hooks: `apps/rakoi-web/src/hooks/use-wallet-dashboard.ts` (`walletMonthOptions`, shared by every reader of a month; other wallet reads call `orpc.wallet.*.queryOptions(...)` directly)
 
 ## Sub-Features
@@ -25,7 +25,7 @@ A per-user financial ledger separate from the Splits module. The wallet tracks p
 | ------------------------------------ | ------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | [API Layer (Plan A)](plan-a)         | ✅     | 2026-05-10 | SKIPPED status, PendingBillCard, skipEntry + deleteBill endpoints, all-bills listing.                                                         |
 | [Dashboard](dashboard)               | ✅     | 2026-05-10 | Left in the month per currency, the movements table, and the bills with pay, change amount, skip and undo.                                    |
-| Bills management                     | ✅     | 2026-05-10 | `/wallet/bills` page to edit and toggle recurring bill templates; the add sheet creates them.                                                 |
+| Bills management                     | ✅     | 2026-05-10 | The wallet's "Recurring" tab lists, pauses, edits, skips and deletes bill templates; the add sheet creates them.                              |
 | [Bill Corrections](bill-corrections) | ✅     | 2026-05-10 | Undo paid bill to pending, undo skip back to pending, override occurrence amount, skipped bills visible with undo button.                     |
 | [Entry Editing](entry-editing)       | ✅     | 2026-05-11 | Edit and delete manual ledger entries from their row menu. API-level source guard prevents modifying group expense or recurring-bill entries. |
 | [Billing Email Cron](billing-cron)   | ✅     | 2026-05-11 | Daily Cloudflare cron sends beginning/mid/end-of-month reminder emails for recurring bills. Materializes bill entries on Day 1.               |
