@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
   Skeleton,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { colors, layout, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";

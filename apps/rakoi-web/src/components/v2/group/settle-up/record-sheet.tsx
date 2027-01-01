@@ -17,7 +17,7 @@ import {
   SheetTitle,
   Textarea,
   toast,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { useGroupRefresh } from "@/hooks/use-group-refresh";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";

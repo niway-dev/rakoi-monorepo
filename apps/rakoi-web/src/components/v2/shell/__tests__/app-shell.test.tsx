@@ -31,7 +31,7 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn(), reset: vi.fn() }));
 vi.mock("@/server-functions/set-theme", () => ({ setTheme: vi.fn() }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 
 import { AppToasters } from "@/components/app-toasters";
 import { api } from "@/lib/api-client";

@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 
 // Create a new QueryClient per request (required for SSR)

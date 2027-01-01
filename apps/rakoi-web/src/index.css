@@ -5,7 +5,7 @@
  */
 @layer reset;
 
-@import "@rakoi/web-ui/v2/styles.css";
+@import "@rakoi/web-ui/styles.css";
 
 @layer reset {
   /* Thin scrollbars without the system's chrome. */

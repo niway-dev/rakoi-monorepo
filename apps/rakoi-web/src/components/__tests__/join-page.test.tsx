@@ -47,12 +47,12 @@ vi.mock("@/lib/analytics", () => ({
   track: vi.fn(),
   captureException: vi.fn(),
 }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException, track } from "@/lib/analytics";
 import { JoinPage } from "../../routes/_authenticated/join/$inviteCode";
 

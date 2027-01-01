@@ -24,10 +24,8 @@ const plugins = [
 export default defineConfig({
   plugins,
   resolve: {
-    // Resolve workspace packages like @rakoi/web-ui via their `development`
-    // condition (source) instead of the pre-built `dist/` so vitest uses a
-    // single React copy and JSX runtime.
-    conditions: ["development", "import", "module", "browser", "default"],
+    // web-ui ships source and resolves its own copies of these; one copy of each
+    // keeps a single React and JSX runtime.
     dedupe: ["react", "react-dom", "@base-ui/react"],
   },
   test: {

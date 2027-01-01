@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 
 import { AppToasters } from "../app-toasters";
 

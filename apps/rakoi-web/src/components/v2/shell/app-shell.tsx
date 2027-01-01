@@ -12,7 +12,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import type { Theme } from "@/server-functions/get-theme";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { FriendsPanel } from "./friends-panel";

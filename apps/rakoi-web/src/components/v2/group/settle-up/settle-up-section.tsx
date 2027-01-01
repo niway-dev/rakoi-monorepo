@@ -4,7 +4,7 @@ import { useTranslations } from "@rakoi/i18n";
 import type { BalancesData, GroupMember } from "@rakoi/api-contract";
 import { isValidCurrency } from "@rakoi/domain/constants";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, Skeleton } from "@rakoi/web-ui/v2";
+import { Button, Skeleton } from "@rakoi/web-ui";
 import { PersonRow } from "../../primitives/person-row";
 import { SectionHeader } from "../../primitives/section-header";
 import { formatShellMoney } from "../../shell/money";

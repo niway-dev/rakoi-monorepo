@@ -15,9 +15,9 @@ vi.mock("@/hooks/use-group-detail", () => ({
   groupDetailQueryOptions: (id: string) => ({ queryKey: ["groups", id] }),
 }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@rakoi/web-ui", () => ({ toast: { error: vi.fn() } }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { usePinGroup } from "../use-pin-group";
 
 describe("usePinGroup", () => {

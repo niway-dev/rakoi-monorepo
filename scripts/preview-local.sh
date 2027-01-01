@@ -18,9 +18,6 @@ echo "==> Starting rakoi-api..."
 bun run --cwd "$ROOT_DIR/apps/rakoi-api" dev &
 API_PID=$!
 
-echo "==> Building @rakoi/web-ui..."
-bun run --cwd "$ROOT_DIR/packages/web-ui" build
-
 echo "==> Building rakoi-web..."
 bun run --cwd "$ROOT_DIR/apps/rakoi-web" build
 

@@ -5,7 +5,7 @@ import { Check, Search, UserPlus, X } from "lucide-react";
 import { searchUsersInputSchema } from "@rakoi/api-contract";
 import { useTranslations } from "@rakoi/i18n";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Badge, Button, Input, Skeleton, toast } from "@rakoi/web-ui/v2";
+import { Badge, Button, Input, Skeleton, toast } from "@rakoi/web-ui";
 import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
 import { PersonRow } from "../primitives/person-row";

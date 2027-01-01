@@ -1,5 +1,5 @@
 import { useTranslations } from "@rakoi/i18n";
-import { Toaster } from "@rakoi/web-ui/v2";
+import { Toaster } from "@rakoi/web-ui";
 
 export function AppToasters() {
   const t = useTranslations("publicPages");

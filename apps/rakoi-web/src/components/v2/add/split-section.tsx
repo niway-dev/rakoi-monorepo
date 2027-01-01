@@ -5,7 +5,7 @@ import { useTranslations } from "@rakoi/i18n";
 import { SPLIT_TYPES, SPLIT_TYPE_VALUES, type SplitType } from "@rakoi/domain/constants";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
-import { Button, Checkbox } from "@rakoi/web-ui/v2";
+import { Button, Checkbox } from "@rakoi/web-ui";
 import { formStyles } from "./form-styles";
 import type { AddSheetKey } from "./keys";
 import {

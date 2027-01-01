@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from "node:fs";
-import postcss, { type Rule } from "postcss";
+import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -17,14 +17,6 @@ const tokens = read("lib/tokens.css");
 const marea = read("lib/marea.css");
 
 type Scope = Record<string, string>;
-
-function rules(css: string): Rule[] {
-  const all: Rule[] = [];
-  postcss.parse(css).walkRules((rule) => {
-    all.push(rule);
-  });
-  return all;
-}
 
 /** The declarations of the rule whose selector list starts with `selector`. */
 function block(css: string, selector: string): Scope {

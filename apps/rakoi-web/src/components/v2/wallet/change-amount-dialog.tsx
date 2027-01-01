@@ -14,7 +14,7 @@ import {
   DialogTitle,
   Input,
   Label,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { formatAmountInput, toMinor } from "../add/expense-model";
 import { MoneyInput } from "../add/money-input";
 import { dialogStyles } from "../shell/dialog-styles";

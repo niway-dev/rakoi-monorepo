@@ -19,7 +19,7 @@ describe("the app stylesheet", () => {
   });
 
   it("loads the theme and writes the StyleX rules", () => {
-    expect(css).toMatch(/^@import "@rakoi\/web-ui\/v2\/styles\.css";/m);
+    expect(css).toMatch(/^@import "@rakoi\/web-ui\/styles\.css";/m);
     expect(css).toMatch(/^@stylex;/m);
   });
 

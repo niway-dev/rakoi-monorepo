@@ -3,7 +3,7 @@ import { useForm } from "@tanstack/react-form";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import z from "zod";
 import { useTranslations } from "@rakoi/i18n";
-import { Button, FieldGroup, toast } from "@rakoi/web-ui/v2";
+import { Button, FieldGroup, toast } from "@rakoi/web-ui";
 import { AuthField } from "@/components/auth/auth-field";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { authClient } from "@/lib/auth/auth-client";

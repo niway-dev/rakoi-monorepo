@@ -5,7 +5,7 @@ import { useSearch } from "@tanstack/react-router";
 import { useTranslations } from "@rakoi/i18n";
 import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { CURRENCIES, LEDGER_ENTRY_SOURCE } from "@rakoi/domain/constants";
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { walletMonthOptions } from "@/hooks/use-wallet-dashboard";
 import { orpc } from "@/lib/api-client";

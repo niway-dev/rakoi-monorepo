@@ -14,7 +14,7 @@ import {
   Button,
   Input,
   Label,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { useDeleteGroup } from "@/hooks/use-delete-group";
 import { dialogStyles } from "../../shell/dialog-styles";
 import { formatShellMoney } from "../../shell/money";

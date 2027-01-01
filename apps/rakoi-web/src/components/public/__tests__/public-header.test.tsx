@@ -41,8 +41,8 @@ vi.mock("@/server-functions/set-theme", () => ({ setTheme }));
 
 const signOut = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { error: toastError },
 }));
 const captureException = vi.hoisted(() => vi.fn());

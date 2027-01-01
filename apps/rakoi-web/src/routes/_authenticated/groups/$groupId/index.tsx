@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui/v2";
+import { Button, Card, CardContent, Skeleton } from "@rakoi/web-ui";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { ArrowLeft, Lock, SearchX } from "lucide-react";

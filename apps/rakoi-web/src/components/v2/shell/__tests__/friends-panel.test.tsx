@@ -16,12 +16,12 @@ vi.mock("@/lib/api-client", () => ({
   },
 }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@rakoi/web-ui/v2")>();
+vi.mock("@rakoi/web-ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@rakoi/web-ui")>();
   return { ...actual, toast: { success: vi.fn(), error: vi.fn() } };
 });
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { api } from "@/lib/api-client";
 import { captureException } from "@/lib/analytics";
 import { FriendsPanel } from "../friends-panel";

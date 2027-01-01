@@ -4,7 +4,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { Link, useSearch } from "@tanstack/react-router";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, Skeleton, toast } from "@rakoi/web-ui/v2";
+import { Button, Skeleton, toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { LoadFailure } from "../group/load-failure";

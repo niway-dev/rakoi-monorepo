@@ -43,8 +43,8 @@ vi.mock("@/lib/api-client", () => {
 });
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast,
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn(), captureException: vi.fn() }));

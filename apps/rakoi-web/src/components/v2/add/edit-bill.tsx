@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
   Button,
   toast,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { walletBillsOptions, walletMonthOptions } from "@/hooks/use-wallet-dashboard";
 import { captureException } from "@/lib/analytics";
 import { orpc } from "@/lib/api-client";

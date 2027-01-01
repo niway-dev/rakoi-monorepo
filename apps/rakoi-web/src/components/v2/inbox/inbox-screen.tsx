@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "@rakoi/i18n";
 import { CURRENCIES } from "@rakoi/domain/constants";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, Skeleton } from "@rakoi/web-ui/v2";
+import { Button, Skeleton } from "@rakoi/web-ui";
 import { dateLocale } from "@/lib/format";
 import { DisputeSheet } from "../group/settle-up/dispute-sheet";
 import { LoadFailure } from "../group/load-failure";

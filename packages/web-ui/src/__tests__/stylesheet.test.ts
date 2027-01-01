@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const parse = (file: string) => postcss.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
 
-/** `@rakoi/web-ui/v2/styles.css`, the one stylesheet of the apps. */
+/** `@rakoi/web-ui/styles.css`, the one stylesheet of the apps. */
 const sheet = parse("../styles.css");
 const reset = parse("../lib/reset.css");
 

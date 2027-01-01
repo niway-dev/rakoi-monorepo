@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Button, Skeleton } from "@rakoi/web-ui/v2";
+import { Button, Skeleton } from "@rakoi/web-ui";
 import { SectionHeader } from "../primitives/section-header";
 import { SegmentedControl, SegmentedPanel } from "../primitives/segmented-control";
 import { formatShellMoney } from "../shell/money";

@@ -3,26 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only AND MIT",
-  "files": [
-    "dist",
-    "src"
-  ],
   "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
-  "main": "./dist/index.es.js",
-  "module": "./dist/index.es.js",
-  "types": "./dist/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "development": "./src/legacy/index.ts",
-      "import": "./dist/index.es.js"
-    },
-    "./styles.css": "./src/legacy/styles.css",
-    "./v2": "./src/v2.ts",
-    "./v2/styles.css": "./src/styles.css",
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
     "./lib/tokens.stylex": "./src/lib/tokens.stylex.ts",
     "./lib/rakoi.stylex": "./src/lib/rakoi.stylex.ts",
     "./lib/rakoi-text.stylex": "./src/lib/rakoi-text.stylex.ts",
@@ -33,9 +20,6 @@
     "./hooks/*": "./src/hooks/*.ts"
   },
   "scripts": {
-    "build": "vite build",
-    "build:ui": "vite build",
-    "build:watch": "vite build --watch",
     "check-types": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakoi/web-ui/v2";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakoi/web-ui";
 import { sectionHeading } from "../wallet/keep-focus";
 import { EditBill } from "./edit-bill";
 import { EditEntry } from "./edit-entry";

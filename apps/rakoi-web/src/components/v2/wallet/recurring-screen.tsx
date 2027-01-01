@@ -4,7 +4,7 @@ import { useHydrated } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useTranslations } from "@rakoi/i18n";
 import type { GroupRecurringRow, RecurringBillRow } from "@rakoi/api-contract";
-import { Button, Skeleton } from "@rakoi/web-ui/v2";
+import { Button, Skeleton } from "@rakoi/web-ui";
 import {
   groupRecurringOptions,
   walletBillsOptions,

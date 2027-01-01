@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@rakoi/web-ui/v2", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@rakoi/web-ui", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/api-client", () => ({
   api: { groups: { listGroups: vi.fn().mockRejectedValue(new Error("down")) } },
 }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException } from "@/lib/analytics";
 import { groupsQueryOptions } from "@/hooks/use-groups";
 import { createQueryClient } from "../query-client";

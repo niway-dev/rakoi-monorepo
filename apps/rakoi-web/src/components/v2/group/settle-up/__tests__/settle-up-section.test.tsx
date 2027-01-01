@@ -13,12 +13,12 @@ vi.mock("@/lib/api-client", () => ({
   orpc: {},
 }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn(), track: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { groupBalancesKeys } from "@/hooks/use-group-balances";
 import { groupDetailKeys } from "@/hooks/use-group-detail";
 import { groupKeys } from "@/hooks/use-groups";

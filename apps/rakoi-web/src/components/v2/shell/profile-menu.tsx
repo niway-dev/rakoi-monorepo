@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   toast,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { useSignOut } from "@/hooks/use-session";
 import { captureException } from "@/lib/analytics";
 import { setTheme } from "@/server-functions/set-theme";

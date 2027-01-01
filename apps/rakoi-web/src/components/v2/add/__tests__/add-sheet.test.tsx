@@ -18,12 +18,12 @@ vi.mock("@/lib/api-client", () => ({
   orpc: {},
 }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn(), track: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakoi/web-ui/v2")>()),
+vi.mock("@rakoi/web-ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakoi/web-ui")>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { captureException, track } from "@/lib/analytics";
 import { api } from "@/lib/api-client";
 import { groupSummary, renderInRouter } from "../../shell/__tests__/render-in-router";

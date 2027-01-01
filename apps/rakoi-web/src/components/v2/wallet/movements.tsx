@@ -16,7 +16,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@rakoi/web-ui/v2";
+} from "@rakoi/web-ui";
 import { dayBefore, formatDay } from "../add/days";
 import { CATEGORY_KEYS } from "../add/keys";
 import { useAddSheet } from "../add/use-add-sheet";

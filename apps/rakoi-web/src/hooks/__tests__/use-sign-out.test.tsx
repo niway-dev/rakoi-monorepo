@@ -9,9 +9,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/auth/auth-client", () => ({ authClient: { signOut: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ captureException: vi.fn(), reset: vi.fn() }));
-vi.mock("@rakoi/web-ui/v2", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@rakoi/web-ui", () => ({ toast: { error: vi.fn() } }));
 
-import { toast } from "@rakoi/web-ui/v2";
+import { toast } from "@rakoi/web-ui";
 import { groupKeys } from "@/hooks/use-groups";
 import { authClient } from "@/lib/auth/auth-client";
 import { useSignOut } from "../use-session";
