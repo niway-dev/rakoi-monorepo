@@ -160,7 +160,9 @@ type CurrencyBalance = GroupSummary["userBalancesByCurrency"][number];
  */
 function byDirection(balances: readonly CurrencyBalance[]) {
   const solesFirst = [...balances].sort(
-    (a, b) => Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN),
+    (a, b) =>
+      Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN) ||
+      a.currency.localeCompare(b.currency),
   );
   const blocks: { direction: "owed" | "owe"; balances: CurrencyBalance[] }[] = [];
   for (const balance of solesFirst) {

@@ -155,6 +155,15 @@ describe("Sidebar groups", () => {
       expect(row).not.toHaveTextContent("210.40");
     });
 
+    it("keeps its other currencies in the same order, however they arrive", async () => {
+      const row = await rowOf(0, [
+        { currency: "USD", amountMinor: -2500 },
+        { currency: "EUR", amountMinor: -1000 },
+      ]);
+
+      expect(row).toHaveTextContent(/(€|EUR)\s10\.00 (US\$|USD)\s25\.00 You owe$/);
+    });
+
     it("writes a debt in another currency than the group's in its own", async () => {
       const row = await rowOf(2500, [{ currency: "USD", amountMinor: 2500 }]);
 
