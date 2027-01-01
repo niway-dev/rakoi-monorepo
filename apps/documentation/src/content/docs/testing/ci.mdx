@@ -17,6 +17,28 @@ A weekly job (`.github/workflows/reset-test-db.yml`, Mondays + manual) truncates
 
 There is one permanent Neon branch for tests (not an ephemeral branch per PR). Both jobs push the PR's schema to it and run against it. Tests isolate themselves with unique data, so parallel runs don't collide. This keeps CI fast and needs only one secret.
 
+## Dependency cache on the self-hosted runner
+
+RelayRunner keeps the folder `~/.cache` of the Mac mini between jobs, and the workflows use it to avoid downloading the same files every time:
+
+| What                  | Where                      | Who uses it                                   |
+| --------------------- | -------------------------- | --------------------------------------------- |
+| Node.js               | the runner's tool cache    | `actions/setup-node`, by itself               |
+| Bun                   | `~/.cache/ci`              | `scripts/ci-cache.sh bun`, before `setup-bun` |
+| `node_modules`        | `~/.cache/ci`, one archive | `scripts/ci-install.sh`                       |
+| Playwright's Chromium | `~/.cache/ms-playwright`   | `playwright install`, by itself               |
+
+`.github/workflows/warm-runner-cache.yml` fills the folder when dependencies change on `main`, and on Mondays and Thursdays because RelayRunner drops a cache nobody used for 7 days. Only jobs from `main` can change it. A PR reads it, and whatever the PR writes there is deleted with its machine.
+
+The `node_modules` archive is found by `bun.lock`, `bunfig.toml`, the path and content of every `package.json` (without its `version`) and the Bun version. A PR that changes any of them runs the normal `bun install --frozen-lockfile`, and so does a job that lands on a GitHub-hosted runner.
+
+If a run looks wrong because of the cache, start **Warm Runner Cache** by hand from `main`: it downloads Bun, the packages and Chromium again and replaces the saved copies. Do it when no E2E job is running, because that job may be using the Chromium it replaces. The automatic runs replace Bun and the packages, and download Chromium only when Playwright asks for a new version.
+
+### Decisions
+
+- **One archive instead of Bun's own cache in the kept folder.** That folder is shared with the virtual machine, and reading thousands of small files through it is slow: installing from it took 64 seconds and failed, a download took 41, and unpacking the archive took 4. Reopen when RelayRunner gives jobs a cache on a local disk.
+- **The cache is filled by its own workflow, not by the PR jobs.** RelayRunner does not save what a PR leaves, so a cached step that only runs in PRs never fills anything. Reopen if that rule changes.
+
 ## Secrets
 
 The `testing` environment holds exactly one secret:
