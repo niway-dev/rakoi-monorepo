@@ -1,6 +1,17 @@
 import { authClient } from "./auth-client";
 import { env } from "./env";
 
+/** A failed API answer: the message, and the HTTP status behind it. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 type FetchOptions = {
   params?: Record<string, string | number | boolean | undefined>;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -47,7 +58,10 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   if (!response.ok) {
     // The routes answer `{ message }` (oRPC); the middleware before them, `{ error: { message } }`.
     const problem = await response.json().catch(() => null);
-    throw new Error(problem?.message || problem?.error?.message || `HTTP ${response.status}`);
+    throw new ApiError(
+      problem?.message || problem?.error?.message || `HTTP ${response.status}`,
+      response.status,
+    );
   }
 
   return response.json();

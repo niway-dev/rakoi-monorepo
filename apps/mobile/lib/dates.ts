@@ -71,7 +71,7 @@ function calendarDay(iso: string): Date {
 }
 
 /** Whole calendar days from `now` to the date: 0 today, -1 yesterday, 1 tomorrow. */
-function daysFromToday(iso: string, now: Date): number {
+export function daysFromToday(iso: string, now: Date = new Date()): number {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((calendarDay(iso).getTime() - today.getTime()) / DAY);
 }
@@ -133,6 +133,12 @@ export function dateRange(isos: string[], locale: Locale): string {
 /** Month key the wallet API expects, e.g. "2026-12". */
 export function monthKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The month before a month key, e.g. "2026-11" for "2026-12". */
+export function previousMonthKey(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return monthKey(new Date(year!, monthNumber! - 2, 1));
 }
 
 export function monthName(locale: Locale, date = new Date()): string {

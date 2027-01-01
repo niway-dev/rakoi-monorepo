@@ -25,7 +25,7 @@ const post = async (path: string, body?: unknown) =>
   unwrap(await apiFetch<ApiEnvelope<unknown>>(path, { method: "POST", body }));
 
 /** Balances of every group, for what the notifications endpoint does not report. */
-function useAllBalances() {
+export function useAllBalances() {
   const groups = useGroups();
   return useQueries({
     queries: (groups.data ?? []).map((group) => ({
@@ -36,11 +36,35 @@ function useAllBalances() {
       isPending: groups.isPending || results.some((r) => r.isPending),
       isError: groups.isError || results.some((r) => r.isError),
       refetch: () => Promise.all([groups.refetch(), ...results.map((r) => r.refetch())]),
+      groups: groups.data,
       data: results.flatMap((r, i): GroupBalances[] => {
         const group = groups.data?.[i];
         return group && r.data ? [{ group, balances: r.data }] : [];
       }),
     }),
+  });
+}
+
+export interface PendingFriendRequest {
+  friendshipId: string;
+  userId: string;
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  createdAt: string;
+}
+
+/** Friend requests someone sent you and that still wait for an answer. */
+export function usePendingRequests() {
+  return useQuery({
+    queryKey: pendingRequestsKey,
+    queryFn: async () =>
+      unwrap(
+        await apiFetch<ApiEnvelope<{ received: PendingFriendRequest[] }>>(
+          "/api/v1/friends/pending",
+        ),
+      ),
+    select: (data) => data.received,
   });
 }
 
@@ -60,18 +84,12 @@ export function useFeed() {
         }),
       ),
   });
-  const pendingRequests = useQuery({
-    queryKey: pendingRequestsKey,
-    queryFn: async () =>
-      unwrap(
-        await apiFetch<ApiEnvelope<{ received: { friendshipId: string }[] }>>(
-          "/api/v1/friends/pending",
-        ),
-      ),
-    select: (data) => new Set(data.received.map((r) => r.friendshipId)),
-  });
+  const pendingRequests = usePendingRequests();
+  const pendingIds = pendingRequests.data
+    ? new Set(pendingRequests.data.map((r) => r.friendshipId))
+    : null;
   return {
-    items: buildFeed(balances.data, notifications.data ?? [], pendingRequests.data ?? null, t),
+    items: buildFeed(balances.data, notifications.data ?? [], pendingIds, t),
     isPending: balances.isPending || notifications.isPending,
     isError: balances.isError || notifications.isError,
     refetch: () =>

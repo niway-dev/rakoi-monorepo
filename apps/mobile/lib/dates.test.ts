@@ -6,6 +6,7 @@ import {
   isoDay,
   monthKey,
   monthName,
+  previousMonthKey,
   relativeDay,
   timeAgo,
 } from "./dates";
@@ -112,5 +113,10 @@ describe("months and days", () => {
     expect(monthName("es", now)).toBe("diciembre");
     expect(monthName("en", now)).toBe("December");
     expect(isoDay(new Date(2026, 11, 30, 23, 30))).toBe("2026-12-30T00:00:00.000Z");
+  });
+
+  it("steps back to the previous month key across the year", () => {
+    expect(previousMonthKey("2026-12")).toBe("2026-11");
+    expect(previousMonthKey("2026-01")).toBe("2025-12");
   });
 });

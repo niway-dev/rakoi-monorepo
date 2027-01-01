@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
-import { authErrorMessage, errorMessage } from "./error-message";
+import { apiErrorStatus, authErrorMessage, errorMessage } from "./error-message";
 
 describe("errorMessage", () => {
   it("translates the API errors a person can act on", () => {
@@ -47,6 +47,14 @@ describe("errorMessage", () => {
     expect(errorMessage(new Error("Failed to load groups"), "Could not load groups.", en)).toBe(
       "Could not load groups.",
     );
+  });
+});
+
+describe("apiErrorStatus", () => {
+  it("reads the HTTP status an API error carries", () => {
+    expect(apiErrorStatus(Object.assign(new Error("Too many"), { status: 429 }))).toBe(429);
+    expect(apiErrorStatus(new Error("no status"))).toBeNull();
+    expect(apiErrorStatus("boom")).toBeNull();
   });
 });
 

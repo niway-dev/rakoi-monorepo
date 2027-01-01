@@ -36,6 +36,21 @@ export function useCreateEntry() {
   });
 }
 
+/** Undo a bill marked as paid: the id is the ledger entry, despite the path. */
+export function useUnconfirmEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entryId: string) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<{ ok: boolean }>>(
+          `/api/v1/wallet/bill-entries/${entryId}/unconfirm`,
+          { method: "POST", body: {} },
+        ),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
+  });
+}
+
 /** Mark a pending bill as paid. */
 export function useConfirmEntry() {
   const qc = useQueryClient();
