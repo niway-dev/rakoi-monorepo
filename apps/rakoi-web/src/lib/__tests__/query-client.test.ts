@@ -25,6 +25,20 @@ describe("createQueryClient", () => {
     expect(toast.error).toHaveBeenCalledOnce();
   });
 
+  it("runs the failed query again from the toast's retry action", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(toast.error).mockClear();
+    const client = createQueryClient();
+    const queryFn = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue("ok");
+    await client.prefetchQuery({ queryKey: ["anything"], queryFn, retry: false });
+
+    const options = vi.mocked(toast.error).mock.calls[0]![1]!;
+    options.action!.onClick({} as never);
+
+    await vi.waitFor(() => expect(client.getQueryData(["anything"])).toBe("ok"));
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
   // The sidebar and the groups screen say so themselves.
   it("adds no message for the group list, and still reports the failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

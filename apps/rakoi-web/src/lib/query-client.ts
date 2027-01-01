@@ -4,7 +4,7 @@ import { captureException } from "@/lib/analytics";
 
 // Create a new QueryClient per request (required for SSR)
 export function createQueryClient() {
-  return new QueryClient({
+  const queryClient: QueryClient = new QueryClient({
     defaultOptions: {
       queries: {
         // In SSR, don't auto-fetch — only loader-prefetched data (ensureQueryData) is used.
@@ -26,10 +26,12 @@ export function createQueryClient() {
         toast.error("Something went wrong. Please try again.", {
           action: {
             label: "retry",
-            onClick: query.invalidate,
+            onClick: () =>
+              void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true }),
           },
         });
       },
     }),
   });
+  return queryClient;
 }
