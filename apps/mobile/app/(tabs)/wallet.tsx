@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { IconButton, SmallButton } from "@/components/marea/buttons";
+import { useCurrencyPreference } from "@/components/marea/currency";
 import { Fab } from "@/components/marea/fab";
 import { FormError } from "@/components/marea/field";
 import { useI18n } from "@/components/marea/i18n";
@@ -15,6 +16,8 @@ import { Segmented } from "@/components/marea/segmented";
 import { Loading, Notice } from "@/components/marea/states";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure, Txt } from "@/components/marea/text";
+import { useRatesLatest } from "@/features/rates/hooks";
+import { refreshWithRates } from "@/features/rates/refresh";
 import { FixedCostsScreen } from "@/features/wallet/recurring-list";
 import {
   useConfirmEntry,
@@ -84,6 +87,8 @@ function MonthScreen({
 }) {
   const { colors } = useMarea();
   const { locale, t } = useI18n();
+  const { currency: preferredCurrency } = useCurrencyPreference();
+  const rates = useRatesLatest();
   const [filter, setFilter] = useState<WalletFilter>("all");
   const [error, setError] = useState<MonthError | null>(null);
   const inFlight = useRef(false);
@@ -106,7 +111,10 @@ function MonthScreen({
 
   function refresh() {
     setError(null);
-    return dashboard.refetch();
+    return refreshWithRates(
+      () => dashboard.refetch(),
+      () => rates.refetch(),
+    );
   }
 
   const header = (
@@ -161,6 +169,8 @@ function MonthScreen({
     filter,
     locale,
     t,
+    preferredCurrency,
+    rates: rates.data,
   });
 
   function rowPending(row: BillRowView): boolean {
@@ -218,11 +228,15 @@ function MonthScreen({
           </>
         }
       />
-      {view.card.others.map((other) => (
-        <Caption key={other.currency} style={styles.other}>
-          {other.label}
-        </Caption>
-      ))}
+      {view.card.rateNote ? (
+        <Caption style={styles.other}>{view.card.rateNote}</Caption>
+      ) : (
+        view.card.others.map((other) => (
+          <Caption key={other.currency} style={styles.other}>
+            {other.label}
+          </Caption>
+        ))
+      )}
 
       {view.bills.visible ? (
         <>

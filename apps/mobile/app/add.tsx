@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { AmountInput } from "@/components/marea/amount-input";
 import { Cta, TextButton } from "@/components/marea/buttons";
+import { useCurrencyPreference } from "@/components/marea/currency";
 import { Field, FormError } from "@/components/marea/field";
 import { useI18n } from "@/components/marea/i18n";
 import { Icon } from "@/components/marea/icon";
@@ -47,11 +48,13 @@ export default function AddScreen() {
   // The static web export renders without query params; read them after hydration.
   const hydrated = useSyncExternalStore(subscribeHydrated, getHydrated, getServerHydrated);
   const routed = hydrated ? parseAddParams(params) : parseAddParams({});
+  const { currency: preferredCurrency, ready: currencyReady } = useCurrencyPreference();
   const [typeChoice, setTypeChoice] = useState<LedgerEntryType | null>(null);
   const [destinationChoice, setDestinationChoice] = useState<string | null | undefined>(undefined);
   const [monthlyChoice, setMonthlyChoice] = useState<boolean | null>(null);
   const [categoryChoice, setCategoryChoice] = useState<string | null>(null);
-  const [currency, setCurrency] = useState<AddCurrency>("PEN");
+  const [currencyChoice, setCurrencyChoice] = useState<AddCurrency | null>(null);
+  const currency = currencyChoice ?? preferredCurrency;
   const [date, setDate] = useState(() => isoDay());
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -82,6 +85,8 @@ export default function AddScreen() {
   const groupLoading = groupSelected && (!groupDetail || detail.isFetching);
   const showRepeat = isExpense && !groupSelected;
   const showCategory = !groupSelected;
+  // Before the stored preference loads, a wallet entry waits unless the person picked a currency.
+  const waitingForCurrency = !groupSelected && !currencyReady && currencyChoice === null;
 
   const pending = createEntry.isPending || createBill.isPending || createExpense.isPending;
 
@@ -131,7 +136,7 @@ export default function AddScreen() {
   }
 
   function handleSubmit() {
-    if (inFlight.current || pending || groupLoading) return;
+    if (inFlight.current || pending || groupLoading || waitingForCurrency) return;
     setError(null);
     resetErrors();
 
@@ -213,7 +218,7 @@ export default function AddScreen() {
               quiet
               label={t.add.submit}
               loading={pending}
-              disabled={pending || groupLoading}
+              disabled={pending || groupLoading || waitingForCurrency}
               onPress={handleSubmit}
             />
           </>
@@ -358,7 +363,7 @@ export default function AddScreen() {
         <CurrencySheet
           selected={currency}
           onSelect={(next) => {
-            setCurrency(next);
+            setCurrencyChoice(next);
             clearErrors();
           }}
           onClose={() => setSheet(null)}

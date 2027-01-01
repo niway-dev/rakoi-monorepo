@@ -3,8 +3,21 @@ import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
+import type { RatesSnapshot } from "@/features/rates/convert-totals";
+
 import { buildRecurringView, monthlyShare } from "./recurring-view";
 import type { GroupRecurring, RecurringBill } from "./types";
+
+const rates = (rows: { quote: string; rate: string; rateDate?: string }[]): RatesSnapshot => ({
+  base: "USD",
+  rates: rows.map((row) => ({
+    quote: row.quote,
+    rate: row.rate,
+    rateDate: row.rateDate ?? "2026-12-29",
+    source: "test",
+  })),
+  fetchedAt: "2026-12-30T12:00:00.000Z",
+});
 
 const bill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({
   id: "b1",
@@ -76,6 +89,7 @@ describe("buildRecurringView card", () => {
       monthly: 160734,
       yearlyLabel: "Al año S/ 19,288.08",
       activeLabel: "4 activos",
+      rateNote: null,
       others: [],
     });
     expect(view.empty).toBe(false);
@@ -118,6 +132,7 @@ describe("buildRecurringView card", () => {
       monthly: 0,
       yearlyLabel: "Al año S/ 0.00",
       activeLabel: "0 activos",
+      rateNote: null,
       others: [],
     });
     expect(view.bills).toEqual([]);
@@ -125,7 +140,7 @@ describe("buildRecurringView card", () => {
     expect(view.empty).toBe(true);
   });
 
-  it("keeps a currency on the card, lists the others apart and never adds them", () => {
+  it("puts the preferred currency on the card and lists the others apart, never adding them", () => {
     const view = build({
       bills: [
         bill({ id: "b1", name: "Alquiler", amount: 10000, currency: "PEN" }),
@@ -136,15 +151,31 @@ describe("buildRecurringView card", () => {
 
     expect(view.card).toEqual({
       title: "Tus fijos al mes",
-      currency: "USD",
-      monthly: 20000,
-      yearlyLabel: "Al año US$ 2,400.00",
+      currency: "PEN",
+      monthly: 10000,
+      yearlyLabel: "Al año S/ 1,200.00",
       activeLabel: "3 activos",
+      rateNote: null,
       others: [
-        { currency: "PEN", monthly: 10000, label: "Otra moneda: S/ 100.00 al mes" },
+        { currency: "USD", monthly: 20000, label: "Otra moneda: US$ 200.00 al mes" },
         { currency: "EUR", monthly: 5000, label: "Otra moneda: € 50.00 al mes" },
       ],
     });
+  });
+
+  it("falls back to the first currency with an amount in the monthly ranking", () => {
+    const view = build({
+      preferredCurrency: "GBP",
+      bills: [
+        bill({ id: "b1", name: "Alquiler", amount: 10000, currency: "PEN" }),
+        bill({ id: "b2", name: "Renta", amount: 20000, currency: "USD" }),
+      ],
+      groupRecurring: [groupItem({ currency: "EUR", userShare: 5000 })],
+    });
+
+    expect(view.card.currency).toBe("USD");
+    expect(view.card.monthly).toBe(20000);
+    expect(view.card.others.map((other) => other.currency)).toEqual(["PEN", "EUR"]);
   });
 
   it("builds the yearly total from unrounded yearly amounts, not the rounded month", () => {
@@ -186,12 +217,69 @@ describe("buildRecurringView card", () => {
 
     expect(view.card).toEqual({
       title: "Tus fijos al mes",
-      currency: "USD",
-      monthly: 12167,
-      yearlyLabel: "Al año US$ 1,460.00",
+      currency: "PEN",
+      monthly: 83,
+      yearlyLabel: "Al año S/ 10.00",
       activeLabel: "3 activos",
-      others: [{ currency: "PEN", monthly: 83, label: "Otra moneda: S/ 0.83 al mes" }],
+      rateNote: null,
+      others: [{ currency: "USD", monthly: 12167, label: "Otra moneda: US$ 121.67 al mes" }],
     });
+  });
+
+  it("converts the yearly total from the unrounded year, not from the converted month", () => {
+    const view = build({
+      preferredCurrency: "USD",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      groupRecurring: [groupItem({ configId: "c1", userShare: 1000, frequency: "yearly" })],
+    });
+
+    expect(view.card).toEqual({
+      title: "Tus fijos al mes",
+      currency: "USD",
+      monthly: 22,
+      yearlyLabel: "Al año US$ 2.67",
+      activeLabel: "1 activo",
+      rateNote: "Convertido con el cambio del 29 dic.",
+      others: [],
+    });
+  });
+
+  it("converts every currency to the preferred one when the rates are complete, keeping rows as they are", () => {
+    const view = build({
+      preferredCurrency: "USD",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      bills: [
+        bill({ id: "b1", name: "Alquiler", amount: 37500, currency: "PEN" }),
+        bill({ id: "b2", name: "Renta", amount: 10000, currency: "USD" }),
+      ],
+    });
+
+    expect(view.card).toEqual({
+      title: "Tus fijos al mes",
+      currency: "USD",
+      monthly: 20000,
+      yearlyLabel: "Al año US$ 2,400.00",
+      activeLabel: "2 activos",
+      rateNote: "Convertido con el cambio del 29 dic.",
+      others: [],
+    });
+    expect(view.bills.map((row) => row.amount)).toEqual(["S/ 375.00", "US$ 100.00"]);
+  });
+
+  it("keeps the original currencies when a needed rate is missing", () => {
+    const view = build({
+      preferredCurrency: "PEN",
+      rates: rates([{ quote: "PEN", rate: "3.75000000" }]),
+      bills: [
+        bill({ id: "b1", name: "Alquiler", amount: 10000, currency: "PEN" }),
+        bill({ id: "b2", name: "Renta", amount: 20000, currency: "USD" }),
+      ],
+      groupRecurring: [groupItem({ currency: "EUR", userShare: 5000 })],
+    });
+
+    expect(view.card.currency).toBe("PEN");
+    expect(view.card.rateNote).toBeNull();
+    expect(view.card.others.map((other) => other.currency)).toEqual(["USD", "EUR"]);
   });
 
   it("gives soles the tie on equal monthly totals", () => {

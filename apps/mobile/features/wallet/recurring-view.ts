@@ -1,7 +1,12 @@
 import { CURRENCIES, RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
 
+import { convertTotals } from "@/features/rates/convert-totals";
+import type { RatesSnapshot } from "@/features/rates/convert-totals";
 import type { Catalog } from "@/i18n";
+import { DEFAULT_CURRENCY } from "@/lib/currency-preference";
+import { formatDay } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
+import type { Locale } from "@/lib/locale-preference";
 
 import type { GroupRecurring, RecurringBill } from "./types";
 
@@ -17,6 +22,8 @@ export interface RecurringCardView {
   monthly: number;
   yearlyLabel: string;
   activeLabel: string;
+  /** Set only when the totals were converted. */
+  rateNote: string | null;
   others: RecurringOtherCurrencyView[];
 }
 
@@ -48,6 +55,9 @@ export interface RecurringViewInput {
   bills: RecurringBill[];
   groupRecurring: GroupRecurring[];
   t: Catalog;
+  preferredCurrency?: string;
+  rates?: RatesSnapshot | null;
+  locale?: Locale;
 }
 
 /** Integer division rounded half up for positive minor-unit amounts. */
@@ -147,10 +157,18 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
       if (soles !== 0) return soles;
       return a.currency.localeCompare(b.currency);
     });
-  const [main, ...others] = ranked;
-  const mainCurrency = main?.currency ?? CURRENCIES.PEN;
-  const mainMonthly = main?.monthly ?? 0;
-  const mainYearly = main?.yearly ?? 0;
+  const converted = convertTotals(
+    ranked.map((entry) => ({
+      currency: entry.currency,
+      values: { monthly: entry.monthly, yearly: entry.yearly },
+    })),
+    input.preferredCurrency ?? DEFAULT_CURRENCY,
+    input.rates ?? null,
+  );
+  const mainCurrency = converted.currency;
+  const mainMonthly = converted.values.monthly ?? 0;
+  const mainYearly = converted.values.yearly ?? 0;
+  const locale = input.locale ?? "es";
 
   return {
     card: {
@@ -159,11 +177,18 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
       monthly: mainMonthly,
       yearlyLabel: t.wallet.fixedYearly(formatAmount(mainYearly, mainCurrency)),
       activeLabel: t.wallet.fixedActiveCount(activeCount),
-      others: others.map((other) => ({
-        currency: other.currency,
-        monthly: other.monthly,
-        label: t.wallet.fixedOtherCurrency(formatAmount(other.monthly, other.currency)),
-      })),
+      rateNote:
+        converted.converted && converted.rateDate
+          ? t.common.convertedWith(formatDay(converted.rateDate, locale))
+          : null,
+      others: converted.others.map((other) => {
+        const monthly = other.values.monthly ?? 0;
+        return {
+          currency: other.currency,
+          monthly,
+          label: t.wallet.fixedOtherCurrency(formatAmount(monthly, other.currency)),
+        };
+      }),
     },
     bills: bills.map((bill) => ({
       id: bill.id,

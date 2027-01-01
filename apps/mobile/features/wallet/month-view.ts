@@ -1,9 +1,13 @@
 import { CURRENCIES, LEDGER_ENTRY_TYPE } from "@rakoi/domain/constants";
 
+import { convertTotals } from "@/features/rates/convert-totals";
+import type { RatesSnapshot } from "@/features/rates/convert-totals";
 import type { Catalog } from "@/i18n";
+import { DEFAULT_CURRENCY } from "@/lib/currency-preference";
 import {
   daysFromToday,
   dueLabel,
+  formatDay,
   monthKey,
   monthNameFor,
   nextMonthKey,
@@ -77,6 +81,8 @@ export interface WalletCardView {
   label: string;
   inLabel: string;
   outLabel: string;
+  /** Set only when the totals were converted. */
+  rateNote: string | null;
   others: OtherCurrencyView[];
 }
 
@@ -127,6 +133,8 @@ export interface WalletMonthInput {
   filter: WalletFilter;
   locale: Locale;
   t: Catalog;
+  preferredCurrency?: string;
+  rates?: RatesSnapshot | null;
   now?: Date;
 }
 
@@ -151,29 +159,43 @@ function rankTotals(totals: CurrencyTotal[]): RankedTotal[] {
     });
 }
 
-function cardView(totals: CurrencyTotal[], monthLong: string, t: Catalog): WalletCardView {
-  const [main, ...others] = rankTotals(totals);
-  if (!main) {
-    return {
-      currency: CURRENCIES.PEN,
-      net: 0,
-      label: t.wallet.left(monthLong),
-      inLabel: t.wallet.in(formatAmount(0, CURRENCIES.PEN)),
-      outLabel: t.wallet.out(formatAmount(0, CURRENCIES.PEN)),
-      others: [],
-    };
-  }
-  return {
-    currency: main.currency,
-    net: main.net,
-    label: main.net < 0 ? t.wallet.over(monthLong) : t.wallet.left(monthLong),
-    inLabel: t.wallet.in(formatAmount(main.totalIn, main.currency)),
-    outLabel: t.wallet.out(formatAmount(main.totalOut, main.currency)),
-    others: others.map((other) => ({
-      currency: other.currency,
-      net: other.net,
-      label: t.wallet.otherCurrency(formatNet(other.net, other.currency)),
+function cardView(
+  totals: CurrencyTotal[],
+  monthLong: string,
+  t: Catalog,
+  preferredCurrency: string,
+  rates: RatesSnapshot | null,
+  locale: Locale,
+): WalletCardView {
+  const converted = convertTotals(
+    rankTotals(totals).map((total) => ({
+      currency: total.currency,
+      values: { in: total.totalIn, out: total.totalOut },
     })),
+    preferredCurrency,
+    rates,
+  );
+  const totalIn = converted.values.in ?? 0;
+  const totalOut = converted.values.out ?? 0;
+  const net = totalIn - totalOut;
+  return {
+    currency: converted.currency,
+    net,
+    label: net < 0 ? t.wallet.over(monthLong) : t.wallet.left(monthLong),
+    inLabel: t.wallet.in(formatAmount(totalIn, converted.currency)),
+    outLabel: t.wallet.out(formatAmount(totalOut, converted.currency)),
+    rateNote:
+      converted.converted && converted.rateDate
+        ? t.common.convertedWith(formatDay(converted.rateDate, locale))
+        : null,
+    others: converted.others.map((other) => {
+      const otherNet = (other.values.in ?? 0) - (other.values.out ?? 0);
+      return {
+        currency: other.currency,
+        net: otherNet,
+        label: t.wallet.otherCurrency(formatNet(otherNet, other.currency)),
+      };
+    }),
   };
 }
 
@@ -304,7 +326,14 @@ export function buildWalletMonth(input: WalletMonthInput): WalletMonthView {
   const now = input.now ?? new Date();
   const monthLong = monthNameFor(input.month, input.locale);
   return {
-    card: cardView(input.totalsByCurrency, monthLong, input.t),
+    card: cardView(
+      input.totalsByCurrency,
+      monthLong,
+      input.t,
+      input.preferredCurrency ?? DEFAULT_CURRENCY,
+      input.rates ?? null,
+      input.locale,
+    ),
     bills: billsView({
       pendingBills: input.pendingBills,
       paidBills: input.paidBills,

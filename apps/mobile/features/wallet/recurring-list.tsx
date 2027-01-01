@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { useCurrencyPreference } from "@/components/marea/currency";
 import { Fab } from "@/components/marea/fab";
 import { FormError } from "@/components/marea/field";
 import { useI18n } from "@/components/marea/i18n";
@@ -15,6 +16,8 @@ import { Loading, Notice } from "@/components/marea/states";
 import { Switch } from "@/components/marea/switch";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Figure } from "@/components/marea/text";
+import { useRatesLatest } from "@/features/rates/hooks";
+import { refreshWithRates } from "@/features/rates/refresh";
 import { errorMessage } from "@/lib/error-message";
 
 import { clearFailedBillToggles, isBillPending } from "./bill-toggle";
@@ -26,7 +29,9 @@ import { buildRecurringView } from "./recurring-view";
 /** The Fijos view of Billetera: recurring bills with their switches and group shares. */
 export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
   const { colors } = useMarea();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const { currency: preferredCurrency } = useCurrencyPreference();
+  const rates = useRatesLatest();
   const qc = useQueryClient();
   const bills = useBills();
   const groupRecurring = useGroupRecurring();
@@ -60,7 +65,10 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
 
   function retry() {
     clearFailedBillToggles(qc);
-    return Promise.all([bills.refetch(), groupRecurring.refetch()]);
+    return refreshWithRates(
+      () => Promise.all([bills.refetch(), groupRecurring.refetch()]),
+      () => rates.refetch(),
+    );
   }
 
   if (!hasData) {
@@ -82,6 +90,9 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
     bills: bills.data,
     groupRecurring: groupRecurring.data,
     t,
+    preferredCurrency,
+    rates: rates.data,
+    locale,
   });
   function toggle(id: string, active: boolean) {
     if (!ready || pendingIds.has(id) || isBillPending(qc, id)) return;
@@ -108,11 +119,15 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
           </>
         }
       />
-      {view.card.others.map((other) => (
-        <Caption key={other.currency} style={styles.other}>
-          {other.label}
-        </Caption>
-      ))}
+      {view.card.rateNote ? (
+        <Caption style={styles.other}>{view.card.rateNote}</Caption>
+      ) : (
+        view.card.others.map((other) => (
+          <Caption key={other.currency} style={styles.other}>
+            {other.label}
+          </Caption>
+        ))
+      )}
       {toggleErrorMessage ? <FormError>{toggleErrorMessage}</FormError> : null}
       {view.empty ? (
         <Notice>{t.wallet.fixedEmpty}</Notice>
