@@ -91,10 +91,13 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
     before, the recurring bills and the pending friend requests. `inbox-model.ts` (`buildInbox`) turns
     them into the two lists and the totals per currency. The sidebar badge runs the same hook and
     counts "Your turn now". With N groups that is N + 5 requests on any signed-in screen, and the
-    balances are asked again every two minutes; the screen adds one for the notifications.
+    balances and friend requests are asked again every two minutes; the screen adds one for the
+    notifications. The badge is best effort: a source that does not load leaves its rows out of the
+    count, and only the Inbox itself says something is missing.
 15. "News" (`inbox-news.tsx`) lists notifications. `news.ts` rebuilds each sentence from its `data`
     in the reader's language and falls back to the server's English title. Opening the Inbox marks
-    them all read. `/notifications` redirects to the Inbox.
+    them all read, once the Friends sheet is not covering it. `/notifications` redirects to the
+    Inbox.
 
 ## Decisions
 
@@ -126,10 +129,10 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 - **One simplified list of debts replaces the other debt views.** The pair-by-pair cards, their
   expense chains, the consolidation summary and the view switch are gone. _Rejected:_ keeping them
   behind a toggle, which the design drops. _Reopen when:_ people cannot tell why they owe someone.
-- **The group screen offers in-app reminders for debts in soles only.** It was built when the server
-  took no currency. The endpoint takes one now, and the Inbox sends it for any currency; the group
-  screen has not been changed yet. Other currencies there, and people without an account, get the
-  WhatsApp reminder. _Reopen when:_ the group screen sends the currency.
+- **In-app reminders are for debts in soles or dollars.** The endpoint takes no other currency,
+  though the API accepts any string as a group's currency. Other currencies on the group screen,
+  and people without an account, get the WhatsApp reminder. _Reopen when:_ the apps offer another
+  currency.
 - **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
   removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
   adds currencies together. _Reopen when:_ people look for one person's total.
@@ -209,6 +212,11 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
   day is midnight UTC. Read the first in local time and the second in UTC.
 - Bill entries are created when the month asked for is the current one in any time zone. The month
   filter still cuts at UTC midnight.
+- **Server follow-up: a new bill can show as overdue last month.** On the first day of a month, while
+  some time zone is still in the previous one, reading that month's dashboard creates its entries
+  (`isMonthCurrentInAnyTimezone`, then `ensureMonthlyBillEntries`, which ignores when a bill was
+  created). The Inbox reads the previous month from every signed-in screen, so a bill added in those
+  hours can appear under "Your turn now" as overdue.
 - The wallet's recurring entries are bills when money goes out and recurring income when it comes
   in. The web does not show recurring income that has not been received (`expectedIncome`).
 - `updateBill` gives an unpaid bill of the current month the new amount, unless that month has its

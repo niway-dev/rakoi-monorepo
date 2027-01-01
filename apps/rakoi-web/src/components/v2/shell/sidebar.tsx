@@ -103,7 +103,8 @@ export function Sidebar({ user, theme, onOpenFriends }: SidebarProps) {
   // The wallet page reads the same month, so the two share one request.
   const { today } = useDays();
   const wallet = useWalletDashboard(today.slice(0, 7)).data?.data;
-  // The same rows the Inbox lists under "Your turn now".
+  // The same rows the Inbox lists under "Your turn now". Best effort: a source
+  // that does not load leaves its rows out, and only the Inbox says so.
   const waiting = actionable(useInbox({ unnamed: "" }).inbox.now);
 
   const groups = (groupsQuery.data?.data ?? []).filter((group) => !group.archivedAt);
