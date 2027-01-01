@@ -454,6 +454,7 @@ describe("recording a payment I received", () => {
       groupId: "g-1",
       debtorMemberId: "lucia",
       amount: 4200,
+      currency: "PEN",
     });
   });
 
@@ -477,10 +478,26 @@ describe("recording a payment I received", () => {
     });
   });
 
-  // The server words every in-app reminder in soles.
-  it("offers only WhatsApp for a debt that is not in soles", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+  // Without it the server words the amount in the group's currency.
+  it("sends a reminder in the debt's own currency", async () => {
     renderSection({ simplifiedDebtsByCurrency: [debt("lucia", "me", 4000, "USD")] });
+
+    await userEvent.click(record(/^Record payment/));
+    await userEvent.click(within(await sheet()).getByRole("button", { name: "Send reminder" }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reminder sent"));
+    expect(sendReminder).toHaveBeenCalledWith({
+      groupId: "g-1",
+      debtorMemberId: "lucia",
+      amount: 4000,
+      currency: "USD",
+    });
+  });
+
+  // The reminder endpoint takes soles and dollars only.
+  it("offers only WhatsApp for a currency the reminder does not take", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderSection({ simplifiedDebtsByCurrency: [debt("lucia", "me", 4000, "EUR")] });
 
     await userEvent.click(record(/^Record payment/));
     const dialog = await sheet();
@@ -488,7 +505,9 @@ describe("recording a payment I received", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Remind on WhatsApp" }));
 
     const url = open.mock.calls[0]![0] as string;
-    expect(plain(decodeURIComponent(url))).toContain(`Hey Lucía, you owe ${usd(4000)} on Rakoi.`);
+    expect(plain(decodeURIComponent(url))).toContain(
+      `Hey Lucía, you owe ${plain(formatShellMoney(4000, "EUR"))} on Rakoi.`,
+    );
   });
 
   // They have no account to notify.

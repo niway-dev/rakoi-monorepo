@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import type { BalancesData, GroupMember } from "@rakoi/api-contract";
+import { isValidCurrency } from "@rakoi/domain/constants";
 import { colors } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button, Skeleton } from "@rakoi/web-ui/v2";
 import { PersonRow } from "../../primitives/person-row";
@@ -201,10 +202,10 @@ function Settling({
           debt={recorded}
           gone={recording.open && !live}
           name={nameOf(otherOf(recorded).id, otherOf(recorded).name)}
-          // The server words its reminders in soles, and only reaches members
-          // who are still in the group and have an account.
+          // The reminder endpoint takes soles and dollars, and only reaches
+          // members who are still in the group and have an account.
           canRemindInApp={
-            recorded.currency === "PEN" &&
+            isValidCurrency(recorded.currency) &&
             members.find((member) => member.id === recorded.fromId)?.isOffline === false
           }
           noAccount={hasNoAccount(recorded.toId)}
