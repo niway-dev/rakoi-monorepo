@@ -256,6 +256,39 @@ describe("Sidebar settled groups", () => {
     expect(screen.queryByRole("link", { name: /Casa en Máncora/ })).not.toBeInTheDocument();
   });
 
+  it("keeps the focus on a settled group that a pin takes to the main list", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.toggleGroupPin).mockResolvedValue({ data: { pinned: true }, error: null });
+    await renderSidebar();
+    await user.click(await section());
+
+    await user.click(screen.getByRole("button", { name: "Options for Casa en Máncora" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin group" }));
+
+    const list = screen.getByRole("list", { name: "Groups" });
+    await waitFor(() =>
+      expect(
+        within(list).getByRole("button", { name: "Options for Casa en Máncora" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("moves the focus to the section when an unpinned group folds into it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.groups.toggleGroupPin).mockResolvedValue({
+      data: { pinned: false },
+      error: null,
+    });
+    await renderSidebar();
+    await groupLink(/Fútbol/);
+
+    await user.click(screen.getByRole("button", { name: "Options for Fútbol" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Unpin group" }));
+
+    await waitFor(async () => expect(await section()).toHaveFocus());
+    expect(await section()).toHaveTextContent("2");
+  });
+
   it("finds a settled group by name without opening the section", async () => {
     const user = userEvent.setup();
     await renderSidebar();

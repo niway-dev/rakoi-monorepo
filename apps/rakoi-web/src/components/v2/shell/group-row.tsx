@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, Pin, PinOff } from "lucide-react";
@@ -151,9 +151,10 @@ const styles = stylex.create({
 export type GroupRowProps = {
   group: GroupSummary;
   onTogglePin: (groupId: string) => void;
+  optionsRef?: RefObject<HTMLButtonElement | null>;
 };
 
-export function GroupRow({ group, onTogglePin }: GroupRowProps) {
+export function GroupRow({ group, onTogglePin, optionsRef }: GroupRowProps) {
   const t = useTranslations();
   const [menuOpen, setMenuOpen] = useState(false);
   const balance = group.userBalance;
@@ -194,6 +195,7 @@ export function GroupRow({ group, onTogglePin }: GroupRowProps) {
       </Link>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
+          ref={optionsRef}
           aria-label={t("shell.groupOptions", { name: group.name })}
           {...stylex.props(styles.options, menuOpen && styles.optionsOpen)}
         >

@@ -46,6 +46,7 @@ const styles = stylex.create({
     width: 44,
   },
   search: {
+    flexShrink: 0,
     height: 44,
     marginBlockEnd: 4,
   },
@@ -200,11 +201,35 @@ export function SidebarGroups({ groups, isPending, isError, onRetry }: SidebarGr
   const folds = (group: GroupSummary) => !needle && isSettled(group) && !group.pinnedAt;
   const settled = visible.filter(folds);
   const listed = visible.filter((group) => !folds(group));
-  const settledOpen = settledChoice ?? settled.some((group) => pathname.split("/")[2] === group.id);
+  const settledOpen =
+    settledChoice ?? settled.some((group) => pathname.startsWith(`/groups/${group.id}`));
+
+  // Pinning moves a settled group between the two lists, and its row, which had
+  // the focus, is a new one there.
+  const settledToggle = useRef<HTMLButtonElement>(null);
+  const movedOptions = useRef<HTMLButtonElement>(null);
+  const [moving, setMoving] = useState<{ id: string; folded: boolean }>();
+  const moved = groups.find((group) => group.id === moving?.id);
+  const hasMoved = moving !== undefined && moved !== undefined && folds(moved) !== moving.folded;
+  useEffect(() => {
+    if (!hasMoved) return;
+    (movedOptions.current ?? settledToggle.current)?.focus();
+    setMoving(undefined);
+  }, [hasMoved]);
+
+  const togglePin = (group: GroupSummary) => {
+    if (isSettled(group)) setMoving({ id: group.id, folded: folds(group) });
+    pinGroup.mutate(group.id);
+  };
 
   const rows = (shown: GroupSummary[]) =>
     shown.map((group) => (
-      <GroupRow key={group.id} group={group} onTogglePin={(id) => pinGroup.mutate(id)} />
+      <GroupRow
+        key={group.id}
+        group={group}
+        onTogglePin={() => togglePin(group)}
+        optionsRef={group.id === moving?.id ? movedOptions : undefined}
+      />
     ));
 
   return (
@@ -287,6 +312,7 @@ export function SidebarGroups({ groups, isPending, isError, onRetry }: SidebarGr
         <div {...stylex.props(styles.settled, settledOpen && styles.settledUnfolded)}>
           <h2 {...stylex.props(styles.settledHeading)}>
             <button
+              ref={settledToggle}
               type="button"
               aria-expanded={settledOpen}
               aria-controls={settledId}
