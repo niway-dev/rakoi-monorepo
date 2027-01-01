@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { ExpenseRow } from "@rakoi/api-contract";
 import { SPLIT_TYPES } from "@rakoi/domain/constants";
@@ -15,6 +15,7 @@ import {
   DataTableHeader,
   DataTableRow,
 } from "../primitives/data-table";
+import { useAddSheet } from "../add/use-add-sheet";
 import { visuallyHidden } from "../primitives/visually-hidden";
 import { formatShellMoney, splitShellMoney } from "../shell/money";
 import type { ExpenseMatrix, MatrixRow } from "./expense-matrix";
@@ -55,22 +56,22 @@ const styles = stylex.create({
 });
 
 /** A row opens its expense; the link inside it serves the keyboard. */
-function useOpenExpense(groupId: string) {
-  const navigate = useNavigate();
+function useOpenExpense() {
+  const sheet = useAddSheet();
   return (expenseId: string) => (event: MouseEvent<HTMLTableRowElement>) => {
     if ((event.target as HTMLElement).closest("a")) return;
-    void navigate({
-      to: "/groups/$groupId/expenses/$expenseId/edit",
-      params: { groupId, expenseId },
-    });
+    sheet.edit(expenseId);
   };
 }
 
 function ExpenseLink({ groupId, expense }: { groupId: string; expense: ExpenseRow }) {
   return (
     <Link
-      to="/groups/$groupId/expenses/$expenseId/edit"
-      params={{ groupId, expenseId: expense.id }}
+      to="/groups/$groupId"
+      params={{ groupId }}
+      search={(previous) => ({ ...previous, edit: expense.id })}
+      state={{ addSheet: true }}
+      resetScroll={false}
       data-testid="expense-edit-link"
       {...stylex.props(styles.concept)}
     >
@@ -93,7 +94,7 @@ export function MyShareTable({
   const t = useTranslations("groupScreen");
   const tCommon = useTranslations("common");
   const { locale } = useLocale();
-  const openExpense = useOpenExpense(groupId);
+  const openExpense = useOpenExpense();
   const list = new Intl.ListFormat(locale);
 
   return (
@@ -159,7 +160,7 @@ export function ByPersonTable({
 }) {
   const t = useTranslations("groupScreen");
   const tCommon = useTranslations("common");
-  const openExpense = useOpenExpense(groupId);
+  const openExpense = useOpenExpense();
   const figure = (amountMinor: number, currency: string) =>
     splitShellMoney(amountMinor, currency).amount;
 

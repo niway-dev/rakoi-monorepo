@@ -255,6 +255,66 @@ describe("the signed-in layout", () => {
     expect(router.state.location.search).toEqual({ friends: "list" });
   });
 
+  it("opens the add sheet from the address, and reads it as a number", async () => {
+    const { router } = await renderAt('/groups/g-1?add="1"');
+
+    expect(await screen.findByRole("dialog", { name: "Add" })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ add: 1 });
+  });
+
+  it("shows one sheet when the address asks for two", async () => {
+    await renderAt("/groups/g-1?add=1&friends=list");
+
+    expect(await screen.findByRole("dialog", { name: "Add" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Friends" })).not.toBeInTheDocument();
+  });
+
+  it.each(["add=1", "edit=e1"])(
+    "drops people and settings from an address that also has %s, so closing leaves neither",
+    async (sheet) => {
+      const user = userEvent.setup();
+      const { router } = await renderAt(`/groups/g-1?panel=people&view=person&${sheet}`);
+      await screen.findByRole("dialog");
+      expect(router.state.location.search).not.toHaveProperty("panel");
+
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => expect(router.state.location.search).toEqual({ view: "person" }));
+    },
+  );
+
+  it("leaves no extra Back step after closing the add sheet", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderAt("/groups");
+    await act(() => router.navigate({ to: "/groups/$groupId", params: { groupId: "g-1" } }));
+
+    await user.click(await screen.findByTestId("add-expense"));
+    await screen.findByRole("dialog", { name: "Add" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe("/groups/g-1");
+
+    act(() => router.history.back());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/groups"));
+  });
+
+  it("closes the phone menu for the add sheet and returns to its button", async () => {
+    const user = userEvent.setup();
+    await renderAt("/groups/g-1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
+    fireEvent.click(within(menu).getByTestId("add-expense"));
+    await screen.findByRole("dialog", { name: "Add" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Menu" })).not.toBeInTheDocument(),
+    );
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus());
+  });
+
   it("asks an anonymous visitor to sign in", async () => {
     await expect(async () =>
       (LayoutRoute.options.beforeLoad as (ctx: unknown) => unknown)({

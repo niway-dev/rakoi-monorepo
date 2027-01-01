@@ -16,8 +16,6 @@ const I18N_KEY_MAP: Record<string, string> = {
   "shell.closeMenu": "Close menu",
   "shell.menuTitle": "Menu",
   "shell.add": "Add",
-  "shell.addWalletEntry": "Entry in my wallet",
-  "shell.addGroupExpense": "Expense in {name}",
   "shell.inbox": "Inbox",
   "shell.unread": "{count} unread",
   "shell.myWallet": "My wallet",
@@ -148,7 +146,7 @@ function interpolate(template: string, params?: Record<string, string>): string 
 
 // These namespaces read the real English messages, so a missing key fails a
 // test instead of rendering as a made-up label.
-const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp", "peopleSettings"];
+const REAL_NAMESPACES = ["publicPages", "groupScreen", "settleUp", "peopleSettings", "addSheet"];
 
 function realMessage(namespace: string, key: string): string {
   // A key may reach into a nested object, such as "categories.travel".
@@ -215,6 +213,12 @@ vi.mock("@tanstack/react-start/server", () => ({
 vi.mock("@/lib/api-fetch", () => ({
   apiFetch: (req: Request) => globalThis.fetch(req),
 }));
+
+// jsdom has no PointerEvent, which Base UI's checkbox creates on a label click.
+// Some test files run without a DOM.
+if (typeof window !== "undefined") {
+  window.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
+}
 
 afterEach(() => {
   cleanup();

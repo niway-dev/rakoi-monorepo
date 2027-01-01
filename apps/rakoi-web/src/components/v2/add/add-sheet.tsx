@@ -1,0 +1,91 @@
+import { useRef, useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { useTranslations } from "@rakoi/i18n";
+import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakoi/web-ui/v2";
+import { EditExpense } from "./edit-expense";
+import { NewExpense } from "./new-expense";
+import { useAddSheet } from "./use-add-sheet";
+
+const styles = stylex.create({
+  content: {
+    color: colors.foreground,
+    fontFamily: typography.fontSans,
+    fontSize: 16,
+    gap: 0,
+    lineHeight: 1.4,
+    maxWidth: "100%",
+    overflow: "hidden",
+    padding: 0,
+    width: 456,
+  },
+  header: {
+    paddingBlock: "24px 12px",
+    paddingInline: "clamp(16px, 7vw, 28px)",
+  },
+  title: {
+    fontSize: 24,
+    lineHeight: 1.3,
+    paddingInlineEnd: 32,
+  },
+  hidden: {
+    clipPath: "inset(50%)",
+    height: 1,
+    margin: 0,
+    overflow: "hidden",
+    position: "absolute",
+    whiteSpace: "nowrap",
+    width: 1,
+  },
+});
+
+/** The one place to add to a group, over whatever screen is behind it. */
+export function AddSheet() {
+  const sheet = useAddSheet();
+  const t = useTranslations("addSheet");
+  const tCommon = useTranslations("common");
+  // Focus goes to the sheet itself: on the first field it would raise the
+  // keyboard on a phone.
+  const panel = useRef<HTMLDivElement>(null);
+
+  // What is shown stays while the sheet slides away, after the address is clear.
+  const [shown, setShown] = useState({ groupId: sheet.groupId, expenseId: sheet.expenseId });
+  if (sheet.open && (shown.groupId !== sheet.groupId || shown.expenseId !== sheet.expenseId)) {
+    setShown({ groupId: sheet.groupId, expenseId: sheet.expenseId });
+  }
+  const { groupId, expenseId } = shown;
+  const [dirty, setDirty] = useState(false);
+
+  return (
+    <Sheet
+      open={sheet.open}
+      onOpenChange={(open) => !open && sheet.close()}
+      // A stray press on the backdrop must not discard what was typed.
+      disablePointerDismissal={dirty}
+    >
+      <SheetContent
+        ref={panel}
+        initialFocus={panel}
+        closeLabel={tCommon("close")}
+        style={styles.content}
+        data-testid="add-sheet"
+      >
+        <SheetHeader style={styles.header}>
+          <SheetTitle style={styles.title}>{expenseId ? t("editTitle") : t("title")}</SheetTitle>
+          <SheetDescription style={styles.hidden}>{t("description")}</SheetDescription>
+        </SheetHeader>
+        {expenseId && groupId ? (
+          <EditExpense
+            key={expenseId}
+            groupId={groupId}
+            expenseId={expenseId}
+            onSaved={sheet.finish}
+            onDirtyChange={setDirty}
+          />
+        ) : (
+          <NewExpense routeGroupId={groupId} onSaved={sheet.finish} onDirtyChange={setDirty} />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

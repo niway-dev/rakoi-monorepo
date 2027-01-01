@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { GroupDetailResult } from "@rakoi/api-contract";
@@ -9,6 +9,7 @@ import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button } from "@rakoi/web-ui/v2";
 import { groupBalancesQueryOptions } from "@/hooks/use-group-balances";
+import { useAddSheet } from "../add/use-add-sheet";
 import { BalanceCard } from "./balance-card";
 import { buildExpenseMatrix, groupCurrencies } from "./expense-matrix";
 import { ExpensesSection, type ExpensesView } from "./expenses-section";
@@ -93,6 +94,7 @@ export function GroupScreen({ detail }: { detail: GroupDetailResult }) {
   const { locale } = useLocale();
   const navigate = useNavigate();
   const people = usePeoplePanel();
+  const addSheet = useAddSheet();
   const view: ExpensesView = useSearch({
     strict: false,
     select: (search) => ((search as { view?: string }).view === "person" ? "person" : "mine"),
@@ -157,9 +159,9 @@ export function GroupScreen({ detail }: { detail: GroupDetailResult }) {
         <div {...stylex.props(styles.actions)}>
           <Button
             variant="default"
-            nativeButton={false}
             style={[styles.action, styles.phoneOnly]}
-            render={<Link to="/groups/$groupId/expenses/new" params={{ groupId: group.id }} />}
+            aria-haspopup="dialog"
+            onClick={addSheet.show}
           >
             <Plus size={18} aria-hidden="true" />
             {t("addExpense")}
@@ -236,7 +238,7 @@ export function GroupScreen({ detail }: { detail: GroupDetailResult }) {
       <PeopleSettingsSheet
         detail={detail}
         data={data ?? undefined}
-        open={people.open}
+        open={people.open && !addSheet.open}
         onClose={people.close}
       />
     </div>

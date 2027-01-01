@@ -164,9 +164,10 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
     onFriendsChange("list");
   };
 
-  // Also closes it for the address already open, where the path does not change.
+  // Also closes it for the address already open, where the path does not change,
+  // and for Add, which opens a sheet over it.
   const closeMenuOnNavigation = (event: MouseEvent<HTMLElement>) => {
-    if ((event.target as Element).closest("a[href]")) setMenuOpen(false);
+    if ((event.target as Element).closest("a[href], [data-closes-menu]")) setMenuOpen(false);
   };
 
   return (
@@ -204,6 +205,9 @@ export function AppShell({ user, theme, friends, onFriendsChange, children }: Ap
           showCloseButton={false}
           style={styles.menu}
           onClick={closeMenuOnNavigation}
+          // Whatever closes the menu, focus goes back to its button: Safari never
+          // focused it, and Add opens its sheet from there.
+          finalFocus={menuButton}
         >
           <SheetTitle style={visuallyHidden.root}>{t("shell.menuTitle")}</SheetTitle>
           <SheetClose
