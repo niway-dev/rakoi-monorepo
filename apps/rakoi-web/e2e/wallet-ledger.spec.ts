@@ -70,13 +70,16 @@ test("delete a manual entry", async ({ page }) => {
 test("month navigation changes the visible month", async ({ page }) => {
   await gotoHydrated(page, "/wallet");
   const label = page.getByTestId("month-label");
-  const current = await label.textContent();
+  // Wait for the browser's own month: the server renders the UTC one, which
+  // differs for a few hours around the end of a month.
+  const current = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  await expect(label).toHaveText(current);
 
   await page.getByTestId("month-prev").click();
-  await expect(label).not.toHaveText(current ?? "");
+  await expect(label).not.toHaveText(current);
 
   await page.getByTestId("month-next").click();
-  await expect(label).toHaveText(current ?? "");
+  await expect(label).toHaveText(current);
 });
 
 test("filters show only income or only expense entries", async ({ page }) => {

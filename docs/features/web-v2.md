@@ -219,6 +219,9 @@ Screens not yet rebuilt keep their old look inside the sidebar layout.
 - An equal split omits `memberIds` when everyone takes part, so people who join later are included.
 - Send a chosen day as `new Date("YYYY-MM-DD")` of the user's local day. `toISOString()` of now is
   already tomorrow on an evening in Lima.
+- Around the end of a month, `/wallet` without `month` in the address is server-rendered with the
+  UTC month and switches to the local one after hydration. A spec must wait for the local month
+  before reading it, and a stub must file a bill's ledger row under its due date, as the server does.
 - `vite build` does not report a missing import. Run `tsc` before trusting a green build.
 - Never import the legacy stylesheet from JavaScript. Production would load it after the app's CSS and
   break responsive classes such as `md:static`; `vite dev` does not show it.
