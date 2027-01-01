@@ -65,9 +65,7 @@ describe("group list and detail per-currency fields", () => {
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.data?.[0]?.userBalancesByCurrency).toEqual(
-        perCurrency.balancesByCurrency,
-      );
+      expect(result.data.data?.[0]?.userBalancesByCurrency).toEqual(perCurrency.balancesByCurrency);
       expect(result.data.data?.[0]?.totalExpensesByCurrency).toEqual(
         perCurrency.totalExpensesByCurrency,
       );
