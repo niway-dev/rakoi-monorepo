@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
-import { LEDGER_ENTRY_TYPE_VALUES, CURRENCY_VALUES } from "@rakoi/domain/constants";
+import { LEDGER_ENTRY_TYPE_VALUES } from "@rakoi/domain/constants";
+import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -150,7 +151,7 @@ export const walletContract = {
       z.object({
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES),
         amount: z.number().int().positive(),
-        currency: z.string(),
+        currency: z.enum(SUPPORTED_CURRENCIES),
         category: z.string(),
         description: z.string().min(1),
         date: z.coerce.date(),
@@ -192,7 +193,7 @@ export const walletContract = {
       z.object({
         name: z.string().min(1),
         amount: z.number().int().positive(),
-        currency: z.string(),
+        currency: z.enum(SUPPORTED_CURRENCIES),
         category: z.string(),
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
         dueDayOfMonth: z.number().int().min(1).max(31),
@@ -209,7 +210,7 @@ export const walletContract = {
         id: z.string(),
         name: z.string().min(1).optional(),
         amount: z.number().int().positive().optional(),
-        currency: z.string().optional(),
+        currency: z.enum(SUPPORTED_CURRENCIES).optional(),
         category: z.string().optional(),
         dueDayOfMonth: z.number().int().min(1).max(31).optional(),
         active: z.boolean().optional(),
@@ -244,7 +245,7 @@ export const walletContract = {
         id: z.string(),
         type: z.enum(LEDGER_ENTRY_TYPE_VALUES).optional(),
         amount: z.number().int().positive().optional(),
-        currency: z.enum(CURRENCY_VALUES).optional(),
+        currency: z.enum(SUPPORTED_CURRENCIES).optional(),
         category: z.string().optional(),
         description: z.string().min(1).optional(),
         date: z.coerce.date().optional(),

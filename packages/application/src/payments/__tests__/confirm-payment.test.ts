@@ -244,6 +244,36 @@ describe("confirmPayment", () => {
     );
   });
 
+  it("words the payment notification in the settlement's currency", async () => {
+    const settlementRepo = mockSettlementRepo();
+    vi.mocked(settlementRepo.findById).mockResolvedValue(
+      makeSettlement({ ...testSettlement, fromCurrency: "JPY" }),
+    );
+    const notificationRepo = mockNotificationRepo();
+    const layer = makeLayer({ settlementRepo, notificationRepo });
+    await run(confirmPayment(paymentId, creditorUserId), layer);
+    expect(vi.mocked(notificationRepo.create)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Creditor User confirmed your ¥5000 payment",
+      }),
+    );
+  });
+
+  it("uses the group currency when the settlement has none", async () => {
+    const groupRepo = mockGroupRepo();
+    vi.mocked(groupRepo.findById).mockResolvedValue(
+      makeGroup({ id: groupId, name: "Test Group", currencyCode: "USD" }),
+    );
+    const notificationRepo = mockNotificationRepo();
+    const layer = makeLayer({ groupRepo, notificationRepo });
+    await run(confirmPayment(paymentId, creditorUserId), layer);
+    expect(vi.mocked(notificationRepo.create)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Creditor User confirmed your US$50.00 payment",
+      }),
+    );
+  });
+
   it("skips notification when debtor is offline", async () => {
     const memberRepo = mockMemberRepo();
     vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue(testMembership);

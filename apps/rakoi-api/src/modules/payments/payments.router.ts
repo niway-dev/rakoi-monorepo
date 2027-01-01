@@ -119,6 +119,7 @@ export const paymentsRouter = impl.router({
     }
 
     const group = await groupRepo.findById(groupId);
+    const currencyCode = currency ?? group?.currencyCode ?? "PEN";
     const activeMembers = await memberRepo.getActiveMembers(groupId);
     const debtor = activeMembers.find((m) => m.memberId === debtorMemberId);
 
@@ -134,7 +135,10 @@ export const paymentsRouter = impl.router({
     const alreadySent = recentReminders.some((n) => {
       try {
         const parsed = JSON.parse(n.data ?? "{}");
-        return parsed.group_id === groupId;
+        if (parsed.group_id !== groupId) return false;
+        const storedCurrency =
+          typeof parsed.currency === "string" ? parsed.currency : (group?.currencyCode ?? "PEN");
+        return storedCurrency === currencyCode;
       } catch {
         return false;
       }
@@ -145,10 +149,7 @@ export const paymentsRouter = impl.router({
       });
     }
 
-    const displayAmount = formatMoneyForNotification(
-      amount,
-      currency ?? group?.currencyCode ?? "PEN",
-    );
+    const displayAmount = formatMoneyForNotification(amount, currencyCode);
 
     await notificationRepo.create({
       userId: debtor.userId,
@@ -158,6 +159,7 @@ export const paymentsRouter = impl.router({
       data: JSON.stringify({
         group_id: groupId,
         amount,
+        currency: currencyCode,
         from_member: membership.id,
         to_member: debtorMemberId,
       }),

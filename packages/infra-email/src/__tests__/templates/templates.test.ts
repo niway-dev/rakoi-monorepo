@@ -9,9 +9,20 @@ const billingBeginningData = {
     { name: "Netflix", amount: 3500, currency: "PEN", dueDay: 5 },
     { name: "Spotify", amount: 1500, currency: "PEN", dueDay: 10 },
   ],
-  totalAmount: 5000,
-  currency: "PEN",
+  totals: [{ amount: 5000, currency: "PEN" }],
   appUrl: "https://rakoi.app",
+};
+
+const twoCurrencyBeginningData = {
+  ...billingBeginningData,
+  bills: [
+    { name: "Netflix", amount: 3500, currency: "PEN", dueDay: 5 },
+    { name: "Spotify", amount: 1200, currency: "USD", dueDay: 10 },
+  ],
+  totals: [
+    { amount: 3500, currency: "PEN" },
+    { amount: 1200, currency: "USD" },
+  ],
 };
 
 const billingMidMonthData = {
@@ -48,6 +59,30 @@ describe("EmailTemplateMap[BILLING_BEGINNING]", () => {
     expect(entry.subject(billingBeginningData)).toBe("Your bills for May 2026 — PEN 50.00");
   });
 
+  it("lists each currency's total apart in the subject and body", async () => {
+    expect(entry.subject(twoCurrencyBeginningData)).toBe(
+      "Your bills for May 2026 — PEN 35.00, USD 12.00",
+    );
+    const text = await render(entry.component(twoCurrencyBeginningData), {
+      plainText: true,
+    });
+    expect(text).toContain("PEN 35.00");
+    expect(text).toContain("USD 12.00");
+    expect(text).not.toContain("47.00");
+  });
+
+  it("formats a currency without decimals in whole units", async () => {
+    const data = {
+      ...billingBeginningData,
+      bills: [{ name: "Ramen", amount: 5000, currency: "JPY", dueDay: 5 }],
+      totals: [{ amount: 5000, currency: "JPY" }],
+    };
+    expect(entry.subject(data)).toBe("Your bills for May 2026 — JPY 5000");
+    const text = await render(entry.component(data), { plainText: true });
+    expect(text).toContain("JPY 5000");
+    expect(text).not.toContain("JPY 50.00");
+  });
+
   it("renders component with bill names in HTML", async () => {
     const html = await render(entry.component(billingBeginningData));
     expect(html).toContain("Netflix");
@@ -81,6 +116,18 @@ describe("EmailTemplateMap[BILLING_MID_MONTH]", () => {
     const html = await render(entry.component(billingMidMonthData));
     expect(html).toContain("Netflix");
     expect(html).toContain("35.00");
+  });
+
+  it("formats each pending bill with its own currency exponent", async () => {
+    const text = await render(
+      entry.component({
+        ...billingMidMonthData,
+        pendingBills: [{ name: "Ramen", amount: 5000, currency: "JPY", dueDay: 5 }],
+      }),
+      { plainText: true },
+    );
+    expect(text).toContain("JPY 5000");
+    expect(text).not.toContain("JPY 50.00");
   });
 
   it("renders component showing paid count when paidCount > 0", async () => {

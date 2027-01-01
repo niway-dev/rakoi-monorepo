@@ -140,10 +140,11 @@ landing, sign-in, join and shared summary screens have their own header.
 - **One simplified list of debts replaces the other debt views.** The pair-by-pair cards, their
   expense chains, the consolidation summary and the view switch are gone. _Rejected:_ keeping them
   behind a toggle, which the design drops. _Reopen when:_ people cannot tell why they owe someone.
-- **In-app reminders are for debts in soles or dollars.** The endpoint takes no other currency,
-  though the API accepts any string as a group's currency. Other currencies on the group screen,
-  and people without an account, get the WhatsApp reminder. _Reopen when:_ the apps offer another
-  currency.
+- **In-app reminders are offered for debts in any of the ten supported currencies.** The endpoint
+  takes only those currencies and reaches only members still in the group with an account; other
+  debts and people without an account get the WhatsApp reminder. _Rejected:_ keeping in-app
+  reminders to soles and dollars now that the endpoint accepts every supported currency. _Reopen
+  when:_ the API accepts a currency outside the ten or reminders reach people without an account.
 - **The people sheet shows no balance per person.** "Who pays whom" already says who owes what, and
   removing someone warns about what is open, per currency. _Rejected:_ the old balance column, which
   adds currencies together. _Reopen when:_ people look for one person's total.
@@ -322,10 +323,10 @@ landing, sign-in, join and shared summary screens have their own header.
 - A payment has no currency of its own: it takes its settlement's `fromCurrency`, and an empty one
   means the group's currency.
 - The server writes "Payment confirmed" and "payment disputed" titles in the debt's currency
-  (`formatMoneyForNotification`). Rows written before that fix say "S/" whatever the currency, so
-  the Inbox still rebuilds them from the payment.
-- A group's `userBalance` can be zero while there are open debts in two currencies, so the Inbox
-  fetches the balances of every group, not only those with a balance.
+  (`formatMoneyForNotification`), using the settlement's `fromCurrency` or the group's currency
+  when it is empty; the reminder uses the debt's. Rows written before that fix say "S/" whatever
+  the currency, so the Inbox still rebuilds them from the payment.
+- A group's `userBalance` can be zero while there are open debts in two currencies, so the Inbox fetches the balances of every group, not only those with a balance.
 - A payment waiting for confirmation has no notification. It is only in
   `getBalances().settlements[].payments[]`, and it cannot be undone once confirmed.
 - TanStack Query puts a failed query with no data back to "pending" when it is asked again. Use

@@ -199,10 +199,37 @@ describe("runBillingCron", () => {
       expect(findActiveBillsByUserId).toHaveBeenCalledWith("u_1", { type: "expense" });
       const emailData = vi.mocked(deps.sendEmail).mock.calls[0]![2] as {
         bills: { name: string }[];
-        totalAmount: number;
+        totals: { currency: string; amount: number }[];
       };
       expect(emailData.bills.map((b) => b.name)).toEqual(["Netflix"]);
-      expect(emailData.totalAmount).toBe(3500);
+      expect(emailData.totals).toEqual([{ currency: "PEN", amount: 3500 }]);
+    });
+
+    it("totals each currency apart instead of adding them under the first bill's currency", async () => {
+      const bills = [
+        makeActiveBill({ id: "b_pen", name: "Netflix", amount: 3500, currency: "PEN" }),
+        makeActiveBill({ id: "b_usd", name: "Spotify", amount: 1200, currency: "USD" }),
+      ];
+      const billRepo: Partial<IRecurringBillRepository> = {
+        findAllActiveUserIds: vi.fn().mockResolvedValue(["u_1"]),
+        findActiveBillsByUserId: vi.fn().mockResolvedValue(bills),
+        findPendingBillCardsForMonth: vi.fn().mockResolvedValue([]),
+      };
+      const deps = makeDeps({
+        now: new Date("2026-05-01"),
+        billRepo: billRepo as IRecurringBillRepository,
+        fetchUsers: vi.fn().mockResolvedValue([user1]),
+      });
+
+      await runBillingCron(deps);
+
+      const emailData = vi.mocked(deps.sendEmail).mock.calls[0]![2] as {
+        totals: { currency: string; amount: number }[];
+      };
+      expect(emailData.totals).toEqual([
+        { currency: "PEN", amount: 3500 },
+        { currency: "USD", amount: 1200 },
+      ]);
     });
 
     it("creates entries but sends no beginning email when the user has only income bills", async () => {

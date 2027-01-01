@@ -74,7 +74,13 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
           type: LEDGER_ENTRY_TYPE.EXPENSE,
         });
         if (activeBills.length === 0) continue;
-        const totalAmount = activeBills.reduce((sum, b) => sum + b.amount, 0);
+        const totalsByCurrency = new Map<string, number>();
+        for (const bill of activeBills) {
+          totalsByCurrency.set(
+            bill.currency,
+            (totalsByCurrency.get(bill.currency) ?? 0) + bill.amount,
+          );
+        }
         await sendEmail(EMAIL_TEMPLATE_VALUES.BILLING_BEGINNING, user.email, {
           userName: user.name,
           month: label,
@@ -84,8 +90,7 @@ export async function runBillingCron(deps: CronDeps): Promise<void> {
             currency: b.currency,
             dueDay: b.dueDayOfMonth,
           })),
-          totalAmount,
-          currency: activeBills[0]!.currency,
+          totals: [...totalsByCurrency].map(([currency, amount]) => ({ currency, amount })),
           appUrl,
         });
       } catch (err) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 import { paymentsContract } from "../payments.contract";
 
 const sendReminderInput = paymentsContract.sendReminder["~orpc"].inputSchema!;
@@ -13,11 +14,12 @@ describe("payments.contract sendReminder input", () => {
     if (result.success) expect(result.data.currency).toBeUndefined();
   });
 
-  it("accepts a supported currency code", () => {
-    const result = sendReminderInput.safeParse({ ...baseInput, currency: "USD" });
-
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.currency).toBe("USD");
+  it("accepts every supported currency code", () => {
+    for (const currency of SUPPORTED_CURRENCIES) {
+      const result = sendReminderInput.safeParse({ ...baseInput, currency });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.currency).toBe(currency);
+    }
   });
 
   it.each(["BTC", "pen", ""])("rejects unsupported currency %j", (currency) => {

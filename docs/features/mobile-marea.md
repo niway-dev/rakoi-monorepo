@@ -60,9 +60,9 @@ canvas in light and dark, and every visible string exists in Spanish and English
 
 ## Gotchas
 
-- `lib/format.ts` reads decimals from `CURRENCY_EXPONENT` and keeps its own symbol table; the shared `CURRENCY_INFO` only has PEN and USD. USD displays as `US$`.
+- `lib/format.ts` reads decimals from `CURRENCY_EXPONENT` and keeps its own symbol table, with the same symbols as the shared `CURRENCY_INFO` (which covers all ten supported currencies). USD displays as `US$`.
 - `/rates/latest` returns USD→X rows with no USD→USD row, so every pair goes through the USD pivot with `deriveCrossRate`. Nothing writes exchange rates today, so the unconverted layout is the one people see.
-- Wallet create entry and create bill accept any currency string, but updating an entry and payment or reminder inputs use `z.enum(CURRENCY_VALUES)` (PEN, USD only). The mobile app never sends the preferred currency to those inputs; reminders and payments keep the group's currency.
+- Wallet create entry, create bill and update bill, group creation and reminder inputs accept only the ten supported currencies; output schemas stay plain strings so older rows still parse. The mobile app never sends the preferred currency to those inputs; reminders and payments keep the group's currency.
 - `GET /wallet/bills` returns expenses unless `type=income` is passed; income uses its own query and cache key. A failed income fetch must leave the expense list visible with a retry, and a missing `expectedIncome` field must not break the screen.
 - Confirm without an amount records the month's effective amount (override or ledger); a pending income card shows that corrected amount. Income can be unconfirmed like a paid bill.
 - Turning a recurring item off only stops future items; this month's dashboard still carries it, so Fijos explains that with a short caption above the rows.
