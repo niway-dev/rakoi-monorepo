@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { LedgerEntry, PendingBillCard } from "@rakoi/domain/types";
+import type { LedgerEntry, PaidBillCard, PendingBillCard } from "@rakoi/domain/types";
 import { LedgerEntryRepo, RecurringBillRepo } from "../services";
 import { InternalError } from "../errors";
 
@@ -9,6 +9,8 @@ export type WalletDashboard = {
   totalOut: number;
   netBalance: number;
   pendingBills: PendingBillCard[];
+  paidBills: PaidBillCard[];
+  totalsByCurrency: { currency: string; totalIn: number; totalOut: number }[];
   recentEntries: LedgerEntry[];
 };
 
@@ -20,7 +22,7 @@ export const getWalletDashboard = (
     const ledgerRepo = yield* LedgerEntryRepo;
     const billRepo = yield* RecurringBillRepo;
 
-    const [summary, recentEntries, pendingBills] = yield* Effect.all([
+    const [summary, recentEntries, pendingBills, paidBills, totalsByCurrency] = yield* Effect.all([
       Effect.tryPromise({
         try: () => ledgerRepo.getMonthlySummary(userId, month),
         catch: () => new InternalError({ operation: "getWalletDashboard:summary" }),
@@ -33,6 +35,14 @@ export const getWalletDashboard = (
         try: () => billRepo.findPendingBillCardsForMonth(userId, month),
         catch: () => new InternalError({ operation: "getWalletDashboard:pendingBills" }),
       }),
+      Effect.tryPromise({
+        try: () => billRepo.findPaidBillCardsForMonth(userId, month),
+        catch: () => new InternalError({ operation: "getWalletDashboard:paidBills" }),
+      }),
+      Effect.tryPromise({
+        try: () => ledgerRepo.getMonthlySummaryByCurrency(userId, month),
+        catch: () => new InternalError({ operation: "getWalletDashboard:totalsByCurrency" }),
+      }),
     ]);
 
     return {
@@ -41,6 +51,8 @@ export const getWalletDashboard = (
       totalOut: summary.totalOut,
       netBalance: summary.totalIn - summary.totalOut,
       pendingBills,
+      paidBills,
+      totalsByCurrency,
       recentEntries,
     };
   });

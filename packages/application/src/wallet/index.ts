@@ -18,6 +18,11 @@ export type { WalletDashboard } from "./get-wallet-dashboard";
 export { createRecurringBill } from "./create-recurring-bill";
 export type { CreateRecurringBillInput } from "./create-recurring-bill";
 
+export { createPaidRecurringBill } from "./create-paid-recurring-bill";
+export type { CreatePaidRecurringBillInput } from "./create-paid-recurring-bill";
+
+export { getGroupRecurring } from "./get-group-recurring";
+
 export { updateRecurringBill, BillNotFound } from "./update-recurring-bill";
 export type { UpdateRecurringBillInput } from "./update-recurring-bill";
 

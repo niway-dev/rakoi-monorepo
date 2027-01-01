@@ -1,4 +1,4 @@
-import { eq, and, sql, gte, lt, desc, isNull, inArray } from "drizzle-orm";
+import { eq, and, sql, gte, lt, desc, asc, isNull, inArray } from "drizzle-orm";
 import type { ILedgerEntryRepository } from "@rakoi/domain/repositories";
 import type { LedgerEntry } from "@rakoi/domain/types";
 import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
@@ -9,6 +9,14 @@ type DbLedgerEntry = typeof ledgerEntryTable.$inferSelect;
 
 function toEntity(row: DbLedgerEntry): LedgerEntry {
   return row as unknown as LedgerEntry;
+}
+
+export function utcMonthBounds(month: string): { start: Date; end: Date } {
+  const [year, mon] = month.split("-").map(Number);
+  return {
+    start: new Date(Date.UTC(year!, mon! - 1, 1)),
+    end: new Date(Date.UTC(year!, mon!, 1)),
+  };
 }
 
 export class LedgerEntryRepository implements ILedgerEntryRepository {
@@ -127,6 +135,31 @@ export class LedgerEntryRepository implements ILedgerEntryRepository {
       );
 
     return { totalIn: row?.totalIn ?? 0, totalOut: row?.totalOut ?? 0 };
+  }
+
+  async getMonthlySummaryByCurrency(userId: string, month: string) {
+    const { start, end } = utcMonthBounds(month);
+
+    const rows = await this.db
+      .select({
+        currency: ledgerEntryTable.currency,
+        totalIn: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'income' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
+        totalOut: sql<number>`COALESCE(sum(case when ${ledgerEntryTable.type} = 'expense' then ${ledgerEntryTable.amount} else 0 end), 0)::int`,
+      })
+      .from(ledgerEntryTable)
+      .where(
+        and(
+          eq(ledgerEntryTable.userId, userId),
+          eq(ledgerEntryTable.status, "confirmed"),
+          isNull(ledgerEntryTable.deletedAt),
+          gte(ledgerEntryTable.date, start),
+          lt(ledgerEntryTable.date, end),
+        ),
+      )
+      .groupBy(ledgerEntryTable.currency)
+      .orderBy(asc(ledgerEntryTable.currency));
+
+    return rows;
   }
 
   async deleteLedgerEntry(id: string, userId: string): Promise<void> {

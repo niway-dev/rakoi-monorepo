@@ -1,7 +1,12 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
-import { walletContract, pendingBillCardSchema, walletDashboardSchema } from "../wallet.contract";
-import type { PendingBillCardRow, WalletDashboardRow } from "../wallet.contract";
+import {
+  walletContract,
+  pendingBillCardSchema,
+  paidBillCardSchema,
+  walletDashboardSchema,
+} from "../wallet.contract";
+import type { PendingBillCardRow, PaidBillCardRow, WalletDashboardRow } from "../wallet.contract";
 import { contract } from "../index";
 
 describe("wallet.contract", () => {
@@ -133,6 +138,8 @@ describe("wallet.contract", () => {
             status: "pending",
           },
         ],
+        paidBills: [],
+        totalsByCurrency: [],
         recentEntries: [],
       };
 
@@ -141,6 +148,8 @@ describe("wallet.contract", () => {
       if (result.success) {
         expect(result.data.pendingBills).toHaveLength(1);
         expect(result.data.pendingBills[0]!.dueDate).toBeInstanceOf(Date);
+        expect(result.data.paidBills).toEqual([]);
+        expect(result.data.totalsByCurrency).toEqual([]);
       }
     });
 
@@ -286,5 +295,105 @@ describe("wallet.contract", () => {
         recentEntries: Array<any>;
       }>();
     });
+  });
+});
+
+describe("wallet.contract — mobile wallet additions", () => {
+  it("validates a paid bill card with paidAt", () => {
+    const result = paidBillCardSchema.safeParse({
+      entryId: "le_1",
+      billEntryId: "rbe_1",
+      billId: "rb_1",
+      name: "Internet",
+      category: "services",
+      amount: 8990,
+      baseAmount: 8990,
+      currency: "PEN",
+      dueDate: "2026-05-10",
+      note: null,
+      status: "confirmed",
+      paidAt: "2026-05-09",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.paidAt).toBeInstanceOf(Date);
+      expect(result.data.entryId).toBe("le_1");
+    }
+  });
+
+  it("requires paidAt on a paid bill card", () => {
+    const result = paidBillCardSchema.safeParse({
+      entryId: "le_1",
+      billEntryId: "rbe_1",
+      billId: "rb_1",
+      name: "Internet",
+      category: "services",
+      amount: 8990,
+      baseAmount: 8990,
+      currency: "PEN",
+      dueDate: "2026-05-10",
+      note: null,
+      status: "confirmed",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts totalsByCurrency in the dashboard", () => {
+    const result = walletDashboardSchema.safeParse({
+      month: "2026-05",
+      totalIn: 100000,
+      totalOut: 50000,
+      netBalance: 50000,
+      pendingBills: [],
+      paidBills: [],
+      totalsByCurrency: [
+        { currency: "PEN", totalIn: 100000, totalOut: 50000 },
+        { currency: "USD", totalIn: 0, totalOut: 2000 },
+      ],
+      recentEntries: [],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data?.totalsByCurrency).toHaveLength(2);
+    }
+  });
+
+  it("accepts an optional paidOn on createBill", () => {
+    const parsed = walletContract.createBill["~orpc"].inputSchema!.safeParse({
+      name: "Internet",
+      amount: 8990,
+      currency: "PEN",
+      category: "services",
+      dueDayOfMonth: 10,
+      paidOn: "2026-05-09",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.paidOn).toBeInstanceOf(Date);
+    }
+  });
+
+  it("exposes GET /wallet/group-recurring", () => {
+    expect(walletContract.getGroupRecurring["~orpc"].route).toMatchObject({
+      method: "GET",
+      path: "/wallet/group-recurring",
+    });
+  });
+
+  it("exports PaidBillCardRow with paidAt as a string", () => {
+    expectTypeOf<PaidBillCardRow>().toMatchTypeOf<{
+      entryId: string | null;
+      billEntryId: string;
+      billId: string;
+      name: string;
+      category: string;
+      amount: number;
+      baseAmount: number;
+      currency: string;
+      dueDate: string;
+      note: string | null;
+      status: string;
+      paidAt: string;
+    }>();
   });
 });

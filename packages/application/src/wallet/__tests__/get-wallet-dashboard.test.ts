@@ -38,6 +38,8 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 200000, totalOut: 75000 });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([makeEntry()]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
@@ -61,6 +63,8 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 0, totalOut: 0 });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
@@ -86,6 +90,8 @@ describe("getWalletDashboard", () => {
     const confirmedEntry = makeEntry({ status: LEDGER_ENTRY_STATUS.CONFIRMED });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([confirmedEntry]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
@@ -111,6 +117,8 @@ describe("getWalletDashboard", () => {
     vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 10000, totalOut: 50000 });
     vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
     vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([]);
 
     const result = await Effect.runPromise(
       getWalletDashboard("user-1", "2026-05").pipe(
@@ -120,5 +128,50 @@ describe("getWalletDashboard", () => {
     );
 
     expect(result.netBalance).toBe(-40000);
+  });
+
+  it("returns paid bills and totals grouped by currency", async () => {
+    const ledgerRepo = mockLedgerEntryRepo();
+    const billRepo = mockRecurringBillRepo();
+    const paidCard = {
+      entryId: "entry-9",
+      billEntryId: "bill-entry-9",
+      billId: "bill-9",
+      name: "Internet",
+      category: "services",
+      amount: 8990,
+      baseAmount: 8990,
+      currency: "PEN",
+      dueDate: new Date("2026-05-10T00:00:00Z"),
+      note: null,
+      status: LEDGER_ENTRY_STATUS.CONFIRMED,
+      paidAt: new Date("2026-05-09T00:00:00Z"),
+    };
+
+    vi.mocked(ledgerRepo.getMonthlySummary).mockResolvedValue({ totalIn: 200000, totalOut: 8990 });
+    vi.mocked(ledgerRepo.findByUserId).mockResolvedValue([]);
+    vi.mocked(billRepo.findPendingBillCardsForMonth).mockResolvedValue([]);
+    vi.mocked(billRepo.findPaidBillCardsForMonth).mockResolvedValue([paidCard]);
+    vi.mocked(ledgerRepo.getMonthlySummaryByCurrency).mockResolvedValue([
+      { currency: "PEN", totalIn: 200000, totalOut: 8990 },
+      { currency: "USD", totalIn: 0, totalOut: 500 },
+    ]);
+
+    const result = await Effect.runPromise(
+      getWalletDashboard("user-1", "2026-05").pipe(
+        Effect.provide(Layer.succeed(LedgerEntryRepo, ledgerRepo)),
+        Effect.provide(Layer.succeed(RecurringBillRepo, billRepo)),
+      ),
+    );
+
+    expect(billRepo.findPaidBillCardsForMonth).toHaveBeenCalledWith("user-1", "2026-05");
+    expect(ledgerRepo.getMonthlySummaryByCurrency).toHaveBeenCalledWith("user-1", "2026-05");
+    expect(result.paidBills).toEqual([paidCard]);
+    expect(result.totalsByCurrency).toEqual([
+      { currency: "PEN", totalIn: 200000, totalOut: 8990 },
+      { currency: "USD", totalIn: 0, totalOut: 500 },
+    ]);
+    expect(result.totalIn).toBe(200000);
+    expect(result.totalOut).toBe(8990);
   });
 });
