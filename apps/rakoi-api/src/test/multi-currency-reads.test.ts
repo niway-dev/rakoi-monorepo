@@ -280,9 +280,12 @@ describe("multi-currency reads", () => {
     expect(typeof summary?.totalExpenses).toBe("number");
     expect(summary?.totalExpenses).toBe(3_000_000_000);
 
+    // A separate user keeps the wallet total free of the ledger entries that
+    // createExpense writes in the background for the group creator.
+    const walletCookie = await signUpAndGetCookie(uniqueEmail("mc-overflow-wallet"));
     const today = new Date().toISOString();
     for (const description of ["Big one", "Big two"]) {
-      const entry = await api<{ id: string }>(cookie, "/wallet/entries", {
+      const entry = await api<{ id: string }>(walletCookie, "/wallet/entries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -299,7 +302,7 @@ describe("multi-currency reads", () => {
     const dashboard = await api<{
       totalOut: number;
       totalsByCurrency: Array<{ currency: string; totalOut: number }>;
-    }>(cookie, "/wallet/dashboard");
+    }>(walletCookie, "/wallet/dashboard");
     expect(typeof dashboard.body.data?.totalOut).toBe("number");
     expect(dashboard.body.data?.totalOut).toBe(3_000_000_000);
     const pen = dashboard.body.data?.totalsByCurrency.find((t) => t.currency === "PEN");

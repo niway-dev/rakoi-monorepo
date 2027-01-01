@@ -202,8 +202,8 @@ const createExpenseInputSchema = z.object({
     .array(
       z.object({
         memberId: z.string(),
-        amount: z.number().int().max(MAX_MINOR_AMOUNT),
-        extraAmount: z.number().int().max(MAX_MINOR_AMOUNT).optional(),
+        amount: z.number().int().min(0).max(MAX_MINOR_AMOUNT),
+        extraAmount: z.number().int().min(0).max(MAX_MINOR_AMOUNT).optional(),
       }),
     )
     .optional(),

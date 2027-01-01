@@ -324,4 +324,13 @@ describe("amount input limit", () => {
     expect(schema.safeParse(withAmount(base, field, MAX_MINOR_AMOUNT)).success).toBe(true);
     expect(schema.safeParse(withAmount(base, field, tooLarge)).success).toBe(false);
   });
+
+  it.each(["splitAmount", "extraAmount"] as const)(
+    "%s accepts zero and rejects negative values",
+    (field) => {
+      const schema = groupsContract.createExpense["~orpc"].inputSchema!;
+      expect(schema.safeParse(withAmount(expense, field, 0)).success).toBe(true);
+      expect(schema.safeParse(withAmount(expense, field, -1)).success).toBe(false);
+    },
+  );
 });

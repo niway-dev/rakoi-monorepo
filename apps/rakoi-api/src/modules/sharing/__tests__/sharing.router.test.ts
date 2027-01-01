@@ -135,4 +135,25 @@ describe("sharingRouter generateShareSummary", () => {
       ]),
     );
   });
+
+  it("uses the group-currency expense total even when a payer left the group", async () => {
+    balanceRepoMock.getAllMemberBalances.mockResolvedValue({
+      m1: { totalPaid: 500, totalOwed: 500, totalSent: 0, totalReceived: 0, balance: 0 },
+      m2: { totalPaid: 0, totalOwed: 500, totalSent: 0, totalReceived: 0, balance: -500 },
+    });
+
+    await callHandler(sharingRouter.generateShareSummary as never, {
+      input: { groupId: "g1" },
+      context: ctx,
+    });
+
+    const created = shareSummaryRepoMock.create.mock.calls[0]![0] as { snapshot: string };
+    const snapshot = shareSnapshotSchema.parse(JSON.parse(created.snapshot));
+
+    expect(snapshot.total_expenses).toBe(1000);
+    expect(snapshot.total_expenses_by_currency).toEqual([
+      { currency: "PEN", amountMinor: 1000 },
+      { currency: "USD", amountMinor: 500 },
+    ]);
+  });
 });

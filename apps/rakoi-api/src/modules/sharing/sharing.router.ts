@@ -111,7 +111,7 @@ export const sharingRouter = impl.router({
 
       const nameMap = Object.fromEntries(memberSnapshots.map((m) => [m.member_id, m.display_name]));
       const settlements = computeSimplifiedDebts(memberSnapshots, nameMap);
-      const totalExpenses = memberSnapshots.reduce((sum, m) => sum + m.total_paid, 0);
+      const totalExpenses = stats.totalExpenses;
 
       const balancesByCurrency = currencyBalances.map((b) => ({
         member_id: b.memberId,
