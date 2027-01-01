@@ -1,5 +1,8 @@
 /** The sections whose heading takes the keyboard when a row has nothing left to offer. */
-export type FocusSection = "movements" | "bills";
+export type FocusSection = "movements" | "bills" | "recurring";
+
+export const sectionHeading = (section: FocusSection) =>
+  document.querySelector<HTMLElement>(`[data-focus-heading="${section}"]`);
 
 /**
  * Keeps the keyboard's place when a change removes the control in use. Call it
@@ -23,9 +26,7 @@ export function keepFocus(section: FocusSection, row?: string) {
         from instanceof HTMLElement && line?.contains(from) && !from.matches(":disabled")
           ? from
           : line?.querySelector<HTMLElement>("button:not(:disabled)");
-      (
-        control ?? document.querySelector<HTMLElement>(`[data-focus-heading="${section}"]`)
-      )?.focus();
+      (control ?? sectionHeading(section))?.focus();
     };
     setTimeout(() => setTimeout(look));
   };

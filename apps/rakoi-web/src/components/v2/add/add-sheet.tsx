@@ -3,6 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 import { useTranslations } from "@rakoi/i18n";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakoi/web-ui/v2";
+import { sectionHeading } from "../wallet/keep-focus";
+import { EditBill } from "./edit-bill";
 import { EditEntry } from "./edit-entry";
 import { EditExpense } from "./edit-expense";
 import { NewEntry } from "./new-entry";
@@ -48,12 +50,20 @@ export function AddSheet() {
   // Focus goes to the sheet itself: on the first field it would raise the
   // keyboard on a phone.
   const panel = useRef<HTMLDivElement>(null);
+  // A deleted bill takes its row with it, so focus cannot go back there.
+  const billDeleted = useRef(false);
+  const focusOnClose = () => {
+    const deleted = billDeleted.current;
+    billDeleted.current = false;
+    return (deleted && sectionHeading("recurring")) || true;
+  };
 
   // What is shown stays while the sheet slides away, after the address is clear.
   const current = {
     groupId: sheet.groupId,
     expenseId: sheet.expenseId,
     entryId: sheet.entryId,
+    billId: sheet.billId,
     repeating: sheet.repeating,
   };
   const [shown, setShown] = useState(current);
@@ -62,11 +72,12 @@ export function AddSheet() {
     (shown.groupId !== current.groupId ||
       shown.expenseId !== current.expenseId ||
       shown.entryId !== current.entryId ||
+      shown.billId !== current.billId ||
       shown.repeating !== current.repeating)
   ) {
     setShown(current);
   }
-  const { groupId, expenseId, entryId, repeating } = shown;
+  const { groupId, expenseId, entryId, billId, repeating } = shown;
   const [dirty, setDirty] = useState(false);
 
   return (
@@ -79,13 +90,22 @@ export function AddSheet() {
       <SheetContent
         ref={panel}
         initialFocus={panel}
+        finalFocus={focusOnClose}
         closeLabel={tCommon("close")}
         style={styles.content}
         data-testid="add-sheet"
       >
         <SheetHeader style={styles.header}>
           <SheetTitle style={styles.title}>
-            {t(expenseId ? "editTitle" : entryId ? "editEntryTitle" : "title")}
+            {t(
+              expenseId
+                ? "editTitle"
+                : entryId
+                  ? "editEntryTitle"
+                  : billId
+                    ? "editBillTitle"
+                    : "title",
+            )}
           </SheetTitle>
           <SheetDescription style={styles.hidden}>{t("description")}</SheetDescription>
         </SheetHeader>
@@ -102,6 +122,16 @@ export function AddSheet() {
             key={entryId}
             entryId={entryId}
             onSaved={sheet.finish}
+            onDirtyChange={setDirty}
+          />
+        ) : billId ? (
+          <EditBill
+            key={billId}
+            billId={billId}
+            onSaved={sheet.finish}
+            onDeleted={() => {
+              billDeleted.current = true;
+            }}
             onDirtyChange={setDirty}
           />
         ) : (

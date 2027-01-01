@@ -5,7 +5,6 @@ import { useHydrated } from "@tanstack/react-router";
 import { useLocale, useTranslations } from "@rakoi/i18n";
 import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { LEDGER_SYNC_STATUS } from "@rakoi/domain/constants";
-import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Skeleton } from "@rakoi/web-ui/v2";
 import { walletMonthOptions } from "@/hooks/use-wallet-dashboard";
 import { LoadFailure } from "../group/load-failure";
@@ -14,52 +13,10 @@ import { formatShellMoney, splitShellMoney } from "../shell/money";
 import { BillsCard } from "./bills-card";
 import { currencyTotals, monthName, type CurrencyTotals, type MovementFilter } from "./month-model";
 import { Movements } from "./movements";
+import { pageStyles } from "./page-styles";
 import { useDays } from "./use-days";
 import { useWalletActions } from "./use-wallet-actions";
 import { WalletHeader } from "./wallet-header";
-
-const styles = stylex.create({
-  root: {
-    color: colors.foreground,
-    fontFamily: typography.fontSans,
-    lineHeight: 1.4,
-    paddingBlockEnd: 40,
-    paddingBlockStart: 32,
-    paddingInline: "clamp(16px, 10vw, 40px)",
-  },
-  columns: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "28px 48px",
-    paddingBlockStart: 28,
-  },
-  main: {
-    flexBasis: 460,
-    flexGrow: 999,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  side: {
-    flexBasis: 272,
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  loading: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 16,
-  },
-  loadingCard: {
-    borderRadius: 24,
-    height: 170,
-    width: "100%",
-  },
-  loadingRows: {
-    height: 240,
-    width: "100%",
-  },
-});
 
 /** The wallet's month: what is left, what moved and which bills are due. */
 export function MonthScreen({
@@ -99,15 +56,15 @@ export function MonthScreen({
     );
 
   return (
-    <div {...stylex.props(styles.root)}>
+    <div {...stylex.props(pageStyles.root)}>
       <WalletHeader tab="month" month={shown} onMonthChange={onMonthChange} />
 
       {/* The server can fail where the browser then loads, so a failure only
           shows once the page has hydrated: both paint loading first. */}
       {dashboard.isPending || (!data && !hydrated) ? (
-        <div role="status" aria-label={t("loading")} {...stylex.props(styles.loading)}>
-          <Skeleton style={styles.loadingCard} />
-          <Skeleton style={styles.loadingRows} />
+        <div role="status" aria-label={t("loading")} {...stylex.props(pageStyles.loading)}>
+          <Skeleton style={pageStyles.loadingCard} />
+          <Skeleton style={pageStyles.loadingRows} />
         </div>
       ) : !data ? (
         <LoadFailure message={t("loadFailed")} onRetry={() => void dashboard.refetch()} />
@@ -117,8 +74,8 @@ export function MonthScreen({
             totals={currencyTotals(data.totalsByCurrency)}
             label={t("left", { month: monthName(shown, locale) })}
           />
-          <div {...stylex.props(styles.columns)}>
-            <section {...stylex.props(styles.main)}>
+          <div {...stylex.props(pageStyles.columns)}>
+            <section {...stylex.props(pageStyles.main)}>
               <Movements
                 entries={data.recentEntries}
                 filter={filter}
@@ -130,7 +87,7 @@ export function MonthScreen({
                 onIgnore={ignore}
               />
             </section>
-            <div {...stylex.props(styles.side)}>
+            <div {...stylex.props(pageStyles.side)}>
               <BillsCard
                 pendingBills={data.pendingBills}
                 paidBills={data.paidBills}

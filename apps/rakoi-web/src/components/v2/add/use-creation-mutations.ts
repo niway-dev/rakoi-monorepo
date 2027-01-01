@@ -46,6 +46,8 @@ export function useCreationMutations() {
     onSuccess: () => {
       track("recurring_config_created");
       void queryClient.invalidateQueries({ queryKey: recurringKeys.all });
+      // My share of it shows on the wallet's recurring tab.
+      void queryClient.invalidateQueries({ queryKey: orpc.wallet.key() });
       void refreshGroup();
       toast.success(t("recurringCreated"));
     },

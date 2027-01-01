@@ -23,6 +23,12 @@ vi.mock("@/lib/api-client", () => ({
           queryFn: () => api.getDashboard(input),
         }),
       },
+      listBills: {
+        queryOptions: () => ({
+          queryKey: ["wallet", "listBills"],
+          queryFn: async () => ({ data: [], error: null }),
+        }),
+      },
       updateEntry: {
         mutationOptions: (options: object = {}) => ({
           mutationFn: (input: unknown) => api.updateEntry(input),
@@ -231,9 +237,10 @@ describe("editing a wallet entry", () => {
     expect(router.state.location.search).toHaveProperty("edit", "taxi");
   });
 
-  it("is not opened from the bills", async () => {
-    await open("/wallet/bills?edit=taxi");
+  it("is not opened on the recurring tab, where the address names a bill", async () => {
+    await open("/wallet?tab=recurring&edit=taxi");
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("That recurring bill is no longer here.")).toBeInTheDocument();
+    expect(screen.queryByTestId("entry-submit")).not.toBeInTheDocument();
   });
 });

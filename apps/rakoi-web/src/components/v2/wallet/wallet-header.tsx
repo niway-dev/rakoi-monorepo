@@ -11,8 +11,13 @@ import { FIRST_MONTH, LAST_MONTH, monthTitle, shiftMonth } from "./month-model";
 
 /** The width under which the shell hides its sidebar, and with it its Add button. */
 const PHONE = "@media (max-width: 887px)";
+/** The header's own width under which the controls go below the title. */
+const STACKED = "@container (max-width: 808px)";
 
 const styles = stylex.create({
+  header: {
+    containerType: "inline-size",
+  },
   root: {
     alignItems: "center",
     display: "flex",
@@ -37,12 +42,22 @@ const styles = stylex.create({
     margin: 0,
     paddingBlockStart: 4,
   },
-  // Both gaps are tight enough to keep the Spanish subtitle on one line at 1280.
+  // The same width on both tabs, with the month's stepper or without, so the
+  // tabs do not move from one to the other. 476 is the stepper (232), the gap
+  // and the tabs (232) on one line, and leaves the Spanish subtitle one line at
+  // 1280.
   controls: {
     alignItems: "center",
     display: "flex",
-    flexWrap: "wrap",
-    gap: "12px 16px",
+    flexBasis: { default: 476, [STACKED]: "100%" },
+    flexShrink: { default: 0, [STACKED]: 1 },
+    flexWrap: { default: "nowrap", [STACKED]: "wrap" },
+    gap: 12,
+    justifyContent: { default: "flex-end", [STACKED]: "flex-start" },
+  },
+  // Stacked, the tabs come first: the stepper exists on one tab only.
+  tabs: {
+    order: { default: 0, [STACKED]: -2 },
   },
   month: {
     alignItems: "center",
@@ -54,7 +69,7 @@ const styles = stylex.create({
     fontSize: 16,
     fontWeight: 600,
     margin: 0,
-    minWidth: 132,
+    minWidth: 136,
     textAlign: "center",
   },
   step: {
@@ -68,10 +83,12 @@ const styles = stylex.create({
   },
   phoneOnly: {
     display: { default: "none", [PHONE]: "inline-flex" },
+    marginInlineStart: { default: 0, [STACKED]: "auto" },
+    order: { default: 0, [STACKED]: -1 },
   },
 });
 
-export type WalletTab = "month" | "bills";
+export type WalletTab = "month" | "recurring";
 
 export function WalletHeader({
   tab,
@@ -89,62 +106,69 @@ export function WalletHeader({
   const addSheet = useAddSheet();
 
   return (
-    <header {...stylex.props(styles.root)}>
-      <div {...stylex.props(styles.heading)}>
-        <h1 {...stylex.props(text.title, styles.title)}>{t("title")}</h1>
-        <p {...stylex.props(styles.subtitle)}>{t("subtitle")}</p>
-      </div>
-      <div {...stylex.props(styles.controls)}>
-        {month && onMonthChange && (
-          <div {...stylex.props(styles.month)}>
-            <Button
-              variant="ghost"
-              style={styles.step}
-              aria-label={t("prevMonth")}
-              data-testid="month-prev"
-              disabled={month <= FIRST_MONTH}
-              onClick={() => onMonthChange(shiftMonth(month, -1))}
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-            </Button>
-            <p aria-live="polite" data-testid="month-label" {...stylex.props(styles.monthName)}>
-              {monthTitle(month, locale)}
-            </p>
-            <Button
-              variant="ghost"
-              style={styles.step}
-              aria-label={t("nextMonth")}
-              data-testid="month-next"
-              disabled={month >= LAST_MONTH}
-              onClick={() => onMonthChange(shiftMonth(month, 1))}
-            >
-              <ChevronRight size={20} aria-hidden="true" />
-            </Button>
+    <header {...stylex.props(styles.header)}>
+      <div {...stylex.props(styles.root)}>
+        <div {...stylex.props(styles.heading)}>
+          <h1 {...stylex.props(text.title, styles.title)}>{t("title")}</h1>
+          <p {...stylex.props(styles.subtitle)}>{t("subtitle")}</p>
+        </div>
+        <div {...stylex.props(styles.controls)}>
+          {month && onMonthChange && (
+            <div {...stylex.props(styles.month)}>
+              <Button
+                variant="ghost"
+                style={styles.step}
+                aria-label={t("prevMonth")}
+                data-testid="month-prev"
+                disabled={month <= FIRST_MONTH}
+                onClick={() => onMonthChange(shiftMonth(month, -1))}
+              >
+                <ChevronLeft size={20} aria-hidden="true" />
+              </Button>
+              <p aria-live="polite" data-testid="month-label" {...stylex.props(styles.monthName)}>
+                {monthTitle(month, locale)}
+              </p>
+              <Button
+                variant="ghost"
+                style={styles.step}
+                aria-label={t("nextMonth")}
+                data-testid="month-next"
+                disabled={month >= LAST_MONTH}
+                onClick={() => onMonthChange(shiftMonth(month, 1))}
+              >
+                <ChevronRight size={20} aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+          <div {...stylex.props(styles.tabs)}>
+            <SegmentedControl
+              label={t("tabsLabel")}
+              value={tab}
+              onValueChange={(next) =>
+                void navigate({
+                  to: "/wallet",
+                  search: (next === "recurring" ? { tab: next } : {}) as never,
+                })
+              }
+              options={[
+                { value: "month", label: t("tabMonth"), testId: "wallet-tab-month" },
+                { value: "recurring", label: t("tabBills"), testId: "wallet-tab-bills" },
+              ]}
+            />
           </div>
-        )}
-        <SegmentedControl
-          label={t("tabsLabel")}
-          value={tab}
-          onValueChange={(next) =>
-            void navigate({ to: next === "bills" ? "/wallet/bills" : "/wallet" })
-          }
-          options={[
-            { value: "month", label: t("tabMonth"), testId: "wallet-tab-month" },
-            { value: "bills", label: t("tabBills"), testId: "wallet-tab-bills" },
-          ]}
-        />
-        {tab === "month" && (
-          <Button
-            variant="default"
-            style={[styles.add, styles.phoneOnly]}
-            aria-haspopup="dialog"
-            data-testid="add-entry-fab"
-            onClick={addSheet.show}
-          >
-            <Plus size={18} aria-hidden="true" />
-            {t("add")}
-          </Button>
-        )}
+          {tab === "month" && (
+            <Button
+              variant="default"
+              style={[styles.add, styles.phoneOnly]}
+              aria-haspopup="dialog"
+              data-testid="add-entry-fab"
+              onClick={addSheet.show}
+            >
+              <Plus size={18} aria-hidden="true" />
+              {t("add")}
+            </Button>
+          )}
+        </div>
       </div>
     </header>
   );

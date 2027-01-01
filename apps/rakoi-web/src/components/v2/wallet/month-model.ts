@@ -10,6 +10,7 @@ import {
   LEDGER_ENTRY_STATUS,
   LEDGER_ENTRY_TYPE,
 } from "@rakoi/domain/constants";
+import { dateLocale } from "@/lib/format";
 import { dayBefore } from "../add/days";
 
 /* What the month screen shows, worked out from what the dashboard sends. */
@@ -33,7 +34,7 @@ export function shiftMonth(month: string, by: number): string {
 
 /** "December" in English, "diciembre" in Spanish. */
 export function monthName(month: string, locale: string) {
-  const tag = locale === "es" ? "es-PE" : locale;
+  const tag = dateLocale(locale);
   const name = new Intl.DateTimeFormat(tag, { month: "long", timeZone: "UTC" }).format(
     new Date(`${month}-01T00:00:00.000Z`),
   );
@@ -147,16 +148,18 @@ export function dueLine(dueDate: string, today: string) {
   return { state, day } as const;
 }
 
+/** The day a bill falls on in `month`: the server moves 29-31 to the last day. */
+export function dayInMonth(month: string, dueDay: number) {
+  const lastDay = Number(dayBefore(`${shiftMonth(month, 1)}-01`).slice(8));
+  return `${month}-${String(Math.min(dueDay, lastDay)).padStart(2, "0")}`;
+}
+
 /** The first two bills of the month after `month`. */
 export function comingUp(bills: RecurringBillRow[], month: string) {
   const next = shiftMonth(month, 1);
-  const lastDay = Number(dayBefore(`${shiftMonth(next, 1)}-01`).slice(8));
   return bills
     .filter((bill) => bill.active)
-    .map((bill) => ({
-      name: bill.name,
-      day: `${next}-${String(Math.min(bill.dueDayOfMonth, lastDay)).padStart(2, "0")}`,
-    }))
+    .map((bill) => ({ name: bill.name, day: dayInMonth(next, bill.dueDayOfMonth) }))
     .sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name))
     .slice(0, 2);
 }

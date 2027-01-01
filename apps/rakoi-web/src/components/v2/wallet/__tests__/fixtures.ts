@@ -1,4 +1,5 @@
 import type {
+  GroupRecurringRow,
   LedgerEntryRow,
   PaidBillCardRow,
   PendingBillCardRow,
@@ -67,6 +68,20 @@ export function billRow(overrides: Partial<RecurringBillRow> = {}): RecurringBil
     dueDayOfMonth: 1,
     active: true,
     createdAt: AT,
+    ...overrides,
+  };
+}
+
+export function shareRow(overrides: Partial<GroupRecurringRow> = {}): GroupRecurringRow {
+  return {
+    configId: "c-net",
+    groupId: "g-depa",
+    groupName: "Depa en Miraflores",
+    name: "Internet",
+    amount: 8990,
+    currency: "PEN",
+    frequency: "monthly",
+    userShare: 2997,
     ...overrides,
   };
 }
