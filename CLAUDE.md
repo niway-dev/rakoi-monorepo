@@ -136,6 +136,10 @@ Headlines:
 - **Entities are documented in markdown, not implemented as classes.** Per-entity files live in `packages/domain/docs/entities/`. Domain rules (invariants, state transitions, common queries) are documented there; runtime enforcement happens in application use cases via Effect and `Data.TaggedError`.
 - **No Hibernate-style entity classes, no hand-rolled `Result` validation, no VOs for every primitive.** See the strategy doc's "What this strategy explicitly does NOT adopt" section.
 
+## Releases
+
+`main` is not production. Merging to `main` deploys nothing; merging the release pull request that release-please maintains does. Pull requests run the fast checks only; integration and Playwright run on the release. PR titles must be Conventional Commits, because they become the changelog. See `docs/features/ci-and-releases.md`.
+
 ## Documentation Structure
 
 Docs live at `apps/documentation/src/content/docs/` with these categories:

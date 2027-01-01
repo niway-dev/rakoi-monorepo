@@ -30,10 +30,10 @@ jobs:
           cat > comment.md <<'EOF'
           ## ⚠️ This PR changes the database schema
 
-          Merging does not update production. The deploy stops if production lacks an addition.
+          Releasing does not update production's database. The deploy stops if production lacks an addition.
 
           - **Every change** needs a migration: `bun run db:generate --name <change>`. Read the generated SQL.
-          - **Adds tables or columns:** apply it to production **before** merging to `main`:
+          - **Adds tables or columns:** apply it to production **before** merging the release pull request:
             `DATABASE_URL="<production url>" bun run db:migrate:ci`
           - **Removes or renames anything:** split it into steps, following the [data migration guide](https://github.com/${{ github.repository }}/blob/main/apps/documentation/src/content/docs/architecture/data-migration-guide.mdx). Apply the deletion **after** the deploy:
             `DATABASE_URL="<production url>" bun run db:migrate:deletions`

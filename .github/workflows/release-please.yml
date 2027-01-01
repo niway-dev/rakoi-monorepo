@@ -1,0 +1,67 @@
+name: Release Please
+
+# Every merge to main updates one draft release pull request and runs all the checks.
+# Merging that pull request creates the tag vX.Y.Z; the same run then checks the
+# tagged commit and deploys it. No other merge deploys.
+# Why: docs/features/ci-and-releases.md
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Update or cut the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # RELEASE_PLEASE_TOKEN lives there.
+    environment: production
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        id: release
+        with:
+          # GITHUB_TOKEN would open a release pull request that runs no checks.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  fast:
+    name: Fast
+    needs: release-please
+    uses: ./.github/workflows/fast-checks.yml
+    with:
+      ref: ${{ needs.release-please.outputs.sha || github.sha }}
+
+  full:
+    name: Full
+    needs: release-please
+    # On main only the newest waiting commit is worth checking. A release has its
+    # own group, so a later merge never cancels it.
+    concurrency:
+      group: full-checks-${{ needs.release-please.outputs.tag_name || 'main' }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/full-checks.yml
+    with:
+      ref: ${{ needs.release-please.outputs.sha || github.sha }}
+    secrets: inherit
+
+  deploy:
+    name: Deploy
+    needs: [release-please, fast, full]
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      ref: ${{ needs.release-please.outputs.sha }}
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit

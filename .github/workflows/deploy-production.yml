@@ -1,13 +1,19 @@
 name: Deploy to Production
 
+# Called by release-please.yml after the tagged commit passed every check.
+# To roll back, re-run the Deploy job of an older release's run.
+
 on:
-  pull_request:
-    branches:
-      - hotfix
-  push:
-    branches:
-      - main
-      - hotfix
+  workflow_call:
+    inputs:
+      ref:
+        description: The released commit
+        type: string
+        required: true
+      tag:
+        description: The release tag, shown in Cloudflare
+        type: string
+        required: true
 
 concurrency:
   group: deploy-production
@@ -15,7 +21,6 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read # the deploy message uses the PR title
 
 jobs:
   deploy-production:
@@ -26,34 +31,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
-
-      - name: Set deploy message
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_MSG: ${{ github.event.head_commit.message || '' }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          SHORT_SHA="${GITHUB_SHA::7}"
-          SAFE_ACTOR=$(echo "$ACTOR" | tr -cd '[:alnum:]-_')
-
-          # Extract PR number from merge commit and fetch PR title
-          if [ -n "$COMMIT_MSG" ]; then
-            PR_NUMBER=$(echo "$COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
-            if [ -n "$PR_NUMBER" ]; then
-              SUBJECT=$(gh pr view "$PR_NUMBER" --json title -q .title 2>/dev/null | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
-            fi
-          fi
-
-          # Fallback to commit subject line
-          if [ -z "$SUBJECT" ]; then
-            SUBJECT=$(echo "$COMMIT_MSG" | head -1 | tr -cd '[:alnum:] _.,!?:()-/' | head -c 80)
-          fi
-
-          # Last resort fallback
-          SUBJECT="${SUBJECT:-deploy}"
-
-          MSG="[CI] ${SAFE_ACTOR} ${SHORT_SHA} ${SUBJECT}"
-          echo "DEPLOY_MSG=$(echo "$MSG" | head -c 100)" >> $GITHUB_ENV
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -87,7 +66,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/rakoi-api
-          command: deploy --message "${{ env.DEPLOY_MSG }}"
+          command: deploy --message "[CI] ${{ inputs.tag }}"
           secrets: |
             DATABASE_URL
             BETTER_AUTH_SECRET
@@ -116,7 +95,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/rakoi-web
-          command: deploy --message "${{ env.DEPLOY_MSG }}"
+          command: deploy --message "[CI] ${{ inputs.tag }}"
           secrets: |
             DATABASE_URL
             VITE_PUBLIC_POSTHOG_KEY

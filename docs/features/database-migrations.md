@@ -25,7 +25,8 @@ deletion waits until no deployed code uses the data. A deploy stops if productio
 3. Tests apply all migrations to an in-memory Postgres and fail when the schema changed without a
    migration, a deletion has no `-- destructive-ok: <reason>`, a file mixes additions and
    deletions, or the files are out of chronological order.
-4. Additions are applied to production by hand before merging, with `bun run db:migrate:ci`.
+4. Additions are applied to production by hand before merging the
+   release pull request, with `bun run db:migrate:ci`.
 5. `db:check` runs before the deploy. It fails on missing tables, missing columns and pending
    additions, and only warns about pending deletions.
 6. `db:migrate` refuses to run while a deletion is pending. Deletions are applied with
