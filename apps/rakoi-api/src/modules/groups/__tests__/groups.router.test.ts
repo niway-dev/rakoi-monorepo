@@ -219,6 +219,48 @@ describe("groupsRouter getBalances", () => {
     );
   });
 
+  it("returns toCurrency, rate and toAmount on settlement rows", async () => {
+    settlementRepoMock.findByGroupId.mockResolvedValue([
+      {
+        id: "s-cross",
+        debtorId: "m2",
+        creditorId: "m1",
+        originalAmount: 10000,
+        remainingAmount: 10000,
+        status: "pending",
+        fromCurrency: "USD",
+        toCurrency: "PEN",
+        rate: "3.75000000",
+        rateSource: "manual",
+        toAmount: 37500,
+        createdAt: new Date("2027-01-02T00:00:00Z"),
+        deletedAt: null,
+      },
+    ]);
+    paymentRepoMock.findBySettlementId.mockResolvedValue([]);
+
+    const result = (await callHandler(groupsRouter.getBalances as never, {
+      input: { groupId: "g1" },
+      context: ctx,
+    })) as {
+      data: {
+        settlements: Array<{
+          id: string;
+          toCurrency?: string | null;
+          rate?: string | null;
+          toAmount?: number | null;
+        }>;
+      };
+    };
+
+    expect(result.data.settlements[0]).toMatchObject({
+      id: "s-cross",
+      toCurrency: "PEN",
+      rate: "3.75000000",
+      toAmount: 37500,
+    });
+  });
+
   it("reads a NULL settlement currency as the group's currency", async () => {
     settlementRepoMock.findByGroupId.mockResolvedValue([
       {

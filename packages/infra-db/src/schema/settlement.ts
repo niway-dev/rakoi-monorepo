@@ -28,6 +28,7 @@ export const settlementTable = createTable(
     toCurrency: text("to_currency"),
     rate: numeric("rate", { precision: 18, scale: 8 }),
     rateSource: text("rate_source"),
+    toAmount: integer("to_amount"),
     // Phase 2 forward-compat
     billingPeriodId: text("billing_period_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),

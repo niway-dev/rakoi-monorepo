@@ -10,19 +10,21 @@ vi.mock("@rakoi/infra-db/client", () => ({
 
 vi.mock("@rakoi/infra-db/layers", async () => {
   const { Layer } = await import("effect");
-  const { MemberRepo, PaymentRepo, SettlementRepo, GroupRepo, NotificationRepo } =
+  const { MemberRepo, PaymentRepo, SettlementRepo, GroupRepo, NotificationRepo, ExpenseRepo } =
     await import("@rakoi/application/services");
   const stubMemberRepo = {} as unknown as InstanceType<typeof MemberRepo>;
   const stubPaymentRepo = {} as unknown as InstanceType<typeof PaymentRepo>;
   const stubSettlementRepo = {} as unknown as InstanceType<typeof SettlementRepo>;
   const stubGroupRepo = {} as unknown as InstanceType<typeof GroupRepo>;
   const stubNotificationRepo = {} as unknown as InstanceType<typeof NotificationRepo>;
+  const stubExpenseRepo = {} as unknown as InstanceType<typeof ExpenseRepo>;
   return {
     MemberRepoLive: vi.fn(() => Layer.succeed(MemberRepo, stubMemberRepo)),
     PaymentRepoLive: vi.fn(() => Layer.succeed(PaymentRepo, stubPaymentRepo)),
     SettlementRepoLive: vi.fn(() => Layer.succeed(SettlementRepo, stubSettlementRepo)),
     GroupRepoLive: vi.fn(() => Layer.succeed(GroupRepo, stubGroupRepo)),
     NotificationRepoLive: vi.fn(() => Layer.succeed(NotificationRepo, stubNotificationRepo)),
+    ExpenseRepoLive: vi.fn(() => Layer.succeed(ExpenseRepo, stubExpenseRepo)),
   };
 });
 

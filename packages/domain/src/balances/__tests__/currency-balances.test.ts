@@ -118,6 +118,20 @@ describe("computeCurrencyBalances", () => {
     expect(out.filter((b) => b.currency === "PEN")).toEqual([]);
   });
 
+  it("100 USD paid as 375 PEN erases 100 USD and creates no PEN balance", () => {
+    const expenses = [expense("USD", [["a", 10000]], [["b", 10000]])];
+    const out = computeCurrencyBalances(expenses, [
+      {
+        debtorId: "b",
+        creditorId: "a",
+        currency: "USD",
+        payments: [{ amount: 10000, status: "confirmed" }],
+      },
+    ]);
+    expect(out).toEqual([]);
+    expect(out.filter((b) => b.currency === "PEN")).toEqual([]);
+  });
+
   it("partial cross settlement reduces the fromCurrency debt by the confirmed amount only", () => {
     // b owes a ¥10,000; confirms paying ¥4,000-worth. Remaining ¥ debt = 6,000.
     // The reduction is the confirmed fromCurrency amount — never derived from S/.

@@ -80,6 +80,7 @@ export function makeSettlement(overrides: Partial<Settlement> = {}): Settlement 
     toCurrency: null,
     rate: null,
     rateSource: null,
+    toAmount: null,
     createdAt: now,
     updatedAt: now,
     resolvedAt: null,

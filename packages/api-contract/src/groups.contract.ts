@@ -78,6 +78,11 @@ const settlementRowSchema = z.object({
   // Multi-currency (doc 05): the debt's currency. NULL/absent = group currency
   // (legacy same-currency). Amounts above are always in this currency.
   fromCurrency: z.string().nullable().optional(),
+  // Cross-settlement audit metadata: what was paid in `toCurrency` and at
+  // which frozen rate. NULL/absent on same-currency rows.
+  toCurrency: z.string().nullable().optional(),
+  rate: z.string().nullable().optional(),
+  toAmount: z.number().nullable().optional(),
   createdAt: z.coerce.date(),
   payments: z.array(paymentRowSchema),
 });
@@ -148,6 +153,11 @@ const settlementSchema = z.object({
   remainingAmount: z.number(),
   overpaymentAmount: z.number(),
   status: z.string(),
+  fromCurrency: z.string().nullable().optional(),
+  toCurrency: z.string().nullable().optional(),
+  rate: z.string().nullable().optional(),
+  rateSource: z.string().nullable().optional(),
+  toAmount: z.number().nullable().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
   resolvedAt: z.coerce.date().nullable(),

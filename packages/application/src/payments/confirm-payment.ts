@@ -1,5 +1,12 @@
 import { Effect } from "effect";
-import { PaymentRepo, SettlementRepo, MemberRepo, GroupRepo, NotificationRepo } from "../services";
+import {
+  PaymentRepo,
+  SettlementRepo,
+  MemberRepo,
+  GroupRepo,
+  NotificationRepo,
+  ExpenseRepo,
+} from "../services";
 import {
   PaymentNotFound,
   PaymentNotSubmitted,
@@ -9,14 +16,11 @@ import {
   SettlementOverpaid,
   InternalError,
 } from "../errors/payment.errors";
-import {
-  CURRENCIES,
-  PAYMENT_STATUSES,
-  SETTLEMENT_STATUSES,
-  NOTIFICATION_TYPES,
-} from "@rakoi/domain/constants";
+import { PAYMENT_STATUSES, SETTLEMENT_STATUSES, NOTIFICATION_TYPES } from "@rakoi/domain/constants";
 import { formatMoneyForNotification } from "@rakoi/domain/money";
 import type { Settlement, Payment } from "@rakoi/domain/types";
+import { isCrossCurrency } from "@rakoi/domain/settlement";
+import { openPairBalance } from "../settlements/open-pair-balance";
 
 function computeSettlementUpdate(
   settlement: Settlement,
@@ -42,7 +46,7 @@ export const confirmPayment = (
   | NotCreditor
   | SettlementOverpaid
   | InternalError,
-  PaymentRepo | SettlementRepo | MemberRepo | GroupRepo | NotificationRepo
+  PaymentRepo | SettlementRepo | MemberRepo | GroupRepo | NotificationRepo | ExpenseRepo
 > =>
   Effect.gen(function* () {
     const paymentRepo = yield* PaymentRepo;
@@ -82,6 +86,29 @@ export const confirmPayment = (
       return yield* Effect.fail(new SettlementOverpaid({}));
     }
 
+    const group = yield* Effect.tryPromise({
+      try: () => groupRepo.findById(settlement.groupId),
+      catch: () => new InternalError({ operation: "findGroup" }),
+    }).pipe(
+      Effect.flatMap((g) =>
+        g ? Effect.succeed(g) : Effect.fail(new InternalError({ operation: "findGroup" })),
+      ),
+    );
+
+    const isCross = isCrossCurrency(settlement.fromCurrency, settlement.toCurrency);
+    const currency = settlement.fromCurrency ?? group.currencyCode;
+    const pairBalance = yield* openPairBalance(
+      group,
+      settlement.groupId,
+      settlement.debtorId,
+      settlement.creditorId,
+      currency,
+      { subtractSubmitted: false },
+    );
+    if ((isCross || pairBalance.crossInvolved) && payment.amount > pairBalance.maxAmount) {
+      return yield* Effect.fail(new SettlementOverpaid({}));
+    }
+
     const { newRemaining, newStatus } = computeSettlementUpdate(settlement, payment);
 
     yield* Effect.tryPromise({
@@ -111,15 +138,11 @@ export const confirmPayment = (
     const debtor = activeMembers.find((m) => m.memberId === settlement.debtorId);
     if (debtor?.userId && !debtor.isOffline) {
       const debtorUserId = debtor.userId;
-      const group = yield* Effect.tryPromise({
-        try: () => groupRepo.findById(settlement.groupId),
-        catch: () => new InternalError({ operation: "findGroup" }),
-      });
       // `payment.amount` is in the currency of the debt; legacy settlements have
       // none and are in the group's.
       const displayAmount = formatMoneyForNotification(
         payment.amount,
-        settlement.fromCurrency ?? group?.currencyCode ?? CURRENCIES.PEN,
+        settlement.fromCurrency ?? group.currencyCode,
       );
       yield* Effect.tryPromise({
         try: () =>
@@ -127,7 +150,7 @@ export const confirmPayment = (
             userId: debtorUserId,
             type: NOTIFICATION_TYPES.PAYMENT_CONFIRMED,
             title: `${membership.displayName} confirmed your ${displayAmount} payment`,
-            body: `In ${group?.name ?? "a group"}`,
+            body: `In ${group.name}`,
             data: JSON.stringify({
               group_id: settlement.groupId,
               settlement_id: settlement.id,

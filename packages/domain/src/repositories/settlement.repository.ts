@@ -14,6 +14,7 @@ export interface ISettlementRepository {
     toCurrency?: string | null;
     rate?: string | null;
     rateSource?: string | null;
+    toAmount?: number | null;
   }): Promise<Settlement>;
   findById(settlementId: string): Promise<Settlement | null>;
   findByGroupId(groupId: string): Promise<Settlement[]>;
