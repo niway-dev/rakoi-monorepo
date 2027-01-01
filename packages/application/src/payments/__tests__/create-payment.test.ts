@@ -1,8 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 import { Effect, Layer } from "effect";
 import { createPayment } from "../create-payment";
-import { MemberRepo, SettlementRepo, PaymentRepo } from "../../services";
-import { mockMemberRepo, mockSettlementRepo, mockPaymentRepo } from "../../__tests__/mocks/repos";
+import { MemberRepo, SettlementRepo, PaymentRepo, GroupRepo, ExpenseRepo } from "../../services";
+import {
+  mockMemberRepo,
+  mockSettlementRepo,
+  mockPaymentRepo,
+  mockGroupRepo,
+  mockExpenseRepo,
+} from "../../__tests__/mocks/repos";
 import {
   SettlementNotFound,
   NotMember,
@@ -11,7 +17,7 @@ import {
   AlreadySettled,
   InternalError,
 } from "../../errors";
-import { makeSettlement, makePayment } from "@rakoi/domain/testing";
+import { makeSettlement, makePayment, makeGroup } from "@rakoi/domain/testing";
 import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 
 const BASE_SETTLEMENT = makeSettlement({
@@ -31,29 +37,84 @@ function makeLayer(
     member?: ReturnType<typeof mockMemberRepo>;
     settlement?: ReturnType<typeof mockSettlementRepo>;
     payment?: ReturnType<typeof mockPaymentRepo>;
+    group?: ReturnType<typeof mockGroupRepo>;
+    expense?: ReturnType<typeof mockExpenseRepo>;
   } = {},
 ) {
   const member = overrides.member ?? mockMemberRepo();
   const settlement = overrides.settlement ?? mockSettlementRepo();
   const payment = overrides.payment ?? mockPaymentRepo();
+  const group = overrides.group ?? mockGroupRepo();
+  const expense = overrides.expense ?? mockExpenseRepo();
+  vi.mocked(group.findById).mockResolvedValue(makeGroup({ id: "g1", currencyCode: "PEN" }));
+  vi.mocked(expense.findByGroupId).mockResolvedValue([]);
+  vi.mocked(expense.getPayersForExpenses).mockResolvedValue([]);
+  vi.mocked(expense.getSplitsForExpenses).mockResolvedValue([]);
+  vi.mocked(settlement.findByGroupId).mockResolvedValue([]);
+  vi.mocked(payment.findBySettlementId).mockResolvedValue([]);
   return {
     layer: Layer.mergeAll(
       Layer.succeed(MemberRepo, member),
       Layer.succeed(SettlementRepo, settlement),
       Layer.succeed(PaymentRepo, payment),
+      Layer.succeed(GroupRepo, group),
+      Layer.succeed(ExpenseRepo, expense),
     ),
     member,
     settlement,
     payment,
+    group,
+    expense,
   };
 }
 
-function run<A, E>(
-  effect: Effect.Effect<A, E, MemberRepo | SettlementRepo | PaymentRepo>,
-  layer: Layer.Layer<MemberRepo | SettlementRepo | PaymentRepo>,
-) {
+type Repos = MemberRepo | SettlementRepo | PaymentRepo | GroupRepo | ExpenseRepo;
+
+function run<A, E>(effect: Effect.Effect<A, E, Repos>, layer: Layer.Layer<Repos>) {
   return Effect.runPromise(effect.pipe(Effect.provide(layer)));
 }
+
+function seedUsdDebt(
+  group: ReturnType<typeof mockGroupRepo>,
+  expense: ReturnType<typeof mockExpenseRepo>,
+  opts: { currency?: string; groupCurrency?: string } = {},
+) {
+  const currency = opts.currency ?? "USD";
+  vi.mocked(group.findById).mockResolvedValue(
+    makeGroup({ id: "g1", currencyCode: opts.groupCurrency ?? "PEN" }),
+  );
+  vi.mocked(expense.findByGroupId).mockResolvedValue([
+    {
+      id: "e-usd",
+      description: "hotel",
+      amount: 20000,
+      currencyCode: currency,
+      splitType: "even",
+      createdAt: new Date(),
+    },
+  ]);
+  vi.mocked(expense.getPayersForExpenses).mockResolvedValue([
+    { expenseId: "e-usd", memberId: "m2", displayName: "B", amount: 20000 },
+  ]);
+  vi.mocked(expense.getSplitsForExpenses).mockResolvedValue([
+    { expenseId: "e-usd", memberId: "m1", displayName: "A", amount: 10000, extraAmount: 0 },
+    { expenseId: "e-usd", memberId: "m2", displayName: "B", amount: 10000, extraAmount: 0 },
+  ]);
+}
+
+const USD_TO_PEN = makeSettlement({
+  id: "s-cross",
+  groupId: "g1",
+  debtorId: "m1",
+  creditorId: "m2",
+  originalAmount: 10000,
+  remainingAmount: 10000,
+  fromCurrency: "USD",
+  toCurrency: "PEN",
+  rate: "3.75000000",
+  rateSource: "manual",
+  toAmount: 37500,
+});
 
 describe("createPayment", () => {
   it("fails with SettlementNotFound when settlement doesn't exist", async () => {
@@ -259,7 +320,8 @@ describe("createPayment", () => {
     });
 
     it("accepts a full payment after the earlier cross payment was disputed", async () => {
-      const { layer, settlement, member, payment } = makeLayer();
+      const { layer, settlement, member, payment, group, expense } = makeLayer();
+      seedUsdDebt(group, expense);
       vi.mocked(settlement.findById).mockResolvedValue(CROSS_SETTLEMENT);
       vi.mocked(member.verifyActiveMembership).mockResolvedValue({
         id: "m1",
@@ -288,7 +350,8 @@ describe("createPayment", () => {
     });
 
     it("accepts a full payment after the earlier cross payment was deleted", async () => {
-      const { layer, settlement, member, payment } = makeLayer();
+      const { layer, settlement, member, payment, group, expense } = makeLayer();
+      seedUsdDebt(group, expense);
       vi.mocked(settlement.findById).mockResolvedValue(CROSS_SETTLEMENT);
       vi.mocked(member.verifyActiveMembership).mockResolvedValue({
         id: "m1",
@@ -308,6 +371,158 @@ describe("createPayment", () => {
 
       const result = await run(
         createPayment({ settlementId: "s1", amount: 10000, method: "transfer" }, "u1"),
+        layer,
+      );
+
+      expect(result).toBeDefined();
+      expect(payment.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 10000 }));
+    });
+  });
+
+  describe("no double coverage of the same debt when a cross settlement is involved", () => {
+    it("rejects a cross payment already covered by a paid legacy same-currency settlement", async () => {
+      const { layer, member, settlement, payment, group, expense } = makeLayer();
+      seedUsdDebt(group, expense, { currency: "USD", groupCurrency: "USD" });
+      vi.mocked(settlement.findById).mockResolvedValue(USD_TO_PEN);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      const legacySame = makeSettlement({
+        id: "s-same-legacy",
+        groupId: "g1",
+        debtorId: "m1",
+        creditorId: "m2",
+        originalAmount: 10000,
+        remainingAmount: 0,
+        status: "settled",
+        fromCurrency: null,
+        toCurrency: null,
+      });
+      vi.mocked(settlement.findByGroupId).mockResolvedValue([USD_TO_PEN, legacySame]);
+      vi.mocked(payment.findBySettlementId).mockImplementation(async (id) =>
+        id === "s-same-legacy"
+          ? [
+              makePayment({
+                id: "p-paid",
+                settlementId: "s-same-legacy",
+                amount: 10000,
+                status: PAYMENT_STATUSES.CONFIRMED,
+              }),
+            ]
+          : [],
+      );
+
+      vi.mocked(payment.create).mockImplementation(async (data) =>
+        makePayment({ ...data, id: "p-new" }),
+      );
+
+      await expect(
+        run(
+          createPayment({ settlementId: "s-cross", amount: 10000, method: "transfer" }, "u1"),
+          layer,
+        ),
+      ).rejects.toBeInstanceOf(SettlementOverpaid);
+      expect(payment.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a second cross payment when another cross payment is still pending", async () => {
+      const { layer, member, settlement, payment, group, expense } = makeLayer();
+      seedUsdDebt(group, expense);
+      const secondCross = makeSettlement({ ...USD_TO_PEN, id: "s-cross-2" });
+      vi.mocked(settlement.findById).mockResolvedValue(secondCross);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(settlement.findByGroupId).mockResolvedValue([USD_TO_PEN, secondCross]);
+      vi.mocked(payment.findBySettlementId).mockImplementation(async (id) =>
+        id === "s-cross"
+          ? [
+              makePayment({
+                id: "p-pending",
+                settlementId: "s-cross",
+                amount: 10000,
+                status: PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+              }),
+            ]
+          : [],
+      );
+
+      vi.mocked(payment.create).mockImplementation(async (data) =>
+        makePayment({ ...data, id: "p-new" }),
+      );
+
+      await expect(
+        run(
+          createPayment({ settlementId: "s-cross-2", amount: 10000, method: "transfer" }, "u1"),
+          layer,
+        ),
+      ).rejects.toBeInstanceOf(SettlementOverpaid);
+      expect(payment.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a same-currency payment while a cross payment is pending for the pair", async () => {
+      const { layer, member, settlement, payment, group, expense } = makeLayer();
+      seedUsdDebt(group, expense);
+      const same = makeSettlement({
+        id: "s-same",
+        groupId: "g1",
+        debtorId: "m1",
+        creditorId: "m2",
+        originalAmount: 10000,
+        remainingAmount: 10000,
+        fromCurrency: "USD",
+        toCurrency: "USD",
+      });
+      vi.mocked(settlement.findById).mockResolvedValue(same);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(settlement.findByGroupId).mockResolvedValue([USD_TO_PEN, same]);
+      vi.mocked(payment.findBySettlementId).mockImplementation(async (id) =>
+        id === "s-cross"
+          ? [
+              makePayment({
+                id: "p-pending",
+                settlementId: "s-cross",
+                amount: 10000,
+                status: PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+              }),
+            ]
+          : [],
+      );
+
+      vi.mocked(payment.create).mockImplementation(async (data) =>
+        makePayment({ ...data, id: "p-new" }),
+      );
+
+      await expect(
+        run(
+          createPayment({ settlementId: "s-same", amount: 10000, method: "transfer" }, "u1"),
+          layer,
+        ),
+      ).rejects.toBeInstanceOf(SettlementOverpaid);
+      expect(payment.create).not.toHaveBeenCalled();
+    });
+
+    it("accepts a cross payment for the whole open debt when nothing else covers it", async () => {
+      const { layer, member, settlement, payment, group, expense } = makeLayer();
+      seedUsdDebt(group, expense);
+      vi.mocked(settlement.findById).mockResolvedValue(USD_TO_PEN);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(settlement.findByGroupId).mockResolvedValue([USD_TO_PEN]);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([]);
+      vi.mocked(payment.create).mockImplementation(async (data) =>
+        makePayment({ ...data, id: "p-new" }),
+      );
+
+      const result = await run(
+        createPayment({ settlementId: "s-cross", amount: 10000, method: "transfer" }, "u1"),
         layer,
       );
 

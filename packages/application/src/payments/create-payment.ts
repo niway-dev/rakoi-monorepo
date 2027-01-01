@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { Payment } from "@rakoi/domain/types";
 import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
 import { isCrossCurrency } from "@rakoi/domain/settlement";
-import { MemberRepo, SettlementRepo, PaymentRepo } from "../services";
+import { MemberRepo, SettlementRepo, PaymentRepo, GroupRepo, ExpenseRepo } from "../services";
 import {
   SettlementNotFound,
   NotMember,
@@ -10,6 +10,7 @@ import {
   InternalError,
 } from "../errors/payment.errors";
 import { NotParty, AlreadySettled } from "../errors/settlements.errors";
+import { openPairBalance } from "../settlements/open-pair-balance";
 
 export type CreatePaymentInput = {
   settlementId: string;
@@ -24,12 +25,13 @@ export const createPayment = (
 ): Effect.Effect<
   Payment,
   SettlementNotFound | NotMember | NotParty | SettlementOverpaid | AlreadySettled | InternalError,
-  MemberRepo | SettlementRepo | PaymentRepo
+  MemberRepo | SettlementRepo | PaymentRepo | GroupRepo | ExpenseRepo
 > =>
   Effect.gen(function* () {
     const memberRepo = yield* MemberRepo;
     const settlementRepo = yield* SettlementRepo;
     const paymentRepo = yield* PaymentRepo;
+    const groupRepo = yield* GroupRepo;
 
     const { settlementId, amount, method, note } = data;
 
@@ -94,6 +96,31 @@ export const createPayment = (
     }
 
     if (amount > effectiveRemaining) {
+      yield* Effect.fail(new SettlementOverpaid({ pendingSum }));
+      return undefined as never;
+    }
+
+    // A payment may never let the pair settle the same debt twice across
+    // settlements. When a cross settlement is involved, bound it by the pair's
+    // open debt in that currency minus the other live submitted payments.
+    const group = yield* Effect.tryPromise({
+      try: () => groupRepo.findById(settlement.groupId),
+      catch: () => new InternalError({ operation: "createPayment.findGroup" }),
+    });
+    if (!group) {
+      yield* Effect.fail(new InternalError({ operation: "createPayment.findGroup" }));
+      return undefined as never;
+    }
+    const currency = settlement.fromCurrency ?? group.currencyCode;
+    const pairBalance = yield* openPairBalance(
+      group,
+      settlement.groupId,
+      settlement.debtorId,
+      settlement.creditorId,
+      currency,
+      { subtractSubmitted: true },
+    );
+    if ((isCross || pairBalance.crossInvolved) && amount > pairBalance.maxAmount) {
       yield* Effect.fail(new SettlementOverpaid({ pendingSum }));
       return undefined as never;
     }

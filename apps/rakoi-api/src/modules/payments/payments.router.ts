@@ -9,6 +9,7 @@ import {
   SettlementRepoLive,
   GroupRepoLive,
   NotificationRepoLive,
+  ExpenseRepoLive,
 } from "@rakoi/infra-db/layers";
 import {
   GroupMemberRepository,
@@ -40,6 +41,7 @@ const appLayer = Layer.mergeAll(
   SettlementRepoLive(db),
   GroupRepoLive(db),
   NotificationRepoLive(db),
+  ExpenseRepoLive(db),
 );
 
 const memberRepo = new GroupMemberRepository(db);

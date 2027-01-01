@@ -2,12 +2,11 @@ import { Effect } from "effect";
 import type { Settlement } from "@rakoi/domain/types";
 import { isSupportedCurrency } from "@rakoi/domain/money";
 import { isCrossCurrency, validateCrossSettlement } from "@rakoi/domain/settlement";
-import { computeCurrencyBalances } from "@rakoi/domain/balances";
-import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import { MemberRepo, SettlementRepo, GroupRepo, ExpenseRepo, PaymentRepo } from "../services";
 import { InternalError, NotMember } from "../errors/payment.errors";
 import { MemberNotFound } from "../errors/groups.errors";
 import { SelfSettlement, NotParty, InvalidCrossSettlement } from "../errors/settlements.errors";
+import { openPairBalance } from "./open-pair-balance";
 
 export type CreateSettlementInput = {
   groupId: string;
@@ -79,21 +78,23 @@ export const createSettlement = (
         yield* Effect.fail(new InvalidCrossSettlement({ reason: "missing_or_invalid_rate" }));
         return undefined as never;
       }
+      if (data.amountToMinor === undefined) {
+        yield* Effect.fail(new InvalidCrossSettlement({ reason: "missing_to_amount" }));
+        return undefined as never;
+      }
       // The user signs the final destination amount; reject anything outside
       // the rounding tolerance (doc 07).
-      if (data.amountToMinor !== undefined) {
-        const check = validateCrossSettlement(amount, from, to, rate, data.amountToMinor);
-        if (!check.valid) {
-          yield* Effect.fail(new InvalidCrossSettlement({ reason: "amount_rate_mismatch" }));
-          return undefined as never;
-        }
+      const check = validateCrossSettlement(amount, from, to, rate, data.amountToMinor);
+      if (!check.valid) {
+        yield* Effect.fail(new InvalidCrossSettlement({ reason: "amount_rate_mismatch" }));
+        return undefined as never;
       }
       crossFields = {
         fromCurrency: from,
         toCurrency: to,
         rate,
         rateSource: "manual",
-        toAmount: data.amountToMinor ?? null,
+        toAmount: data.amountToMinor,
       };
     } else if (data.fromCurrency) {
       // Explicit same-currency (doc 05: fromCurrency == toCurrency, rate NULL,
@@ -196,6 +197,7 @@ export const createSettlement = (
         debtorId,
         creditorId,
         crossFields.fromCurrency,
+        { subtractSubmitted: isCross },
       );
       if (!open.currencyInGroup) {
         yield* Effect.fail(new InvalidCrossSettlement({ reason: "currency_not_owed" }));
@@ -225,86 +227,4 @@ export const createSettlement = (
     });
 
     return settlement;
-  });
-
-/**
- * Open balance between `debtorId` and `creditorId` in `currency`, from the
- * per-currency ledger engine (doc 04) — same inputs as `getBalances` — minus
- * payments already submitted on that pair's settlements in the currency
- * (cross and same-currency alike). `maxAmount` = open debt − submitted.
- */
-const openPairBalance = (
-  group: { id: string; currencyCode: string },
-  groupId: string,
-  debtorId: string,
-  creditorId: string,
-  currency: string,
-): Effect.Effect<
-  { currencyInGroup: boolean; maxAmount: number },
-  InternalError,
-  ExpenseRepo | SettlementRepo | PaymentRepo
-> =>
-  Effect.gen(function* () {
-    const expenseRepo = yield* ExpenseRepo;
-    const settlementRepo = yield* SettlementRepo;
-    const paymentRepo = yield* PaymentRepo;
-
-    const load = <A>(operation: string, f: () => Promise<A>) =>
-      Effect.tryPromise({
-        try: f,
-        catch: () => new InternalError({ operation: `createSettlement.${operation}` }),
-      });
-
-    const expenses = yield* load("findExpenses", () => expenseRepo.findByGroupId(groupId));
-    const ids = expenses.map((e) => e.id);
-    const [payers, splits] =
-      ids.length === 0
-        ? [[], []]
-        : yield* load("findPayersAndSplits", () =>
-            Promise.all([
-              expenseRepo.getPayersForExpenses(ids),
-              expenseRepo.getSplitsForExpenses(ids),
-            ]),
-          );
-    const settlements = (yield* load("findSettlements", () =>
-      settlementRepo.findByGroupId(groupId),
-    )).filter((s) => !s.deletedAt);
-    const payments = yield* load("findPayments", () =>
-      Promise.all(settlements.map((s) => paymentRepo.findBySettlementId(s.id))),
-    );
-
-    const currencies = new Set<string>([
-      group.currencyCode,
-      ...expenses.map((e) => e.currencyCode),
-    ]);
-    const balances = computeCurrencyBalances(
-      expenses.map((e) => ({
-        currencyCode: e.currencyCode,
-        paidBy: payers.filter((p) => p.expenseId === e.id),
-        splits: splits.filter((s) => s.expenseId === e.id),
-      })),
-      settlements.map((s, i) => ({
-        debtorId: s.debtorId,
-        creditorId: s.creditorId,
-        currency: s.fromCurrency ?? group.currencyCode,
-        payments: payments[i] ?? [],
-      })),
-    );
-    const balanceOf = (memberId: string) =>
-      balances.find((b) => b.memberId === memberId && b.currency === currency)?.amountMinor ?? 0;
-    const owes = Math.max(0, -balanceOf(debtorId));
-    const owed = Math.max(0, balanceOf(creditorId));
-    const openDebt = Math.min(owes, owed);
-    const submitted = settlements.reduce((sum, s, i) => {
-      if (s.debtorId !== debtorId || s.creditorId !== creditorId) return sum;
-      if ((s.fromCurrency ?? group.currencyCode) !== currency) return sum;
-      const amount = (payments[i] ?? [])
-        .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED && !p.deletedAt)
-        .reduce((total, p) => total + p.amount, 0);
-      return sum + amount;
-    }, 0);
-    return {
-      currencyInGroup: currencies.has(currency),
-      maxAmount: Math.max(0, openDebt - submitted),
-    };
   });

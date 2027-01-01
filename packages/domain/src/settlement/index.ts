@@ -23,12 +23,15 @@ export function isSameCurrency(from: CurrencyCode, to: CurrencyCode): boolean {
   return from === to;
 }
 
-/** A settlement is cross-currency when its two currencies differ (NULL = group currency). */
+/**
+ * A settlement is cross-currency only when both currencies are recorded and
+ * differ. NULL means the group currency; this matches `findOpenByPair`'s SQL.
+ */
 export function isCrossCurrency(
   fromCurrency: string | null | undefined,
   toCurrency: string | null | undefined,
 ): boolean {
-  return (fromCurrency ?? null) !== (toCurrency ?? null);
+  return fromCurrency != null && toCurrency != null && fromCurrency !== toCurrency;
 }
 
 export interface CrossSettlementValidation {

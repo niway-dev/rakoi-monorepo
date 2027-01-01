@@ -503,6 +503,71 @@ describe("createSettlement", () => {
     );
   });
 
+  it("allows a full same-currency settlement while a cross payment is pending", async () => {
+    const { layer, member, settlement, payment } = makeLayer();
+    asDebtor(member);
+    vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+    vi.mocked(settlement.findByGroupId).mockResolvedValue([
+      makeSettlement({
+        id: "s-cross",
+        groupId: "g1",
+        debtorId: "m1",
+        creditorId: "m2",
+        fromCurrency: "JPY",
+        toCurrency: "PEN",
+        status: "pending",
+      }),
+    ]);
+    vi.mocked(payment.findBySettlementId).mockResolvedValue([
+      { amount: 3000, status: "payment_submitted" } as never,
+    ]);
+    vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+    await run(
+      createSettlement(
+        {
+          groupId: "g1",
+          debtorId: "m1",
+          creditorId: "m2",
+          amount: 10000,
+          fromCurrency: "JPY",
+        },
+        "u1",
+      ),
+      layer,
+    );
+
+    expect(settlement.create).toHaveBeenCalledWith(
+      expect.objectContaining({ originalAmount: 10000, fromCurrency: "JPY", toCurrency: "JPY" }),
+    );
+  });
+
+  it("rejects a cross settlement without amountToMinor", async () => {
+    const { layer, member, settlement } = makeLayer();
+    asDebtor(member);
+    vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+
+    await expectReason(
+      run(
+        createSettlement(
+          {
+            groupId: "g1",
+            debtorId: "m1",
+            creditorId: "m2",
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+            rate: "0.02465000",
+          },
+          "u1",
+        ),
+        layer,
+      ),
+      "missing_to_amount",
+    );
+    expect(settlement.create).not.toHaveBeenCalled();
+  });
+
   it("rejects an incoherent cross-currency amount (amountTo off by more than ±1)", async () => {
     const { layer, member } = makeLayer();
     vi.mocked(member.verifyActiveMembership).mockResolvedValue({
@@ -592,6 +657,7 @@ describe("createSettlement", () => {
             fromCurrency: "JPY",
             toCurrency: "PEN",
             rate: "0.02465000",
+            amountToMinor: 24650,
           },
           "u1",
         ),
@@ -755,6 +821,7 @@ describe("createSettlement", () => {
               fromCurrency: "USD",
               toCurrency: "PEN",
               rate: "3.70000000",
+              amountToMinor: 370,
             },
             "u1",
           ),
@@ -797,6 +864,49 @@ describe("createSettlement", () => {
       await expectReason(
         run(createSettlement({ ...BASE_INPUT, amount: 4001, fromCurrency: "JPY" }, "u1"), layer),
         "amount_exceeds_open_balance",
+      );
+    });
+
+    it("ignores soft-deleted confirmed payments when bounding the amount", async () => {
+      const { layer, member, settlement, payment } = makeLayer();
+      asDebtor(member);
+      vi.mocked(settlement.findOpenByPair).mockResolvedValue(null);
+      vi.mocked(settlement.findByGroupId).mockResolvedValue([
+        makeSettlement({
+          id: "s-old",
+          groupId: "g1",
+          debtorId: "m1",
+          creditorId: "m2",
+          fromCurrency: "JPY",
+          toCurrency: "JPY",
+          status: "settled",
+        }),
+      ]);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([
+        { amount: 6000, status: "confirmed", deletedAt: new Date() } as never,
+      ]);
+      vi.mocked(settlement.create).mockResolvedValue(makeSettlement({ debtorId: "m1" }));
+
+      // The deleted payment does not reduce the ¥10,000 owed.
+      await run(
+        createSettlement(
+          {
+            groupId: "g1",
+            debtorId: "m1",
+            creditorId: "m2",
+            amount: 10000,
+            fromCurrency: "JPY",
+            toCurrency: "PEN",
+            rate: "0.02465000",
+            amountToMinor: 24650,
+          },
+          "u1",
+        ),
+        layer,
+      );
+
+      expect(settlement.create).toHaveBeenCalledWith(
+        expect.objectContaining({ originalAmount: 10000, toAmount: 24650 }),
       );
     });
 

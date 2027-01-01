@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { convertForSettlement, isSameCurrency, validateCrossSettlement } from "../index";
+import {
+  convertForSettlement,
+  isCrossCurrency,
+  isSameCurrency,
+  validateCrossSettlement,
+} from "../index";
 
 describe("convertForSettlement", () => {
   it("suggests the destination amount (¥10,000 → S/246.50)", () => {
@@ -18,6 +23,17 @@ describe("isSameCurrency", () => {
   it("detects same vs cross", () => {
     expect(isSameCurrency("PEN", "PEN")).toBe(true);
     expect(isSameCurrency("PEN", "JPY")).toBe(false);
+  });
+});
+
+describe("isCrossCurrency", () => {
+  it("is cross only when both currencies are recorded and different", () => {
+    expect(isCrossCurrency("JPY", "PEN")).toBe(true);
+    expect(isCrossCurrency("JPY", "JPY")).toBe(false);
+    expect(isCrossCurrency(null, null)).toBe(false);
+    expect(isCrossCurrency(null, "PEN")).toBe(false);
+    expect(isCrossCurrency("PEN", null)).toBe(false);
+    expect(isCrossCurrency(undefined, "PEN")).toBe(false);
   });
 });
 
