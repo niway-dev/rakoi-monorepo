@@ -243,7 +243,8 @@ landing, sign-in, join and shared summary screens have their own header.
   the dashboard, `today` on the pending count), the later one is believed, so a bill added in the
   first hours of the 1st is not overdue in the month before. A caller that does not say, as the
   mobile app does not, gets the first rule for every month: a bill added in the first 12 hours (UTC)
-  of a month can still get an entry in the month before there.
+  of a month can still get an entry in the month before there. The web's server render does not know
+  either, so it leaves an earlier month in the address to the browser.
 - One bill has at most one entry per month (a unique index). The wallet and the pending count ask at
   the same time, so `ensureMonthlyBillEntries` carries on when the other request wrote it first.
 - The wallet's recurring entries are bills when money goes out and recurring income when it comes

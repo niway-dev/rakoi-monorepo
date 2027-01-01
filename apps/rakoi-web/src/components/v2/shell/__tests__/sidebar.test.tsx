@@ -262,6 +262,11 @@ describe("Sidebar groups", () => {
 });
 
 describe("Sidebar navigation", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
   it("counts on Inbox what is waiting on me", async () => {
     vi.stubEnv("TZ", "America/Lima");
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -272,8 +277,6 @@ describe("Sidebar navigation", () => {
     const inbox = await screen.findByRole("link", { name: /Inbox.*2 waiting/ });
     expect(inbox).toHaveAttribute("href", "/inbox");
     expect(pending.ask).toHaveBeenCalledWith({ today: "2026-12-31" });
-    vi.useRealTimers();
-    vi.unstubAllEnvs();
   });
 
   // It used to fetch every group's balances, on every screen, for this number.
@@ -333,7 +336,6 @@ describe("Sidebar navigation", () => {
     await act(() => vi.advanceTimersByTimeAsync(120_000));
 
     expect(await screen.findByRole("link", { name: /Inbox.*5 waiting/ })).toBeInTheDocument();
-    vi.useRealTimers();
   });
 
   it("takes the brand name home, to the inbox", async () => {

@@ -54,7 +54,12 @@ const billsDue = (userId: string, today: string, now: Date) =>
     const due = new Set<string>();
     for (const month of [monthBefore(thisMonth), thisMonth]) {
       if (isMonthCurrentInAnyTimezone(month, now)) {
-        yield* ensureMonthlyBillEntries(userId, month, { currentMonth });
+        // As the wallet does: without them, the entries that exist still count.
+        yield* ensureMonthlyBillEntries(userId, month, { currentMonth }).pipe(
+          Effect.catch((error) =>
+            Effect.logError("getPendingCount:ensureBillEntries", error.operation, month),
+          ),
+        );
       }
       const pending = yield* read("pendingBills", () =>
         billRepo.findPendingBillCardsForMonth(userId, month, { type: LEDGER_ENTRY_TYPE.EXPENSE }),

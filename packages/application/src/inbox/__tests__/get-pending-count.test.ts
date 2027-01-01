@@ -181,6 +181,14 @@ describe("getPendingCount", () => {
     expect(bill.findActiveBillsByUserId).not.toHaveBeenCalled();
   });
 
+  it("still counts when the missing entries cannot be created", async () => {
+    vi.mocked(bill.findActiveBillsByUserId).mockRejectedValue(new Error("down"));
+    vi.mocked(payment.countAwaitingConfirmation).mockResolvedValue(2);
+    pendingCards({ "2026-12": [card("rent", "2026-12-01")] });
+
+    expect(await count()).toEqual(3);
+  });
+
   it("fails rather than give a partial number", async () => {
     vi.mocked(friendship.getPendingReceived).mockRejectedValue(new Error("down"));
 
