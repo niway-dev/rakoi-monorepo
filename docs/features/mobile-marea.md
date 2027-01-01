@@ -14,7 +14,7 @@ paths:
 
 The mobile app lets a person split expenses, settle debts, invite people, keep a personal wallet and
 answer what happened in their groups. Every screen follows the "Mobile: Marea" canvas, in light and
-dark. The copy is Spanish; the code is English.
+dark. The copy is Spanish and English; the code is English.
 
 ## How it works
 
@@ -25,8 +25,8 @@ dark. The copy is Spanish; the code is English.
 3. The tabs are Inicio, Billetera, Grupos and Ajustes. The bell in Inicio opens Actividad as a
    pushed screen; the Inicio tab shows a dot while there are unread notifications. Grupos filters
    its list by name, ignoring accents and case.
-4. The theme follows the phone unless the person picks one in Ajustes; the choice is stored on the
-   device.
+4. The theme and the language follow the phone unless the person picks one in Ajustes; both
+   choices are stored on the device.
 5. Screens hold layout and calls. Amounts, splits, names, dates and copy are computed in `lib/` and
    `features/*/*.ts`, and that is what the tests cover.
 6. Actividad merges three sources: stored notifications, payments that wait for the person's answer,
@@ -73,6 +73,11 @@ dark. The copy is Spanish; the code is English.
 - **A bill created as paid is written in one transaction.** A half-created bill would leave a
   payment without its movement. _Rejected:_ separate create and confirm requests from the app.
   _Reopen when:_ the database driver changes.
+- **Language follows the phone unless the person picks one in Ajustes, and the choice stays on the
+  device.** The catalogs live in `apps/mobile/i18n`, typed against Spanish, so adding a key to one
+  language without the other fails the type check and the parity test. _Rejected:_ a translation
+  library for two languages, and sharing `packages/i18n` while the web stack reworks it. _Reopen
+  when:_ a third language needs plural rules or the web and mobile catalogs are unified.
 - **The current month is accepted for any timezone.** In Peru the last evening of a month is already
   the next month in UTC, and the month's bills would not be created. _Rejected:_ sending the
   device's timezone. _Reopen when:_ the API stores a timezone per person.

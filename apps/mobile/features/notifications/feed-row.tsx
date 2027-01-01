@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { timeAgo } from "@/lib/dates";
@@ -21,6 +22,7 @@ export function FeedRow({
   onPress: () => void;
 }) {
   const { colors } = useMarea();
+  const { locale } = useI18n();
   return (
     <View style={!last && { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle }}>
       <Pressable
@@ -34,7 +36,7 @@ export function FeedRow({
           {item.detail ? <Caption>{item.detail}</Caption> : null}
         </View>
         <View style={styles.when}>
-          <Caption>{timeAgo(item.createdAt)}</Caption>
+          <Caption>{timeAgo(item.createdAt, locale)}</Caption>
           {item.unread ? (
             <View
               accessible

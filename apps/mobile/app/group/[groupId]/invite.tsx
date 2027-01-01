@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Share, StyleSheet } from "react-native";
 
 import { Cta, TextButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
 import { CardFact, CardLink, NumberCard, useIsNarrowPhone } from "@/components/marea/number-card";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { ConfirmSheet } from "@/components/marea/sheet";
@@ -20,6 +21,7 @@ import { errorMessage } from "@/lib/error-message";
 export default function GroupInviteScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const { colors } = useMarea();
+  const { t } = useI18n();
   const narrowPhone = useIsNarrowPhone();
   const detail = useGroupDetail(groupId);
   const regenerate = useRegenerateInvite(groupId);
@@ -30,7 +32,7 @@ export default function GroupInviteScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={detail.isError ? errorMessage(detail.error, "No pudimos traer el código.") : null}
+        error={detail.isError ? errorMessage(detail.error, "No pudimos traer el código.", t) : null}
         onRetry={detail.refetch}
       />
     );
@@ -120,7 +122,7 @@ export default function GroupInviteScreen() {
           loading={regenerate.isPending}
           error={
             regenerate.isError
-              ? errorMessage(regenerate.error, "No pudimos generar otro código.")
+              ? errorMessage(regenerate.error, "No pudimos generar otro código.", t)
               : null
           }
           onConfirm={() => regenerate.mutate(undefined, { onSuccess: () => setConfirming(false) })}

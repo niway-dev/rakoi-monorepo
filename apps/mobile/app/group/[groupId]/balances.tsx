@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
 import { SmallButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { Row } from "@/components/marea/row";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
@@ -27,6 +28,7 @@ import { initials, shortNames } from "@/lib/names";
 export default function BalancesScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const { colors } = useMarea();
+  const { t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupBalances(groupId);
   const [settling, setSettling] = useState<SimplifiedDebt | null>(null);
@@ -37,7 +39,7 @@ export default function BalancesScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos traer las cuentas.") : null}
+        error={error ? errorMessage(error, "No pudimos traer las cuentas.", t) : null}
         onRetry={refresh}
       />
     );
@@ -46,7 +48,7 @@ export default function BalancesScreen() {
   const { group, members, currentMemberId } = detail.data;
   const { memberBreakdown, simplifiedDebts, settlements } = balances.data;
   const currency = group.currencyCode;
-  const names = shortNames(members, currentMemberId);
+  const names = shortNames(members, currentMemberId, t);
   const me = memberBreakdown.find((m) => m.memberId === currentMemberId);
   const balance = me?.balance ?? 0;
   const amount = Math.abs(balance);
@@ -83,7 +85,7 @@ export default function BalancesScreen() {
             <Row
               key={`${debt.fromMemberId}-${debt.toMemberId}`}
               left={<Avatar letters={initials(debt.fromName)} />}
-              title={debtLabel(debt, names)}
+              title={debtLabel(debt, names, currentMemberId, t)}
               caption={pending > 0 ? `${formatAmount(pending, currency)} por confirmar` : null}
               right={
                 <>
@@ -91,14 +93,14 @@ export default function BalancesScreen() {
                   {toConfirm ? (
                     <SmallButton
                       label="Revisar"
-                      accessibilityLabel={`Revisar pago: ${debtLabel(debt, names)}`}
+                      accessibilityLabel={`Revisar pago: ${debtLabel(debt, names, currentMemberId, t)}`}
                       onPress={() => router.push("/activity")}
                     />
                   ) : null}
                   {isMine && !toConfirm && payable > 0 ? (
                     <SmallButton
                       label="Registrar"
-                      accessibilityLabel={`Registrar pago: ${debtLabel(debt, names)}`}
+                      accessibilityLabel={`Registrar pago: ${debtLabel(debt, names, currentMemberId, t)}`}
                       onPress={() => setSettling(debt)}
                     />
                   ) : null}
@@ -110,7 +112,7 @@ export default function BalancesScreen() {
         })}
         {simplifiedDebts.length === 0 ? (
           <Txt weight={600} color={colors.winkText} style={styles.settled}>
-            {paymentsSentence(0)}
+            {paymentsSentence(0, t)}
           </Txt>
         ) : null}
 
@@ -133,6 +135,7 @@ export default function BalancesScreen() {
           payable={payableForDebt(settling, settlements, currency)}
           creditorIsOffline={members.some((m) => m.id === settling.toMemberId && m.isOffline)}
           names={names}
+          currentMemberId={currentMemberId}
           currency={currency}
           onClose={() => setSettling(null)}
         />

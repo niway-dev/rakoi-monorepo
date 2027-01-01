@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/marea/avatar";
 import { Cta, IconButton, SmallButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
 import { Field, FormError } from "@/components/marea/field";
 import { Row } from "@/components/marea/row";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
@@ -23,6 +24,7 @@ function memberCaption(member: GroupMember, currentMemberId: string): string | n
 
 export default function GroupMembersScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { t } = useI18n();
   const detail = useGroupDetail(groupId);
   const addMember = useAddOfflineMember(groupId);
   const removeMember = useRemoveMember(groupId);
@@ -33,7 +35,9 @@ export default function GroupMembersScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={detail.isError ? errorMessage(detail.error, "No pudimos traer los miembros.") : null}
+        error={
+          detail.isError ? errorMessage(detail.error, "No pudimos traer los miembros.", t) : null
+        }
         onRetry={detail.refetch}
       />
     );
@@ -85,7 +89,11 @@ export default function GroupMembersScreen() {
         </View>
         {addMember.isError ? (
           <FormError>
-            {errorMessage(addMember.error, "No pudimos agregar a esa persona. Inténtalo otra vez.")}
+            {errorMessage(
+              addMember.error,
+              "No pudimos agregar a esa persona. Inténtalo otra vez.",
+              t,
+            )}
           </FormError>
         ) : null}
         {members.map((member, i) => (
@@ -116,7 +124,7 @@ export default function GroupMembersScreen() {
           loading={removeMember.isPending}
           error={
             removeMember.isError
-              ? errorMessage(removeMember.error, removeMemberFailure(members, currentMemberId))
+              ? errorMessage(removeMember.error, removeMemberFailure(members, currentMemberId), t)
               : null
           }
           onConfirm={() => removeMember.mutate(removing.id, { onSuccess: () => setRemoving(null) })}

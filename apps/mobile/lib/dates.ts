@@ -1,35 +1,57 @@
+import { catalogFor } from "@/i18n";
+import type { Locale } from "@/lib/locale-preference";
+
 /**
- * Spanish dates for the mobile screens. Month names are written here because the
- * short forms `Intl` returns differ between Hermes, JavaScriptCore and Node.
+ * Dates for the mobile screens. Month names are written here because the short
+ * forms `Intl` returns differ between Hermes, JavaScriptCore and Node.
  */
-const SHORT_MONTHS = [
-  "ene.",
-  "feb.",
-  "mar.",
-  "abr.",
-  "may.",
-  "jun.",
-  "jul.",
-  "ago.",
-  "set.",
-  "oct.",
-  "nov.",
-  "dic.",
-];
-const MONTHS = [
-  "enero",
-  "febrero",
-  "marzo",
-  "abril",
-  "mayo",
-  "junio",
-  "julio",
-  "agosto",
-  "setiembre",
-  "octubre",
-  "noviembre",
-  "diciembre",
-];
+const SHORT_MONTHS: Record<Locale, string[]> = {
+  es: [
+    "ene.",
+    "feb.",
+    "mar.",
+    "abr.",
+    "may.",
+    "jun.",
+    "jul.",
+    "ago.",
+    "set.",
+    "oct.",
+    "nov.",
+    "dic.",
+  ],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+};
+const MONTHS: Record<Locale, string[]> = {
+  es: [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "setiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+  ],
+  en: [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ],
+};
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -54,54 +76,58 @@ function daysFromToday(iso: string, now: Date): number {
   return Math.round((calendarDay(iso).getTime() - today.getTime()) / DAY);
 }
 
-/** "30 dic." */
-export function formatDay(iso: string): string {
+/** "30 dic." / "30 Dec" */
+export function formatDay(iso: string, locale: Locale): string {
   const day = calendarDay(iso);
-  return `${day.getDate()} ${SHORT_MONTHS[day.getMonth()]}`;
+  return `${day.getDate()} ${SHORT_MONTHS[locale][day.getMonth()]}`;
 }
 
 /** "Hoy", "Ayer" or "27 dic." */
-export function relativeDay(iso: string, now = new Date()): string {
+export function relativeDay(iso: string, locale: Locale, now = new Date()): string {
   const days = daysFromToday(iso, now);
-  if (days === 0) return "Hoy";
-  if (days === -1) return "Ayer";
-  return formatDay(iso);
+  const copy = catalogFor(locale).dates;
+  if (days === 0) return copy.today;
+  if (days === -1) return copy.yesterday;
+  return formatDay(iso, locale);
 }
 
 /** Age of an event: "Ahora", "5 min", "2 h", "Ayer", "4 d" or "20 dic." */
-export function timeAgo(iso: string, now = new Date()): string {
+export function timeAgo(iso: string, locale: Locale, now = new Date()): string {
   const elapsed = now.getTime() - new Date(iso).getTime();
-  if (elapsed < MINUTE) return "Ahora";
+  if (elapsed < MINUTE) return catalogFor(locale).dates.now;
   if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min`;
   if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)} h`;
-  if (elapsed < 2 * DAY) return "Ayer";
+  if (elapsed < 2 * DAY) return catalogFor(locale).dates.yesterday;
   if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)} d`;
-  return formatDay(iso);
+  return formatDay(iso, locale);
 }
 
 /** "Venció ayer", "Vence hoy", "Vence en 2 días". */
-export function dueLabel(iso: string, now = new Date()): string {
+export function dueLabel(iso: string, locale: Locale, now = new Date()): string {
   const days = daysFromToday(iso, now);
-  if (days === 0) return "Vence hoy";
-  if (days === 1) return "Vence mañana";
-  if (days > 1) return `Vence en ${days} días`;
-  if (days === -1) return "Venció ayer";
-  return `Venció hace ${-days} días`;
+  const copy = catalogFor(locale).dates;
+  if (days === 0) return copy.dueToday;
+  if (days === 1) return copy.dueTomorrow;
+  if (days > 1) return copy.dueInDays(days);
+  if (days === -1) return copy.dueYesterday;
+  return copy.dueDaysAgo(-days);
 }
 
 /** Span covered by a list of dates: "26 al 30 de diciembre". Empty without dates. */
-export function dateRange(isos: string[]): string {
+export function dateRange(isos: string[], locale: Locale): string {
   if (isos.length === 0) return "";
+  const copy = catalogFor(locale).dates;
+  const month = (day: Date) => MONTHS[locale][day.getMonth()]!;
   const days = isos.map(calendarDay).sort((a, b) => a.getTime() - b.getTime());
   const first = days[0]!;
   const last = days[days.length - 1]!;
-  const end = `${last.getDate()} de ${MONTHS[last.getMonth()]}`;
+  const end = copy.singleDay(last.getDate(), month(last));
   if (first.getTime() === last.getTime()) return end;
   const sameMonth =
     first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear();
   return sameMonth
-    ? `${first.getDate()} al ${end}`
-    : `${first.getDate()} de ${MONTHS[first.getMonth()]} al ${end}`;
+    ? copy.sameMonth(first.getDate(), last.getDate(), month(last))
+    : copy.crossMonth(first.getDate(), month(first), last.getDate(), month(last));
 }
 
 /** Month key the wallet API expects, e.g. "2026-12". */
@@ -109,8 +135,8 @@ export function monthKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-export function monthName(date = new Date()): string {
-  return MONTHS[date.getMonth()]!;
+export function monthName(locale: Locale, date = new Date()): string {
+  return MONTHS[locale][date.getMonth()]!;
 }
 
 /** The device's calendar day as the date-only value the API stores (UTC midnight). */

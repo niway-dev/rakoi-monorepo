@@ -41,7 +41,7 @@ export function inviteLimits(i: {
   const times = i.inviteMaxUses === 1 ? "vez" : "veces";
   return [
     i.inviteMaxUses === null ? null : `Usado ${i.inviteUseCount} de ${i.inviteMaxUses} ${times}`,
-    i.inviteExpiresAt ? `Vence el ${formatDay(i.inviteExpiresAt)}` : null,
+    i.inviteExpiresAt ? `Vence el ${formatDay(i.inviteExpiresAt, "es")}` : null,
   ]
     .filter(Boolean)
     .join(" · ");

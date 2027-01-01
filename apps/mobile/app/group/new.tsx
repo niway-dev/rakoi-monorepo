@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Cta } from "@/components/marea/buttons";
 import { Field, FormError } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { Segmented } from "@/components/marea/segmented";
 import { Caption } from "@/components/marea/text";
@@ -18,6 +19,7 @@ const CURRENCY_OPTIONS: { value: Currency; label: string }[] = [
 ];
 
 export default function NewGroupScreen() {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [currencyCode, setCurrencyCode] = useState<Currency>(CURRENCIES.PEN);
@@ -35,7 +37,8 @@ export default function NewGroupScreen() {
       { name: trimmed, description: description.trim() || undefined, currencyCode },
       {
         onSuccess: (group) => router.replace(`/group/${group.id}`),
-        onError: (e) => setError(errorMessage(e, "No pudimos crear el grupo. Inténtalo otra vez.")),
+        onError: (e) =>
+          setError(errorMessage(e, "No pudimos crear el grupo. Inténtalo otra vez.", t)),
       },
     );
   }

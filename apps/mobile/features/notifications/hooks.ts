@@ -1,5 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useI18n } from "@/components/marea/i18n";
+
 import { getGroupExpenses } from "@/features/expenses/api";
 import { unwrap } from "@/features/expenses/envelope";
 import { groupKeys, useGroups } from "@/features/expenses/hooks";
@@ -47,6 +49,7 @@ function useAllBalances() {
  * `isError` then tells the screen to say that something is missing.
  */
 export function useFeed() {
+  const { t } = useI18n();
   const balances = useAllBalances();
   const notifications = useQuery({
     queryKey: notificationKeys.list,
@@ -68,7 +71,7 @@ export function useFeed() {
     select: (data) => new Set(data.received.map((r) => r.friendshipId)),
   });
   return {
-    items: buildFeed(balances.data, notifications.data ?? [], pendingRequests.data ?? null),
+    items: buildFeed(balances.data, notifications.data ?? [], pendingRequests.data ?? null, t),
     isPending: balances.isPending || notifications.isPending,
     isError: balances.isError || notifications.isError,
     refetch: () =>

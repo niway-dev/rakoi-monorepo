@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { BarRow } from "@/components/marea/bar-row";
 import { IconButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
 import { CardFact, MoneyCard } from "@/components/marea/number-card";
 import { PageTitle, Screen, SectionHeading, StackHeader } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
@@ -17,6 +18,7 @@ import { shortNames } from "@/lib/names";
 
 export default function ExpenseScreen() {
   const { groupId, expenseId } = useLocalSearchParams<{ groupId: string; expenseId: string }>();
+  const { locale, t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupExpenses(groupId);
   const [deleting, setDeleting] = useState(false);
@@ -27,7 +29,7 @@ export default function ExpenseScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos abrir el gasto.") : null}
+        error={error ? errorMessage(error, "No pudimos abrir el gasto.", t) : null}
         onRetry={refresh}
       />
     );
@@ -39,7 +41,7 @@ export default function ExpenseScreen() {
 
   const { group, members, currentMemberId } = detail.data;
   const currency = group.currencyCode;
-  const names = shortNames(members, currentMemberId);
+  const names = shortNames(members, currentMemberId, t);
   const mine = myShare(expense, currentMemberId);
 
   return (
@@ -57,7 +59,7 @@ export default function ExpenseScreen() {
         }
         onRefresh={refresh}
       >
-        <PageTitle subtitle={`${group.name} · ${formatDay(expense.createdAt)}`}>
+        <PageTitle subtitle={`${group.name} · ${formatDay(expense.createdAt, locale)}`}>
           {expense.description}
         </PageTitle>
         <MoneyCard
@@ -66,7 +68,7 @@ export default function ExpenseScreen() {
           label="Costó"
           footer={
             <>
-              <CardFact>{paidBySentence(expense.paidBy, names)}</CardFact>
+              <CardFact>{paidBySentence(expense.paidBy, names, currentMemberId, t)}</CardFact>
               <CardFact>
                 {mine > 0 ? `Tu parte · ${formatAmount(mine, currency)}` : "No te toca"}
               </CardFact>

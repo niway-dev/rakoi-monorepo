@@ -6,6 +6,7 @@ import { AmountInput } from "@/components/marea/amount-input";
 import { Cta } from "@/components/marea/buttons";
 import { Field, FormError } from "@/components/marea/field";
 import { Sheet, SheetCancel } from "@/components/marea/sheet";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { errorMessage } from "@/lib/error-message";
@@ -23,6 +24,7 @@ export function SettleSheet({
   payable,
   creditorIsOffline,
   names,
+  currentMemberId,
   currency,
   onClose,
 }: {
@@ -35,16 +37,26 @@ export function SettleSheet({
   /** Nobody can confirm the payment until that person has an account. */
   creditorIsOffline: boolean;
   names: Record<string, string>;
+  currentMemberId: string;
   currency: string;
   onClose: () => void;
 }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const [amount, setAmount] = useState(centsToInput(payable));
   const [method, setMethod] = useState<PaymentMethod>(PAYMENT_METHOD_OPTIONS[0]!);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const settle = useSettleDebt(groupId);
-  const hint = settleHint({ debt, pending, payable, creditorIsOffline, names, currency });
+  const hint = settleHint({
+    debt,
+    pending,
+    payable,
+    creditorIsOffline,
+    names,
+    currency,
+    t,
+  });
 
   function handleConfirm() {
     const payAmount = parseAmountToCents(amount);
@@ -70,7 +82,7 @@ export function SettleSheet({
       {
         onSuccess: onClose,
         onError: (e) =>
-          setError(errorMessage(e, "No pudimos registrar el pago. Inténtalo otra vez.")),
+          setError(errorMessage(e, "No pudimos registrar el pago. Inténtalo otra vez.", t)),
       },
     );
   }
@@ -78,7 +90,7 @@ export function SettleSheet({
   return (
     <Sheet label="Registrar pago" onClose={onClose}>
       <Txt weight={500} style={styles.title}>
-        {settleTitle(debt, names)}
+        {settleTitle(debt, names, currentMemberId, t)}
       </Txt>
       <AmountInput label="Monto a pagar" value={amount} onChange={setAmount} currency={currency} />
       {hint ? <Caption style={styles.hint}>{hint}</Caption> : null}

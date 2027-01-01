@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AmountInput } from "@/components/marea/amount-input";
+import { useI18n } from "@/components/marea/i18n";
 import { Cta, IconButton, TextButton } from "@/components/marea/buttons";
 import { Field, FormError, RowAmountInput } from "@/components/marea/field";
 import { Icon } from "@/components/marea/icon";
@@ -68,10 +69,11 @@ export function ExpenseForm({
   onDelete?: () => void;
 }) {
   const { colors } = useMarea();
+  const { locale, t } = useI18n();
   const { group, members, currentMemberId } = detail;
   const currency = group.currencyCode;
   const memberIds = members.map((m) => m.id);
-  const names = shortNames(members, currentMemberId);
+  const names = shortNames(members, currentMemberId, t);
   const initialMode = resolveSplitMode(initial?.splitType);
 
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -120,7 +122,7 @@ export function ExpenseForm({
     extrasMap: new Map(Object.entries(extrasCents).filter(([, extra]) => extra > 0)),
     currency,
   };
-  const check = validateSplit(splitInputs);
+  const check = validateSplit(splitInputs, t);
   const parts: Record<string, number> = check.valid
     ? Object.fromEntries(buildSplits(splitInputs).map((s) => [s.memberId, s.amount]))
     : {};
@@ -133,11 +135,13 @@ export function ExpenseForm({
 
   const payer = payerId
     ? (names[payerId] ?? initial?.paidBy[0]?.displayName ?? "")
-    : payerLabel(initial!, names);
+    : payerLabel(initial!, names, t);
 
   const payerSentence = paidBySentence(
     payerId ? [{ memberId: payerId, displayName: payer, amount: cents }] : initial!.paidBy,
     names,
+    currentMemberId,
+    t,
   );
 
   function handleSubmit() {
@@ -199,7 +203,7 @@ export function ExpenseForm({
             initial ? (
               <>
                 <CardLink label={payerSentence} onPress={() => setChoosing("payer")} />
-                <CardFact>{formatDay(initial.createdAt)}</CardFact>
+                <CardFact>{formatDay(initial.createdAt, locale)}</CardFact>
               </>
             ) : (
               <>
@@ -267,6 +271,7 @@ export function ExpenseForm({
                 cents - Object.values(amountsCents).reduce((sum, part) => sum + part, 0),
                 cents,
                 currency,
+                t,
               )}
             </Caption>
             {members.map((member) => (
@@ -293,7 +298,9 @@ export function ExpenseForm({
                     extras: extrasCents,
                     count: memberIds.length,
                     names,
+                    currentMemberId,
                     currency,
+                    t,
                   })}
             </Caption>
             {members.map((member) => (

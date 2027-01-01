@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)).replace(/\/$/, "") } },
   test: {
-    include: ["lib/**/*.test.ts", "features/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "features/**/*.test.ts", "i18n/**/*.test.ts"],
     environment: "node",
     // Processed by Vite so `vi.mock` reaches the native modules the Expo client imports.
     server: { deps: { inline: ["@better-auth/expo"] } },

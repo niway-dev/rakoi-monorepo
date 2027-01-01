@@ -1,21 +1,24 @@
 import { router } from "expo-router";
-import { Languages, LogOut, Moon } from "lucide-react-native";
+import { LogOut } from "lucide-react-native";
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { FormError } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { Icon } from "@/components/marea/icon";
 import { ValueRow } from "@/components/marea/row";
-import { PageTitle, Screen, TabHeader } from "@/components/marea/screen";
-import { OptionSheet } from "@/components/marea/sheet";
+import { PageTitle, Screen, SectionHeading, TabHeader } from "@/components/marea/screen";
+import { Segmented } from "@/components/marea/segmented";
 import { useMarea } from "@/components/marea/theme";
 import { signOut, useSession } from "@/lib/auth-client";
+import { LOCALES } from "@/lib/locale-preference";
 import { queryClient } from "@/lib/query-client";
-import { THEME_LABELS, THEME_PREFERENCES } from "@/lib/theme-preference";
+import { THEME_PREFERENCES } from "@/lib/theme-preference";
 
 export default function SettingsScreen() {
   const { colors, preference, setPreference } = useMarea();
+  const { locale, setLocale, t } = useI18n();
   const { data: session } = useSession();
-  const [choosingTheme, setChoosingTheme] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +28,7 @@ export default function SettingsScreen() {
     const result = await signOut().catch(() => null);
     setLeaving(false);
     if (!result || result.error) {
-      setError("No pudimos cerrar tu sesión. Inténtalo otra vez.");
+      setError(t.settings.signOutError);
       return;
     }
     // The next account on this phone must not see this one's data.
@@ -34,45 +37,43 @@ export default function SettingsScreen() {
   }
 
   return (
-    <>
-      <Screen header={<TabHeader title="Ajustes" />}>
-        <PageTitle subtitle={session?.user.email} gap={20}>
-          {session?.user.name ?? ""}
-        </PageTitle>
-        <ValueRow
-          strong="label"
-          minHeight={64}
-          left={<Icon icon={Moon} size={22} color={colors.text2} />}
-          label="Tema"
-          value={THEME_LABELS[preference]}
-          onPress={() => setChoosingTheme(true)}
-        />
-        <ValueRow
-          strong="label"
-          minHeight={64}
-          left={<Icon icon={Languages} size={22} color={colors.text2} />}
-          label="Idioma"
-          value="Español"
-        />
+    <Screen header={<TabHeader title={t.settings.title} />}>
+      <PageTitle subtitle={session?.user.email} gap={12}>
+        {session?.user.name ?? ""}
+      </PageTitle>
+      <SectionHeading top={8} bottom={8}>
+        {t.settings.language}
+      </SectionHeading>
+      <Segmented
+        label={t.settings.language}
+        options={LOCALES.map((value) => ({ value, label: t.settings.languages[value] }))}
+        value={locale}
+        onChange={setLocale}
+      />
+      <SectionHeading top={20} bottom={8}>
+        {t.settings.theme}
+      </SectionHeading>
+      <Segmented
+        label={t.settings.theme}
+        options={THEME_PREFERENCES.map((value) => ({ value, label: t.themes[value] }))}
+        value={preference}
+        onChange={setPreference}
+      />
+      <View style={styles.signOut}>
         <ValueRow
           strong="label"
           minHeight={64}
           left={<Icon icon={LogOut} size={22} color={colors.text2} />}
-          label={leaving ? "Cerrando sesión…" : "Cerrar sesión"}
+          label={leaving ? t.settings.signingOut : t.settings.signOut}
           onPress={leaving ? undefined : handleSignOut}
           last
         />
-        <FormError>{error}</FormError>
-      </Screen>
-      {choosingTheme ? (
-        <OptionSheet
-          title="Tema"
-          options={THEME_PREFERENCES.map((value) => ({ value, label: THEME_LABELS[value] }))}
-          selected={preference}
-          onSelect={setPreference}
-          onClose={() => setChoosingTheme(false)}
-        />
-      ) : null}
-    </>
+      </View>
+      <FormError>{error}</FormError>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  signOut: { paddingTop: 20 },
+});

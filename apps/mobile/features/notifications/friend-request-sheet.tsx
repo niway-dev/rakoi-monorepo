@@ -4,6 +4,7 @@ import { Cta } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
 import { Sheet, SheetCancel } from "@/components/marea/sheet";
 import { Title } from "@/components/marea/text";
+import { useI18n } from "@/components/marea/i18n";
 import { errorMessage } from "@/lib/error-message";
 import { useAnswerFriendRequest } from "./hooks";
 
@@ -18,6 +19,7 @@ export function FriendRequestSheet({
   onAnswered: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const answer = useAnswerFriendRequest();
   const respond = (accept: boolean) =>
     answer.mutate({ friendshipId, accept }, { onSuccess: onAnswered });
@@ -27,7 +29,7 @@ export function FriendRequestSheet({
       <Title size={20} style={styles.title}>{`${who} quiere agregarte a sus amigos`}</Title>
       <FormError>
         {answer.isError
-          ? errorMessage(answer.error, "No pudimos enviar tu respuesta. Inténtalo otra vez.")
+          ? errorMessage(answer.error, "No pudimos enviar tu respuesta. Inténtalo otra vez.", t)
           : null}
       </FormError>
       <View style={styles.actions}>

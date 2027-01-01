@@ -3,6 +3,7 @@ import { Ellipsis, Share2, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 
 import { IconButton, TextButton } from "@/components/marea/buttons";
+import { useI18n } from "@/components/marea/i18n";
 import { Fab } from "@/components/marea/fab";
 import { People } from "@/components/marea/icon";
 import { CardFact, CardLink, MoneyCard } from "@/components/marea/number-card";
@@ -21,6 +22,7 @@ import { plural } from "@/lib/plural";
 
 export default function GroupScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const { locale, t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupExpenses(groupId);
   const [showingMore, setShowingMore] = useState(false);
@@ -34,7 +36,7 @@ export default function GroupScreen() {
     return (
       <PendingScreen
         header={<StackHeader />}
-        error={error ? errorMessage(error, "No pudimos abrir el grupo.") : null}
+        error={error ? errorMessage(error, "No pudimos abrir el grupo.", t) : null}
         onRetry={refresh}
       />
     );
@@ -43,7 +45,7 @@ export default function GroupScreen() {
   const { group, members, currentMemberId } = detail.data;
   const { expenses, totalExpenses, memberBreakdown } = balances.data;
   const currency = group.currencyCode;
-  const names = shortNames(members, currentMemberId);
+  const names = shortNames(members, currentMemberId, t);
   const balance = memberBreakdown.find((m) => m.memberId === currentMemberId)?.balance ?? 0;
   const amount = Math.abs(balance);
 
@@ -70,7 +72,7 @@ export default function GroupScreen() {
         onRefresh={refresh}
       >
         <PageTitle
-          subtitle={`${plural(members.length, "persona")} · ${plural(expenses.length, "gasto")}`}
+          subtitle={`${plural(members.length, t.nouns.people)} · ${plural(expenses.length, t.nouns.expenses)}`}
         >
           {group.name}
         </PageTitle>
@@ -106,7 +108,7 @@ export default function GroupScreen() {
               key={expense.id}
               minHeight={70}
               title={expense.description}
-              caption={`${payerLabel(expense, names)} · ${formatDay(expense.createdAt)}`}
+              caption={`${payerLabel(expense, names, t)} · ${formatDay(expense.createdAt, locale)}`}
               right={
                 <RowFigure
                   caption={

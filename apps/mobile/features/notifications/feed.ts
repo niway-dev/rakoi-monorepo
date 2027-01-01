@@ -1,6 +1,7 @@
 import { myShare, pendingPayments } from "@/features/expenses/expense-view";
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { BalancesData } from "@/features/expenses/types";
+import type { Catalog } from "@/i18n";
 import { formatAmount, splitAmount } from "@/lib/format";
 import { firstName, joinNames } from "@/lib/names";
 import { notificationCopy, notificationTarget } from "./copy";
@@ -43,7 +44,7 @@ function paymentItems({ group, balances }: GroupBalances): FeedItem[] {
   }));
 }
 
-function expenseItems({ group, balances }: GroupBalances, now: Date): FeedItem[] {
+function expenseItems({ group, balances }: GroupBalances, now: Date, t: Catalog): FeedItem[] {
   const { currentMemberId, currencyCode, expenses } = balances;
   return expenses
     .filter((e) => !e.paidBy.some((p) => p.memberId === currentMemberId))
@@ -57,7 +58,10 @@ function expenseItems({ group, balances }: GroupBalances, now: Date): FeedItem[]
         id: e.id,
         groupId: group.id,
         who: e.paidBy[0]?.displayName ?? group.name,
-        title: `${joinNames(e.paidBy.map((p) => firstName(p.displayName)))} pagó ${e.description}`,
+        title: `${joinNames(
+          e.paidBy.map((p) => firstName(p.displayName)),
+          t,
+        )} pagó ${e.description}`,
         detail: `${formatAmount(e.amount, currencyCode)}, ${part}`,
         createdAt: e.createdAt,
         unread: false,
@@ -68,9 +72,10 @@ function expenseItems({ group, balances }: GroupBalances, now: Date): FeedItem[]
 function notificationItem(
   n: NotificationRow,
   pendingRequests: ReadonlySet<string> | null,
+  t: Catalog,
 ): FeedItem {
   const target = notificationTarget(n);
-  const copy = notificationCopy(n);
+  const copy = notificationCopy(n, t);
   const answered =
     target?.kind === "friend-request" &&
     (pendingRequests ? !pendingRequests.has(target.friendshipId) : n.isRead);
@@ -95,12 +100,13 @@ export function buildFeed(
   groups: GroupBalances[],
   notifications: NotificationRow[],
   pendingRequests: ReadonlySet<string> | null,
+  t: Catalog,
   now = new Date(),
 ): FeedItem[] {
   const items: FeedItem[] = [
     ...groups.flatMap(paymentItems),
-    ...groups.flatMap((g) => expenseItems(g, now)),
-    ...notifications.map((n) => notificationItem(n, pendingRequests)),
+    ...groups.flatMap((g) => expenseItems(g, now, t)),
+    ...notifications.map((n) => notificationItem(n, pendingRequests, t)),
   ];
   return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }

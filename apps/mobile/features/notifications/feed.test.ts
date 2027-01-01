@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { es } from "@/i18n/es";
+
 import type { BalancesData } from "@/features/expenses/types";
 import { buildFeed } from "./feed";
 import type { NotificationRow } from "./types";
@@ -73,7 +75,7 @@ describe("buildFeed", () => {
         },
       ],
     });
-    const feed = buildFeed([{ group, balances: data }], [notification], null, now);
+    const feed = buildFeed([{ group, balances: data }], [notification], null, es, now);
     expect(feed.map((i) => `${i.kind}:${i.id}`)).toEqual([
       "payment:p1",
       "expense:e1",
@@ -83,7 +85,7 @@ describe("buildFeed", () => {
 
   it("says who paid and what your part is", () => {
     const data = balances({ expenses: [expense("e1", "lucia", "2026-12-30T15:00:00.000Z")] });
-    expect(buildFeed([{ group, balances: data }], [], null, now)[0]).toMatchObject({
+    expect(buildFeed([{ group, balances: data }], [], null, es, now)[0]).toMatchObject({
       who: "Lucía Torres",
       title: "Lucía pagó Gasto e1",
       detail: "S/ 218.00, tu parte 45.00",
@@ -97,7 +99,7 @@ describe("buildFeed", () => {
         expense("old", "lucia", "2026-11-01T15:00:00.000Z"),
       ],
     });
-    expect(buildFeed([{ group, balances: data }], [], null, now)).toEqual([]);
+    expect(buildFeed([{ group, balances: data }], [], null, es, now)).toEqual([]);
   });
 
   it("offers to answer a friend request only while it is pending", () => {
@@ -108,7 +110,7 @@ describe("buildFeed", () => {
       data: JSON.stringify({ friendship_id: "f1" }),
     };
     const build = (isRead: boolean, pending: Set<string> | null) => {
-      const item = buildFeed([], [{ ...request, isRead }], pending, now)[0]!;
+      const item = buildFeed([], [{ ...request, isRead }], pending, es, now)[0]!;
       return item.kind === "notification" && item.target ? item.detail : null;
     };
     expect(build(true, new Set(["f1"]))).toBe("Toca para responder");

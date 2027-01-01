@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import { SmallButton, TextButton } from "@/components/marea/buttons";
 import { FormError } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { PageTitle, Screen, StackHeader } from "@/components/marea/screen";
 import { ConfirmSheet } from "@/components/marea/sheet";
 import { Notice, PendingScreen } from "@/components/marea/states";
@@ -27,6 +28,7 @@ interface FriendRequest {
 }
 
 export default function ActivityScreen() {
+  const { t } = useI18n();
   const feed = useFeed();
   const confirmPayment = useAnswerPayment();
   const disputePayment = useAnswerPayment();
@@ -74,12 +76,13 @@ export default function ActivityScreen() {
             {errorMessage(
               confirmPayment.error,
               "No pudimos confirmar el pago. Inténtalo otra vez.",
+              t,
             )}
           </FormError>
         ) : null}
         {markAllRead.isError ? (
           <FormError>
-            {errorMessage(markAllRead.error, "No pudimos marcar todo como leído.")}
+            {errorMessage(markAllRead.error, "No pudimos marcar todo como leído.", t)}
           </FormError>
         ) : null}
         {feed.items.map((item, i) => (
@@ -141,7 +144,7 @@ export default function ActivityScreen() {
           loading={disputePayment.isPending}
           error={
             disputePayment.isError
-              ? errorMessage(disputePayment.error, "No pudimos enviar tu respuesta.")
+              ? errorMessage(disputePayment.error, "No pudimos enviar tu respuesta.", t)
               : null
           }
           onConfirm={() =>

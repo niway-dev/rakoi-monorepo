@@ -10,6 +10,7 @@ import { Field } from "@/components/marea/field";
 import { Row, RowFigure } from "@/components/marea/row";
 import { Screen, TabHeader } from "@/components/marea/screen";
 import { Notice, PendingScreen } from "@/components/marea/states";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Txt } from "@/components/marea/text";
 import { useGroups } from "@/features/expenses/hooks";
@@ -22,13 +23,14 @@ import { plural } from "@/lib/plural";
 
 function GroupRow({ group, last }: { group: GroupSummary; last: boolean }) {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const { userBalance: balance } = group;
   return (
     <Row
       minHeight={74}
       left={<Avatar letters={groupInitials(group.name)} />}
       title={group.name}
-      caption={plural(group.memberCount, "persona")}
+      caption={plural(group.memberCount, t.nouns.people)}
       right={
         balance === 0 ? (
           <Caption weight={600} color={colors.winkText}>

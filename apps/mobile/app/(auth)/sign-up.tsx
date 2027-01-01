@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 
 import { Field } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { AuthScreen } from "@/features/auth/auth-screen";
 import { signUp } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/error-message";
@@ -9,6 +10,7 @@ import { authErrorMessage } from "@/lib/error-message";
 const MIN_PASSWORD_LENGTH = 8;
 
 export default function SignUpScreen() {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,7 +23,7 @@ export default function SignUpScreen() {
       return "Completa todos los campos.";
     }
     if (password.length < MIN_PASSWORD_LENGTH)
-      return authErrorMessage({ code: "PASSWORD_TOO_SHORT" });
+      return authErrorMessage({ code: "PASSWORD_TOO_SHORT" }, t);
     if (password !== confirmation) return "Las contraseñas no coinciden.";
     return null;
   }
@@ -36,10 +38,10 @@ export default function SignUpScreen() {
     setLoading(true);
     try {
       const result = await signUp.email({ name: name.trim(), email: email.trim(), password });
-      if (result.error) setError(authErrorMessage(result.error));
+      if (result.error) setError(authErrorMessage(result.error, t));
       else router.replace("/(tabs)");
     } catch {
-      setError(authErrorMessage());
+      setError(authErrorMessage(undefined, t));
     }
     setLoading(false);
   }

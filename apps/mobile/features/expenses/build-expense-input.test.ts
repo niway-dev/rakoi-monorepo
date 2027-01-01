@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { es } from "@/i18n/es";
 import {
   buildPayers,
   buildSplits,
@@ -92,32 +93,36 @@ describe("buildSplits", () => {
 
 describe("validateSplit", () => {
   it("rejects a non-positive total", () => {
-    expect(validateSplit(inputs({ cents: 0 })).valid).toBe(false);
+    expect(validateSplit(inputs({ cents: 0 }), es).valid).toBe(false);
   });
 
   it("even: needs at least one selected member", () => {
-    expect(validateSplit(inputs({ splitMode: "even", selectedIds: [] })).valid).toBe(false);
-    expect(validateSplit(inputs({ splitMode: "even", selectedIds: ["a"] })).valid).toBe(true);
+    expect(validateSplit(inputs({ splitMode: "even", selectedIds: [] }), es).valid).toBe(false);
+    expect(validateSplit(inputs({ splitMode: "even", selectedIds: ["a"] }), es).valid).toBe(true);
   });
 
   it("amounts: must sum to the total to the céntimo, with a helpful message otherwise", () => {
     expect(
-      validateSplit(inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1000 } })).valid,
+      validateSplit(inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1000 } }), es)
+        .valid,
     ).toBe(true);
 
     const short = validateSplit(
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 600 } }),
+      es,
     );
     expect(short.valid).toBe(false);
     expect(short.message).toBe("Faltan S/ 4.00 por asignar.");
 
     const byOne = validateSplit(
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 500, b: 499 } }),
+      es,
     );
     expect(byOne).toEqual({ valid: false, message: "Faltan S/ 0.01 por asignar." });
 
     const over = validateSplit(
       inputs({ splitMode: "amounts", cents: 1000, amountsCents: { a: 1200 } }),
+      es,
     );
     expect(over.valid).toBe(false);
     expect(over.message).toBe("Te pasaste por S/ 2.00.");
@@ -125,12 +130,16 @@ describe("validateSplit", () => {
 
   it("extras: total extras cannot equal or exceed the total", () => {
     expect(
-      validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 1000]]) }))
-        .valid,
+      validateSplit(
+        inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 1000]]) }),
+        es,
+      ).valid,
     ).toBe(false);
     expect(
-      validateSplit(inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }))
-        .valid,
+      validateSplit(
+        inputs({ splitMode: "extras", cents: 1000, extrasMap: new Map([["a", 200]]) }),
+        es,
+      ).valid,
     ).toBe(true);
   });
 });

@@ -2,11 +2,13 @@ import { router } from "expo-router";
 import { useState } from "react";
 
 import { Field } from "@/components/marea/field";
+import { useI18n } from "@/components/marea/i18n";
 import { AuthScreen } from "@/features/auth/auth-screen";
 import { signIn } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/error-message";
 
 export default function SignInScreen() {
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -23,10 +25,10 @@ export default function SignInScreen() {
     setLoading(true);
     try {
       const result = await signIn.email({ email: email.trim(), password });
-      if (result.error) setError(authErrorMessage(result.error));
+      if (result.error) setError(authErrorMessage(result.error, t));
       else router.replace("/(tabs)");
     } catch {
-      setError(authErrorMessage());
+      setError(authErrorMessage(undefined, t));
     }
     setLoading(false);
   }

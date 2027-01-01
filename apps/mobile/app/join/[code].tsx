@@ -10,6 +10,7 @@ import { HeroScreen } from "@/components/marea/hero-screen";
 import { Icon } from "@/components/marea/icon";
 import { SectionHeading, StackHeader, goBack } from "@/components/marea/screen";
 import { PendingScreen } from "@/components/marea/states";
+import { useI18n } from "@/components/marea/i18n";
 import { useMarea } from "@/components/marea/theme";
 import { Caption, Title, Txt } from "@/components/marea/text";
 import { groupIntro } from "@/features/invites/group-intro";
@@ -25,6 +26,7 @@ import { initials } from "@/lib/names";
  */
 export default function InvitationScreen() {
   const { colors } = useMarea();
+  const { t } = useI18n();
   const params = useLocalSearchParams<{ code: string }>();
   const code = extractInviteCode(params.code ?? "");
   const preview = useInvitePreview(code);
@@ -35,7 +37,7 @@ export default function InvitationScreen() {
     let error: string | null = null;
     if (!code) error = "El enlace de invitación no es válido.";
     else if (preview.isError) {
-      error = errorMessage(preview.error, "No pudimos abrir la invitación.", {
+      error = errorMessage(preview.error, "No pudimos abrir la invitación.", t, {
         "Not found": "Ese código no existe o ya venció.",
       });
     }
@@ -117,7 +119,7 @@ export default function InvitationScreen() {
       ) : null}
       {join.isError ? (
         <FormError>
-          {errorMessage(join.error, "No pudimos unirte al grupo. Inténtalo otra vez.")}
+          {errorMessage(join.error, "No pudimos unirte al grupo. Inténtalo otra vez.", t)}
         </FormError>
       ) : null}
       {alreadyMember ? (
