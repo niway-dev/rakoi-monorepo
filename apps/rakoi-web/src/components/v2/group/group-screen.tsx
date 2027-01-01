@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -8,13 +8,13 @@ import type { GroupDetailResult } from "@rakoi/api-contract";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
 import { colors, typography } from "@rakoi/web-ui/lib/tokens.stylex";
 import { Button } from "@rakoi/web-ui/v2";
-import { CurrencyBalancesPanel } from "@/components/settlements/currency-balances-panel";
 import { groupBalancesQueryOptions } from "@/hooks/use-group-balances";
 import { BalanceCard } from "./balance-card";
 import { buildExpenseMatrix, groupCurrencies } from "./expense-matrix";
 import { ExpensesSection, type ExpensesView } from "./expenses-section";
 import { memberNames } from "./member-names";
 import { RecurringSection } from "./recurring-section";
+import { SettleUpSection } from "./settle-up/settle-up-section";
 
 /** The width under which the shell hides its sidebar, and with it its Add button. */
 const PHONE = "@media (max-width: 887px)";
@@ -75,25 +75,22 @@ const styles = stylex.create({
     minWidth: 0,
   },
   side: {
+    display: "flex",
     flexBasis: 272,
+    flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1,
+    gap: 20,
     minWidth: 0,
-  },
-  below: {
-    paddingBlockStart: 32,
   },
 });
 
 export function GroupScreen({
   detail,
   onOpenPeople,
-  children,
 }: {
   detail: GroupDetailResult;
   onOpenPeople: () => void;
-  /** Rendered under the screen's own content. */
-  children?: ReactNode;
 }) {
   const { group, members, currentMemberId } = detail;
   const t = useTranslations("groupScreen");
@@ -146,6 +143,8 @@ export function GroupScreen({
   });
 
   const isAdmin = members.find((member) => member.id === currentMemberId)?.role === "admin";
+  const status = balances.isPending ? "loading" : data ? "ready" : "failed";
+  const retry = () => void balances.refetch();
 
   return (
     <div {...stylex.props(styles.root)}>
@@ -181,7 +180,7 @@ export function GroupScreen({
       </header>
 
       {/* The group's own figures add currencies together, so without the
-          balances there is no card. The expenses section offers the retry. */}
+          balances there is no card. The sections below offer the retry. */}
       {ownBalances.length === currencies.length && (
         <BalanceCard
           group={group}
@@ -190,15 +189,14 @@ export function GroupScreen({
           totals={matrix.totals}
         />
       )}
-      <CurrencyBalancesPanel simplifiedDebtsByCurrency={data?.simplifiedDebtsByCurrency} />
 
       <div {...stylex.props(styles.columns)}>
         <section {...stylex.props(styles.main)}>
           <ExpensesSection
             groupId={group.id}
             matrix={matrix}
-            status={balances.isPending ? "loading" : data ? "ready" : "failed"}
-            onRetry={() => void balances.refetch()}
+            status={status}
+            onRetry={retry}
             view={view}
             onViewChange={(next) =>
               void navigate({
@@ -218,6 +216,16 @@ export function GroupScreen({
           />
         </section>
         <div {...stylex.props(styles.side)}>
+          <SettleUpSection
+            groupId={group.id}
+            groupCurrency={group.currencyCode}
+            currentMemberId={currentMemberId}
+            members={members}
+            names={names}
+            data={data ?? undefined}
+            status={status}
+            onRetry={retry}
+          />
           <RecurringSection
             groupId={group.id}
             currencyCode={group.currencyCode}
@@ -227,8 +235,6 @@ export function GroupScreen({
           />
         </div>
       </div>
-
-      {children && <div {...stylex.props(styles.below)}>{children}</div>}
     </div>
   );
 }
