@@ -71,7 +71,7 @@ describe("generateBillingPeriod", () => {
       {
         userId: "u-ana",
         type: "expense_added",
-        title: "Rent — S/9.00",
+        title: "Rent — $9.00",
         body: "New billing period in Depa",
         data: { group_id: "g1", config_id: "c1" },
       },
@@ -150,15 +150,45 @@ describe("generateBillingPeriod", () => {
     expect(repos.written()).toEqual([]);
   });
 
-  it.each(["already_created", "stale"] as const)(
-    "reports a cycle that someone else wrote first (%s)",
-    async (status) => {
-      const repos = setup();
-      vi.mocked(repos.cycleRepo.createCycle).mockResolvedValue({ status });
+  it("reports a cycle that someone else wrote first", async () => {
+    const repos = setup();
+    vi.mocked(repos.cycleRepo.createCycle).mockResolvedValue({ status: "already_created" });
 
-      expect(await fail(repos)).toMatchObject({ _tag: "CycleAlreadyCreated" });
-    },
-  );
+    expect(await fail(repos)).toMatchObject({ _tag: "CycleAlreadyCreated", reason: "today" });
+  });
+
+  it("reads again and uses the new date when the schedule changed under it", async () => {
+    const repos = setup();
+    vi.mocked(repos.configRepo.findById)
+      .mockResolvedValueOnce(config())
+      .mockResolvedValue(config({ billingDay: 10, nextDueDate: day("2027-02-10") }));
+    vi.mocked(repos.cycleRepo.createCycle).mockResolvedValueOnce({ status: "stale" });
+
+    await run(repos);
+
+    expect(repos.written().map((c) => c.periodStart)).toEqual([
+      day("2027-02-01"),
+      day("2027-02-10"),
+    ]);
+  });
+
+  it("says it is inactive when it was paused under it", async () => {
+    const repos = setup();
+    vi.mocked(repos.configRepo.findById)
+      .mockResolvedValueOnce(config())
+      .mockResolvedValue(config({ isActive: false }));
+    vi.mocked(repos.cycleRepo.createCycle).mockResolvedValue({ status: "stale" });
+
+    expect(await fail(repos)).toMatchObject({ _tag: "ConfigInactive" });
+  });
+
+  it("gives up when it keeps changing", async () => {
+    const repos = setup();
+    vi.mocked(repos.cycleRepo.createCycle).mockResolvedValue({ status: "stale" });
+
+    expect(await fail(repos)).toMatchObject({ _tag: "InternalError" });
+    expect(repos.written()).toHaveLength(2);
+  });
 
   it.each([
     ["payer_left", config({ payerId: "m-gone" })],
@@ -172,6 +202,15 @@ describe("generateBillingPeriod", () => {
       }),
     ],
     ["split_mismatch", config({ splitMode: "custom", customSplits: "not json" })],
+    ["split_mismatch", config({ splitMode: "custom", customSplits: "null" })],
+    // One cent short, below zero, and text instead of numbers.
+    ...[{ "m-ana": 450, "m-beto": 449 }, { "m-ana": -100, "m-beto": 1000 }, { "m-ana": "900" }].map(
+      (split) =>
+        [
+          "split_mismatch",
+          config({ splitMode: "custom", customSplits: JSON.stringify(split) }),
+        ] as const,
+    ),
     ["invalid_schedule", config({ frequency: "daily" })],
   ] as const)("creates nothing and does not pause when %s", async (reason, broken) => {
     const repos = setup();
@@ -187,6 +226,16 @@ describe("generateBillingPeriod", () => {
     vi.mocked(repos.memberRepo.verifyActiveMembership).mockResolvedValue(null);
 
     expect(await fail(repos)).toMatchObject({ _tag: "NotMember" });
+  });
+
+  it("is for admins only", async () => {
+    const repos = setup();
+    vi.mocked(repos.memberRepo.verifyActiveMembership).mockResolvedValue(
+      makeMember({ id: beto.memberId, groupId: "g1", userId: beto.userId, role: "member" }),
+    );
+
+    expect(await fail(repos)).toMatchObject({ _tag: "NotAdmin" });
+    expect(repos.written()).toEqual([]);
   });
 
   it("fails with ConfigNotFound when config belongs to different group", async () => {
@@ -206,7 +255,7 @@ describe("generateBillingPeriod", () => {
   it("notifies the payer even when the payer is not one of those splitting", async () => {
     const repos = setup();
     vi.mocked(repos.memberRepo.verifyActiveMembership).mockResolvedValue(
-      makeMember({ id: caro.memberId, groupId: "g1", userId: "u-other" }),
+      makeMember({ id: caro.memberId, groupId: "g1", userId: "u-other", role: "admin" }),
     );
     vi.mocked(repos.configRepo.findById).mockResolvedValue(
       config({ memberIds: JSON.stringify([beto.memberId]) }),

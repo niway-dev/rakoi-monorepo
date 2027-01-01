@@ -48,10 +48,13 @@ export const toggleRecurringConfig = (
       return yield* Effect.fail(new ConfigNotFound({ configId: data.configId }));
     }
 
+    // Already so: writing could put back a due date the daily job just moved.
+    if (data.active && config.isActive) return { active: true };
+
     // Pausing forgets the next due date, and resuming counts from today: the
     // paused time is never charged.
-    let nextDueDate = data.active ? config.nextDueDate : null;
-    if (data.active && !config.isActive) {
+    let nextDueDate: Date | null = null;
+    if (data.active) {
       const latest = yield* Effect.tryPromise({
         try: () => billingPeriodRepo.findLatestByConfigId(data.configId),
         catch: () => new InternalError({ operation: "toggleRecurringConfig:findLatestPeriod" }),

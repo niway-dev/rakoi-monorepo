@@ -43,6 +43,7 @@ export function filterParticipatingMembers(
     const activeSet = new Set(activeMembers.map((m) => m.memberId));
     return configIds.filter((id) => activeSet.has(id));
   } catch {
-    return activeMembers.map((m) => m.memberId);
+    // Someone was left out on purpose: charging everyone would be wrong.
+    return [];
   }
 }

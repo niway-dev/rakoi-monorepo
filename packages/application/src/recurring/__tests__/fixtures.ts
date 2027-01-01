@@ -59,7 +59,7 @@ export function setup() {
   const cycleRepo = mockRecurringCycleRepo();
 
   vi.mocked(memberRepo.verifyActiveMembership).mockResolvedValue(
-    makeMember({ id: beto.memberId, groupId: "g1", userId: beto.userId }),
+    makeMember({ id: beto.memberId, groupId: "g1", userId: beto.userId, role: "admin" }),
   );
   vi.mocked(memberRepo.getActiveMembers).mockResolvedValue([ana, beto, caro] as never);
   vi.mocked(groupRepo.findById).mockResolvedValue(group);

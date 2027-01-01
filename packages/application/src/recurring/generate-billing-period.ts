@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import { dueDateOnOrAfter, utcDay } from "@rakoi/domain/recurring";
 import type { BillingPeriod, Expense } from "@rakoi/domain/types";
 import {
@@ -9,6 +9,7 @@ import {
   RecurringCycleRepo,
 } from "../services";
 import { NotMember, InternalError } from "../errors/payment.errors";
+import { NotAdmin } from "../errors/groups.errors";
 import {
   ConfigNotFound,
   ConfigInactive,
@@ -21,15 +22,36 @@ import { laterOf } from "./utils";
 const attempt = <T>(operation: string, promise: () => Promise<T>) =>
   Effect.tryPromise({ try: promise, catch: () => new InternalError({ operation }) });
 
-/** "Generate now": creates the next cycle early. The daily job then skips it. */
+/** The config was paused or rescheduled between reading it and writing the cycle. */
+class ConfigMoved extends Data.TaggedError("ConfigMoved")<{}> {}
+
+/**
+ * "Generate now": creates the next cycle early. The daily job then skips it. When
+ * the config changes underneath, it is read again, once.
+ */
 export const generateBillingPeriod = (
   configId: string,
   groupId: string,
   actorId: string,
   now: Date = new Date(),
+) =>
+  generateOnce(configId, groupId, actorId, now).pipe(
+    Effect.retry({ times: 1, while: (error) => error._tag === "ConfigMoved" }),
+    Effect.catchTag("ConfigMoved", () =>
+      Effect.fail(new InternalError({ operation: "generateBillingPeriod:configKeepsMoving" })),
+    ),
+  );
+
+const generateOnce = (
+  configId: string,
+  groupId: string,
+  actorId: string,
+  now: Date,
 ): Effect.Effect<
   { billingPeriod: BillingPeriod; expense: Expense },
+  | ConfigMoved
   | NotMember
+  | NotAdmin
   | ConfigNotFound
   | ConfigInactive
   | CycleAlreadyCreated
@@ -48,6 +70,7 @@ export const generateBillingPeriod = (
       memberRepo.verifyActiveMembership(groupId, actorId),
     );
     if (!membership) return yield* Effect.fail(new NotMember());
+    if (membership.role !== "admin") return yield* Effect.fail(new NotAdmin());
 
     const config = yield* attempt("findConfig", () => configRepo.findById(configId));
     if (!config || config.groupId !== groupId) {
@@ -87,7 +110,8 @@ export const generateBillingPeriod = (
     }
 
     const result = yield* attempt("createCycle", () => cycleRepo.createCycle(built.cycle));
-    if (result.status !== "created") {
+    if (result.status === "stale") return yield* Effect.fail(new ConfigMoved());
+    if (result.status === "already_created") {
       return yield* Effect.fail(new CycleAlreadyCreated({ reason: "today", periodStart: date }));
     }
 

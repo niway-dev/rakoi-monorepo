@@ -73,7 +73,8 @@ export const dueDateAfter = (schedule: RecurringSchedule, day: Date): Date | nul
  * every cycle since.
  */
 export function firstChargeDate(schedule: RecurringSchedule, today: Date): Date | null {
-  let due = dueDateOnOrAfter(schedule, schedule.startDate);
+  // No cycle is longer than 366 days, so the one in progress began since then.
+  let due = dueDateOnOrAfter(schedule, addDays(utcDay(today), -366));
   while (due) {
     const next = dueDateAfter(schedule, due);
     if (!next || next > utcDay(today)) break;

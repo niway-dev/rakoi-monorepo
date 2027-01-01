@@ -55,7 +55,7 @@ const rent = {
 describe("recurringRouter generateBillingPeriod", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    memberRepo.verifyActiveMembership.mockResolvedValue({ id: "m1" });
+    memberRepo.verifyActiveMembership.mockResolvedValue({ id: "m1", role: "admin" });
     memberRepo.getActiveMembers.mockResolvedValue([
       { memberId: "m1", userId: "u1", displayName: "Ana", isOffline: false },
     ]);
@@ -74,6 +74,13 @@ describe("recurringRouter generateBillingPeriod", () => {
       data: { billingPeriod: { id: "bp1" }, expense: { id: "e1" } },
       error: null,
     });
+  });
+
+  it("answers FORBIDDEN to a member who is not an admin", async () => {
+    memberRepo.verifyActiveMembership.mockResolvedValue({ id: "m1", role: "member" });
+
+    await expect(generate()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(cycleRepo.createCycle).not.toHaveBeenCalled();
   });
 
   it("answers CONFLICT when the next cycle was already created ahead", async () => {

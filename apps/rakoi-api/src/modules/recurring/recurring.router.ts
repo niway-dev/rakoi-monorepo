@@ -152,6 +152,9 @@ export const recurringRouter = impl.router({
         if (e instanceof NotMember) {
           throw new ORPCError("FORBIDDEN", { message: "Not a member of this group" });
         }
+        if (e instanceof NotAdmin) {
+          throw new ORPCError("FORBIDDEN", { message: "Only admins can generate billing periods" });
+        }
         if (e instanceof ConfigNotFound) {
           throw new ORPCError("NOT_FOUND", { message: "Recurring config not found" });
         }

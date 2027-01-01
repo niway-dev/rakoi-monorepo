@@ -68,6 +68,8 @@ cycle per due date. A new config's first date is the first one on or after its s
 The date rules are in `packages/domain/src/recurring/schedule.ts`: weekly and biweekly items count
 from the start date; monthly and yearly ones fall on `billingDay`, or on the last day of a shorter
 month, without drifting (31, then Feb 28, then Mar 31). A yearly item uses the start date's month.
+The API takes `billingDay` up to 28, and the form sends 28 for a later start day: an item that
+starts on January 30 is first charged on February 28. The form shows that date before saving.
 
 The schema change (`src/migrations/0001_recurring_auto_cycles.sql`) only adds
 `recurring_config.next_due_date`, `billing_period.recurring_config_id` and a unique index on
@@ -88,7 +90,8 @@ the new code reads both columns.
 - **Pausing stops creation; resuming starts from today and never charges the paused time.** A cycle
   already created ahead is not repeated. _Rejected:_ charging the missed cycles on resume.
   _Reopen when:_ people pause to postpone and expect them later.
-- **"Generate now" creates the next cycle early, so the job later skips it.** It is refused while one
+- **"Generate now" creates the next cycle early, so the job later skips it.** Only admins can, on the
+  server too. It is refused while one
   is already ahead, and on the day one was created, so two presses cannot charge two months.
   _Rejected:_ an extra charge off schedule. _Reopen when:_ people need a one-off extra charge.
 - **A cycle is one atomic write that first claims the config.** `neon-http` runs it as one
@@ -99,7 +102,7 @@ the new code reads both columns.
   check-then-insert without a transaction. _Reopen when:_ the HTTP driver gets interactive
   transactions.
 - **A cycle that cannot be right creates nothing and pauses the config.** The payer left, nobody
-  taking part is left, or the custom split no longer adds up. It is logged, and the group shows the
+  taking part is left, or the custom split no longer adds up to the cent. It is logged, and the group shows the
   item as paused. A database error is not such a case and is retried the next day. _Rejected:_
   splitting again among who remains, which changes what people agreed to. _Reopen when:_ admins
   should be told by a notification.

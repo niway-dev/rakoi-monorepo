@@ -14,7 +14,7 @@ import {
   mockRecurringConfigRepo,
 } from "../../../__tests__/mocks/repos";
 import { makeBillingPeriod, makeGroup, makeRecurringConfig } from "@rakoi/domain/testing";
-import type { RecurringConfig } from "@rakoi/domain/types";
+import type { BillingPeriod, RecurringConfig } from "@rakoi/domain/types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -336,8 +336,13 @@ describe("updateRecurringConfig", () => {
     nextDueDate: day("2027-04-05"),
   });
 
-  const update = async (updates: Record<string, unknown>, stored = monthly) => {
+  const update = async (
+    updates: Record<string, unknown>,
+    stored = monthly,
+    latest: BillingPeriod | null = null,
+  ) => {
     const repos = setupUpdate();
+    vi.mocked(repos.periodRepo.findLatestByConfigId).mockResolvedValue(latest);
     vi.mocked(repos.configRepo.findById).mockResolvedValue(stored);
     await Effect.runPromise(
       updateRecurringConfig({ configId: "rc1", groupId: "g1", updates }, "actor1", today).pipe(
@@ -367,6 +372,23 @@ describe("updateRecurringConfig", () => {
       { billingDay: 20 },
       { ...monthly, isActive: false, nextDueDate: null },
     );
+
+    expect(written).not.toHaveProperty("nextDueDate");
+  });
+
+  it("does not go back into a cycle that was already created ahead", async () => {
+    const ahead = makeBillingPeriod({
+      periodStart: day("2027-04-05"),
+      periodEnd: day("2027-05-05"),
+    });
+
+    const written = await update({ billingDay: 20 }, monthly, ahead);
+
+    expect(written.nextDueDate).toEqual(day("2027-05-20"));
+  });
+
+  it("leaves a config the daily job has not seen for the job to schedule", async () => {
+    const written = await update({ billingDay: 20 }, { ...monthly, nextDueDate: null });
 
     expect(written).not.toHaveProperty("nextDueDate");
   });
@@ -496,7 +518,7 @@ describe("toggleRecurringConfig", () => {
     expect(configRepo.setActive).toHaveBeenCalledWith("rc1", true, day("2027-05-05"));
   });
 
-  it("keeps the schedule when resuming something that is not paused", async () => {
+  it("writes nothing when resuming something that is not paused", async () => {
     const { layer, configRepo } = setupToggle();
     vi.mocked(configRepo.findById).mockResolvedValue(
       paused({ isActive: true, nextDueDate: day("2027-03-05") }),
@@ -504,7 +526,7 @@ describe("toggleRecurringConfig", () => {
 
     await toggle(layer, true);
 
-    expect(configRepo.setActive).toHaveBeenCalledWith("rc1", true, day("2027-03-05"));
+    expect(configRepo.setActive).not.toHaveBeenCalled();
   });
 
   it("clears the next due date when pausing", async () => {

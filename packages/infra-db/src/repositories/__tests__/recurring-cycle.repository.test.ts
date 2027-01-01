@@ -165,7 +165,9 @@ describe("createCycle", () => {
     expect(result.status).toBe("created");
   });
 
-  it("charges once when two runs write the same cycle at the same time", async () => {
+  // PGlite has one connection, so the second run starts when the first is done:
+  // this covers the claim, not the wait on the row lock.
+  it("charges once when a second run writes the same cycle right after", async () => {
     const results = await Promise.all([cycles.createCycle(cycle()), cycles.createCycle(cycle())]);
 
     expect(results.map((r) => r.status).sort()).toEqual(["already_created", "created"]);

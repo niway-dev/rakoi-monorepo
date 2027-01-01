@@ -149,5 +149,39 @@ describe("firstChargeDate", () => {
   it("charges only the cycle in progress of a start date long past", () => {
     expect(iso(firstChargeDate(schedule("monthly", 1, "2026-03-01"), today))).toBe("2027-01-01");
     expect(iso(firstChargeDate(schedule("weekly", 1, "2026-03-04"), today))).toBe("2026-12-30");
+    expect(iso(firstChargeDate(schedule("yearly", 10, "2020-06-10"), today))).toBe("2026-06-10");
+  });
+
+  it("keeps a yearly cycle that began 366 days ago", () => {
+    const s = schedule("yearly", 29, "2026-02-28");
+
+    expect(iso(firstChargeDate(s, day("2028-02-28")))).toBe("2027-02-28");
+  });
+
+  it("counts two-week cycles from a start date long past", () => {
+    // 2020-01-06 plus 182 cycles of 14 days.
+    expect(iso(firstChargeDate(schedule("biweekly", 1, "2020-01-06"), today))).toBe("2026-12-28");
+  });
+
+  it("is a start date weeks ahead for a weekly item", () => {
+    expect(iso(firstChargeDate(schedule("weekly", 1, "2027-03-03"), today))).toBe("2027-03-03");
+  });
+
+  // The forms send 28 for a later day, so the cycle in the start month is skipped.
+  it("waits for the next billing day when the start date is past it", () => {
+    expect(iso(firstChargeDate(schedule("monthly", 28, "2027-01-30"), today))).toBe("2027-02-28");
+    expect(iso(firstChargeDate(schedule("yearly", 28, "2027-03-30"), today))).toBe("2028-03-28");
+  });
+
+  it("does not walk every cycle since a very old start date", () => {
+    const ancient = { ...schedule("weekly", 1, "2027-01-01"), startDate: new Date(-8.64e15) };
+    const began = performance.now();
+
+    expect(firstChargeDate(ancient, today)).not.toBeNull();
+    expect(performance.now() - began).toBeLessThan(50);
+  });
+
+  it("has no date for a frequency it does not know", () => {
+    expect(firstChargeDate(schedule("daily", 1, "2027-01-01"), today)).toBeNull();
   });
 });

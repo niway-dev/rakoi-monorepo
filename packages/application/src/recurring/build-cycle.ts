@@ -1,4 +1,4 @@
-import { NOTIFICATION_TYPES, validateSplitAmounts } from "@rakoi/domain/constants";
+import { CURRENCY_INFO, NOTIFICATION_TYPES, type Currency } from "@rakoi/domain/constants";
 import { dueDateAfter } from "@rakoi/domain/recurring";
 import type { NewRecurringCycle } from "@rakoi/domain/repositories";
 import type { Group, RecurringConfig } from "@rakoi/domain/types";
@@ -18,13 +18,15 @@ export type CycleInput = {
 
 export type BuiltCycle = { cycle: NewRecurringCycle } | { problem: CycleProblem };
 
+/** To the cent: nobody looks at the cycle before it is written. */
 function customSplitStillAddsUp(config: RecurringConfig, memberIds: string[]): boolean {
   try {
-    const custom = JSON.parse(config.customSplits ?? "") as Record<string, number>;
-    return validateSplitAmounts(
-      config.amount,
-      memberIds.map((id) => custom[id] ?? 0),
-    ).valid;
+    const custom = JSON.parse(config.customSplits ?? "") as Record<string, unknown>;
+    const amounts = memberIds.map((id) => custom[id] ?? 0);
+    return (
+      amounts.every((amount) => Number.isInteger(amount) && (amount as number) >= 0) &&
+      (amounts as number[]).reduce((sum, amount) => sum + amount, 0) === config.amount
+    );
   } catch {
     return false;
   }
@@ -55,7 +57,9 @@ export function buildCycle(input: CycleInput): BuiltCycle {
     participating,
   );
 
-  const title = `${config.name} — S/${(config.amount / 100).toFixed(2)}`;
+  const { symbol, decimalPlaces } = CURRENCY_INFO[group.currencyCode as Currency];
+  const total = (config.amount / 10 ** decimalPlaces).toFixed(decimalPlaces);
+  const title = `${config.name} — ${symbol}${total}`;
 
   return {
     cycle: {
