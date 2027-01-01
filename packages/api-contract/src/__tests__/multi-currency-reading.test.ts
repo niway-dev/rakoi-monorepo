@@ -164,6 +164,64 @@ describe("share snapshot schema", () => {
   });
 });
 
+describe("settlement rows", () => {
+  const output = groupsContract.getBalances["~orpc"].outputSchema!;
+  const baseData = {
+    currentMemberId: "m1",
+    currencyCode: "PEN",
+    totalExpenses: 0,
+    expenses: [],
+    memberBreakdown: [],
+    simplifiedDebts: [],
+  };
+  const settlement = {
+    id: "s1",
+    debtorId: "m1",
+    debtorName: "Ana",
+    creditorId: "m2",
+    creditorName: "Luis",
+    originalAmount: 10000,
+    remainingAmount: 10000,
+    status: "pending",
+    createdAt: "2027-01-01T00:00:00.000Z",
+    payments: [],
+  };
+
+  it("parses an old settlement row without the cross-currency fields", () => {
+    const parsed = output.safeParse({
+      data: { ...baseData, settlements: [settlement] },
+      error: null,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("parses a cross settlement row with toCurrency, rate and toAmount", () => {
+    const parsed = output.safeParse({
+      data: {
+        ...baseData,
+        settlements: [
+          {
+            ...settlement,
+            fromCurrency: "USD",
+            toCurrency: "PEN",
+            rate: "3.75000000",
+            toAmount: 37500,
+          },
+        ],
+      },
+      error: null,
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.data?.settlements[0]).toMatchObject({
+        toCurrency: "PEN",
+        rate: "3.75000000",
+        toAmount: 37500,
+      });
+    }
+  });
+});
+
 describe("amount input limit", () => {
   const tooLarge = MAX_MINOR_AMOUNT + 1;
   const groupId = "g1";

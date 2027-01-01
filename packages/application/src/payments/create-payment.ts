@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { Payment } from "@rakoi/domain/types";
 import { PAYMENT_STATUSES, SETTLEMENT_STATUSES } from "@rakoi/domain/constants";
+import { isCrossCurrency } from "@rakoi/domain/settlement";
 import { MemberRepo, SettlementRepo, PaymentRepo } from "../services";
 import {
   SettlementNotFound,
@@ -75,10 +76,22 @@ export const createPayment = (
       catch: () => new InternalError({ operation: "createPayment.findBySettlementId" }),
     });
 
-    const pendingSum = existingPayments
+    const isCross = isCrossCurrency(settlement.fromCurrency, settlement.toCurrency);
+    const livePayments = existingPayments.filter((p) => !p.deletedAt);
+    const pendingSum = livePayments
       .filter((p) => p.status === PAYMENT_STATUSES.PAYMENT_SUBMITTED)
       .reduce((sum, p) => sum + p.amount, 0);
     const effectiveRemaining = settlement.remainingAmount - pendingSum;
+
+    if (isCross) {
+      // One cross settlement matches exactly one payment for its whole amount,
+      // unless the earlier payment was disputed or deleted.
+      const earlierActive = livePayments.some((p) => p.status !== PAYMENT_STATUSES.DISPUTED);
+      if (earlierActive || amount !== settlement.originalAmount) {
+        yield* Effect.fail(new SettlementOverpaid({ pendingSum }));
+        return undefined as never;
+      }
+    }
 
     if (amount > effectiveRemaining) {
       yield* Effect.fail(new SettlementOverpaid({ pendingSum }));

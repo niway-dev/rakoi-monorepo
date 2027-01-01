@@ -1,5 +1,5 @@
 import { convertMinor } from "../money/convert";
-import type { CurrencyCode } from "../money/currency";
+import { CURRENCY_EXPONENT, type CurrencyCode } from "../money/currency";
 
 /**
  * Settlement conversion (doc 05). The ONLY place conversion touches the ledger,
@@ -21,6 +21,14 @@ export function convertForSettlement(input: CrossConversion): number {
 
 export function isSameCurrency(from: CurrencyCode, to: CurrencyCode): boolean {
   return from === to;
+}
+
+/** A settlement is cross-currency when its two currencies differ (NULL = group currency). */
+export function isCrossCurrency(
+  fromCurrency: string | null | undefined,
+  toCurrency: string | null | undefined,
+): boolean {
+  return (fromCurrency ?? null) !== (toCurrency ?? null);
 }
 
 export interface CrossSettlementValidation {
@@ -51,5 +59,14 @@ export function validateCrossSettlement(
     rate,
   });
   const difference = amountToMinor - expectedToMinor;
-  return { valid: Math.abs(difference) <= 1, expectedToMinor, difference };
+  // A rate carries 8 decimals, so the stored rate can be half a unit of its
+  // 8th decimal away from the exact rate. On large amounts (JPY→COP) that
+  // moves the converted amount by more than one minor unit. Allow 1 plus that
+  // rate error, computed with integer arithmetic.
+  const expFrom = CURRENCY_EXPONENT[fromCurrency];
+  const expTo = CURRENCY_EXPONENT[toCurrency];
+  const rateErrorNumerator = BigInt(Math.abs(amountFromMinor)) * 10n ** BigInt(expTo);
+  const rateErrorDenominator = 2n * 10n ** BigInt(8 + expFrom);
+  const tolerance = 1 + Number(rateErrorNumerator / rateErrorDenominator);
+  return { valid: Math.abs(difference) <= tolerance, expectedToMinor, difference };
 }

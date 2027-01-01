@@ -195,6 +195,127 @@ describe("createPayment", () => {
     expect(settlement.updateRemainingAmount).toHaveBeenCalled();
   });
 
+  describe("cross settlements match exactly one full payment", () => {
+    const CROSS_SETTLEMENT = makeSettlement({
+      ...BASE_SETTLEMENT,
+      fromCurrency: "USD",
+      toCurrency: "PEN",
+      rate: "3.75000000",
+      rateSource: "manual",
+      toAmount: 37500,
+    });
+
+    it("rejects a partial payment on a cross settlement", async () => {
+      const { layer, settlement, member, payment } = makeLayer();
+      vi.mocked(settlement.findById).mockResolvedValue(CROSS_SETTLEMENT);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([]);
+
+      await expect(
+        run(createPayment({ settlementId: "s1", amount: 4000, method: "transfer" }, "u1"), layer),
+      ).rejects.toBeInstanceOf(SettlementOverpaid);
+      expect(payment.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects an amount that matches remaining but not the whole original amount", async () => {
+      const { layer, settlement, member, payment } = makeLayer();
+      vi.mocked(settlement.findById).mockResolvedValue(
+        makeSettlement({ ...CROSS_SETTLEMENT, remainingAmount: 8000 }),
+      );
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([]);
+
+      await expect(
+        run(createPayment({ settlementId: "s1", amount: 8000, method: "transfer" }, "u1"), layer),
+      ).rejects.toBeInstanceOf(SettlementOverpaid);
+      expect(payment.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a second payment while the first is submitted", async () => {
+      const { layer, settlement, member, payment } = makeLayer();
+      vi.mocked(settlement.findById).mockResolvedValue(CROSS_SETTLEMENT);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([
+        makePayment({
+          amount: 10000,
+          status: PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+          submittedBy: "m1",
+        }),
+      ]);
+
+      await expect(
+        run(createPayment({ settlementId: "s1", amount: 10000, method: "transfer" }, "u1"), layer),
+      ).rejects.toBeInstanceOf(SettlementOverpaid);
+      expect(payment.create).not.toHaveBeenCalled();
+    });
+
+    it("accepts a full payment after the earlier cross payment was disputed", async () => {
+      const { layer, settlement, member, payment } = makeLayer();
+      vi.mocked(settlement.findById).mockResolvedValue(CROSS_SETTLEMENT);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([
+        makePayment({
+          amount: 10000,
+          status: PAYMENT_STATUSES.DISPUTED,
+          submittedBy: "m1",
+        }),
+      ]);
+      vi.mocked(payment.create).mockImplementation(async (data) =>
+        makePayment({ ...data, id: "p-new" }),
+      );
+
+      const result = await run(
+        createPayment({ settlementId: "s1", amount: 10000, method: "transfer" }, "u1"),
+        layer,
+      );
+
+      expect(result).toBeDefined();
+      expect(payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 10000, status: PAYMENT_STATUSES.PAYMENT_SUBMITTED }),
+      );
+    });
+
+    it("accepts a full payment after the earlier cross payment was deleted", async () => {
+      const { layer, settlement, member, payment } = makeLayer();
+      vi.mocked(settlement.findById).mockResolvedValue(CROSS_SETTLEMENT);
+      vi.mocked(member.verifyActiveMembership).mockResolvedValue({
+        id: "m1",
+        role: "member",
+      } as never);
+      vi.mocked(payment.findBySettlementId).mockResolvedValue([
+        makePayment({
+          amount: 10000,
+          status: PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+          submittedBy: "m1",
+          deletedAt: new Date(),
+        }),
+      ]);
+      vi.mocked(payment.create).mockImplementation(async (data) =>
+        makePayment({ ...data, id: "p-new" }),
+      );
+
+      const result = await run(
+        createPayment({ settlementId: "s1", amount: 10000, method: "transfer" }, "u1"),
+        layer,
+      );
+
+      expect(result).toBeDefined();
+      expect(payment.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 10000 }));
+    });
+  });
+
   it("fails with InternalError when repo throws", async () => {
     const { layer, settlement } = makeLayer();
     vi.mocked(settlement.findById).mockRejectedValue(new Error("db down"));

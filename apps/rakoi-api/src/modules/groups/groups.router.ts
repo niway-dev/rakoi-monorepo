@@ -211,6 +211,9 @@ export const groupsRouter = impl.router({
           remainingAmount: s.remainingAmount,
           status: s.status,
           fromCurrency: s.fromCurrency,
+          toCurrency: s.toCurrency,
+          rate: s.rate,
+          toAmount: s.toAmount,
           createdAt: s.createdAt,
           payments: payments.map((p) => ({
             id: p.id,

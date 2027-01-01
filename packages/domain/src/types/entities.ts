@@ -59,6 +59,8 @@ export type Settlement = {
   toCurrency: string | null;
   rate: string | null;
   rateSource: string | null;
+  // What was actually paid in `toCurrency` for a cross settlement.
+  toAmount: number | null;
   createdAt: Date;
   updatedAt: Date;
   resolvedAt: Date | null;

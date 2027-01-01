@@ -48,6 +48,11 @@ export type Settlement = {
   originalAmount: number;
   remainingAmount: number;
   status: string;
+  fromCurrency?: string | null;
+  toCurrency?: string | null;
+  rate?: string | null;
+  rateSource?: string | null;
+  toAmount?: number | null;
 };
 
 export type Payment = {

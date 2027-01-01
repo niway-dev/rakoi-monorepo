@@ -84,6 +84,8 @@ export class RecurringCycleRepository implements IRecurringCycleRepository {
             creditorId: s.creditorId,
             originalAmount: s.amount,
             remainingAmount: s.amount,
+            fromCurrency: cycle.expense.currencyCode,
+            toCurrency: cycle.expense.currencyCode,
             billingPeriodId: periodId,
           }),
         ),

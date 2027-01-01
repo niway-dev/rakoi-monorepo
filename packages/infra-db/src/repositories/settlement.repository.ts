@@ -17,6 +17,7 @@ export class SettlementRepository implements ISettlementRepository {
     toCurrency?: string | null;
     rate?: string | null;
     rateSource?: string | null;
+    toAmount?: number | null;
   }) {
     const [settlement] = await this.db
       .insert(settlementTable)
@@ -31,6 +32,7 @@ export class SettlementRepository implements ISettlementRepository {
         toCurrency: data.toCurrency ?? null,
         rate: data.rate ?? null,
         rateSource: data.rateSource ?? null,
+        toAmount: data.toAmount ?? null,
       })
       .returning();
     if (!settlement) throw new Error("Failed to create settlement");
@@ -74,6 +76,9 @@ export class SettlementRepository implements ISettlementRepository {
           ne(settlementTable.status, "settled"),
           isNull(settlementTable.deletedAt),
           sql`coalesce(${settlementTable.fromCurrency}, ${groupCurrency}) = ${wanted}`,
+          // Cross settlements match one payment each and are never reused by
+          // same-currency flows.
+          sql`NOT (${settlementTable.fromCurrency} IS NOT NULL AND ${settlementTable.toCurrency} IS NOT NULL AND ${settlementTable.fromCurrency} <> ${settlementTable.toCurrency})`,
         ),
       )
       .orderBy(desc(settlementTable.createdAt))
