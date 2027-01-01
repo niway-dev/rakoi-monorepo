@@ -24,6 +24,8 @@ export function WalletFields({ type, category, onCategory, note, onNote }: Walle
   const listId = useId();
   const [choosing, setChoosing] = useState(false);
   const [writing, setWriting] = useState(false);
+  // A field that came with a note stays while the note is cleared and rewritten.
+  const [hadNote] = useState(() => Boolean(note));
   const chosen = categoryFor(type, category);
 
   return (
@@ -66,7 +68,7 @@ export function WalletFields({ type, category, onCategory, note, onNote }: Walle
       )}
 
       {onNote &&
-        (writing || note ? (
+        (writing || hadNote || note ? (
           <label {...stylex.props(formStyles.field)}>
             <span {...stylex.props(formStyles.label)}>{t("note")}</span>
             <textarea

@@ -15,8 +15,8 @@ declare module "@tanstack/react-router" {
 
 type AddSearch = { add?: 1 | "repeat"; edit?: string };
 
-/** Where what was saved can be seen. */
-export type SavedTo = { groupId: string } | { screen: "wallet" | "bills" };
+/** Where what was saved can be seen; `month`, when it left the one on screen. */
+export type SavedTo = { groupId: string } | { screen: "wallet" | "bills"; month?: string };
 
 /**
  * The add sheet lives in the address: `?add=1` on any signed-in screen,
@@ -43,7 +43,7 @@ export function useAddSheet() {
   const expenseId = groupId ? edit : undefined;
   const entryId = onMonth ? edit : undefined;
 
-  const go = (next: AddSearch, replace: boolean) =>
+  const go = (next: AddSearch & { month?: string }, replace: boolean) =>
     void navigate({
       to: ".",
       search: ((previous: Record<string, unknown>) => ({
@@ -64,6 +64,16 @@ export function useAddSheet() {
     return Boolean(search.add || search.edit);
   };
   const close = () => (openedHere ? router.history.back() : go({}, true));
+  /** Closes onto another month, in place of the one the sheet was over. */
+  const closeOnto = (month: string) => {
+    if (!openedHere) return go({ month }, true);
+    // Back first, so that Back from the new month skips the one left behind.
+    const unsubscribe = router.history.subscribe(() => {
+      unsubscribe();
+      queueMicrotask(() => go({ month }, true));
+    });
+    router.history.back();
+  };
 
   return {
     open: Boolean(add) || Boolean(expenseId) || Boolean(entryId),
@@ -95,7 +105,9 @@ export function useAddSheet() {
       // Entries show in the month view; bills are a tab of the wallet.
       const showsIt =
         savedTo.screen === "wallet" ? pathname === "/wallet" : pathname.startsWith("/wallet");
-      if (showsIt) return void close();
+      if (showsIt) {
+        return void (savedTo.month ? closeOnto(savedTo.month) : close());
+      }
       void navigate({
         to: savedTo.screen === "wallet" ? "/wallet" : "/wallet/bills",
         replace: true,

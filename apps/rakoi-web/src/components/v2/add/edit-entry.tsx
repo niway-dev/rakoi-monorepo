@@ -7,10 +7,11 @@ import type { LedgerEntryRow } from "@rakoi/api-contract";
 import { CURRENCIES, LEDGER_ENTRY_SOURCE } from "@rakoi/domain/constants";
 import { toast } from "@rakoi/web-ui/v2";
 import { captureException } from "@/lib/analytics";
+import { walletMonthOptions } from "@/hooks/use-wallet-dashboard";
 import { orpc } from "@/lib/api-client";
 import { parseMonth } from "../wallet/month-model";
+import { useDays } from "../wallet/use-days";
 import { AddForm } from "./add-form";
-import { today } from "./days";
 import { formStyles } from "./form-styles";
 import { Failure, SheetMessage } from "./sheet-states";
 import type { SavedTo } from "./use-add-sheet";
@@ -30,10 +31,9 @@ export function EditEntry({ entryId, onSaved, onDirtyChange }: EditEntryProps) {
     strict: false,
     select: (search) => parseMonth((search as { month?: unknown }).month),
   });
-  const dashboard = useQuery({
-    ...orpc.wallet.getDashboard.queryOptions({ input: { month: month ?? today().slice(0, 7) } }),
-    meta: { reportsOwnErrors: true },
-  });
+  const { today } = useDays();
+  const shown = month ?? today.slice(0, 7);
+  const dashboard = useQuery(walletMonthOptions(shown));
   const entries = dashboard.data?.data?.recentEntries;
   // Entries that came from a group or a bill are changed where they came from.
   const found = entries?.find(
@@ -85,12 +85,19 @@ export function EditEntry({ entryId, onSaved, onDirtyChange }: EditEntryProps) {
       isPending={update.isPending}
       isRefreshing={false}
       onSubmit={() => {}}
-      onSaveEntry={(entry) =>
+      onSaveEntry={(entry) => {
+        const saved = entry.date.toISOString().slice(0, 7);
         update.mutate(
           { id: stored.id, ...entry, note: entry.note ?? null },
-          { onSuccess: () => onSaved({ screen: "wallet" }) },
-        )
-      }
+          {
+            onSuccess: () =>
+              onSaved({
+                screen: "wallet",
+                ...(saved !== shown && { month: saved }),
+              }),
+          },
+        );
+      }}
       onAddPerson={async () => {}}
       onDirtyChange={onDirtyChange}
     />
