@@ -2,7 +2,6 @@ import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
 import { MAX_MINOR_AMOUNT, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
-import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
