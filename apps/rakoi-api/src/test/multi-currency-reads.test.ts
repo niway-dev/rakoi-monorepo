@@ -124,10 +124,14 @@ describe("multi-currency reads", () => {
 
     const balances = (await getBalances(cookie, groupId)) as BalancesRow;
     expect(balances.totalExpenses).toBe(1000);
-    expect(balances.memberBreakdown).toEqual([
-      expect.objectContaining({ memberId: creatorMemberId, totalPaid: 1000, balance: 500 }),
-      expect.objectContaining({ memberId: offlineMemberId, totalPaid: 0, balance: -500 }),
-    ]);
+    // Members come back in no guaranteed order.
+    expect(balances.memberBreakdown).toHaveLength(2);
+    expect(balances.memberBreakdown).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ memberId: creatorMemberId, totalPaid: 1000, balance: 500 }),
+        expect.objectContaining({ memberId: offlineMemberId, totalPaid: 0, balance: -500 }),
+      ]),
+    );
     expect(balances.simplifiedDebts).toEqual([
       expect.objectContaining({
         fromMemberId: offlineMemberId,
@@ -162,10 +166,13 @@ describe("multi-currency reads", () => {
     );
     const snapshot = shareSnapshotSchema.parse(JSON.parse(snapshotRes.body.data!.snapshot));
     expect(snapshot.total_expenses).toBe(1000);
-    expect(snapshot.members.map((m) => ({ id: m.member_id, balance: m.balance }))).toEqual([
-      { id: creatorMemberId, balance: 500 },
-      { id: offlineMemberId, balance: -500 },
-    ]);
+    expect(snapshot.members).toHaveLength(2);
+    expect(snapshot.members.map((m) => ({ id: m.member_id, balance: m.balance }))).toEqual(
+      expect.arrayContaining([
+        { id: creatorMemberId, balance: 500 },
+        { id: offlineMemberId, balance: -500 },
+      ]),
+    );
     expect(snapshot.settlements).toEqual([
       expect.objectContaining({ from_member_id: offlineMemberId, amount: 500 }),
     ]);
