@@ -253,15 +253,15 @@ describe("disputePayment", () => {
     }
 
     it("uses the currency the debt is in, not the group's", async () => {
-      expect(await titleFor("USD", "PEN")).toBe("Creditor User disputed your $50.00 payment");
+      expect(await titleFor("USD", "PEN")).toBe("Creditor User disputed your US$50.00 payment");
     });
 
     it("uses the group's currency when the settlement has none", async () => {
-      expect(await titleFor(null, "USD")).toBe("Creditor User disputed your $50.00 payment");
+      expect(await titleFor(null, "USD")).toBe("Creditor User disputed your US$50.00 payment");
     });
 
     it("uses the currency's own number of decimals", async () => {
-      expect(await titleFor("JPY", "PEN")).toBe("Creditor User disputed your JPY 5000 payment");
+      expect(await titleFor("JPY", "PEN")).toBe("Creditor User disputed your ¥5000 payment");
     });
 
     it("still writes soles as S/", async () => {
