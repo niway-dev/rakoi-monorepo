@@ -201,7 +201,10 @@ describe("editing a wallet entry", () => {
     await open("/wallet?month=2026-11&edit=taxi");
 
     await screen.findByTestId("entry-amount");
-    expect(api.getDashboard).toHaveBeenLastCalledWith({ month: "2026-11" });
+    expect(api.getDashboard).toHaveBeenLastCalledWith({
+      month: "2026-11",
+      currentMonth: "2026-12",
+    });
   });
 
   it.each([

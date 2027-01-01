@@ -115,7 +115,17 @@ const walletDashboardSchema = z.object({
 export const walletContract = {
   getDashboard: oc
     .route({ method: "GET", path: "/wallet/dashboard" })
-    .input(z.object({ month: z.string().optional() }))
+    .input(
+      z.object({
+        month: z.string().optional(),
+        // The month the caller is in, sent when `month` is an earlier one: a
+        // bill created since then must not get an entry in it.
+        currentMonth: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+          .optional(),
+      }),
+    )
     .output(apiResponseSchema(walletDashboardSchema)),
 
   getGroupRecurring: oc

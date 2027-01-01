@@ -234,6 +234,8 @@ describe("/wallet", () => {
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ friends: "list", month: "2026-11" }),
     );
-    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith({ month: "2026-11" }));
+    await waitFor(() =>
+      expect(getDashboard).toHaveBeenLastCalledWith({ month: "2026-11", currentMonth: "2026-12" }),
+    );
   });
 });
