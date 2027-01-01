@@ -233,8 +233,10 @@ function MovementRow({
       : day === dayBefore(today)
         ? t("yesterday")
         : formatDay(day, locale, today);
+  // A recurring entry is a bill when money goes out, and recurring income when it comes in.
+  const takeBack = income ? actions.unreceive : actions.unpay;
   const type = bill
-    ? t("typeBill")
+    ? t(income ? "typeIncome" : "typeBill")
     : entry.source === LEDGER_ENTRY_SOURCE.GROUP_EXPENSE
       ? t("typeGroup")
       : tWallet(
@@ -282,12 +284,12 @@ function MovementRow({
                 {bill && (
                   <DropdownMenuItem
                     style={styles.menuItem}
-                    disabled={actions.unpay.isPending}
+                    disabled={takeBack.isPending}
                     onClick={() =>
-                      actions.unpay.mutate({ id: entry.id }, { onSettled: keepFocus("movements") })
+                      takeBack.mutate({ id: entry.id }, { onSettled: keepFocus("movements") })
                     }
                   >
-                    {t("undoPayment")}
+                    {t(income ? "markNotReceived" : "undoPayment")}
                   </DropdownMenuItem>
                 )}
                 {stale && (

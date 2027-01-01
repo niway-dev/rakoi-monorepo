@@ -49,24 +49,19 @@ export function monthTitle(month: string, locale: string) {
 export type CurrencyTotals = { currency: string; in: number; out: number; net: number };
 
 /**
- * In, out and what is left, one row per currency and soles first. The
- * dashboard's own totals add soles to dollars, so they are not used.
+ * In, out and what is left, one row per currency and soles first, from the
+ * server's rows. Its single totals add soles to dollars, so they are not used.
  */
-export function totalsByCurrency(entries: LedgerEntryRow[]): CurrencyTotals[] {
-  const sums = new Map<string, CurrencyTotals>();
-  for (const { currency, type, amount } of entries) {
-    const row = sums.get(currency) ?? { currency, in: 0, out: 0, net: 0 };
-    if (type === LEDGER_ENTRY_TYPE.INCOME) row.in += amount;
-    else row.out += amount;
-    row.net = row.in - row.out;
-    sums.set(currency, row);
-  }
-  if (sums.size === 0) return [{ currency: CURRENCIES.PEN, in: 0, out: 0, net: 0 }];
-  return [...sums.values()].sort(
-    (a, b) =>
-      Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN) ||
-      a.currency.localeCompare(b.currency),
-  );
+export function currencyTotals(totals: WalletDashboardRow["totalsByCurrency"]): CurrencyTotals[] {
+  if (totals.length === 0) return [{ currency: CURRENCIES.PEN, in: 0, out: 0, net: 0 }];
+  return totals
+    .map(({ currency, totalIn, totalOut }) => ({
+      currency,
+      in: totalIn,
+      out: totalOut,
+      net: totalIn - totalOut,
+    }))
+    .sort((a, b) => Number(b.currency === CURRENCIES.PEN) - Number(a.currency === CURRENCIES.PEN));
 }
 
 /** Turns an instant into the day it fell on, as "YYYY-MM-DD". */
@@ -74,6 +69,13 @@ type InstantDay = (iso: string) => string;
 
 /** A day the person picked is stored as its own midnight UTC. */
 export const storedDay = (iso: string) => iso.slice(0, 10);
+
+/**
+ * A payment is stamped with its moment. A bill added as already paid keeps the
+ * day picked, which reads as midnight UTC.
+ */
+export const paidDay = (paidAt: string, instantDay: InstantDay) =>
+  paidAt.endsWith("T00:00:00.000Z") ? storedDay(paidAt) : instantDay(paidAt);
 
 /** A group share carries the moment the expense was written, not a picked day. */
 export const entryDay = (entry: LedgerEntryRow, instantDay: InstantDay) =>
@@ -114,8 +116,8 @@ const isSkipped = (bill: PendingBillCardRow) => bill.status === LEDGER_ENTRY_STA
 
 export function billsOfMonth({
   pendingBills,
-  recentEntries,
-}: Pick<WalletDashboardRow, "pendingBills" | "recentEntries">) {
+  paidBills,
+}: Pick<WalletDashboardRow, "pendingBills" | "paidBills">) {
   const open = pendingBills
     .filter((bill) => bill.status !== LEDGER_ENTRY_STATUS.CONFIRMED)
     .sort(
@@ -124,12 +126,9 @@ export function billsOfMonth({
         a.dueDate.localeCompare(b.dueDate) ||
         a.name.localeCompare(b.name),
     );
-  const paid = recentEntries
-    .filter((entry) => entry.source === LEDGER_ENTRY_SOURCE.RECURRING_BILL)
-    .sort(
-      (a, b) =>
-        (b.confirmedAt ?? "").localeCompare(a.confirmedAt ?? "") || a.id.localeCompare(b.id),
-    );
+  const paid = [...paidBills].sort(
+    (a, b) => b.paidAt.localeCompare(a.paidAt) || a.billEntryId.localeCompare(b.billEntryId),
+  );
   return { open, paid, total: paid.length + open.filter((bill) => !isSkipped(bill)).length };
 }
 

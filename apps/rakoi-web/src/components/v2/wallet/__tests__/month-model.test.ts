@@ -2,18 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   billsOfMonth,
   comingUp,
+  currencyTotals,
   dueLine,
   entryDay,
   entryName,
   monthName,
   monthTitle,
   movementsOf,
+  paidDay,
   parseMonth,
   shiftMonth,
-  totalsByCurrency,
   oneStop,
 } from "../month-model";
-import { billRow, entryRow, pendingRow } from "./fixtures";
+import { billRow, entryRow, paidRow, pendingRow } from "./fixtures";
 
 const utc = (iso: string) => iso.slice(0, 10);
 
@@ -49,23 +50,23 @@ describe("the month in the address", () => {
 });
 
 describe("totals", () => {
-  it("keeps each currency apart, soles first", () => {
+  it("reads the server's rows, soles first", () => {
     expect(
-      totalsByCurrency([
-        entryRow({ type: "income", amount: 85000, currency: "USD" }),
-        entryRow({ type: "income", amount: 420000 }),
-        entryRow({ type: "expense", amount: 1850 }),
-        entryRow({ type: "expense", amount: 1499, currency: "USD" }),
+      currencyTotals([
+        { currency: "EUR", totalIn: 0, totalOut: 500 },
+        { currency: "PEN", totalIn: 420000, totalOut: 1850 },
+        { currency: "USD", totalIn: 85000, totalOut: 1499 },
       ]),
     ).toEqual([
       { currency: "PEN", in: 420000, out: 1850, net: 418150 },
+      { currency: "EUR", in: 0, out: 500, net: -500 },
       { currency: "USD", in: 85000, out: 1499, net: 83501 },
     ]);
   });
 
   it("is zero soles for a month with nothing, and has no soles when all is dollars", () => {
-    expect(totalsByCurrency([])).toEqual([{ currency: "PEN", in: 0, out: 0, net: 0 }]);
-    expect(totalsByCurrency([entryRow({ amount: 100, currency: "USD" })])).toEqual([
+    expect(currencyTotals([])).toEqual([{ currency: "PEN", in: 0, out: 0, net: 0 }]);
+    expect(currencyTotals([{ currency: "USD", totalIn: 0, totalOut: 100 }])).toEqual([
       { currency: "USD", in: 0, out: 100, net: -100 },
     ]);
   });
@@ -130,16 +131,24 @@ describe("the month's bills", () => {
         pendingRow({ billEntryId: "soon", dueDate: "2026-12-05T00:00:00Z" }),
         pendingRow({ billEntryId: "done", status: "confirmed" }),
       ],
-      recentEntries: [
-        entryRow({ id: "rent", source: "recurring_bill", confirmedAt: "2026-12-01T12:00:00Z" }),
-        entryRow({ id: "phone", source: "recurring_bill", confirmedAt: "2026-12-12T12:00:00Z" }),
-        entryRow({ id: "lunch" }),
+      paidBills: [
+        paidRow({ billEntryId: "rent", paidAt: "2026-12-01T12:00:00Z" }),
+        paidRow({ billEntryId: "phone", paidAt: "2026-12-12T12:00:00Z" }),
       ],
     });
 
     expect(month.open.map((bill) => bill.billEntryId)).toEqual(["soon", "late", "skipped"]);
-    expect(month.paid.map((entry) => entry.id)).toEqual(["phone", "rent"]);
+    expect(month.paid.map((bill) => bill.billEntryId)).toEqual(["phone", "rent"]);
     expect({ paid: month.paid.length, total: month.total }).toEqual({ paid: 2, total: 4 });
+  });
+
+  // A bill added as already paid stores the day picked; a payment, the moment.
+  it("reads the day a bill was paid, picked or stamped", () => {
+    const lima = (iso: string) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date(iso));
+
+    expect(paidDay("2026-12-10T00:00:00.000Z", lima)).toBe("2026-12-10");
+    expect(paidDay("2026-12-10T02:00:00.000Z", lima)).toBe("2026-12-09");
   });
 
   it("says when a bill is due, or since when it is late", () => {

@@ -38,6 +38,12 @@ export function useWalletActions() {
         report("unconfirmBillEntry", "paymentUndone", "undoFailed"),
       ),
     ),
+    // The same call takes back money that came in, where no payment was made.
+    unreceive: useMutation(
+      orpc.wallet.unconfirmBillEntry.mutationOptions(
+        report("unconfirmBillEntry", "notReceived", "undoFailed"),
+      ),
+    ),
     changeAmount: useMutation(
       orpc.wallet.updateBillEntryOverride.mutationOptions(
         report("updateBillEntryOverride", "amountSaved", "amountFailed"),

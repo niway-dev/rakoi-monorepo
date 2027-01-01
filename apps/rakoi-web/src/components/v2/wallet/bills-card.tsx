@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useLocale, useTranslations } from "@rakoi/i18n";
-import type { LedgerEntryRow, PendingBillCardRow } from "@rakoi/api-contract";
+import type { PaidBillCardRow, PendingBillCardRow } from "@rakoi/api-contract";
 import { LEDGER_ENTRY_STATUS } from "@rakoi/domain/constants";
 import { brand } from "@rakoi/web-ui/lib/rakoi.stylex";
 import { text } from "@rakoi/web-ui/lib/rakoi-text.stylex";
@@ -15,7 +15,7 @@ import { formStyles } from "../add/form-styles";
 import { formatShellMoney } from "../shell/money";
 import { ChangeAmountDialog } from "./change-amount-dialog";
 import { keepFocus } from "./keep-focus";
-import { billsOfMonth, comingUp, dueLine, entryName, monthName, oneStop } from "./month-model";
+import { billsOfMonth, comingUp, dueLine, monthName, oneStop, paidDay } from "./month-model";
 import type { WalletActions } from "./use-wallet-actions";
 
 const styles = stylex.create({
@@ -128,14 +128,14 @@ const styles = stylex.create({
 
 export function BillsCard({
   pendingBills,
-  entries,
+  paidBills,
   month,
   today,
   instantDay,
   actions,
 }: {
   pendingBills: PendingBillCardRow[];
-  entries: LedgerEntryRow[];
+  paidBills: PaidBillCardRow[];
   month: string;
   today: string;
   instantDay: (iso: string) => string;
@@ -144,7 +144,7 @@ export function BillsCard({
   const t = useTranslations("walletMonth");
   const titleId = useId();
   const [changing, setChanging] = useState<PendingBillCardRow | null>(null);
-  const { open, paid, total } = billsOfMonth({ pendingBills, recentEntries: entries });
+  const { open, paid, total } = billsOfMonth({ pendingBills, paidBills });
 
   return (
     <section aria-labelledby={titleId} {...stylex.props(styles.root)}>
@@ -191,11 +191,10 @@ export function BillsCard({
               onChangeAmount={() => setChanging(bill)}
             />
           ))}
-          {paid.map((entry) => (
+          {paid.map((bill) => (
             <PaidBill
-              key={entry.id}
-              entry={entry}
-              month={month}
+              key={bill.billEntryId}
+              bill={bill}
               today={today}
               instantDay={instantDay}
               actions={actions}
@@ -343,25 +342,23 @@ function OpenBill({
 }
 
 function PaidBill({
-  entry,
-  month,
+  bill,
   today,
   instantDay,
   actions,
 }: {
-  entry: LedgerEntryRow;
-  month: string;
+  bill: PaidBillCardRow;
   today: string;
   instantDay: (iso: string) => string;
   actions: WalletActions;
 }) {
   const t = useTranslations("walletMonth");
   const { locale } = useLocale();
-  const name = entryName(entry, month);
-  const day = instantDay(entry.confirmedAt ?? entry.date);
+  const { entryId, name } = bill;
+  const day = paidDay(bill.paidAt, instantDay);
 
   return (
-    <li data-focus-row={entry.id} {...stylex.props(styles.item)}>
+    <li data-focus-row={entryId ?? undefined} {...stylex.props(styles.item)}>
       <div {...stylex.props(styles.line)}>
         <Check size={18} aria-hidden="true" {...stylex.props(styles.check)} />
         <span {...stylex.props(styles.name)}>
@@ -372,15 +369,16 @@ function PaidBill({
         </span>
         <span {...stylex.props(styles.paidEnd)}>
           <span {...stylex.props(styles.paidAmount)}>
-            {formatShellMoney(entry.amount, entry.currency)}
+            {formatShellMoney(bill.amount, bill.currency)}
           </span>
           <Button
             variant="link"
             style={[formStyles.textButton, styles.paidUndo]}
             aria-label={t("undoFor", { what: name })}
-            disabled={actions.unpay.isPending}
+            disabled={!entryId || actions.unpay.isPending}
             onClick={() =>
-              actions.unpay.mutate({ id: entry.id }, { onSettled: keepFocus("bills", entry.id) })
+              entryId &&
+              actions.unpay.mutate({ id: entryId }, { onSettled: keepFocus("bills", entryId) })
             }
           >
             {t("undo")}

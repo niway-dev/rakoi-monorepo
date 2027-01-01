@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // What the wallet's month holds; a test can replace it.
 const month = vi.hoisted(() => ({
-  entries: [] as object[],
+  totals: [] as object[],
   asked: [] as unknown[],
 }));
 
@@ -34,7 +34,7 @@ vi.mock("@/lib/api-client", () => ({
           queryFn: async () => {
             month.asked.push(input);
             return {
-              data: { netBalance: 999999, recentEntries: month.entries },
+              data: { netBalance: 999999, totalsByCurrency: month.totals },
               error: null,
             };
           },
@@ -77,10 +77,10 @@ function renderSidebar(path = "/groups") {
 
 const groupLink = (name: RegExp) => screen.findByRole("link", { name });
 
-const soles = { currency: "PEN", type: "income", amount: 208086 };
+const soles = { currency: "PEN", totalIn: 208086, totalOut: 0 };
 
 beforeEach(() => {
-  month.entries = [soles];
+  month.totals = [soles];
   month.asked = [];
   page.hydrated = true;
   vi.clearAllMocks();
@@ -239,7 +239,8 @@ describe("Sidebar navigation", () => {
   });
 
   it("shows each of the wallet's currencies on its own", async () => {
-    month.entries = [soles, { currency: "USD", type: "expense", amount: 1499 }];
+    // In the server's order.
+    month.totals = [soles, { currency: "USD", totalIn: 0, totalOut: 1499 }];
     await renderSidebar();
 
     const wallet = await screen.findByRole("link", { name: /My wallet.*2,080\.86.*14\.99/ });

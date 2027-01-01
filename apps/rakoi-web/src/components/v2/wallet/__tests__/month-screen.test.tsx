@@ -74,7 +74,7 @@ import { useWalletDashboard } from "@/hooks/use-wallet-dashboard";
 import { captureException } from "@/lib/analytics";
 import { createQueryClient } from "@/lib/query-client";
 import { MonthScreen } from "../month-screen";
-import { billRow, dashboard, entryRow, pendingRow } from "./fixtures";
+import { billRow, dashboard, entryRow, paidRow, pendingRow } from "./fixtures";
 
 const ok = <T,>(data: T) => ({ data, error: null });
 
@@ -94,6 +94,23 @@ const paidPhone = entryRow({
   amount: 8990,
   date: "2026-12-12T00:00:00.000Z",
   confirmedAt: "2026-12-12T17:00:00.000Z",
+});
+const paidPhoneBill = paidRow({
+  entryId: "phone",
+  billEntryId: "be-phone",
+  billId: "b-phone",
+  name: "Celular",
+  amount: 8990,
+});
+const rentedRoom = entryRow({
+  id: "room",
+  type: "income",
+  source: "recurring_bill",
+  sourceId: "be-room",
+  category: "salary",
+  description: "Cuarto — December 2026",
+  amount: 60000,
+  date: "2026-12-05T00:00:00.000Z",
 });
 const share = entryRow({
   id: "share",
@@ -142,6 +159,7 @@ beforeEach(() => {
   month = dashboard({
     recentEntries: [paidPhone, salary, taxi, share, netflix],
     pendingBills: [pendingRow()],
+    paidBills: [paidPhoneBill],
     // Soles and dollars added together, as the server sends them.
     totalIn: 420000,
     totalOut: 49439,
@@ -176,8 +194,18 @@ const paidLight = entryRow({
   date: "2026-12-30T00:00:00.000Z",
   confirmedAt: "2026-12-31T20:00:00.000Z",
 });
+const paidLightBill = paidRow({ paidAt: "2026-12-31T20:00:00.000Z" });
 
 describe("what is left", () => {
+  it("reads the server's totals", async () => {
+    month = dashboard({ totalsByCurrency: [{ currency: "PEN", totalIn: 900, totalOut: 100 }] });
+    await open();
+
+    const left = await screen.findByRole("group", { name: "Left in December" });
+    expect(left).toHaveTextContent("In S/ 9.00");
+    expect(left).toHaveTextContent("Out S/ 1.00");
+  });
+
   it("shows each currency on its own, never added together", async () => {
     await open();
 
@@ -230,6 +258,30 @@ describe("movements", () => {
     expect(rows(await table())).toContain("SueldoDec 28Salary+ S/ 4,200.00");
     expect(await card()).toHaveTextContent("Paid Dec 12");
     expect(await card()).not.toHaveTextContent("2026");
+  });
+
+  it("calls money that repeats recurring income, not a bill", async () => {
+    month = dashboard({ recentEntries: [rentedRoom] });
+    await open();
+
+    expect(rows(await table())).toEqual(["CuartoDec 5Recurring income+ S/ 600.00"]);
+    expect(await card()).toHaveTextContent("No bills this month.");
+    expect(await card()).not.toHaveTextContent("Cuarto");
+  });
+
+  it("takes recurring income back without speaking of a payment", async () => {
+    const user = userEvent.setup();
+    month = dashboard({ recentEntries: [rentedRoom] });
+    await open();
+    await table();
+
+    await user.click(screen.getByRole("button", { name: "Options for Cuarto" }));
+    expect(screen.queryByRole("menuitem", { name: "Undo payment" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitem", { name: "Mark as not received" }));
+
+    await waitFor(() => expect(api.unconfirmBillEntry).toHaveBeenCalledWith({ id: "room" }));
+    expect(toast.success).toHaveBeenCalledWith("Marked as not received");
+    expect(toast.success).not.toHaveBeenCalledWith("Payment undone");
   });
 
   it("keeps what came in or went out", async () => {
@@ -401,6 +453,20 @@ describe("bills this month", () => {
     expect(bills).toHaveTextContent("Overdue since yesterday");
     expect(bills).toHaveTextContent("Paid Dec 12");
     expect(await within(bills).findByText("Coming up: Alquiler on Jan 1.")).toBeInTheDocument();
+  });
+
+  it("writes the day picked for a bill added as already paid", async () => {
+    month = dashboard({ paidBills: [paidRow({ paidAt: "2026-12-10T00:00:00.000Z" })] });
+    await open();
+
+    expect(await card()).toHaveTextContent("Paid Dec 10");
+  });
+
+  it("cannot take back a payment that has no entry", async () => {
+    month = dashboard({ paidBills: [paidRow({ entryId: null })] });
+    await open();
+
+    expect(within(await card()).getByRole("button", { name: "Undo Luz" })).toBeDisabled();
   });
 
   it("looks ahead only from the current month", async () => {
@@ -609,7 +675,9 @@ describe("the keyboard's place", () => {
   });
 
   it("follows a bill that was paid to its Undo", async () => {
-    becomes("confirmEntry", () => dashboard({ recentEntries: [paidLight] }));
+    becomes("confirmEntry", () =>
+      dashboard({ recentEntries: [paidLight], paidBills: [paidLightBill] }),
+    );
     await open();
 
     await press(within(await card()).getByTestId("pending-mark-paid"));
@@ -630,7 +698,7 @@ describe("the keyboard's place", () => {
   });
 
   it("follows a payment taken back to paying it", async () => {
-    month = dashboard({ recentEntries: [paidLight] });
+    month = dashboard({ recentEntries: [paidLight], paidBills: [paidLightBill] });
     becomes("unconfirmBillEntry", () => dashboard({ pendingBills: [pendingRow()] }));
     await open();
 
@@ -696,7 +764,7 @@ describe("the keyboard's place", () => {
       () =>
         new Promise((resolve) => {
           answer = () => {
-            month = dashboard({ recentEntries: [paidLight] });
+            month = dashboard({ recentEntries: [paidLight], paidBills: [paidLightBill] });
             resolve(ok({ ok: true }));
           };
         }),

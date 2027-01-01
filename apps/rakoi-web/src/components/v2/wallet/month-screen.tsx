@@ -12,7 +12,7 @@ import { LoadFailure } from "../group/load-failure";
 import { AmountCard } from "../primitives/amount-card";
 import { formatShellMoney, splitShellMoney } from "../shell/money";
 import { BillsCard } from "./bills-card";
-import { monthName, totalsByCurrency, type MovementFilter } from "./month-model";
+import { currencyTotals, monthName, type CurrencyTotals, type MovementFilter } from "./month-model";
 import { Movements } from "./movements";
 import { useDays } from "./use-days";
 import { useWalletActions } from "./use-wallet-actions";
@@ -114,7 +114,7 @@ export function MonthScreen({
       ) : (
         <>
           <LeftCard
-            entries={data.recentEntries}
+            totals={currencyTotals(data.totalsByCurrency)}
             label={t("left", { month: monthName(shown, locale) })}
           />
           <div {...stylex.props(styles.columns)}>
@@ -133,7 +133,7 @@ export function MonthScreen({
             <div {...stylex.props(styles.side)}>
               <BillsCard
                 pendingBills={data.pendingBills}
-                entries={data.recentEntries}
+                paidBills={data.paidBills}
                 month={shown}
                 today={today}
                 instantDay={instantDay}
@@ -148,9 +148,8 @@ export function MonthScreen({
 }
 
 /** What is left, in each currency on its own. */
-function LeftCard({ entries, label }: { entries: LedgerEntryRow[]; label: string }) {
+function LeftCard({ totals, label }: { totals: CurrencyTotals[]; label: string }) {
   const t = useTranslations("walletMonth");
-  const totals = totalsByCurrency(entries);
   const [first, ...more] = totals.map(({ currency, net }) => {
     const figure = splitShellMoney(Math.abs(net), currency);
     // The sign goes before the currency, as everywhere money is written.

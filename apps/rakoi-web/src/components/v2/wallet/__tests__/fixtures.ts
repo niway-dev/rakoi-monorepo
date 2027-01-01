@@ -1,5 +1,6 @@
 import type {
   LedgerEntryRow,
+  PaidBillCardRow,
   PendingBillCardRow,
   RecurringBillRow,
   WalletDashboardRow,
@@ -47,6 +48,14 @@ export function pendingRow(overrides: Partial<PendingBillCardRow> = {}): Pending
   };
 }
 
+export function paidRow(overrides: Partial<PaidBillCardRow> = {}): PaidBillCardRow {
+  return {
+    ...pendingRow({ status: "confirmed" }),
+    paidAt: "2026-12-12T17:00:00.000Z",
+    ...overrides,
+  };
+}
+
 export function billRow(overrides: Partial<RecurringBillRow> = {}): RecurringBillRow {
   return {
     id: "b-rent",
@@ -62,6 +71,18 @@ export function billRow(overrides: Partial<RecurringBillRow> = {}): RecurringBil
   };
 }
 
+/** As the server adds them up: the month's confirmed entries, by currency. */
+function serverTotals(entries: LedgerEntryRow[]): WalletDashboardRow["totalsByCurrency"] {
+  const totals = new Map<string, WalletDashboardRow["totalsByCurrency"][number]>();
+  for (const { currency, type, amount } of entries) {
+    const row = totals.get(currency) ?? { currency, totalIn: 0, totalOut: 0 };
+    if (type === "income") row.totalIn += amount;
+    else row.totalOut += amount;
+    totals.set(currency, row);
+  }
+  return [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
 export function dashboard(overrides: Partial<WalletDashboardRow> = {}): WalletDashboardRow {
   return {
     month: "2026-12",
@@ -69,7 +90,10 @@ export function dashboard(overrides: Partial<WalletDashboardRow> = {}): WalletDa
     totalOut: 0,
     netBalance: 0,
     pendingBills: [],
+    paidBills: [],
+    expectedIncome: [],
     recentEntries: [],
+    totalsByCurrency: serverTotals(overrides.recentEntries ?? []),
     ...overrides,
   };
 }
