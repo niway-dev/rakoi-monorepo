@@ -207,6 +207,9 @@ const createExpenseInputSchema = z.object({
     )
     .optional(),
   imageUrl: z.string().url().optional(),
+  // Optional so installed clients keep working: omitted means the group's
+  // currency on create and the expense's current currency on update.
+  currencyCode: z.enum(SUPPORTED_CURRENCIES).optional(),
 });
 
 // --- Group summary schema ---

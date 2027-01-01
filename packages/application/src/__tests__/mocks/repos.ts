@@ -62,6 +62,7 @@ export function mockExpenseRepo(): IExpenseRepository {
     getPayerNamesForExpense: vi.fn(),
     getStats: vi.fn(),
     getStatsByGroupIds: vi.fn(),
+    hasBlockingPaymentForCurrencyChange: vi.fn(),
     delete: vi.fn(),
   } as unknown as IExpenseRepository;
 }

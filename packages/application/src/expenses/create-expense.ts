@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { SPLIT_TYPES, validateSplitAmounts, validateExtras } from "@rakoi/domain/constants";
-import type { SplitType } from "@rakoi/domain/constants";
+import type { Currency, SplitType } from "@rakoi/domain/constants";
 import type { Expense } from "@rakoi/domain/types";
 import { GroupRepo, MemberRepo, ExpenseRepo, NotificationRepo } from "../services";
 import {
@@ -21,6 +21,7 @@ export type CreateExpenseInput = {
   payers: { memberId: string; amount: number }[];
   splits?: { memberId: string; amount: number; extraAmount?: number }[];
   imageUrl?: string;
+  currencyCode?: Currency;
 };
 
 export const createExpense = (
@@ -36,7 +37,7 @@ export const createExpense = (
     const memberRepo = yield* MemberRepo;
     const expenseRepo = yield* ExpenseRepo;
 
-    const { groupId, description, amount, payers, splits, imageUrl } = data;
+    const { groupId, description, amount, payers, splits, imageUrl, currencyCode } = data;
     const splitType = data.splitType ?? SPLIT_TYPES.EVEN;
 
     const membership = yield* Effect.tryPromise({
@@ -107,7 +108,7 @@ export const createExpense = (
           groupId,
           description: description.trim(),
           amount,
-          currencyCode: group!.currencyCode,
+          currencyCode: currencyCode ?? group!.currencyCode,
           splitType,
           imageUrl: imageUrl ?? null,
           createdById: userId,

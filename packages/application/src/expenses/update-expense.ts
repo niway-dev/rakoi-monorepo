@@ -5,7 +5,7 @@ import {
   validateSplitAmounts,
   validateExtras,
 } from "@rakoi/domain/constants";
-import type { SplitType } from "@rakoi/domain/constants";
+import type { Currency, SplitType } from "@rakoi/domain/constants";
 import type { Expense } from "@rakoi/domain/types";
 import { MemberRepo, ExpenseRepo } from "../services";
 import {
@@ -14,6 +14,7 @@ import {
   InvalidPayers,
   InvalidSplits,
   InvalidExtras,
+  CurrencyLockedBySettlements,
   InternalError,
 } from "../errors";
 
@@ -25,6 +26,7 @@ export type UpdateExpenseInput = {
   splitType?: SplitType;
   payers: { memberId: string; amount: number }[];
   splits?: { memberId: string; amount: number; extraAmount?: number }[];
+  currencyCode?: Currency;
 };
 
 export const updateExpense = (
@@ -32,7 +34,13 @@ export const updateExpense = (
   userId: string,
 ): Effect.Effect<
   Expense,
-  NotMember | ExpenseNotFound | InvalidPayers | InvalidSplits | InvalidExtras | InternalError,
+  | NotMember
+  | ExpenseNotFound
+  | InvalidPayers
+  | InvalidSplits
+  | InvalidExtras
+  | CurrencyLockedBySettlements
+  | InternalError,
   MemberRepo | ExpenseRepo
 > =>
   Effect.gen(function* () {
@@ -53,6 +61,22 @@ export const updateExpense = (
       catch: () => new InternalError({ operation: "updateExpense" }),
     });
     if (!existingExpense) yield* Effect.fail(new ExpenseNotFound());
+    const currentExpense = existingExpense!;
+
+    const currencyChanged =
+      data.currencyCode !== undefined && data.currencyCode !== currentExpense.currencyCode;
+    if (currencyChanged) {
+      const locked = yield* Effect.tryPromise({
+        try: () =>
+          expenseRepo.hasBlockingPaymentForCurrencyChange({
+            groupId,
+            currencyCode: currentExpense.currencyCode,
+            createdAfter: currentExpense.createdAt,
+          }),
+        catch: () => new InternalError({ operation: "updateExpense:currencyLock" }),
+      });
+      if (locked) yield* Effect.fail(new CurrencyLockedBySettlements());
+    }
 
     const activeMembers = yield* Effect.tryPromise({
       try: () => memberRepo.getActiveMembers(groupId),
@@ -106,6 +130,7 @@ export const updateExpense = (
           expenseId,
           description: description.trim(),
           amount,
+          currencyCode: data.currencyCode ?? currentExpense.currencyCode,
           splitType,
           payers,
           splits: resolvedSplits,

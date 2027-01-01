@@ -1,4 +1,5 @@
-import { eq, sql, desc, isNull, and, inArray } from "drizzle-orm";
+import { eq, sql, desc, isNull, and, inArray, gte } from "drizzle-orm";
+import { PAYMENT_STATUSES } from "@rakoi/domain/constants";
 import type { IExpenseRepository } from "@rakoi/domain/repositories";
 import {
   expenseTable,
@@ -6,6 +7,8 @@ import {
   expenseSplitTable,
   groupMemberTable,
   groupTable,
+  paymentTable,
+  settlementTable,
 } from "../schema";
 import type { DatabaseClient } from "../client";
 
@@ -62,6 +65,7 @@ export class ExpenseRepository implements IExpenseRepository {
     expenseId: string;
     description: string;
     amount: number;
+    currencyCode: string;
     splitType: string;
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
@@ -69,7 +73,12 @@ export class ExpenseRepository implements IExpenseRepository {
     const [updateResult] = await this.db.batch([
       this.db
         .update(expenseTable)
-        .set({ description: data.description, amount: data.amount, splitType: data.splitType })
+        .set({
+          description: data.description,
+          amount: data.amount,
+          currencyCode: data.currencyCode,
+          splitType: data.splitType,
+        })
         .where(eq(expenseTable.id, data.expenseId))
         .returning(),
       this.db.delete(expensePayerTable).where(eq(expensePayerTable.expenseId, data.expenseId)),
@@ -257,6 +266,33 @@ export class ExpenseRepository implements IExpenseRepository {
       entry.totalsByCurrency.sort((a, b) => a.currency.localeCompare(b.currency));
     }
     return result;
+  }
+
+  async hasBlockingPaymentForCurrencyChange(data: {
+    groupId: string;
+    currencyCode: string;
+    createdAfter: Date;
+  }) {
+    const [row] = await this.db
+      .select({ id: paymentTable.id })
+      .from(paymentTable)
+      .innerJoin(settlementTable, eq(paymentTable.settlementId, settlementTable.id))
+      .innerJoin(groupTable, eq(settlementTable.groupId, groupTable.id))
+      .where(
+        and(
+          eq(settlementTable.groupId, data.groupId),
+          inArray(paymentTable.status, [
+            PAYMENT_STATUSES.CONFIRMED,
+            PAYMENT_STATUSES.PAYMENT_SUBMITTED,
+          ]),
+          isNull(paymentTable.deletedAt),
+          isNull(settlementTable.deletedAt),
+          sql`coalesce(${settlementTable.fromCurrency}, ${groupTable.currencyCode}) = ${data.currencyCode}`,
+          gte(paymentTable.createdAt, data.createdAfter),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   async delete(expenseId: string) {

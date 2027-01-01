@@ -16,10 +16,21 @@ export interface IExpenseRepository {
     expenseId: string;
     description: string;
     amount: number;
+    currencyCode: string;
     splitType: string;
     payers: { memberId: string; amount: number }[];
     splits: { memberId: string; amount: number; extraAmount?: number }[];
   }): Promise<Expense>;
+  /**
+   * True when a payment in `currencyCode` (settlement currency coalesced to the
+   * group's) that is confirmed or submitted, not deleted, and neither is its
+   * settlement, was created on or after `createdAfter`.
+   */
+  hasBlockingPaymentForCurrencyChange(data: {
+    groupId: string;
+    currencyCode: string;
+    createdAfter: Date;
+  }): Promise<boolean>;
   findByIdAndGroup(expenseId: string, groupId: string): Promise<Expense | null>;
   findByGroupId(
     groupId: string,

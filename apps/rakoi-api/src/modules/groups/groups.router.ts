@@ -58,6 +58,7 @@ import {
   InvalidPayers,
   InvalidSplits,
   InvalidExtras,
+  CurrencyLockedBySettlements,
   SettlementNotFound,
   SettlementOverpaid,
   AlreadySettled,
@@ -402,6 +403,12 @@ export const groupsRouter = impl.router({
       }
       if (e instanceof InvalidPayers || e instanceof InvalidSplits || e instanceof InvalidExtras) {
         throw new ORPCError("BAD_REQUEST", { message: String(e) });
+      }
+      if (e instanceof CurrencyLockedBySettlements) {
+        throw new ORPCError("CURRENCY_LOCKED_BY_SETTLEMENTS", {
+          status: 409,
+          message: "Cannot change the currency after payments were made in it",
+        });
       }
       logError("api:updateExpense", String(e), { userId });
       throw new ORPCError("BAD_REQUEST", { message: "Failed to update expense" });

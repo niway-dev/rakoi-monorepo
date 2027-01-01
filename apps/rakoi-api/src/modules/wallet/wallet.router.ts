@@ -45,7 +45,7 @@ import {
 } from "@rakoi/application/wallet";
 import { authMiddleware } from "../../middleware/auth";
 import { env } from "../../env";
-import { LEDGER_ENTRY_TYPE, type LedgerCategory } from "@rakoi/domain/constants";
+import { LEDGER_ENTRY_TYPE, type Currency, type LedgerCategory } from "@rakoi/domain/constants";
 import { currentMonth, isMonthCurrentInAnyTimezone } from "./month";
 
 const db = createDatabaseClient(env.DATABASE_URL);
@@ -206,7 +206,10 @@ export const walletRouter = impl.router({
       const newAmount = splitRow?.amount ?? entry.amount;
 
       const updated = await run(
-        syncLedgerEntry({ entryId: id, newAmount }, userId).pipe(Effect.provide(appLayer)),
+        syncLedgerEntry(
+          { entryId: id, newAmount, currency: expenseRow.currencyCode as Currency },
+          userId,
+        ).pipe(Effect.provide(appLayer)),
       );
       return { data: updated, error: null };
     } catch (e) {

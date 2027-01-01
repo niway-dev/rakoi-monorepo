@@ -128,6 +128,55 @@ describe("createExpense — even split", () => {
   });
 });
 
+describe("createExpense — currency", () => {
+  function setup(expenseCurrency = "PEN") {
+    const ctx = makeLayer();
+    vi.mocked(ctx.member.verifyActiveMembership).mockResolvedValue({ id: "m1" } as never);
+    vi.mocked(ctx.group.findById).mockResolvedValue(
+      makeGroup({ id: "g1", name: "Viaje", currencyCode: "PEN" }),
+    );
+    vi.mocked(ctx.member.getActiveMembers).mockResolvedValue([
+      { memberId: "m1", userId: "u1", displayName: "Ana", isOffline: false },
+      { memberId: "m2", userId: "u2", displayName: "Luis", isOffline: false },
+    ]);
+    vi.mocked(ctx.expense.create).mockResolvedValue(
+      makeExpense({
+        id: "e1",
+        groupId: "g1",
+        currencyCode: expenseCurrency,
+        amount: 1000,
+      }),
+    );
+    return ctx;
+  }
+
+  it("stores the requested currency in a group that uses another", async () => {
+    const { layer, expense } = setup("USD");
+
+    await run(createExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer);
+
+    expect(vi.mocked(expense.create).mock.calls[0]![0]!.currencyCode).toBe("USD");
+  });
+
+  it("uses the group's currency when the input has none", async () => {
+    const { layer, expense } = setup();
+
+    await run(createExpense(BASE_INPUT, "u1"), layer);
+
+    expect(vi.mocked(expense.create).mock.calls[0]![0]!.currencyCode).toBe("PEN");
+  });
+
+  it("notifies with the created expense's currency, not the group's", async () => {
+    const { layer, notification } = setup("USD");
+
+    await run(createExpense({ ...BASE_INPUT, currencyCode: "USD" }, "u1"), layer);
+
+    const rows = vi.mocked(notification.createMany).mock.calls.flatMap(([sent]) => sent);
+    expect(rows[0]!.body).toBe("Your share US$5.00 in Viaje");
+    expect(JSON.parse(rows[0]!.data!).currency).toBe("USD");
+  });
+});
+
 describe("createExpense — amounts split", () => {
   it("accepts splits that sum to the total", async () => {
     const { layer, member, group, expense } = makeLayer();
