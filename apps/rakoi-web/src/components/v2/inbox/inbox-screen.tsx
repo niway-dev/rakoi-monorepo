@@ -26,9 +26,11 @@ import { useInbox } from "./use-inbox";
 const LATER_SHOWN = 3;
 
 const styles = stylex.create({
+  // Both headings can take focus. As wide as their text, the ring stays a rectangle.
   title: {
     fontSize: 34,
     margin: 0,
+    width: "fit-content",
   },
   date: {
     color: colors.mutedForeground,
@@ -77,6 +79,7 @@ const styles = stylex.create({
   calloutTitle: {
     fontSize: 20,
     margin: 0,
+    width: "fit-content",
   },
   actions: {
     display: "flex",
