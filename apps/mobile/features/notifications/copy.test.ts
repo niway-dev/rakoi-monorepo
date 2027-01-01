@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatMoneyForNotification, SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 import { notificationCopy, notificationTarget } from "./copy";
@@ -111,6 +112,19 @@ describe("notificationCopy", () => {
     expect(
       notificationCopy(n("expense_added", "Netflix — S/44.90", "New billing period in Depa"), en),
     ).toEqual({ who: "Netflix", title: "Netflix: S/ 44.90", detail: "New billing period in Depa" });
+  });
+
+  it("parses the formatter's amount for every supported currency", () => {
+    for (const code of SUPPORTED_CURRENCIES) {
+      const formatted = formatMoneyForNotification(12345, code);
+      const spacedAmount = formatted.replace(/^(\D+?)\s*(\d)/, "$1 $2");
+      const result = notificationCopy(
+        n("payment_confirmed", `Diego confirmed your ${formatted} payment`, "In Cusco"),
+        es,
+      );
+      expect(result.title).toBe(es.notifications.paymentConfirmed("Diego", spacedAmount));
+      expect(result.title).not.toBe(`Diego confirmed your ${formatted} payment`);
+    }
   });
 
   it("shows the original text when it does not recognise it", () => {

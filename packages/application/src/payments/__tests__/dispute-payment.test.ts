@@ -186,6 +186,36 @@ describe("disputePayment", () => {
     });
   });
 
+  it("words the dispute notification in the settlement's currency", async () => {
+    const settlementRepo = mockSettlementRepo();
+    vi.mocked(settlementRepo.findById).mockResolvedValue(
+      makeSettlement({ ...testSettlement, fromCurrency: "JPY" }),
+    );
+    const notificationRepo = mockNotificationRepo();
+    const layer = makeLayer({ settlementRepo, notificationRepo });
+    await run(disputePayment(paymentId, undefined, creditorUserId), layer);
+    expect(vi.mocked(notificationRepo.create)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Creditor User disputed your ¥5000 payment",
+      }),
+    );
+  });
+
+  it("uses the group currency when the settlement has none", async () => {
+    const groupRepo = mockGroupRepo();
+    vi.mocked(groupRepo.findById).mockResolvedValue(
+      makeGroup({ id: groupId, name: "Test Group", currencyCode: "USD" }),
+    );
+    const notificationRepo = mockNotificationRepo();
+    const layer = makeLayer({ groupRepo, notificationRepo });
+    await run(disputePayment(paymentId, undefined, creditorUserId), layer);
+    expect(vi.mocked(notificationRepo.create)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Creditor User disputed your US$50.00 payment",
+      }),
+    );
+  });
+
   it("sends dispute reason as notification body when reason is provided", async () => {
     const notificationRepo = mockNotificationRepo();
     vi.mocked(notificationRepo.create).mockResolvedValue({
@@ -223,15 +253,15 @@ describe("disputePayment", () => {
     }
 
     it("uses the currency the debt is in, not the group's", async () => {
-      expect(await titleFor("USD", "PEN")).toBe("Creditor User disputed your $50.00 payment");
+      expect(await titleFor("USD", "PEN")).toBe("Creditor User disputed your US$50.00 payment");
     });
 
     it("uses the group's currency when the settlement has none", async () => {
-      expect(await titleFor(null, "USD")).toBe("Creditor User disputed your $50.00 payment");
+      expect(await titleFor(null, "USD")).toBe("Creditor User disputed your US$50.00 payment");
     });
 
     it("uses the currency's own number of decimals", async () => {
-      expect(await titleFor("JPY", "PEN")).toBe("Creditor User disputed your JPY 5000 payment");
+      expect(await titleFor("JPY", "PEN")).toBe("Creditor User disputed your ¥5000 payment");
     });
 
     it("still writes soles as S/", async () => {

@@ -55,7 +55,7 @@ export function BillingEndMonthEmail({
           {pendingBills.map((b, i) => (
             <Section key={i} style={{ padding: "8px 0", borderBottom: "1px solid #e6e6e6" }}>
               <Text style={{ margin: 0, fontSize: "14px" }}>
-                {b.name} — Day {b.dueDay} — {b.currency} {fmt(b.amount)}
+                {b.name} — Day {b.dueDay} — {b.currency} {fmt(b.amount, b.currency)}
               </Text>
             </Section>
           ))}

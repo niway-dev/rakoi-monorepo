@@ -1,4 +1,5 @@
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Currency } from "@rakoi/domain/constants";
 import { api } from "@/lib/api-client";
 import { track, captureException } from "@/lib/analytics";
 
@@ -25,7 +26,7 @@ export function useGroups() {
 export function useCreateGroup() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { name: string; description?: string; currencyCode?: string }) => {
+    mutationFn: async (data: { name: string; description?: string; currencyCode?: Currency }) => {
       const result = await api.groups.createGroup(data);
       if (result.error) throw new Error(result.error.message);
       return result.data;

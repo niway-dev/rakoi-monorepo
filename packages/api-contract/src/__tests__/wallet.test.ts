@@ -1,5 +1,6 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
+import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 import {
   walletContract,
   pendingBillCardSchema,
@@ -157,6 +158,44 @@ describe("wallet.contract", () => {
     it("includes pendingBills field with array of pending bill cards", () => {
       expect(walletDashboardSchema.shape.pendingBills).toBeDefined();
       expect(walletDashboardSchema.shape.pendingBills).toBeInstanceOf(z.ZodArray);
+    });
+  });
+
+  describe("wallet currency inputs", () => {
+    const entryInput = walletContract.createEntry["~orpc"].inputSchema!;
+    const billInput = walletContract.createBill["~orpc"].inputSchema!;
+    const updateBillInput = walletContract.updateBill["~orpc"].inputSchema!;
+    const updateEntryInput = walletContract.updateEntry["~orpc"].inputSchema!;
+    const entry = {
+      type: "expense",
+      amount: 5000,
+      category: "food",
+      description: "Cena",
+      date: "2026-05-01",
+    };
+    const bill = {
+      name: "Netflix",
+      amount: 5000,
+      category: "services",
+      dueDayOfMonth: 5,
+    };
+    const cases: [string, z.ZodType, (currency: string) => unknown][] = [
+      ["createEntry", entryInput, (currency) => ({ ...entry, currency })],
+      ["createBill", billInput, (currency) => ({ ...bill, currency })],
+      ["updateBill", updateBillInput, (currency) => ({ id: "b-1", currency })],
+      ["updateEntry", updateEntryInput, (currency) => ({ id: "e-1", currency })],
+    ];
+
+    it.each(cases)("%s accepts the ten supported currencies", (_name, schema, build) => {
+      for (const currency of SUPPORTED_CURRENCIES) {
+        expect(schema.safeParse(build(currency)).success).toBe(true);
+      }
+    });
+
+    it.each(cases)("%s rejects an unsupported currency", (_name, schema, build) => {
+      for (const currency of ["BTC", "pen", ""]) {
+        expect(schema.safeParse(build(currency)).success).toBe(false);
+      }
     });
   });
 

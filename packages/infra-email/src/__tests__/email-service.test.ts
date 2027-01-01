@@ -50,8 +50,7 @@ describe("EmailService", () => {
       userName: "Ana",
       month: "May 2026",
       bills: [{ name: "Netflix", amount: 3500, currency: "PEN", dueDay: 5 }],
-      totalAmount: 3500,
-      currency: "PEN",
+      totals: [{ amount: 3500, currency: "PEN" }],
       appUrl: "https://rakoi.app",
     });
 
@@ -69,8 +68,7 @@ describe("EmailService", () => {
       userName: "Ana",
       month: "May 2026",
       bills: [{ name: "Netflix", amount: 3500, currency: "PEN", dueDay: 5 }],
-      totalAmount: 3500,
-      currency: "PEN",
+      totals: [{ amount: 3500, currency: "PEN" }],
       appUrl: "https://rakoi.app",
     });
 

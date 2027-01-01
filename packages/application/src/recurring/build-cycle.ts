@@ -1,4 +1,5 @@
-import { CURRENCY_INFO, NOTIFICATION_TYPES, type Currency } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { formatMoneyForNotification } from "@rakoi/domain/money";
 import { dueDateAfter } from "@rakoi/domain/recurring";
 import type { NewRecurringCycle } from "@rakoi/domain/repositories";
 import type { Group, RecurringConfig } from "@rakoi/domain/types";
@@ -57,9 +58,7 @@ export function buildCycle(input: CycleInput): BuiltCycle {
     participating,
   );
 
-  const { symbol, decimalPlaces } = CURRENCY_INFO[group.currencyCode as Currency];
-  const total = (config.amount / 10 ** decimalPlaces).toFixed(decimalPlaces);
-  const title = `${config.name} — ${symbol}${total}`;
+  const title = `${config.name} — ${formatMoneyForNotification(config.amount, group.currencyCode)}`;
 
   return {
     cycle: {

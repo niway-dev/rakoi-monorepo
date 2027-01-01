@@ -386,7 +386,7 @@ describe("createExpense — notifications", () => {
     await run(createExpense(INPUT, "u1"), layer);
 
     const rows = sent(notification);
-    expect(rows[0]!.body).toBe("Your share $45.00 in Trip to Cusco");
+    expect(rows[0]!.body).toBe("Your share US$45.00 in Trip to Cusco");
     expect(JSON.parse(rows[0]!.data!).currency).toBe("USD");
   });
 

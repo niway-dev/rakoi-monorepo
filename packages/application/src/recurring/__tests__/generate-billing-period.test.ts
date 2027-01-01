@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { Effect } from "effect";
 import { makeBillingPeriod, makeMember } from "@rakoi/domain/testing";
 import { generateBillingPeriod } from "../generate-billing-period";
-import { ana, beto, caro, config, day, setup } from "./fixtures";
+import { ana, beto, caro, config, day, group, setup } from "./fixtures";
 
 const NOW = new Date("2027-01-15T15:00:00.000Z");
 
@@ -71,7 +71,7 @@ describe("generateBillingPeriod", () => {
       {
         userId: "u-ana",
         type: "expense_added",
-        title: "Rent — $9.00",
+        title: "Rent — US$9.00",
         body: "New billing period in Depa",
         data: { group_id: "g1", config_id: "c1" },
       },
@@ -267,5 +267,14 @@ describe("generateBillingPeriod", () => {
       ana.userId,
       beto.userId,
     ]);
+  });
+
+  it("words the billing notification with the currency's own decimals", async () => {
+    const repos = setup();
+    vi.mocked(repos.groupRepo.findById).mockResolvedValue({ ...group, currencyCode: "JPY" });
+
+    await run(repos);
+
+    expect(repos.written()[0]!.notifications[0]!.title).toBe("Rent — ¥900");
   });
 });

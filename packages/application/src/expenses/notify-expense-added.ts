@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { CURRENCY_INFO, NOTIFICATION_TYPES, type Currency } from "@rakoi/domain/constants";
+import { NOTIFICATION_TYPES } from "@rakoi/domain/constants";
+import { formatMoneyForNotification } from "@rakoi/domain/money";
 import type { Expense } from "@rakoi/domain/types";
 import { NotificationRepo } from "../services";
 
@@ -35,13 +36,12 @@ export const notifyExpenseAdded = ({
       try: async () => {
         const actorName = members.find((m) => m.userId === actorId)?.displayName ?? "Someone";
         const shares = new Map(splits.map((s) => [s.memberId, s.amount]));
-        const { symbol, decimalPlaces } = CURRENCY_INFO[expense.currencyCode as Currency];
 
         await repo.createMany(
           members.flatMap(({ memberId, userId, isOffline }) => {
             const share = shares.get(memberId) ?? 0;
             if (!userId || isOffline || userId === actorId || share <= 0) return [];
-            const displayShare = `${symbol}${(share / 10 ** decimalPlaces).toFixed(decimalPlaces)}`;
+            const displayShare = formatMoneyForNotification(share, expense.currencyCode);
             return [
               {
                 userId,

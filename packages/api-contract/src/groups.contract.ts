@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { oc } from "@orpc/contract";
 import type { JsonifiedValue } from "@orpc/openapi-client";
+import { SUPPORTED_CURRENCIES } from "@rakoi/domain/money";
 
 const errorSchema = z.object({ message: z.string(), code: z.string().optional() });
 
@@ -282,7 +283,7 @@ const groupSchema = z.object({
 const createGroupInputSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  currencyCode: z.string().optional(),
+  currencyCode: z.enum(SUPPORTED_CURRENCIES).optional(),
 });
 
 // --- New schemas for expanded routes ---
