@@ -13,8 +13,10 @@ const api = vi.hoisted(() => ({
   deleteGroup: vi.fn(),
   getGroupDetail: vi.fn(),
   getGroupExpenses: vi.fn(),
+  getGroupRecurring: vi.fn(),
   listGroups: vi.fn(),
   removeGroupMember: vi.fn(),
+  toggleRecurringConfig: vi.fn(),
   updateExpense: vi.fn(),
   updateGroup: vi.fn(),
 }));
@@ -26,6 +28,7 @@ import {
   groupDetailQuery,
   groupExpensesQuery,
   groupKeys,
+  groupRecurringQuery,
   settleDebt,
 } from "./hooks";
 
@@ -72,6 +75,7 @@ describe("forgetDeletedGroup", () => {
     for (const id of ["g1", "g2"]) {
       qc.setQueryData(groupKeys.detail(id), { id });
       qc.setQueryData(groupKeys.expenses(id), { id });
+      qc.setQueryData(groupKeys.recurring(id), []);
     }
     qc.setQueryData(walletKeys.bills, []);
     return qc;
@@ -85,6 +89,7 @@ describe("forgetDeletedGroup", () => {
     expect(qc.getQueryData(groupKeys.all)).toEqual([{ id: "g2" }]);
     expect(qc.getQueryState(groupKeys.detail("g1"))).toBeUndefined();
     expect(qc.getQueryState(groupKeys.expenses("g1"))).toBeUndefined();
+    expect(qc.getQueryState(groupKeys.recurring("g1"))).toBeUndefined();
   });
 
   it("leaves the group screens once the list is updated and before dropping its queries", () => {
@@ -104,6 +109,7 @@ describe("forgetDeletedGroup", () => {
     expect(invalidated(qc, walletKeys.bills)).toBe(true);
     expect(invalidated(qc, groupKeys.detail("g2"))).toBe(false);
     expect(invalidated(qc, groupKeys.expenses("g2"))).toBe(false);
+    expect(invalidated(qc, groupKeys.recurring("g2"))).toBe(false);
   });
 
   it("does not invent a list when none was loaded", () => {
@@ -121,6 +127,7 @@ describe("a deleted group that a screen still shows", () => {
     vi.clearAllMocks();
     api.getGroupDetail.mockResolvedValue({ id: "g1" });
     api.getGroupExpenses.mockResolvedValue({ id: "g1" });
+    api.getGroupRecurring.mockResolvedValue({ id: "g1" });
   });
 
   type Build = (
@@ -136,12 +143,14 @@ describe("a deleted group that a screen still shows", () => {
     await tick();
     api.getGroupDetail.mockClear();
     api.getGroupExpenses.mockClear();
+    api.getGroupRecurring.mockClear();
     return { qc, observer, unmount, rerender: () => observer.setOptions(options()) };
   }
 
   it.each<[string, Build, typeof api.getGroupDetail]>([
     ["detail", groupDetailQuery, api.getGroupDetail],
     ["expenses", groupExpensesQuery, api.getGroupExpenses],
+    ["fixed expenses", groupRecurringQuery, api.getGroupRecurring],
   ])("keeps showing its %s and never asks for it again", async (_, build, request) => {
     const screen = await mounted(build);
     forgetDeletedGroup(screen.qc, "g1", () => {});

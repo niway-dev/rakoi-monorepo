@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 import { billToggleHandlers, clearFailedBillToggles, isBillPending } from "./bill-toggle";
@@ -78,7 +78,8 @@ describe("bill toggle mutation", () => {
       { id: "a", active: true },
       { id: "b", active: false },
     ]);
-    expect(invalidate).toHaveBeenLastCalledWith({ queryKey: walletKeys.all });
+    // B is still waiting, so nothing is read again yet.
+    expect(invalidate).not.toHaveBeenCalled();
     expect(isBillPending(qc, "a")).toBe(false);
     expect(isBillPending(qc, "b")).toBe(true);
 
@@ -161,6 +162,43 @@ describe("bill toggle mutation", () => {
     expect(qc.getQueryData<RecurringBill[]>(walletKeys.incomeBills)).toMatchObject([
       { id: "income", active: false },
     ]);
+  });
+
+  it("keeps a waiting switch where it was put when another one is answered first", async () => {
+    const qc = seededClient([bill({ id: "a" }), bill({ id: "b" })]);
+    const server = { a: true, b: true };
+    const read = vi.fn(async () => [
+      bill({ id: "a", active: server.a }),
+      bill({ id: "b", active: server.b }),
+    ]);
+    // The list on screen, which an invalidation reads again.
+    const observer = new QueryObserver(qc, {
+      queryKey: walletKeys.bills,
+      queryFn: read,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    const requestA = deferred<RecurringBill>();
+    const requestB = deferred<RecurringBill>();
+    const toggleA = startToggle(qc, { id: "a", active: false }, () => requestA.promise);
+    await toggleA.started;
+    const toggleB = startToggle(qc, { id: "b", active: false }, () => requestB.promise);
+    await toggleB.started;
+
+    server.a = false;
+    requestA.resolve(bill({ id: "a", active: false }));
+    await toggleA.settled;
+    expect(qc.getQueryData<RecurringBill[]>(walletKeys.bills)).toMatchObject([
+      { id: "a", active: false },
+      { id: "b", active: false },
+    ]);
+    expect(read).not.toHaveBeenCalled();
+
+    server.b = false;
+    requestB.resolve(bill({ id: "b", active: false }));
+    await toggleB.settled;
+    expect(read).toHaveBeenCalledOnce();
+    unsubscribe();
   });
 
   it("invalidates the wallet queries when the toggle succeeds", async () => {

@@ -6,6 +6,7 @@ import type { Catalog } from "@/i18n";
 import { DEFAULT_CURRENCY } from "@/lib/currency-preference";
 import { formatDay } from "@/lib/dates";
 import { formatAmount, formatNet } from "@/lib/format";
+import { frequencyLabel } from "@/lib/frequency-label";
 import type { Locale } from "@/lib/locale-preference";
 
 import type { GroupRecurring, RecurringBill } from "./types";
@@ -129,19 +130,6 @@ export function yearlyShare(amount: number, frequency: string): number {
       return amount;
     default:
       return amount * 12;
-  }
-}
-
-function frequencyLabel(frequency: string, t: Catalog): string | null {
-  switch (frequency) {
-    case RECURRING_FREQUENCIES.WEEKLY:
-      return t.wallet.frequencies.weekly;
-    case RECURRING_FREQUENCIES.BIWEEKLY:
-      return t.wallet.frequencies.biweekly;
-    case RECURRING_FREQUENCIES.YEARLY:
-      return t.wallet.frequencies.yearly;
-    default:
-      return null;
   }
 }
 
@@ -302,7 +290,9 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
     })),
     groups: groupRecurring.map((item) => {
       const base = t.wallet.yourShareOf(item.groupName);
-      const frequency = frequencyLabel(item.frequency, t);
+      // Monthly goes without saying in a list of monthly figures.
+      const frequency =
+        item.frequency === RECURRING_FREQUENCIES.MONTHLY ? null : frequencyLabel(item.frequency, t);
       return {
         key: item.configId,
         groupId: item.groupId,

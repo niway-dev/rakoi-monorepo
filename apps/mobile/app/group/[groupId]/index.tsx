@@ -1,5 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Share2 } from "lucide-react-native";
+import { useState } from "react";
 
 import { IconButton, TextButton } from "@/components/marea/buttons";
 import { useI18n } from "@/components/marea/i18n";
@@ -16,8 +18,16 @@ import {
   myShare,
   payerLabel,
 } from "@/features/expenses/expense-view";
-import { useGroupDetail, useGroupExpenses } from "@/features/expenses/hooks";
+import {
+  groupKeys,
+  useGroupDetail,
+  useGroupExpenses,
+  useRecurringConfigs,
+} from "@/features/expenses/hooks";
+import { FixedSection } from "@/features/groups/fixed-section";
 import { balanceLabel, netLabel } from "@/features/groups/net-summary";
+import { expensesShown } from "@/features/groups/recurring";
+import { clearFailedConfigToggles } from "@/features/groups/recurring-toggle";
 import { formatDay } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
 import { formatAmount, splitAmount } from "@/lib/format";
@@ -29,8 +39,15 @@ export default function GroupScreen() {
   const { locale, t } = useI18n();
   const detail = useGroupDetail(groupId);
   const balances = useGroupExpenses(groupId);
+  // Never waited for: the screen works without the fixed expenses.
+  const recurring = useRecurringConfigs(groupId);
+  const qc = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
 
-  const refresh = () => Promise.all([detail.refetch(), balances.refetch()]);
+  const refresh = () => {
+    clearFailedConfigToggles(qc, groupKeys.recurring(groupId));
+    return Promise.all([detail.refetch(), balances.refetch(), recurring.refetch()]);
+  };
   // Adding an expense while the group refetches could leave a new member out of the split.
   const refetching = detail.isFetching || balances.isFetching;
 
@@ -57,6 +74,7 @@ export default function GroupScreen() {
   );
   const balanceLabelOf = (amount: number) =>
     amount === 0 ? netLabel(0, t) : balanceLabel(amount, t);
+  const list = expensesShown({ expenses, fixed: recurring.data?.length, expanded });
 
   return (
     <Screen
@@ -111,7 +129,9 @@ export default function GroupScreen() {
       <SectionHeading
         top={16}
         action={
-          expenses.length > 0 ? (
+          list.action === "seeAll" ? (
+            <TextButton label={t.group.seeAll(expenses.length)} onPress={() => setExpanded(true)} />
+          ) : list.action === "whereItWent" ? (
             <TextButton
               label={t.group.whereItWent}
               onPress={() => router.push(`/group/${groupId}/spending`)}
@@ -121,7 +141,7 @@ export default function GroupScreen() {
       >
         {t.group.expenses}
       </SectionHeading>
-      {expenses.map((expense, i) => {
+      {list.rows.map((expense, i) => {
         const share = myShare(expense, currentMemberId);
         const rowCurrency = expenseCurrency(expense, currency);
         return (
@@ -141,7 +161,7 @@ export default function GroupScreen() {
                 {formatAmount(expense.amount, rowCurrency)}
               </RowFigure>
             }
-            last={i === expenses.length - 1}
+            last={i === list.rows.length - 1}
             onPress={() => router.push(`/group/${groupId}/expense/${expense.id}`)}
           />
         );
@@ -155,6 +175,13 @@ export default function GroupScreen() {
           <Notice>{t.group.noExpenses}</Notice>
         )
       ) : null}
+      <FixedSection
+        groupId={groupId}
+        query={recurring}
+        members={members}
+        currentMemberId={currentMemberId}
+        currency={currency}
+      />
     </Screen>
   );
 }

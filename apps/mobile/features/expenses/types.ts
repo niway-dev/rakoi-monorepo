@@ -70,6 +70,18 @@ export interface ExpenseRow {
 /** What the API returns after saving an expense: its row, without who paid or the split. */
 export type SavedExpense = Omit<ExpenseRow, "paidBy" | "splits">;
 
+/** An expense a group repeats. The wire also sends its schedule and split. */
+export interface RecurringConfig {
+  id: string;
+  name: string;
+  /** In the group currency: it has none of its own. */
+  amount: number;
+  frequency: string;
+  /** A member id, not a user id. */
+  payerId: string;
+  isActive: boolean;
+}
+
 export interface MemberBreakdown {
   memberId: string;
   displayName: string;
