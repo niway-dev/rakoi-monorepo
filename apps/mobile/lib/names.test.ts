@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
-import { firstName, groupInitials, initials, joinNames, shortNames } from "./names";
+import { firstName, groupInitials, initials, joinNames, listAll, shortNames } from "./names";
 
 describe("initials", () => {
   it("takes the first letter of the first two words", () => {
@@ -69,6 +69,23 @@ describe("joinNames", () => {
   it("joins them in English", () => {
     expect(joinNames(["Lucía", "Diego"], en)).toBe("Lucía and Diego");
     expect(joinNames(["Lucía", "Diego", "You"], en)).toBe("Lucía and 2 more");
+  });
+});
+
+describe("listAll", () => {
+  it("names every item in Spanish", () => {
+    expect(listAll([], es)).toBe("");
+    expect(listAll(["Lucía"], es)).toBe("Lucía");
+    expect(listAll(["Lucía", "Diego"], es)).toBe("Lucía y Diego");
+    expect(listAll(["Lucía", "Diego", "Andrea"], es)).toBe("Lucía, Diego y Andrea");
+    expect(listAll(["A", "B", "C", "D"], es)).toBe("A, B, C y D");
+  });
+
+  it("names every item in English", () => {
+    expect(listAll([], en)).toBe("");
+    expect(listAll(["Lucía"], en)).toBe("Lucía");
+    expect(listAll(["Lucía", "Diego"], en)).toBe("Lucía and Diego");
+    expect(listAll(["Lucía", "Diego", "Andrea"], en)).toBe("Lucía, Diego and Andrea");
   });
 });
 

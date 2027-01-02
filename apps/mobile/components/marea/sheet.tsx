@@ -59,9 +59,24 @@ export function Sheet({
 }
 
 /** "Cancelar" under the main action of a sheet. */
-export function SheetCancel({ label, onPress }: { label?: string; onPress: () => void }) {
+export function SheetCancel({
+  label,
+  disabled,
+  onPress,
+}: {
+  label?: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
   const { t } = useI18n();
-  return <TextButton label={label ?? t.common.cancel} onPress={onPress} style={styles.cancel} />;
+  return (
+    <TextButton
+      label={label ?? t.common.cancel}
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.cancel}
+    />
+  );
 }
 
 interface SheetOption<T extends string> {
@@ -114,6 +129,7 @@ export function ConfirmSheet({
   title,
   body,
   confirm,
+  cancel,
   error,
   loading,
   onConfirm,
@@ -122,6 +138,8 @@ export function ConfirmSheet({
   title: string;
   body: string;
   confirm: string;
+  /** Instead of "Cancelar". */
+  cancel?: string;
   error?: string | null;
   loading?: boolean;
   onConfirm: () => void;
@@ -136,7 +154,7 @@ export function ConfirmSheet({
       </Txt>
       <FormError>{error}</FormError>
       <Cta quiet label={confirm} loading={loading} onPress={onConfirm} />
-      <SheetCancel onPress={onClose} />
+      <SheetCancel label={cancel} disabled={loading} onPress={onClose} />
     </Sheet>
   );
 }

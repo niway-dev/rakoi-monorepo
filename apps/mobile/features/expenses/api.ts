@@ -9,6 +9,7 @@ import type {
   GroupSummary,
   SavedExpense,
   UpdateExpenseInput,
+  UpdateGroupInput,
 } from "./types";
 
 import { unwrap } from "./envelope";
@@ -20,6 +21,23 @@ export async function listGroups(): Promise<GroupSummary[]> {
 export async function createGroup(input: CreateGroupInput): Promise<Group> {
   return unwrap(
     await apiFetch<ApiEnvelope<Group>>("/api/v1/groups", { method: "POST", body: input }),
+  );
+}
+
+export async function updateGroup(groupId: string, input: UpdateGroupInput): Promise<void> {
+  unwrap(
+    await apiFetch<ApiEnvelope<{ updated: boolean }>>(`/api/v1/groups/${groupId}`, {
+      method: "PATCH",
+      body: input,
+    }),
+  );
+}
+
+export async function deleteGroup(groupId: string): Promise<void> {
+  unwrap(
+    await apiFetch<ApiEnvelope<{ deleted: boolean }>>(`/api/v1/groups/${groupId}`, {
+      method: "DELETE",
+    }),
   );
 }
 

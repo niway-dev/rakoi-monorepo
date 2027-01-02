@@ -38,6 +38,7 @@ export interface GroupDetail {
   id: string;
   name: string;
   currencyCode: string;
+  category: string;
   inviteCode: string | null;
   inviteMaxUses: number | null;
   inviteUseCount: number;
@@ -173,6 +174,12 @@ export interface CreateGroupInput {
   name: string;
   description?: string;
   currencyCode?: string;
+}
+
+/** Renaming a group; the API wants the category along with the name. */
+export interface UpdateGroupInput {
+  name: string;
+  category: string;
 }
 
 export interface Group {

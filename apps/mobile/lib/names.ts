@@ -52,5 +52,11 @@ export function joinNames(names: string[], t: Catalog): string {
   return `${names[0]} ${t.common.andMore(names.length - 1)}`;
 }
 
+/** Every item named: "A", "A y B", "A, B y C". */
+export function listAll(items: string[], t: Catalog): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} ${t.common.and} ${items[items.length - 1]}`;
+}
+
 /** "Lucía Paredes" → "Lucía". A blank name stays as it is. */
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
