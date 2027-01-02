@@ -4,6 +4,7 @@ import { es } from "@/i18n/es";
 
 import {
   MonthNotSavedError,
+  amountText,
   buildSavePlan,
   categoryOptions,
   lookupBill,
@@ -39,29 +40,40 @@ const entry = (over: Partial<MonthEntry> = {}): MonthEntry => ({
 const controlsFor = (month: MonthEntry | null): MonthControls =>
   monthControls({ entry: month, bill, income: false });
 
-const form = (over: Partial<EditBillForm> = {}): EditBillForm => ({
-  name: "Luz",
-  category: "utilities",
-  day: 30,
-  amount: "112.40",
-  scope: "month",
-  ...over,
-});
+type FormOver = Partial<Omit<EditBillForm, "amount">> & {
+  amount?: string;
+  /** The month the amount was typed for; by default the one on the screen. */
+  typedFor?: string | null;
+};
+
+/** The form on a screen with these controls; without an amount, nothing was typed. */
+const form = (controls: MonthControls, over: FormOver = {}): EditBillForm => {
+  const { amount, typedFor = controls.entry?.billEntryId ?? null, ...rest } = over;
+  return {
+    name: "Luz",
+    category: "utilities",
+    day: 30,
+    scope: "month",
+    ...rest,
+    amount: amount === undefined ? null : { text: amount, billEntryId: typedFor },
+  };
+};
 
 function plan(over: {
-  form?: Partial<EditBillForm>;
+  form?: FormOver;
   month?: MonthEntry | null;
   saved?: Parameters<typeof buildSavePlan>[0]["saved"];
   opened?: RecurringBill;
 }): SaveRequest[] {
   const opened = over.opened ?? bill;
   const month = over.month === undefined ? entry() : over.month;
+  const controls = monthControls({ entry: month, bill: opened, income: false });
   const result = buildSavePlan(
     {
-      form: form(over.form),
+      form: form(controls, over.form),
       opened,
       saved: over.saved ?? {},
-      controls: monthControls({ entry: month, bill: opened, income: false }),
+      controls,
     },
     es,
   );
@@ -140,6 +152,15 @@ describe("lookupBill", () => {
     expect(lookupBill("b-luz", bills, bills)).toEqual({ status: "missing" });
   });
 
+  it("does not say it is gone while a list has not arrived", () => {
+    // A query paused offline has no data, and is neither fetching nor failed.
+    const paused = { ...settled, data: undefined };
+    const empty = { ...settled, data: [] };
+    expect(lookupBill("b-luz", paused, paused)).toEqual({ status: "loading" });
+    expect(lookupBill("b-luz", empty, paused)).toEqual({ status: "loading" });
+    expect(lookupBill("b-luz", paused, empty)).toEqual({ status: "loading" });
+  });
+
   it("shows the error of a list that failed, instead of saying it is gone", () => {
     const error = new Error("boom");
     const failed = { data: undefined, isFetching: false, isError: true, error };
@@ -189,8 +210,26 @@ describe("monthEntryFor", () => {
     expect(income("2026-12-01T00:00:00.000Z")).toMatchObject({ state: "settled" });
   });
 
+  it("reads a skipped income as skipped", () => {
+    const skipped = { ...card, status: "skipped", paidAt: null };
+    const month = monthEntryFor({ ...empty, expectedIncome: [skipped] }, "b-luz", true);
+    expect(month).toMatchObject({ state: "skipped" });
+    expect(monthControls({ entry: month, bill, income: true })).toEqual({
+      entry: null,
+      action: null,
+      recorded: false,
+      unpaid: false,
+      amount: 8450,
+    });
+  });
+
   it("has no entry for a bill the month does not carry", () => {
     expect(monthEntryFor(empty, "b-luz", false)).toBeNull();
+  });
+
+  it("has no income entry when the API sends no expected income", () => {
+    const old = { pendingBills: [], paidBills: [] } as unknown as typeof empty;
+    expect(monthEntryFor(old, "b-luz", true)).toBeNull();
   });
 });
 
@@ -374,15 +413,81 @@ describe("buildSavePlan", () => {
   });
 
   it("refuses a blank name and an amount that is not above zero", () => {
-    const refuse = (over: Partial<EditBillForm>) =>
+    const refuse = (over: FormOver) =>
       buildSavePlan(
-        { form: form(over), opened: bill, saved: {}, controls: controlsFor(entry()) },
+        {
+          form: form(controlsFor(entry()), over),
+          opened: bill,
+          saved: {},
+          controls: controlsFor(entry()),
+        },
         es,
       );
     expect(refuse({ name: "  " })).toEqual({ error: es.add.descriptionRequired });
     for (const amount of ["", "0", ".", "abc"]) {
       expect(refuse({ amount })).toEqual({ error: es.add.amountInvalid });
     }
+  });
+});
+
+describe("a typed amount when the month changes under it", () => {
+  /** Typed with the unpaid month on screen, where the default is "only this month". */
+  const forMonth = { amount: "99", typedFor: "be-luz" } as const;
+  /** Typed while the month offered no scope, so it was the item's amount. */
+  const forItem = { amount: "99", typedFor: null } as const;
+  const gone = [
+    entry({ state: "skipped" }),
+    entry({ state: "settled" }),
+    entry({ currency: "USD" }),
+    null,
+  ];
+  const shown = (month: MonthEntry | null, over: FormOver) =>
+    amountText(form(controlsFor(month), over), controlsFor(month), "PEN");
+
+  it("never writes one month's amount to the item", () => {
+    for (const month of gone) {
+      expect(plan({ month, form: forMonth })).toEqual([]);
+      expect(shown(month, forMonth)).toBe("84.50");
+    }
+  });
+
+  it("still saves the name and the day", () => {
+    expect(
+      plan({
+        month: entry({ state: "skipped" }),
+        form: { ...forMonth, name: "Luz del sur", day: 5 },
+      }),
+    ).toEqual([billRequest({ name: "Luz del sur", dueDayOfMonth: 5 })]);
+  });
+
+  it("comes back when its month does", () => {
+    expect(shown(entry(), forMonth)).toBe("99");
+    expect(plan({ form: forMonth })).toEqual([overrideRequest(9900)]);
+  });
+
+  it("does not turn the item's amount into one month's after an include", () => {
+    expect(shown(entry(), forItem)).toBe("112.40");
+    expect(plan({ form: forItem })).toEqual([]);
+  });
+
+  it("keeps an amount the person asked to use from now on", () => {
+    const onwards = { scope: "onwards" } as const;
+    for (const month of gone) {
+      expect(shown(month, { ...forMonth, ...onwards })).toBe("99");
+      expect(plan({ month, form: { ...forMonth, ...onwards } })).toEqual([
+        billRequest({ amount: 9900 }),
+      ]);
+    }
+    expect(plan({ form: { ...forItem, ...onwards } })).toEqual([
+      billRequest({ amount: 9900 }),
+      overrideRequest(null),
+    ]);
+  });
+
+  it("is not carried to another month's entry", () => {
+    const other = entry({ billEntryId: "be-other" });
+    expect(shown(other, forMonth)).toBe("112.40");
+    expect(plan({ month: other, form: forMonth })).toEqual([]);
   });
 });
 

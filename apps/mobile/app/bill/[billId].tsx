@@ -23,6 +23,7 @@ import { clearFailedBillToggles, isBillPending } from "@/features/wallet/bill-to
 import type { UpdateBillVariables } from "@/features/wallet/bill-toggle";
 import {
   MonthNotSavedError,
+  amountText,
   buildSavePlan,
   categoryOptions,
   lookupBill,
@@ -45,7 +46,7 @@ import { walletKeys } from "@/features/wallet/query-keys";
 import type { RecurringBill } from "@/features/wallet/types";
 import { monthNameFor } from "@/lib/dates";
 import { errorMessage } from "@/lib/error-message";
-import { centsToInput, currencyExponent, isLongFigure } from "@/lib/format";
+import { isLongFigure } from "@/lib/format";
 
 const subscribeHydrated = () => () => {};
 const getHydrated = () => true;
@@ -131,8 +132,7 @@ function EditForm({
   const [name, setName] = useState(bill.name);
   const [category, setCategory] = useState(bill.category);
   const [day, setDay] = useState(bill.dueDayOfMonth);
-  // Untouched, the field follows the month's figure, also after skip or include.
-  const [typedAmount, setTypedAmount] = useState<string | null>(null);
+  const [typedAmount, setTypedAmount] = useState<EditBillForm["amount"]>(null);
   const [scope, setScope] = useState<EditBillForm["scope"]>("month");
   // What a save that failed halfway already stored.
   const [saved, setSaved] = useState<Parameters<typeof buildSavePlan>[0]["saved"]>({});
@@ -162,7 +162,7 @@ function EditForm({
   const pauseError = pauseFailures[pauseFailures.length - 1] ?? null;
 
   const controls = monthControls({ entry, bill: { ...bill, ...saved }, income });
-  const amount = typedAmount ?? centsToInput(controls.amount, currencyExponent(bill.currency));
+  const amount = amountText({ amount: typedAmount, scope }, controls, bill.currency);
   const monthName = monthNameFor(month, locale);
   const type = income ? LEDGER_ENTRY_TYPE.INCOME : LEDGER_ENTRY_TYPE.EXPENSE;
   const dayChanged = day !== (saved.dueDayOfMonth ?? bill.dueDayOfMonth);
@@ -195,7 +195,7 @@ function EditForm({
     if (inFlight.current || busy) return;
     setError(null);
     const plan = buildSavePlan(
-      { form: { name, category, day, amount, scope }, opened: bill, saved, controls },
+      { form: { name, category, day, amount: typedAmount, scope }, opened: bill, saved, controls },
       t,
     );
     if (!plan.requests) return setError(plan.error);
@@ -280,7 +280,9 @@ function EditForm({
           <AmountInput
             label={t.add.amountLabel}
             value={amount}
-            onChange={(value) => edit(() => setTypedAmount(value))}
+            onChange={(text) =>
+              edit(() => setTypedAmount({ text, billEntryId: controls.entry?.billEntryId ?? null }))
+            }
             currency={bill.currency}
             color={colors.ink}
             disabled={busy}

@@ -3,7 +3,7 @@ import type { LedgerEntryType } from "@rakoi/domain/constants";
 import { categoriesFor } from "@/features/add/add-input";
 import type { Catalog } from "@/i18n";
 import { monthKey } from "@/lib/dates";
-import { currencyExponent, parseAmountToCents } from "@/lib/format";
+import { centsToInput, currencyExponent, parseAmountToCents } from "@/lib/format";
 
 import type { RecurringBill, WalletDashboard } from "./types";
 
@@ -37,7 +37,9 @@ export function lookupBill(id: string, bills: BillList, incomes: BillList): Bill
   }
   if (bills.isFetching || incomes.isFetching) return { status: "loading" };
   const failed = [bills, incomes].find((list) => list.isError);
-  return failed ? { status: "error", error: failed.error } : { status: "missing" };
+  if (failed) return { status: "error", error: failed.error };
+  // A query paused offline is neither fetching nor failed, and has read nothing.
+  return bills.data && incomes.data ? { status: "missing" } : { status: "loading" };
 }
 
 /** What the month on display holds for one item. */
@@ -58,6 +60,7 @@ export function monthEntryFor(
   income: boolean,
 ): MonthEntry | null {
   const own = (card: { billId: string }) => card.billId === billId;
+  const open = (card: { status: string }) => (card.status === "skipped" ? "skipped" : "unpaid");
   const toEntry = (card: Omit<MonthEntry, "state">, state: MonthEntry["state"]): MonthEntry => ({
     state,
     entryId: card.entryId,
@@ -69,11 +72,11 @@ export function monthEntryFor(
   });
 
   if (income) {
-    const card = dashboard.expectedIncome.find(own);
-    return card ? toEntry(card, card.paidAt === null ? "unpaid" : "settled") : null;
+    const card = (dashboard.expectedIncome ?? []).find(own);
+    return card ? toEntry(card, card.paidAt === null ? open(card) : "settled") : null;
   }
   const pending = dashboard.pendingBills.find(own);
-  if (pending) return toEntry(pending, pending.status === "skipped" ? "skipped" : "unpaid");
+  if (pending) return toEntry(pending, open(pending));
   const paid = dashboard.paidBills.find(own);
   return paid ? toEntry(paid, "settled") : null;
 }
@@ -111,13 +114,37 @@ export function monthControls({
   };
 }
 
+/** What the person typed as the amount, and what the screen showed then. */
+export interface TypedAmount {
+  text: string;
+  /** The month entry the amount was typed for; null when it was the item's. */
+  billEntryId: string | null;
+}
+
 export interface EditBillForm {
   name: string;
   category: string;
   day: number;
-  amount: string;
+  /** Null until the person types one. */
+  amount: TypedAmount | null;
   /** Whether a new amount is for the month on display or for the item. */
   scope: "month" | "onwards";
+}
+
+/**
+ * What the amount field shows, and so what is saved. A typed amount stands only
+ * for the month it was typed for: skip, include or a refetch can change that
+ * month under it, and it must not then be stored as something else. Asked for
+ * from now on, it is the item's whatever the month does.
+ */
+export function amountText(
+  { amount, scope }: Pick<EditBillForm, "amount" | "scope">,
+  controls: MonthControls,
+  currency: string,
+): string {
+  const stands =
+    amount && (scope === "onwards" || amount.billEntryId === (controls.entry?.billEntryId ?? null));
+  return stands ? amount.text : centsToInput(controls.amount, currencyExponent(currency));
 }
 
 interface BillPatch {
@@ -156,7 +183,10 @@ export function buildSavePlan(
 ): { requests: SaveRequest[]; error?: never } | { requests?: never; error: string } {
   const name = form.name.trim();
   if (!name) return { error: t.add.descriptionRequired };
-  const amount = parseAmountToCents(form.amount, currencyExponent(opened.currency));
+  const amount = parseAmountToCents(
+    amountText(form, controls, opened.currency),
+    currencyExponent(opened.currency),
+  );
   if (amount === null || amount <= 0) return { error: t.add.amountInvalid };
 
   const current = { ...opened, ...saved };

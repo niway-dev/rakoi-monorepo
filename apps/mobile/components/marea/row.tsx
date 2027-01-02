@@ -71,6 +71,7 @@ export function Row({
           accessibilityRole="button"
           accessibilityLabel={titleAction.label}
           accessibilityHint={caption ?? undefined}
+          disabled={disabled}
           onPress={titleAction.onPress}
           style={({ pressed }) => [styles.main, styles.titleTarget, pressed && styles.pressed]}
         >
