@@ -257,6 +257,7 @@ export const en: Catalog = {
     create: "Create group",
     noResults: "We could not find a group with that name.",
     joinWithCode: "Join with a code",
+    settled: "Settled groups",
   },
   group: {
     openError: "We could not open the group.",
