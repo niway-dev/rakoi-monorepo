@@ -114,6 +114,7 @@ export function ConfirmSheet({
   title,
   body,
   confirm,
+  cancel,
   error,
   loading,
   onConfirm,
@@ -122,6 +123,8 @@ export function ConfirmSheet({
   title: string;
   body: string;
   confirm: string;
+  /** Instead of "Cancelar". */
+  cancel?: string;
   error?: string | null;
   loading?: boolean;
   onConfirm: () => void;
@@ -136,7 +139,7 @@ export function ConfirmSheet({
       </Txt>
       <FormError>{error}</FormError>
       <Cta quiet label={confirm} loading={loading} onPress={onConfirm} />
-      <SheetCancel onPress={onClose} />
+      <SheetCancel label={cancel} onPress={onClose} />
     </Sheet>
   );
 }

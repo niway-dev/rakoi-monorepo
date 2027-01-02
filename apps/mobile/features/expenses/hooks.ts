@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { walletKeys } from "@/features/wallet/query-keys";
 import {
@@ -8,21 +9,27 @@ import {
   createPayment,
   createSettlement,
   deleteExpense,
+  deleteGroup,
   getGroupDetail,
   getGroupExpenses,
   listGroups,
   removeGroupMember,
   updateExpense,
+  updateGroup,
 } from "./api";
 import type {
   CreateExpenseInput,
   CreateGroupInput,
+  GroupSummary,
   SettleDebtInput,
   UpdateExpenseInput,
+  UpdateGroupInput,
 } from "./types";
 
 export const groupKeys = {
+  /** The list of groups, and the prefix of every key below. */
   all: ["groups"] as const,
+  group: (groupId: string) => ["groups", groupId] as const,
   detail: (groupId: string) => ["groups", groupId, "detail"] as const,
   expenses: (groupId: string) => ["groups", groupId, "expenses"] as const,
 };
@@ -36,6 +43,42 @@ export function useCreateGroup() {
   return useMutation({
     mutationFn: (input: CreateGroupInput) => createGroup(input),
     onSuccess: () => qc.invalidateQueries({ queryKey: groupKeys.all }),
+  });
+}
+
+export function useUpdateGroup(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateGroupInput) => updateGroup(groupId, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.all });
+      // Fijos names the group of each share.
+      qc.invalidateQueries({ queryKey: walletKeys.all });
+    },
+  });
+}
+
+/**
+ * Takes a deleted group out of the cache without asking for it again. The order
+ * matters: the list first, so nothing keeps reading the group; then `leave`, which
+ * closes its screens; only then its queries, and the refetches that stay outside it.
+ */
+export function forgetDeletedGroup(qc: QueryClient, groupId: string, leave: () => void): void {
+  qc.setQueryData<GroupSummary[]>(groupKeys.all, (groups) =>
+    groups?.filter((group) => group.id !== groupId),
+  );
+  leave();
+  qc.removeQueries({ queryKey: groupKeys.group(groupId) });
+  // Exact, or the prefix would refetch every group, the deleted one too.
+  qc.invalidateQueries({ queryKey: groupKeys.all, exact: true });
+  qc.invalidateQueries({ queryKey: walletKeys.all });
+}
+
+export function useDeleteGroup(groupId: string, leave: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteGroup(groupId),
+    onSuccess: () => forgetDeletedGroup(qc, groupId, leave),
   });
 }
 
