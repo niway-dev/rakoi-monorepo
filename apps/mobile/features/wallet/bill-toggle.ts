@@ -73,6 +73,28 @@ export function clearFailedBillToggles(qc: QueryClient): void {
   }
 }
 
+// Toggles the server has answered, by their variables: one stays pending while the lists are read.
+const answered = new WeakSet<object>();
+
+/**
+ * Marks a toggle as answered and says whether no other one under `mutationKey` still
+ * waits. Only then are the lists read again: earlier, the read would move the waiting
+ * switches back.
+ */
+export function isLastAnswer(
+  qc: QueryClient,
+  mutationKey: readonly unknown[],
+  variables: object,
+): boolean {
+  answered.add(variables);
+  return (
+    qc.isMutating({
+      mutationKey,
+      predicate: (mutation) => !answered.has(mutation.state.variables as object),
+    }) === 0
+  );
+}
+
 /** Mutation callbacks shared by the hook and its cache-level tests. */
 export function billToggleHandlers(
   qc: QueryClient,
@@ -93,6 +115,9 @@ export function billToggleHandlers(
     ) => {
       rollbackBillToggle(qc, context);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
+    onSettled: (_data, _error, variables: UpdateBillVariables) =>
+      isLastAnswer(qc, walletKeys.updateBill, variables)
+        ? qc.invalidateQueries({ queryKey: walletKeys.all })
+        : undefined,
   };
 }

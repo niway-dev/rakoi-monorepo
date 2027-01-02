@@ -1,8 +1,7 @@
-import { RECURRING_FREQUENCIES } from "@rakoi/domain/constants";
-
 import type { GroupMember, RecurringConfig } from "@/features/expenses/types";
 import type { Catalog } from "@/i18n";
 import { formatAmount } from "@/lib/format";
+import { frequencyLabel } from "@/lib/frequency-label";
 import { shortNames } from "@/lib/names";
 
 import { isGroupAdmin } from "./permissions";
@@ -17,16 +16,6 @@ export interface FixedRow {
   active: boolean;
   /** Label of the switch; null when you cannot pause or resume the item. */
   toggleLabel: string | null;
-}
-
-function frequencyLabel(frequency: string, t: Catalog): string {
-  const labels: Record<string, string> = {
-    [RECURRING_FREQUENCIES.WEEKLY]: t.wallet.frequencies.weekly,
-    [RECURRING_FREQUENCIES.BIWEEKLY]: t.wallet.frequencies.biweekly,
-    [RECURRING_FREQUENCIES.MONTHLY]: t.wallet.frequencies.monthly,
-    [RECURRING_FREQUENCIES.YEARLY]: t.wallet.frequencies.yearly,
-  };
-  return labels[frequency] ?? frequency;
 }
 
 /** The rows of a group's "Fijos". Only admins get a switch: the API refuses anyone else. */
@@ -44,7 +33,7 @@ export function fixedRows(input: {
 
   const captionOf = (config: RecurringConfig) => {
     if (!config.isActive) return t.group.fixedPaused;
-    const frequency = frequencyLabel(config.frequency, t);
+    const frequency = frequencyLabel(config.frequency, t) ?? config.frequency;
     // A member id, not a user id.
     if (config.payerId === currentMemberId) return t.group.fixedYouPay(frequency);
     const payer = names[config.payerId];
@@ -89,4 +78,24 @@ export function fixedListFailed(query: {
 }): boolean {
   // Offline, a first request waits without ever failing.
   return query.isError || (query.data === undefined && query.fetchStatus === "paused");
+}
+
+/**
+ * Whether a list that never arrived is being asked for again, so "Fijos" stays in
+ * place instead of vanishing until the answer.
+ */
+export function fixedListRetrying(
+  query: {
+    data: unknown;
+    errorUpdateCount: number;
+    fetchStatus: "fetching" | "paused" | "idle";
+  },
+  /** The section already said the list could not be read: offline, no error is counted. */
+  failedBefore: boolean,
+): boolean {
+  return (
+    query.data === undefined &&
+    query.fetchStatus === "fetching" &&
+    (failedBefore || query.errorUpdateCount > 0)
+  );
 }

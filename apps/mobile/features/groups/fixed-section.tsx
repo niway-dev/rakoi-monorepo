@@ -1,5 +1,6 @@
 import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { FormError } from "@/components/marea/field";
 import { useI18n } from "@/components/marea/i18n";
@@ -11,7 +12,7 @@ import { groupKeys, useToggleRecurringConfig } from "@/features/expenses/hooks";
 import type { GroupMember, RecurringConfig } from "@/features/expenses/types";
 import { errorMessage } from "@/lib/error-message";
 
-import { fixedListFailed, fixedRows } from "./recurring";
+import { fixedListFailed, fixedListRetrying, fixedRows } from "./recurring";
 import { clearFailedConfigToggles, configToggleKey, isConfigPending } from "./recurring-toggle";
 import type { ToggleConfigVariables } from "./recurring-toggle";
 
@@ -47,8 +48,9 @@ export function FixedSection({
 
   const rows = fixedRows({ configs: query.data ?? [], members, currentMemberId, currency, t });
   const failed = fixedListFailed(query);
-  // Keeps the section in place while "Reintentar" runs on a list that never arrived.
-  const retrying = query.data === undefined && query.errorUpdateCount > 0 && query.isFetching;
+  const [failedBefore, setFailedBefore] = useState(false);
+  if (failed && !failedBefore) setFailedBefore(true);
+  const retrying = fixedListRetrying(query, failedBefore);
   if (rows.length === 0 && !failed && !retrying) return null;
 
   function retry() {

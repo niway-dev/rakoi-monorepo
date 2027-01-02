@@ -109,6 +109,7 @@ describe("forgetDeletedGroup", () => {
     expect(invalidated(qc, walletKeys.bills)).toBe(true);
     expect(invalidated(qc, groupKeys.detail("g2"))).toBe(false);
     expect(invalidated(qc, groupKeys.expenses("g2"))).toBe(false);
+    expect(invalidated(qc, groupKeys.recurring("g2"))).toBe(false);
   });
 
   it("does not invent a list when none was loaded", () => {

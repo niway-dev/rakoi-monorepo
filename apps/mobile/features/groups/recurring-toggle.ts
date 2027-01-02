@@ -1,6 +1,7 @@
 import type { MutationOptions, QueryClient } from "@tanstack/react-query";
 
 import type { RecurringConfig } from "@/features/expenses/types";
+import { isLastAnswer } from "@/features/wallet/bill-toggle";
 import { walletKeys } from "@/features/wallet/query-keys";
 
 /**
@@ -78,10 +79,12 @@ export function configToggleHandlers(
       if (context) setConfigActive(qc, listKey, context.id, context.previous);
     },
     // Billetera's "Fijos" shows your share of each one.
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: listKey }),
-        qc.invalidateQueries({ queryKey: walletKeys.all }),
-      ]),
+    onSettled: (_data, _error, variables: ToggleConfigVariables) =>
+      isLastAnswer(qc, configToggleKey(listKey), variables)
+        ? Promise.all([
+            qc.invalidateQueries({ queryKey: listKey }),
+            qc.invalidateQueries({ queryKey: walletKeys.all }),
+          ])
+        : undefined,
   };
 }

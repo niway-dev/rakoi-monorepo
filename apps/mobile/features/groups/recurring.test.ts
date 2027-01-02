@@ -1,10 +1,11 @@
+import { onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
 import type { GroupMember, RecurringConfig } from "@/features/expenses/types";
 import { en } from "@/i18n/en";
 import { es } from "@/i18n/es";
 
-import { expensesShown, fixedListFailed, fixedRows } from "./recurring";
+import { expensesShown, fixedListFailed, fixedListRetrying, fixedRows } from "./recurring";
 
 const member = (id: string, displayName: string, role = "member"): GroupMember => ({
   id,
@@ -139,5 +140,51 @@ describe("fixedListFailed", () => {
   it("is true for a list that never arrived because the phone is offline", () => {
     expect(fixedListFailed({ data: undefined, isError: false, fetchStatus: "paused" })).toBe(true);
     expect(fixedListFailed({ data: [], isError: false, fetchStatus: "paused" })).toBe(false);
+  });
+});
+
+describe("fixedListRetrying", () => {
+  const state = { data: undefined, errorUpdateCount: 0, fetchStatus: "fetching" } as const;
+
+  it("is false on a first load that has not failed", () => {
+    expect(fixedListRetrying(state, false)).toBe(false);
+  });
+
+  it("is true while a list that never arrived is asked for again", () => {
+    expect(fixedListRetrying({ ...state, errorUpdateCount: 1 }, false)).toBe(true);
+  });
+
+  it("is false once the list arrived, or while nothing is running", () => {
+    expect(fixedListRetrying({ ...state, data: [] }, true)).toBe(false);
+    expect(fixedListRetrying({ ...state, fetchStatus: "idle" }, true)).toBe(false);
+    expect(fixedListRetrying({ ...state, fetchStatus: "paused" }, true)).toBe(false);
+  });
+
+  // Offline, the first load waits without failing, so there is no error to count.
+  it("is true when a first load that waited for the connection goes out", async () => {
+    const qc = new QueryClient();
+    qc.mount();
+    onlineManager.setOnline(false);
+    const observer = new QueryObserver(qc, {
+      queryKey: ["fixed"],
+      queryFn: () => new Promise<never[]>(() => {}),
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      const offline = observer.getCurrentResult();
+      expect(fixedListFailed(offline)).toBe(true);
+      onlineManager.setOnline(true);
+      void observer.refetch();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const retried = observer.getCurrentResult();
+      expect(retried.fetchStatus).toBe("fetching");
+      expect(retried.errorUpdateCount).toBe(0);
+      expect(fixedListRetrying(retried, true)).toBe(true);
+    } finally {
+      unsubscribe();
+      onlineManager.setOnline(true);
+      qc.unmount();
+      qc.clear();
+    }
   });
 });

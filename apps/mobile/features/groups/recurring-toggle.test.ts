@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 import type { RecurringConfig } from "@/features/expenses/types";
@@ -83,6 +83,94 @@ describe("group recurring toggle", () => {
     second.request.resolve();
     await second.settled;
     expect(active(qc)).toEqual([true, false]);
+  });
+
+  // The list on screen, which an invalidation reads again from `server`.
+  function watchList(qc: QueryClient) {
+    const server = { a: true, b: true };
+    const read = vi.fn(async () => [config("a", server.a), config("b", server.b)]);
+    const observer = new QueryObserver(qc, {
+      queryKey: LIST,
+      queryFn: read,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    return { server, read, unsubscribe };
+  }
+
+  it("keeps a waiting switch where it was put when another one is answered first", async () => {
+    const qc = seededClient();
+    const list = watchList(qc);
+    const first = startToggle(qc, { id: "a", active: false });
+    await first.started;
+    const second = startToggle(qc, { id: "b", active: false });
+    await second.started;
+
+    list.server.a = false;
+    first.request.resolve();
+    await first.settled;
+    expect(active(qc)).toEqual([false, false]);
+    expect(list.read).not.toHaveBeenCalled();
+
+    list.server.b = false;
+    second.request.resolve();
+    await second.settled;
+    expect(list.read).toHaveBeenCalledOnce();
+    expect(active(qc)).toEqual([false, false]);
+    list.unsubscribe();
+  });
+
+  it("reads the list once when both answers arrive together", async () => {
+    const qc = seededClient();
+    const list = watchList(qc);
+    const first = startToggle(qc, { id: "a", active: false });
+    await first.started;
+    const second = startToggle(qc, { id: "b", active: false });
+    await second.started;
+
+    list.server.a = false;
+    list.server.b = false;
+    first.request.resolve();
+    second.request.resolve();
+    await Promise.all([first.settled, second.settled]);
+    expect(list.read).toHaveBeenCalledOnce();
+    list.unsubscribe();
+  });
+
+  it("reads the list again for a switch pressed while the previous read is running", async () => {
+    const qc = seededClient();
+    const list = watchList(qc);
+    // Billetera's query, still being read, so the first toggle has not finished.
+    const slow = deferred();
+    qc.setQueryData(walletKeys.groupRecurring, []);
+    const readWallet = vi.fn(async (): Promise<never[]> => []);
+    readWallet.mockImplementationOnce(async () => {
+      await slow.promise;
+      return [];
+    });
+    const wallet = new QueryObserver(qc, {
+      queryKey: walletKeys.groupRecurring,
+      queryFn: readWallet,
+      staleTime: Infinity,
+    });
+    const leaveWallet = wallet.subscribe(() => {});
+    const first = startToggle(qc, { id: "a", active: false });
+    await first.started;
+    first.request.resolve();
+    await vi.waitFor(() => expect(list.read).toHaveBeenCalledTimes(1));
+
+    const second = startToggle(qc, { id: "b", active: false });
+    await second.started;
+    list.server.a = false;
+    list.server.b = false;
+    second.request.resolve();
+    await second.settled;
+    expect(list.read).toHaveBeenCalledTimes(2);
+    expect(active(qc)).toEqual([false, false]);
+    slow.resolve();
+    await first.settled;
+    leaveWallet();
+    list.unsubscribe();
   });
 
   it.each(["accepted", "refused"])(
