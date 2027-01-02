@@ -254,6 +254,7 @@ export const es = {
     create: "Crear grupo",
     noResults: "No encontramos un grupo que se llame así.",
     joinWithCode: "Unirme con código",
+    settled: "Grupos a mano",
   },
   group: {
     openError: "No pudimos abrir el grupo.",
