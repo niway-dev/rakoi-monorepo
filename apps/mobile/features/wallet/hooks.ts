@@ -5,6 +5,8 @@ import type { ApiEnvelope } from "@/features/expenses/types";
 import { apiFetch } from "@/lib/api-client";
 import { billToggleHandlers } from "./bill-toggle";
 import type { UpdateBillVariables } from "./bill-toggle";
+import { confirmEntryBody } from "./confirm-entry";
+import type { ConfirmEntryVariables } from "./confirm-entry";
 import { walletKeys } from "./query-keys";
 import type {
   CreateBillInput,
@@ -119,6 +121,22 @@ export function useUnconfirmEntry() {
   });
 }
 
+/** Leave a pending bill out of its month. */
+export function useSkipEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: walletKeys.skipEntry,
+    mutationFn: async (entryId: string) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<LedgerEntry>>(`/api/v1/wallet/entries/${entryId}/skip`, {
+          method: "PATCH",
+          body: {},
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
+  });
+}
+
 /** Bring a skipped bill back to pending. */
 export function useUnskipEntry() {
   const qc = useQueryClient();
@@ -140,12 +158,12 @@ export function useConfirmEntry() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: walletKeys.confirmEntry,
-    mutationFn: async (entryId: string) =>
+    mutationFn: async (variables: ConfirmEntryVariables) =>
       unwrap(
-        await apiFetch<ApiEnvelope<LedgerEntry>>(`/api/v1/wallet/entries/${entryId}/confirm`, {
-          method: "PATCH",
-          body: {},
-        }),
+        await apiFetch<ApiEnvelope<LedgerEntry>>(
+          `/api/v1/wallet/entries/${variables.entryId}/confirm`,
+          { method: "PATCH", body: confirmEntryBody(variables) },
+        ),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
   });

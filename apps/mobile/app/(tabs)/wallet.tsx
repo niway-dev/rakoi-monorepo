@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { IconButton, SmallButton } from "@/components/marea/buttons";
+import { IconButton, SmallButton, TextButton } from "@/components/marea/buttons";
 import { useCurrencyPreference } from "@/components/marea/currency";
 import { Fab } from "@/components/marea/fab";
 import { FormError } from "@/components/marea/field";
@@ -20,9 +20,11 @@ import { Caption, Figure, Txt } from "@/components/marea/text";
 import { useRatesLatest } from "@/features/rates/hooks";
 import { refreshWithRates } from "@/features/rates/refresh";
 import { FixedCostsScreen } from "@/features/wallet/recurring-list";
-import { isEntryActionPending } from "@/features/wallet/entry-actions";
+import { entryIdOf, isEntryActionPending } from "@/features/wallet/entry-actions";
+import type { EntryAction } from "@/features/wallet/entry-actions";
 import {
   useConfirmEntry,
+  useSkipEntry,
   useUnconfirmEntry,
   useUnskipEntry,
   useWalletDashboard,
@@ -101,9 +103,10 @@ function MonthScreen({
   const confirmEntry = useConfirmEntry();
   const unconfirmEntry = useUnconfirmEntry();
   const unskipEntry = useUnskipEntry();
+  const skipEntry = useSkipEntry();
   const pendingConfirm = useMutationState({
     filters: { mutationKey: walletKeys.confirmEntry, status: "pending" },
-    select: (mutation) => mutation.state.variables as string | undefined,
+    select: (mutation) => entryIdOf(mutation.state.variables),
   }).filter((id): id is string => typeof id === "string");
   const pendingUnconfirm = useMutationState({
     filters: { mutationKey: walletKeys.unconfirmEntry, status: "pending" },
@@ -113,6 +116,10 @@ function MonthScreen({
     filters: { mutationKey: walletKeys.unskipEntry, status: "pending" },
     select: (mutation) => mutation.state.variables as string | undefined,
   }).filter((id): id is string => typeof id === "string");
+  const pendingSkip = useMutationState({
+    filters: { mutationKey: walletKeys.skipEntry, status: "pending" },
+    select: (mutation) => mutation.state.variables as string | undefined,
+  }).filter((id): id is string => typeof id === "string");
 
   const state = walletMonthState(month, dashboard.data?.month);
   const nav = state.nav;
@@ -120,9 +127,11 @@ function MonthScreen({
     pendingConfirm.length > 0 ||
     pendingUnconfirm.length > 0 ||
     pendingUnskip.length > 0 ||
+    pendingSkip.length > 0 ||
     confirmEntry.isPending ||
     unconfirmEntry.isPending ||
-    unskipEntry.isPending;
+    unskipEntry.isPending ||
+    skipEntry.isPending;
   const billError = errorInMonth(error, month);
 
   function changeMonth(next: string) {
@@ -201,7 +210,7 @@ function MonthScreen({
     if (row.action === "confirm") {
       return (
         pendingConfirm.includes(row.entryId) ||
-        (confirmEntry.isPending && confirmEntry.variables === row.entryId)
+        (confirmEntry.isPending && entryIdOf(confirmEntry.variables) === row.entryId)
       );
     }
     if (row.action === "unconfirm") {
@@ -219,20 +228,30 @@ function MonthScreen({
     return false;
   }
 
-  function runBillAction(row: BillRowView) {
-    if (!row.entryId || !row.action || inFlight.current || !state.ready) return;
-    if (isEntryActionPending(qc, row.action, row.entryId)) return;
+  function skipPending(row: BillRowView): boolean {
+    if (!row.entryId) return false;
+    return (
+      pendingSkip.includes(row.entryId) ||
+      (skipEntry.isPending && skipEntry.variables === row.entryId)
+    );
+  }
+
+  function runBillAction(row: BillRowView, action: EntryAction) {
+    if (!row.entryId || inFlight.current || !state.ready) return;
+    if (isEntryActionPending(qc, action, row.entryId)) return;
     inFlight.current = true;
     setError(null);
     const entryId = row.entryId;
     const actionMonth = month;
     const isIncome = row.kind === "income" || row.kind === "incomeToday";
     const fallback =
-      row.action === "confirm"
+      action === "confirm"
         ? isIncome
           ? t.wallet.incomeConfirmError
           : t.wallet.confirmError
-        : t.wallet.undoError;
+        : action === "skip"
+          ? t.wallet.skipError
+          : t.wallet.undoError;
     const callbacks = {
       onError: (e: unknown) =>
         setError({ month: actionMonth, message: errorMessage(e, fallback, t) }),
@@ -240,9 +259,10 @@ function MonthScreen({
         inFlight.current = false;
       },
     };
-    if (row.action === "confirm") confirmEntry.mutate(entryId, callbacks);
-    else if (row.action === "unconfirm") unconfirmEntry.mutate(entryId, callbacks);
-    else unskipEntry.mutate(entryId, callbacks);
+    if (action === "confirm") confirmEntry.mutate(row.confirm!, callbacks);
+    else if (action === "unconfirm") unconfirmEntry.mutate(entryId, callbacks);
+    else if (action === "unskip") unskipEntry.mutate(entryId, callbacks);
+    else skipEntry.mutate(entryId, callbacks);
   }
 
   return (
@@ -309,31 +329,50 @@ function MonthScreen({
             </View>
           ) : null}
           {view.bills.rows.map((row, i) => (
-            <Row
+            <View
               key={row.key}
-              title={row.title}
-              caption={row.caption}
-              captionColor={
-                row.kind === "unpaid"
-                  ? undefined
-                  : row.kind === "income" || row.kind === "incomeToday"
-                    ? colors.accentText
-                    : colors.winkText
+              style={
+                i < view.bills.rows.length - 1 && {
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.borderSubtle,
+                }
               }
-              minHeight={68}
-              last={i === view.bills.rows.length - 1}
-              right={
-                row.action && row.actionLabel ? (
-                  <SmallButton
-                    label={row.actionLabel}
-                    accessibilityLabel={row.actionAccessibilityLabel ?? undefined}
-                    loading={rowPending(row)}
-                    disabled={busy || !state.ready}
-                    onPress={() => runBillAction(row)}
-                  />
-                ) : null
-              }
-            />
+            >
+              <Row
+                title={row.title}
+                caption={row.caption}
+                captionColor={
+                  row.kind === "unpaid"
+                    ? undefined
+                    : row.kind === "income" || row.kind === "incomeToday"
+                      ? colors.accentText
+                      : colors.winkText
+                }
+                minHeight={68}
+                last
+                right={
+                  row.action && row.actionLabel ? (
+                    <SmallButton
+                      label={row.actionLabel}
+                      accessibilityLabel={row.actionAccessibilityLabel ?? undefined}
+                      loading={rowPending(row)}
+                      disabled={busy || !state.ready}
+                      onPress={() => runBillAction(row, row.action!)}
+                    />
+                  ) : null
+                }
+              />
+              {row.skip ? (
+                <TextButton
+                  label={row.skip.label}
+                  accessibilityLabel={row.skip.accessibilityLabel}
+                  loading={skipPending(row)}
+                  disabled={busy || !state.ready}
+                  onPress={() => runBillAction(row, "skip")}
+                  style={styles.skip}
+                />
+              ) : null}
+            </View>
           ))}
         </>
       ) : null}
@@ -382,4 +421,6 @@ const styles = StyleSheet.create({
   progress: { height: 6, borderRadius: 3, overflow: "hidden", marginBottom: 4 },
   progressFill: { height: 6, borderRadius: 3 },
   filter: { width: 204 },
+  // Pulled up under the row's text, as the canvas draws it.
+  skip: { marginTop: -8 },
 });

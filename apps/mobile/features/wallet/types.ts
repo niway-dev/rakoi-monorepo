@@ -5,10 +5,15 @@ export interface PendingBill {
   /** Ledger entry to confirm; null when the bill has none for this month. */
   entryId: string | null;
   billEntryId: string;
+  billId: string;
   name: string;
+  /** This month's amount: the override when there is one. */
   amount: number;
+  /** The bill's usual amount. */
+  baseAmount: number;
   currency: string;
   dueDate: string;
+  note: string | null;
   /** Ledger entry status: pending or skipped. */
   status: string;
 }
@@ -26,10 +31,13 @@ export interface PaidBill {
   /** Ledger entry to undo; null when the bill has none for this month. */
   entryId: string | null;
   billEntryId: string;
+  billId: string;
   name: string;
   amount: number;
+  baseAmount: number;
   currency: string;
   dueDate: string;
+  note: string | null;
   /** When the bill was marked as paid. */
   paidAt: string;
 }
@@ -44,10 +52,13 @@ export interface IncomeCard {
   /** Ledger entry to confirm or undo; null when the income has none for this month. */
   entryId: string | null;
   billEntryId: string;
+  billId: string;
   name: string;
   amount: number;
+  baseAmount: number;
   currency: string;
   dueDate: string;
+  note: string | null;
   status: string;
   /** When the income was confirmed; null while it is still waiting. */
   paidAt: string | null;

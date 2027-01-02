@@ -127,6 +127,7 @@ export function IconButton({
 
 export function TextButton({
   label,
+  accessibilityLabel,
   icon,
   color,
   loading,
@@ -135,6 +136,7 @@ export function TextButton({
   style,
 }: PressProps & {
   label: string;
+  accessibilityLabel?: string;
   icon?: LucideIcon;
   color?: string;
   loading?: boolean;
@@ -145,6 +147,7 @@ export function TextButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}

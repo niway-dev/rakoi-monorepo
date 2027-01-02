@@ -17,11 +17,11 @@ function deferred<T>() {
 function startEntryAction(
   qc: QueryClient,
   key: readonly unknown[],
-  entryId: string,
+  variables: unknown,
   mutationFn: () => Promise<unknown>,
 ) {
   const mutation = qc.getMutationCache().build(qc, { mutationKey: key, mutationFn });
-  const settled = mutation.execute(entryId);
+  const settled = mutation.execute(variables);
   settled.catch(() => {});
   return { mutation, settled };
 }
@@ -39,5 +39,32 @@ describe("entry action pending and errors", () => {
     request.resolve({});
     await confirm.settled;
     expect(isEntryActionPending(qc, "confirm", "e1")).toBe(false);
+  });
+});
+
+describe("entry action variables", () => {
+  it.each([
+    ["a plain entry id", "unconfirm", walletKeys.unconfirmEntry, "e1"],
+    ["confirm variables", "confirm", walletKeys.confirmEntry, { entryId: "e1", amount: 100 }],
+    ["a skip", "skip", walletKeys.skipEntry, "e1"],
+  ] as const)("matches %s by entry id", (_name, action, key, variables) => {
+    const qc = new QueryClient();
+    const request = deferred<unknown>();
+    startEntryAction(qc, key, variables, () => request.promise);
+
+    expect(isEntryActionPending(qc, action, "e1")).toBe(true);
+    expect(isEntryActionPending(qc, action, "e2")).toBe(false);
+    request.resolve({});
+  });
+});
+
+describe("skip pending state", () => {
+  it("does not read another action on the entry as a skip", () => {
+    const qc = new QueryClient();
+    const request = deferred<unknown>();
+    startEntryAction(qc, walletKeys.unskipEntry, "e1", () => request.promise);
+
+    expect(isEntryActionPending(qc, "skip", "e1")).toBe(false);
+    request.resolve({});
   });
 });
