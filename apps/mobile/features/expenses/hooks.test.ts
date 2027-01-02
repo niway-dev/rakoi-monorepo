@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { walletKeys } from "@/features/wallet/query-keys";
@@ -21,7 +21,13 @@ const api = vi.hoisted(() => ({
 
 vi.mock("./api", () => api);
 
-import { forgetDeletedGroup, groupKeys, settleDebt } from "./hooks";
+import {
+  forgetDeletedGroup,
+  groupDetailQuery,
+  groupExpensesQuery,
+  groupKeys,
+  settleDebt,
+} from "./hooks";
 
 const step = {
   groupId: "g1",
@@ -104,5 +110,67 @@ describe("forgetDeletedGroup", () => {
     const qc = new QueryClient();
     forgetDeletedGroup(qc, "g1", () => {});
     expect(qc.getQueryData(groupKeys.all)).toBeUndefined();
+  });
+});
+
+// The group screens stay mounted while the transition away from them runs.
+describe("a deleted group that a screen still shows", () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.getGroupDetail.mockResolvedValue({ id: "g1" });
+    api.getGroupExpenses.mockResolvedValue({ id: "g1" });
+  });
+
+  type Build = (
+    qc: QueryClient,
+    groupId: string,
+  ) => { queryKey: readonly unknown[]; queryFn: () => Promise<unknown>; enabled: () => boolean };
+
+  async function mounted(build: Build) {
+    const qc = new QueryClient();
+    const options = () => qc.defaultQueryOptions(build(qc, "g1"));
+    const observer = new QueryObserver(qc, options());
+    const unmount = observer.subscribe(() => {});
+    await tick();
+    api.getGroupDetail.mockClear();
+    api.getGroupExpenses.mockClear();
+    return { qc, observer, unmount, rerender: () => observer.setOptions(options()) };
+  }
+
+  it.each<[string, Build, typeof api.getGroupDetail]>([
+    ["detail", groupDetailQuery, api.getGroupDetail],
+    ["expenses", groupExpensesQuery, api.getGroupExpenses],
+  ])("keeps showing its %s and never asks for it again", async (_, build, request) => {
+    const screen = await mounted(build);
+    forgetDeletedGroup(screen.qc, "g1", () => {});
+    screen.rerender();
+    await screen.qc.invalidateQueries({ queryKey: groupKeys.group("g1") });
+    await tick();
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.observer.getCurrentResult().data).toEqual({ id: "g1" });
+    screen.unmount();
+  });
+
+  it("drops the queries once the screen is gone", async () => {
+    const screen = await mounted(groupDetailQuery);
+    forgetDeletedGroup(screen.qc, "g1", () => {});
+    expect(screen.qc.getQueryState(groupKeys.detail("g1"))).toBeDefined();
+    screen.unmount();
+    await tick();
+    expect(screen.qc.getQueryState(groupKeys.detail("g1"))).toBeUndefined();
+  });
+
+  it("is not requested by a screen that mounts afterwards", async () => {
+    const qc = new QueryClient();
+    forgetDeletedGroup(qc, "g1", () => {});
+    const unmount = new QueryObserver(
+      qc,
+      qc.defaultQueryOptions(groupDetailQuery(qc, "g1")),
+    ).subscribe(() => {});
+    await tick();
+    expect(api.getGroupDetail).not.toHaveBeenCalled();
+    unmount();
   });
 });

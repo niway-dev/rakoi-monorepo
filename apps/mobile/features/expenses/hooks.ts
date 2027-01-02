@@ -58,17 +58,42 @@ export function useUpdateGroup(groupId: string) {
   });
 }
 
+/** Groups deleted from this phone, per client. Their queries never run again. */
+const deletedGroups = new WeakMap<QueryClient, Set<string>>();
+
+/** A function, so a query asks at fetch time and not at the last render. */
+const groupQueryEnabled = (qc: QueryClient, groupId: string) => () =>
+  !!groupId && !deletedGroups.get(qc)?.has(groupId);
+
+/** Removes the queries under `queryKey` as the screens reading them unmount. */
+function removeWhenUnused(qc: QueryClient, queryKey: readonly unknown[]): void {
+  const cache = qc.getQueryCache();
+  const sweep = () => {
+    for (const query of cache.findAll({ queryKey })) {
+      if (query.getObserversCount() === 0) cache.remove(query);
+    }
+    return cache.findAll({ queryKey }).length === 0;
+  };
+  if (sweep()) return;
+  const unsubscribe = cache.subscribe((event) => {
+    if (event.type === "observerRemoved" && sweep()) unsubscribe();
+  });
+}
+
 /**
  * Takes a deleted group out of the cache without asking for it again. The order
  * matters: the list first, so nothing keeps reading the group; then `leave`, which
  * closes its screens; only then its queries, and the refetches that stay outside it.
+ * `leave` does not wait for the transition, so the screens are still mounted: the
+ * queries are switched off at once and removed when the last screen is gone.
  */
 export function forgetDeletedGroup(qc: QueryClient, groupId: string, leave: () => void): void {
+  deletedGroups.set(qc, (deletedGroups.get(qc) ?? new Set()).add(groupId));
   qc.setQueryData<GroupSummary[]>(groupKeys.all, (groups) =>
     groups?.filter((group) => group.id !== groupId),
   );
   leave();
-  qc.removeQueries({ queryKey: groupKeys.group(groupId) });
+  removeWhenUnused(qc, groupKeys.group(groupId));
   // Exact, or the prefix would refetch every group, the deleted one too.
   qc.invalidateQueries({ queryKey: groupKeys.all, exact: true });
   qc.invalidateQueries({ queryKey: walletKeys.all });
@@ -104,20 +129,28 @@ export function useRemoveMember(groupId: string) {
   });
 }
 
-export function useGroupDetail(groupId: string) {
-  return useQuery({
+export function groupDetailQuery(qc: QueryClient, groupId: string) {
+  return {
     queryKey: groupKeys.detail(groupId),
     queryFn: () => getGroupDetail(groupId),
-    enabled: !!groupId,
-  });
+    enabled: groupQueryEnabled(qc, groupId),
+  };
+}
+
+export function groupExpensesQuery(qc: QueryClient, groupId: string) {
+  return {
+    queryKey: groupKeys.expenses(groupId),
+    queryFn: () => getGroupExpenses(groupId),
+    enabled: groupQueryEnabled(qc, groupId),
+  };
+}
+
+export function useGroupDetail(groupId: string) {
+  return useQuery(groupDetailQuery(useQueryClient(), groupId));
 }
 
 export function useGroupExpenses(groupId: string) {
-  return useQuery({
-    queryKey: groupKeys.expenses(groupId),
-    queryFn: () => getGroupExpenses(groupId),
-    enabled: !!groupId,
-  });
+  return useQuery(groupExpensesQuery(useQueryClient(), groupId));
 }
 
 /** Invalidate everything a new/edited/deleted expense affects: the list, the

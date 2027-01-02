@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { ChevronRight, Trash2 } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Cta, TextButton } from "@/components/marea/buttons";
@@ -18,6 +18,7 @@ import type { GroupDetailResult } from "@/features/expenses/types";
 import { isGroupAdmin } from "@/features/groups/permissions";
 import { deleteGroupBody, groupUpdate, peopleCaption } from "@/features/groups/settings";
 import { errorMessage } from "@/lib/error-message";
+import { resetSettled, startOnce } from "@/lib/mutations";
 
 export default function GroupSettingsScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
@@ -60,15 +61,17 @@ function Settings({
     router.dismissTo("/(tabs)/groups");
   });
   const name = typedName ?? group.name;
+  const saving = useRef(false);
+  const deleting = useRef(false);
 
   function handleSave() {
     if (update.isPending) return;
-    update.reset();
+    resetSettled(update);
     if (!name.trim()) return setNameError(t.newGroup.nameError);
     setNameError(null);
     const body = groupUpdate(group, name);
     if (!body) return goBack();
-    update.mutate(body, { onSuccess: goBack });
+    startOnce(saving, (done) => update.mutate(body, { onSuccess: goBack, onSettled: done }));
   }
 
   function askToDelete() {
@@ -128,7 +131,7 @@ function Settings({
             onChangeText={(value) => {
               setTypedName(value);
               setNameError(null);
-              update.reset();
+              resetSettled(update);
             }}
           />
         ) : (
@@ -156,6 +159,7 @@ function Settings({
             icon={Trash2}
             label={t.groupSettings.delete}
             style={styles.delete}
+            disabled={update.isPending}
             onPress={askToDelete}
           />
         ) : null}
@@ -169,7 +173,9 @@ function Settings({
           cancel={t.groupSettings.deleteBack}
           loading={remove.isPending}
           error={remove.isError ? errorMessage(remove.error, t.groupSettings.deleteError, t) : null}
-          onConfirm={() => remove.mutate()}
+          onConfirm={() =>
+            startOnce(deleting, (done) => remove.mutate(undefined, { onSettled: done }))
+          }
           // While the request is out there is no going back from it.
           onClose={() => {
             if (!remove.isPending) setConfirming(false);
