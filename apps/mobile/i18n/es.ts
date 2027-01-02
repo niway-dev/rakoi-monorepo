@@ -547,6 +547,8 @@ export const es = {
       "El monto sigue esta elección. El nombre, la categoría y el día siempre valen para el fijo.",
     onwardsNote: "También cambia en los meses pendientes.",
     recorded: (month: string) => `Lo de ${month} ya está registrado y no cambia.`,
+    monthUnread: (month: string) =>
+      `No pudimos leer ${month}. Si guardas, el monto propio de ese mes no cambia.`,
     include: (month: string) => `Incluir ${month}`,
     pause: "Pausar",
     resume: "Reanudar",

@@ -81,6 +81,18 @@ export function monthEntryFor(
   return paid ? toEntry(paid, "settled") : null;
 }
 
+/**
+ * Whether the form has to say that the month could not be read. It then shows no
+ * month controls and saving leaves the month's own amount as it is.
+ */
+export function monthNotice(
+  dashboard: { data?: { month: string }; isFetching: boolean },
+  month: string,
+): "unread" | "retrying" | null {
+  if (dashboard.data?.month === month) return null;
+  return dashboard.isFetching ? "retrying" : "unread";
+}
+
 export interface MonthControls {
   /** The entry an amount change reaches; null when the scope is not offered. */
   entry: MonthEntry | null;

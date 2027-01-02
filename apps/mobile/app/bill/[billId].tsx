@@ -29,6 +29,7 @@ import {
   lookupBill,
   monthControls,
   monthEntryFor,
+  monthNotice,
   parseMonthParam,
 } from "@/features/wallet/edit-bill";
 import type { EditBillForm, MonthEntry } from "@/features/wallet/edit-bill";
@@ -111,6 +112,8 @@ export default function EditBillScreen() {
       opened={opened}
       month={month}
       entry={entry}
+      notice={monthNotice(dashboard, month)}
+      onRetryMonth={() => void dashboard.refetch()}
       active={lookup.status === "found" ? lookup.bill.active : opened.bill.active}
     />
   );
@@ -120,11 +123,15 @@ function EditForm({
   opened: { bill, income },
   month,
   entry,
+  notice,
+  onRetryMonth,
   active,
 }: {
   opened: OpenedBill;
   month: string;
   entry: MonthEntry | null;
+  notice: ReturnType<typeof monthNotice>;
+  onRetryMonth: () => void;
   active: boolean;
 }) {
   const { colors } = useMarea();
@@ -291,6 +298,17 @@ function EditForm({
         {dayChanged ? <Caption style={styles.note}>{t.editBill.dayFromNext}</Caption> : null}
         {controls.recorded ? (
           <Caption style={styles.note}>{t.editBill.recorded(monthName)}</Caption>
+        ) : null}
+        {notice ? (
+          <>
+            <Caption style={styles.note}>{t.editBill.monthUnread(monthName)}</Caption>
+            <TextButton
+              label={t.common.retry}
+              loading={notice === "retrying"}
+              disabled={busy}
+              onPress={onRetryMonth}
+            />
+          </>
         ) : null}
 
         <View style={styles.name}>

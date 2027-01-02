@@ -549,6 +549,8 @@ export const en: Catalog = {
     sinceNote: "The amount follows this choice. Name, category and day always apply to the item.",
     onwardsNote: "It also changes in the pending months.",
     recorded: (month: string) => `${month} is already recorded and does not change.`,
+    monthUnread: (month: string) =>
+      `We could not read ${month}. Saving will not change that month's own amount.`,
     include: (month: string) => `Include ${month}`,
     pause: "Pause",
     resume: "Resume",

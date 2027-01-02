@@ -10,6 +10,7 @@ import {
   lookupBill,
   monthControls,
   monthEntryFor,
+  monthNotice,
   parseMonthParam,
   sendSaveRequests,
 } from "./edit-bill";
@@ -391,6 +392,21 @@ describe("buildSavePlan", () => {
         saved: { amount: 9900 },
       }),
     ).toEqual([overrideRequest(null)]);
+  });
+
+  it("still clears the month's amount when going back after the item was saved", () => {
+    // The month holds its own amount, equal to the old one, and clearing it failed.
+    // Nothing on screen tells it apart: only the item's saved amount does.
+    expect(
+      plan({
+        month: entry({ amount: 8450 }),
+        form: { amount: "84.50", scope: "onwards" },
+        saved: { amount: 9900 },
+      }),
+    ).toEqual([billRequest({ amount: 8450 }), overrideRequest(null)]);
+  });
+
+  it("retries the month's own amount after only its name was saved", () => {
     expect(plan({ form: { name: "Gas", amount: "99" }, saved: { name: "Gas" } })).toEqual([
       overrideRequest(9900),
     ]);
@@ -488,6 +504,28 @@ describe("a typed amount when the month changes under it", () => {
     const other = entry({ billEntryId: "be-other" });
     expect(shown(other, forMonth)).toBe("112.40");
     expect(plan({ month: other, form: forMonth })).toEqual([]);
+  });
+});
+
+describe("monthNotice", () => {
+  const read = { data: { month: "2026-12" }, isFetching: false };
+
+  it("says nothing once the month was read", () => {
+    expect(monthNotice(read, "2026-12")).toBeNull();
+    // A later refetch, failed or not, keeps what was read.
+    expect(monthNotice({ ...read, isFetching: true }, "2026-12")).toBeNull();
+  });
+
+  it("warns when the month could not be read", () => {
+    expect(monthNotice({ data: undefined, isFetching: false }, "2026-12")).toBe("unread");
+    // Another month's answer, kept on screen while loading, is not this one.
+    expect(monthNotice({ data: { month: "2026-11" }, isFetching: false }, "2026-12")).toBe(
+      "unread",
+    );
+  });
+
+  it("stays while the month is asked for again", () => {
+    expect(monthNotice({ data: undefined, isFetching: true }, "2026-12")).toBe("retrying");
   });
 });
 
