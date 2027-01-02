@@ -68,6 +68,13 @@ describe("groupSections", () => {
     expect(found).toMatchObject({ open: true, canToggle: false });
   });
 
+  it("opens a search that matches both active and settled groups", () => {
+    const found = sections({ query: "a" });
+    expect(names(found.active)).toEqual(["Viaje a Cusco", "Cenas del viernes"]);
+    expect(names(found.settled)).toEqual(["Casa en Máncora", "Cumple de Lucía"]);
+    expect(found).toMatchObject({ open: true, canToggle: false });
+  });
+
   it("returns to what the person had chosen when the search is blank again", () => {
     expect(sections({ query: "   " })).toMatchObject({ open: false, canToggle: true });
     expect(sections({ query: "   ", chosenOpen: true })).toMatchObject({ open: true });
