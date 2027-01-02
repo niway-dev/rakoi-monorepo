@@ -29,6 +29,9 @@ const pendingBill = (overrides: Partial<PendingBill> = {}): PendingBill => ({
   currency: "PEN",
   dueDate: "2026-12-31T00:00:00.000Z",
   status: "pending",
+  billId: "bill1",
+  baseAmount: 1000,
+  note: null,
   ...overrides,
 });
 
@@ -40,6 +43,9 @@ const paidBill = (overrides: Partial<PaidBill> = {}): PaidBill => ({
   currency: "PEN",
   dueDate: "2026-12-12T00:00:00.000Z",
   paidAt: new Date(2026, 11, 30, 10, 0).toISOString(),
+  billId: "bill1",
+  baseAmount: 1000,
+  note: null,
   ...overrides,
 });
 
@@ -52,6 +58,9 @@ const incomeCard = (overrides: Partial<IncomeCard> = {}): IncomeCard => ({
   dueDate: "2026-12-28T00:00:00.000Z",
   status: "pending",
   paidAt: null,
+  billId: "bill1",
+  baseAmount: 1000,
+  note: null,
   ...overrides,
 });
 
@@ -410,6 +419,8 @@ describe("buildWalletMonth bills", () => {
       action: "confirm",
       actionLabel: "Ya entró",
       actionAccessibilityLabel: "Ya entró Sueldo",
+      confirm: { entryId: "le-inc", amount: 420000, note: null },
+      skip: null,
     });
   });
 
@@ -443,6 +454,8 @@ describe("buildWalletMonth bills", () => {
         action: "unconfirm",
         actionLabel: "Deshacer",
         actionAccessibilityLabel: "Deshacer Sueldo",
+        confirm: null,
+        skip: null,
       },
     ]);
     expect(view.bills).toMatchObject({ paid: 0, total: 0, progressLabel: null, visible: true });
@@ -504,6 +517,77 @@ describe("buildWalletMonth bills", () => {
       actionLabel: "Undo",
       actionAccessibilityLabel: "Undo Gym",
     });
+  });
+});
+
+describe("buildWalletMonth confirm and skip", () => {
+  it("confirms with the amount and note the row shows", () => {
+    const view = build({
+      pendingBills: [pendingBill({ amount: 11240, baseAmount: 8450, note: "Con mora" })],
+      expectedIncome: [incomeCard({ amount: 430000, baseAmount: 420000 })],
+    });
+    expect(view.bills.rows.map((row) => row.confirm)).toEqual([
+      { entryId: "le1", amount: 11240, note: "Con mora" },
+      { entryId: "le-inc", amount: 430000, note: null },
+    ]);
+  });
+
+  it("offers to skip an unpaid expense of the current month", () => {
+    const view = build({ pendingBills: [pendingBill()] });
+    expect(view.bills.rows[0]!.skip).toEqual({
+      label: "Omitir este mes",
+      accessibilityLabel: "Omitir Luz en diciembre",
+    });
+  });
+
+  it("names the month when skipping from another month", () => {
+    const view = build({
+      month: "2026-11",
+      pendingBills: [pendingBill({ dueDate: "2026-11-30T00:00:00.000Z" })],
+    });
+    expect(view.bills.rows[0]!.skip).toEqual({
+      label: "Omitir noviembre",
+      accessibilityLabel: "Omitir Luz en noviembre",
+    });
+  });
+
+  it("speaks English", () => {
+    const current = build({ pendingBills: [pendingBill()], locale: "en", t: en });
+    expect(current.bills.rows[0]!.skip).toEqual({
+      label: "Skip this month",
+      accessibilityLabel: "Skip Luz in December",
+    });
+    const earlier = build({
+      month: "2026-11",
+      pendingBills: [pendingBill()],
+      locale: "en",
+      t: en,
+    });
+    expect(earlier.bills.rows[0]!.skip!.label).toBe("Skip November");
+  });
+
+  it("offers no skip for income, paid, skipped or entry-less bills", () => {
+    const view = build({
+      pendingBills: [
+        pendingBill({ billEntryId: "be-skip", status: "skipped" }),
+        pendingBill({ billEntryId: "be-none", entryId: null }),
+      ],
+      paidBills: [paidBill({ billEntryId: "be-paid" })],
+      expectedIncome: [
+        incomeCard(),
+        incomeCard({
+          billEntryId: "be-inc-paid",
+          paidAt: new Date(2026, 11, 30, 10, 0).toISOString(),
+        }),
+      ],
+    });
+    expect(view.bills.rows.map((row) => [row.kind, row.skip])).toEqual([
+      ["unpaid", null],
+      ["paidToday", null],
+      ["skipped", null],
+      ["income", null],
+      ["incomeToday", null],
+    ]);
   });
 });
 

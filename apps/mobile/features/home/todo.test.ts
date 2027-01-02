@@ -70,6 +70,9 @@ const bill = (overrides: Partial<PendingBill> = {}): PendingBill => ({
   currency: "PEN",
   dueDate: "2026-12-31T00:00:00.000Z",
   status: "pending",
+  billId: "bill1",
+  baseAmount: 1000,
+  note: null,
   ...overrides,
 });
 
@@ -82,6 +85,9 @@ const incomeCard = (overrides: Partial<IncomeCard> = {}): IncomeCard => ({
   dueDate: "2026-12-30T00:00:00.000Z",
   status: "pending",
   paidAt: null,
+  billId: "bill1",
+  baseAmount: 1000,
+  note: null,
   ...overrides,
 });
 
@@ -174,7 +180,22 @@ describe("buildTodo", () => {
     expect(lists.now[0]).toMatchObject({
       kind: "bill",
       undo: true,
-      action: { kind: "confirmEntry", entryId: "le-over" },
+      action: { kind: "confirmEntry", entryId: "le-over", amount: 12990, note: null },
+    });
+  });
+
+  it("confirms a bill with the amount and note shown, not its usual amount", () => {
+    const lists = build({
+      wallet: wallet([
+        bill({ entryId: "le-luz", amount: 11240, baseAmount: 8450, note: "Con mora" }),
+      ]),
+    });
+    expect(lists.now[0]!.title).toBe("Luz, S/ 112.40");
+    expect(lists.now[0]!.action).toEqual({
+      kind: "confirmEntry",
+      entryId: "le-luz",
+      amount: 11240,
+      note: "Con mora",
     });
   });
 
@@ -219,7 +240,7 @@ describe("buildTodo", () => {
     expect(lists.now[0]).toMatchObject({
       kind: "income",
       who: "Bono",
-      action: { kind: "confirmEntry", entryId: "le-past" },
+      action: { kind: "confirmEntry", entryId: "le-past", amount: 50000, note: null },
       undo: true,
       groupId: null,
     });
@@ -246,7 +267,7 @@ describe("buildTodo", () => {
         title: "Salary, S/ 4,200.00",
         detail: "Wallet, comes in on day 28",
         actionLabel: "It came in",
-        action: { kind: "confirmEntry", entryId: "le-prev" },
+        action: { kind: "confirmEntry", entryId: "le-prev", amount: 420000, note: null },
         undo: true,
         groupId: null,
       },

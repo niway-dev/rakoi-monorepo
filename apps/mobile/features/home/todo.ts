@@ -7,6 +7,7 @@ import {
 import { withMethod } from "@/features/expenses/payment-methods";
 import type { SimplifiedDebt } from "@/features/expenses/types";
 import type { GroupBalances } from "@/features/notifications/feed";
+import type { ConfirmEntryVariables } from "@/features/wallet/confirm-entry";
 import type { IncomeCard, PendingBill, WalletDashboard } from "@/features/wallet/types";
 import type { Catalog } from "@/i18n";
 import { daysFromToday, dueLabel } from "@/lib/dates";
@@ -27,7 +28,7 @@ export type TodoSection = "now" | "later";
 
 export type TodoAction =
   | { kind: "confirmPayment"; paymentId: string; groupId: string }
-  | { kind: "confirmEntry"; entryId: string }
+  | ({ kind: "confirmEntry" } & ConfirmEntryVariables)
   | { kind: "acceptFriend"; friendshipId: string }
   | {
       kind: "remind";
@@ -126,7 +127,12 @@ function billItems(bills: PendingBill[], locale: Locale, t: Catalog, now: Date):
         title: `${bill.name}, ${formatAmount(bill.amount, bill.currency)}`,
         detail: `${t.tabs.wallet}, ${due.charAt(0).toLowerCase()}${due.slice(1)}`,
         actionLabel: t.wallet.paid,
-        action: { kind: "confirmEntry", entryId: bill.entryId! },
+        action: {
+          kind: "confirmEntry",
+          entryId: bill.entryId!,
+          amount: bill.amount,
+          note: bill.note,
+        },
         undo: true,
         groupId: null,
       };
@@ -153,7 +159,12 @@ function incomeItems(cards: IncomeCard[], t: Catalog, now: Date): TodoItem[] {
         title: `${card.name}, ${formatAmount(card.amount, card.currency)}`,
         detail: `${t.tabs.wallet}, ${enters.charAt(0).toLowerCase()}${enters.slice(1)}`,
         actionLabel: t.wallet.entered,
-        action: { kind: "confirmEntry", entryId: card.entryId! },
+        action: {
+          kind: "confirmEntry",
+          entryId: card.entryId!,
+          amount: card.amount,
+          note: card.note,
+        },
         undo: true,
         groupId: null,
       };

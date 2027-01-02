@@ -30,7 +30,7 @@ import { isRemindPending, withHandled } from "@/features/home/todo";
 import type { HandledEntry, TodoItem, TodoSection } from "@/features/home/todo";
 import { useRatesLatest } from "@/features/rates/hooks";
 import { refreshWithRates } from "@/features/rates/refresh";
-import { isEntryActionPending } from "@/features/wallet/entry-actions";
+import { entryIdOf, isEntryActionPending } from "@/features/wallet/entry-actions";
 import { useConfirmEntry, useUnconfirmEntry } from "@/features/wallet/hooks";
 import { walletKeys } from "@/features/wallet/query-keys";
 import { apiErrorStatus, errorMessage } from "@/lib/error-message";
@@ -122,12 +122,16 @@ export default function HomeScreen() {
   const remind = useRemindDebt();
   const pendingConfirmEntries = useMutationState({
     filters: { mutationKey: walletKeys.confirmEntry, status: "pending" },
-    select: (mutation) => mutation.state.variables as string | undefined,
+    select: (mutation) => entryIdOf(mutation.state.variables),
   }).filter((id): id is string => typeof id === "string");
   const pendingUnconfirmEntries = useMutationState({
     filters: { mutationKey: walletKeys.unconfirmEntry, status: "pending" },
     select: (mutation) => mutation.state.variables as string | undefined,
   }).filter((id): id is string => typeof id === "string");
+  // A bill being skipped in Billetera is not confirmed from here meanwhile.
+  const skippingEntries = useMutationState({
+    filters: { mutationKey: walletKeys.skipEntry, status: "pending" },
+  });
   const [handled, setHandled] = useState<Record<string, HandledEntry>>({});
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [request, setRequest] = useState<{ who: string; friendshipId: string } | null>(null);
@@ -211,6 +215,7 @@ export default function HomeScreen() {
     unconfirmEntry.isPending ||
     pendingConfirmEntries.length > 0 ||
     pendingUnconfirmEntries.length > 0 ||
+    skippingEntries.length > 0 ||
     acceptFriend.isPending ||
     remind.isPending;
 
@@ -242,7 +247,10 @@ export default function HomeScreen() {
         { onSuccess: done, onSettled: settled },
       );
     } else if (action.kind === "confirmEntry") {
-      confirmEntry.mutate(action.entryId, { onSuccess: done, onSettled: settled });
+      confirmEntry.mutate(
+        { entryId: action.entryId, amount: action.amount, note: action.note },
+        { onSuccess: done, onSettled: settled },
+      );
     } else if (action.kind === "acceptFriend") {
       acceptFriend.mutate(
         { friendshipId: action.friendshipId, accept: true },
@@ -290,7 +298,7 @@ export default function HomeScreen() {
     if (action.kind === "confirmEntry") {
       return (
         pendingConfirmEntries.includes(action.entryId) ||
-        (confirmEntry.isPending && confirmEntry.variables === action.entryId)
+        (confirmEntry.isPending && confirmEntry.variables?.entryId === action.entryId)
       );
     }
     if (action.kind === "acceptFriend") {
@@ -367,7 +375,7 @@ export default function HomeScreen() {
           key: "confirmEntry",
           message: errorMessage(
             confirmEntry.error,
-            confirmEntry.variables && incomeEntryIds.has(confirmEntry.variables)
+            confirmEntry.variables && incomeEntryIds.has(confirmEntry.variables.entryId)
               ? t.wallet.incomeConfirmError
               : t.wallet.confirmError,
             t,

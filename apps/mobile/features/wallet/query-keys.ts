@@ -10,4 +10,5 @@ export const walletKeys = {
   confirmEntry: ["wallet", "entry", "confirm"] as const,
   unconfirmEntry: ["wallet", "entry", "unconfirm"] as const,
   unskipEntry: ["wallet", "entry", "unskip"] as const,
+  skipEntry: ["wallet", "entry", "skip"] as const,
 };

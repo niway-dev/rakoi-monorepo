@@ -17,6 +17,7 @@ import {
 import { formatAmount, formatNet } from "@/lib/format";
 import type { Locale } from "@/lib/locale-preference";
 
+import type { ConfirmEntryVariables } from "./confirm-entry";
 import type { CurrencyTotal, IncomeCard, LedgerEntry, PaidBill, PendingBill } from "./types";
 
 export type WalletFilter = "all" | "in" | "out";
@@ -98,6 +99,10 @@ export interface BillRowView {
   action: BillAction | null;
   actionLabel: string | null;
   actionAccessibilityLabel: string | null;
+  /** What the confirm action sends; null on rows that are not confirmed. */
+  confirm: ConfirmEntryVariables | null;
+  /** The quiet second action of an unpaid expense. */
+  skip: { label: string; accessibilityLabel: string } | null;
 }
 
 export interface BillsView {
@@ -222,12 +227,14 @@ function billsView(input: {
   pendingBills: PendingBill[];
   paidBills: PaidBill[];
   expectedIncome: IncomeCard[];
+  month: string;
   monthLong: string;
   locale: Locale;
   t: Catalog;
   now: Date;
 }): BillsView {
-  const { monthLong, locale, t, now } = input;
+  const { month, monthLong, locale, t, now } = input;
+  const skipText = month === monthKey(now) ? t.wallet.skipThisMonth : t.wallet.skipMonth(monthLong);
   const pending = byBillEntry(input.pendingBills);
   const paidBills = byBillEntry(input.paidBills);
   const income = byBillEntry(input.expectedIncome);
@@ -259,6 +266,13 @@ function billsView(input: {
         action: hasEntry ? "confirm" : null,
         actionLabel: hasEntry ? t.wallet.paid : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.paidLabel(bill.name) : null,
+        confirm:
+          bill.entryId !== null
+            ? { entryId: bill.entryId, amount: bill.amount, note: bill.note }
+            : null,
+        skip: hasEntry
+          ? { label: skipText, accessibilityLabel: t.wallet.skipLabel(bill.name, monthLong) }
+          : null,
       };
     }),
     ...paidToday.map((bill): BillRowView => {
@@ -272,6 +286,8 @@ function billsView(input: {
         action: hasEntry ? "unconfirm" : null,
         actionLabel: hasEntry ? t.wallet.undo : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
+        confirm: null,
+        skip: null,
       };
     }),
     ...skipped.map((bill): BillRowView => {
@@ -285,6 +301,8 @@ function billsView(input: {
         action: hasEntry ? "unskip" : null,
         actionLabel: hasEntry ? t.wallet.undo : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
+        confirm: null,
+        skip: null,
       };
     }),
     ...incomePending.map((card): BillRowView => {
@@ -298,6 +316,11 @@ function billsView(input: {
         action: hasEntry ? "confirm" : null,
         actionLabel: hasEntry ? t.wallet.entered : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.enteredLabel(card.name) : null,
+        confirm:
+          card.entryId !== null
+            ? { entryId: card.entryId, amount: card.amount, note: card.note }
+            : null,
+        skip: null,
       };
     }),
     ...incomeToday.map((card): BillRowView => {
@@ -311,6 +334,8 @@ function billsView(input: {
         action: hasEntry ? "unconfirm" : null,
         actionLabel: hasEntry ? t.wallet.undo : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(card.name) : null,
+        confirm: null,
+        skip: null,
       };
     }),
   ];
@@ -378,6 +403,7 @@ export function buildWalletMonth(input: WalletMonthInput): WalletMonthView {
       pendingBills: input.pendingBills,
       paidBills: input.paidBills,
       expectedIncome: input.expectedIncome ?? [],
+      month: input.month,
       monthLong,
       locale: input.locale,
       t: input.t,
