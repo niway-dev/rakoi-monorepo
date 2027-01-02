@@ -34,6 +34,8 @@ export interface RecurringBillRowView {
   amount: string;
   active: boolean;
   toggleLabel: string;
+  /** Label of the title, which opens the item. */
+  editLabel: string;
 }
 
 export interface RecurringGroupRowView {
@@ -51,6 +53,8 @@ export interface RecurringIncomeRowView {
   amount: string;
   active: boolean;
   toggleLabel: string;
+  /** Label of the title, which opens the item. */
+  editLabel: string;
 }
 
 export interface RecurringFreeOtherView {
@@ -284,6 +288,7 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
       amount: formatNet(bill.amount, bill.currency),
       active: bill.active,
       toggleLabel: t.wallet.fixedToggleLabel(bill.name),
+      editLabel: t.wallet.editLabel(bill.name),
     })),
     free,
     bills: bills.map((bill) => ({
@@ -293,6 +298,7 @@ export function buildRecurringView(input: RecurringViewInput): RecurringView {
       amount: formatAmount(bill.amount, bill.currency),
       active: bill.active,
       toggleLabel: t.wallet.fixedToggleLabel(bill.name),
+      editLabel: t.wallet.editLabel(bill.name),
     })),
     groups: groupRecurring.map((item) => {
       const base = t.wallet.yourShareOf(item.groupName);

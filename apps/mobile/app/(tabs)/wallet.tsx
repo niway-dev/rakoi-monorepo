@@ -265,6 +265,10 @@ function MonthScreen({
     else skipEntry.mutate(entryId, callbacks);
   }
 
+  function editAmount(billId: string) {
+    router.push({ pathname: "/bill/[billId]", params: { billId, month: data.month } });
+  }
+
   return (
     <Screen
       header={header}
@@ -362,6 +366,15 @@ function MonthScreen({
                   ) : null
                 }
               />
+              {row.change ? (
+                <TextButton
+                  label={row.change.label}
+                  accessibilityLabel={row.change.accessibilityLabel}
+                  disabled={busy || !state.ready}
+                  onPress={() => editAmount(row.change!.billId)}
+                  style={styles.underRow}
+                />
+              ) : null}
               {row.skip ? (
                 <TextButton
                   label={row.skip.label}
@@ -369,7 +382,7 @@ function MonthScreen({
                   loading={skipPending(row)}
                   disabled={busy || !state.ready}
                   onPress={() => runBillAction(row, "skip")}
-                  style={styles.skip}
+                  style={row.change ? styles.secondUnderRow : styles.underRow}
                 />
               ) : null}
             </View>
@@ -422,5 +435,6 @@ const styles = StyleSheet.create({
   progressFill: { height: 6, borderRadius: 3 },
   filter: { width: 204 },
   // Pulled up under the row's text, as the canvas draws it.
-  skip: { marginTop: -8 },
+  underRow: { marginTop: -8 },
+  secondUnderRow: { marginTop: -10 },
 });

@@ -7,6 +7,8 @@ import { billToggleHandlers } from "./bill-toggle";
 import type { UpdateBillVariables } from "./bill-toggle";
 import { confirmEntryBody } from "./confirm-entry";
 import type { ConfirmEntryVariables } from "./confirm-entry";
+import { sendSaveRequests } from "./edit-bill";
+import type { SaveRequest } from "./edit-bill";
 import { walletKeys } from "./query-keys";
 import type {
   CreateBillInput,
@@ -74,6 +76,37 @@ export function useUpdateBill() {
           body: { active },
         }),
       ),
+  });
+}
+
+/** Save the edit screen of a fixed item; the requests come from `buildSavePlan`. */
+export function useSaveBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: walletKeys.saveBill,
+    mutationFn: (requests: SaveRequest[]) =>
+      sendSaveRequests(requests, async ({ path, body }) =>
+        unwrap(await apiFetch<ApiEnvelope<unknown>>(path, { method: "PATCH", body })),
+      ),
+    // A save that failed halfway changed the item too.
+    onSettled: () => qc.invalidateQueries({ queryKey: walletKeys.all }),
+  });
+}
+
+export function useDeleteBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: walletKeys.deleteBill,
+    mutationFn: async (id: string) =>
+      unwrap(
+        await apiFetch<ApiEnvelope<{ ok: boolean }>>(`/api/v1/wallet/bills/${id}`, {
+          method: "DELETE",
+        }),
+      ),
+    // Not awaited: the screen leaves at once instead of reading the deleted item again.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: walletKeys.all });
+    },
   });
 }
 

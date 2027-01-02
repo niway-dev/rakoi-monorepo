@@ -101,7 +101,9 @@ export interface BillRowView {
   actionAccessibilityLabel: string | null;
   /** What the confirm action sends; null on rows that are not confirmed. */
   confirm: ConfirmEntryVariables | null;
-  /** The quiet second action of an unpaid expense. */
+  /** Opens the item to change this month's amount; unpaid expenses only. */
+  change: { billId: string; label: string; accessibilityLabel: string } | null;
+  /** The quiet last action of an unpaid expense. */
   skip: { label: string; accessibilityLabel: string } | null;
 }
 
@@ -270,6 +272,11 @@ function billsView(input: {
           bill.entryId !== null
             ? { entryId: bill.entryId, amount: bill.amount, note: bill.note }
             : null,
+        change: {
+          billId: bill.billId,
+          label: t.wallet.changeAmount,
+          accessibilityLabel: t.wallet.changeAmountLabel(bill.name),
+        },
         skip: hasEntry
           ? { label: skipText, accessibilityLabel: t.wallet.skipLabel(bill.name, monthLong) }
           : null,
@@ -287,6 +294,7 @@ function billsView(input: {
         actionLabel: hasEntry ? t.wallet.undo : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
         confirm: null,
+        change: null,
         skip: null,
       };
     }),
@@ -302,6 +310,7 @@ function billsView(input: {
         actionLabel: hasEntry ? t.wallet.undo : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(bill.name) : null,
         confirm: null,
+        change: null,
         skip: null,
       };
     }),
@@ -320,6 +329,7 @@ function billsView(input: {
           card.entryId !== null
             ? { entryId: card.entryId, amount: card.amount, note: card.note }
             : null,
+        change: null,
         skip: null,
       };
     }),
@@ -335,6 +345,7 @@ function billsView(input: {
         actionLabel: hasEntry ? t.wallet.undo : null,
         actionAccessibilityLabel: hasEntry ? t.wallet.undoLabel(card.name) : null,
         confirm: null,
+        change: null,
         skip: null,
       };
     }),

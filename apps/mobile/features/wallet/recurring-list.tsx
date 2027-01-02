@@ -101,6 +101,8 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
     locale,
     incomeReady,
   });
+  const edit = (billId: string) => router.push({ pathname: "/bill/[billId]", params: { billId } });
+
   function toggle(id: string, active: boolean, kind: "bill" | "income") {
     const ready = kind === "income" ? incomeReady : billsReady;
     if (!ready || pendingIds.has(id) || isBillPending(qc, id)) return;
@@ -168,6 +170,7 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
               key={`income:${row.id}`}
               title={row.title}
               caption={row.caption}
+              titleAction={{ label: row.editLabel, onPress: () => edit(row.id) }}
               minHeight={64}
               last={
                 i === view.income.length - 1 && view.bills.length === 0 && view.groups.length === 0
@@ -190,6 +193,7 @@ export function FixedCostsScreen({ switcher }: { switcher: ReactNode }) {
               key={row.id}
               title={row.title}
               caption={row.caption}
+              titleAction={{ label: row.editLabel, onPress: () => edit(row.id) }}
               minHeight={64}
               last={i === view.bills.length - 1 && view.groups.length === 0}
               right={

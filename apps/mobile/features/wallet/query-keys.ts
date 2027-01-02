@@ -6,6 +6,9 @@ export const walletKeys = {
   bills: ["wallet", "bills"] as const,
   incomeBills: ["wallet", "bills", "income"] as const,
   updateBill: ["wallet", "bills", "update"] as const,
+  // Apart from `updateBill`, which drives the switches of Fijos.
+  saveBill: ["wallet", "bill", "save"] as const,
+  deleteBill: ["wallet", "bill", "delete"] as const,
   groupRecurring: ["wallet", "group-recurring"] as const,
   confirmEntry: ["wallet", "entry", "confirm"] as const,
   unconfirmEntry: ["wallet", "entry", "unconfirm"] as const,
