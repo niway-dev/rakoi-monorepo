@@ -421,6 +421,7 @@ describe("buildWalletMonth bills", () => {
       actionAccessibilityLabel: "Ya entró Sueldo",
       confirm: { entryId: "le-inc", amount: 420000, note: null },
       skip: null,
+      change: null,
     });
   });
 
@@ -456,6 +457,7 @@ describe("buildWalletMonth bills", () => {
         actionAccessibilityLabel: "Deshacer Sueldo",
         confirm: null,
         skip: null,
+        change: null,
       },
     ]);
     expect(view.bills).toMatchObject({ paid: 0, total: 0, progressLabel: null, visible: true });
@@ -564,6 +566,45 @@ describe("buildWalletMonth confirm and skip", () => {
       t: en,
     });
     expect(earlier.bills.rows[0]!.skip!.label).toBe("Skip November");
+  });
+
+  it("offers to change the amount of every unpaid expense, with or without its entry", () => {
+    const view = build({
+      pendingBills: [
+        pendingBill(),
+        pendingBill({ billEntryId: "be-none", billId: "b-none", entryId: null, name: "Agua" }),
+      ],
+    });
+    expect(view.bills.rows.map((row) => row.change)).toEqual([
+      // Same due date, so by name.
+      { billId: "b-none", label: "Cambiar monto", accessibilityLabel: "Cambiar monto de Agua" },
+      {
+        billId: pendingBill().billId,
+        label: "Cambiar monto",
+        accessibilityLabel: "Cambiar monto de Luz",
+      },
+    ]);
+  });
+
+  it("offers no amount change for income, paid or skipped bills", () => {
+    const view = build({
+      pendingBills: [pendingBill({ billEntryId: "be-skip", status: "skipped" })],
+      paidBills: [paidBill({ billEntryId: "be-paid" })],
+      expectedIncome: [incomeCard()],
+    });
+    expect(view.bills.rows.map((row) => [row.kind, row.change])).toEqual([
+      ["paidToday", null],
+      ["skipped", null],
+      ["income", null],
+    ]);
+  });
+
+  it("names the amount change in English", () => {
+    const view = build({ pendingBills: [pendingBill()], locale: "en", t: en });
+    expect(view.bills.rows[0]!.change).toMatchObject({
+      label: "Change amount",
+      accessibilityLabel: "Change the amount of Luz",
+    });
   });
 
   it("offers no skip for income, paid, skipped or entry-less bills", () => {

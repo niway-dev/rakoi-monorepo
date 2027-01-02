@@ -1,6 +1,8 @@
+import { ChevronRight } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { Icon } from "./icon";
 import { useMarea } from "./theme";
 import { Caption, Figure, Txt } from "./text";
 
@@ -13,6 +15,8 @@ interface RowProps {
   /** Figure, button or icon at the end of the row. */
   right?: ReactNode;
   onPress?: () => void;
+  /** Makes only the text pressable, for a row whose `right` has a control of its own. */
+  titleAction?: { label: string; onPress: () => void };
   disabled?: boolean;
   /** The last row of a list has no line under it. */
   last?: boolean;
@@ -26,6 +30,7 @@ export function Row({
   captionColor,
   right,
   onPress,
+  titleAction,
   disabled,
   last,
   minHeight = 72,
@@ -36,19 +41,44 @@ export function Row({
     { minHeight },
     !last && { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
   ];
+  const heading = (
+    <Txt weight={500} numberOfLines={2} style={titleAction ? styles.actionTitle : undefined}>
+      {title}
+    </Txt>
+  );
+  const text = (
+    <>
+      {titleAction ? (
+        <View style={styles.titleLine}>
+          {heading}
+          <Icon icon={ChevronRight} size={16} color={colors.text2} />
+        </View>
+      ) : (
+        heading
+      )}
+      {caption ? (
+        <Caption numberOfLines={2} {...(captionColor ? { color: captionColor } : {})}>
+          {caption}
+        </Caption>
+      ) : null}
+    </>
+  );
   const content = (
     <>
       {left}
-      <View style={styles.main}>
-        <Txt weight={500} numberOfLines={2}>
-          {title}
-        </Txt>
-        {caption ? (
-          <Caption numberOfLines={2} {...(captionColor ? { color: captionColor } : {})}>
-            {caption}
-          </Caption>
-        ) : null}
-      </View>
+      {titleAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={titleAction.label}
+          accessibilityHint={caption ?? undefined}
+          onPress={titleAction.onPress}
+          style={({ pressed }) => [styles.main, styles.titleTarget, pressed && styles.pressed]}
+        >
+          {text}
+        </Pressable>
+      ) : (
+        <View style={styles.main}>{text}</View>
+      )}
       {right}
     </>
   );
@@ -140,6 +170,9 @@ export function ValueRow({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
   main: { flex: 1, minWidth: 0 },
+  titleTarget: { alignSelf: "stretch", justifyContent: "center" },
+  titleLine: { flexDirection: "row", alignItems: "center", gap: 4 },
+  actionTitle: { flexShrink: 1 },
   figure: { alignItems: "flex-end" },
   value: { flexShrink: 1 },
   pressed: { opacity: 0.6 },

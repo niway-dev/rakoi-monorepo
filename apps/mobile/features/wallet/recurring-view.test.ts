@@ -346,6 +346,7 @@ describe("buildRecurringView rows", () => {
         amount: "S/ 1,450.00",
         active: true,
         toggleLabel: "Alquiler activo",
+        editLabel: "Editar Alquiler",
       },
       {
         id: "b2",
@@ -354,6 +355,7 @@ describe("buildRecurringView rows", () => {
         amount: "S/ 112.40",
         active: false,
         toggleLabel: "Luz activo",
+        editLabel: "Editar Luz",
       },
     ]);
   });
@@ -446,6 +448,7 @@ describe("buildRecurringView income and free monthly", () => {
         amount: "+ S/ 4,200.00",
         active: true,
         toggleLabel: "Sueldo activo",
+        editLabel: "Editar Sueldo",
       },
       {
         id: "i2",
@@ -454,6 +457,7 @@ describe("buildRecurringView income and free monthly", () => {
         amount: "+ S/ 500.00",
         active: false,
         toggleLabel: "Renta extra activo",
+        editLabel: "Editar Renta extra",
       },
     ]);
     expect(view.free).toEqual({
