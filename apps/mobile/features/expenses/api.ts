@@ -7,6 +7,7 @@ import type {
   Group,
   GroupDetailResult,
   GroupSummary,
+  RecurringConfig,
   SavedExpense,
   UpdateExpenseInput,
   UpdateGroupInput,
@@ -99,6 +100,25 @@ export async function getGroupDetail(groupId: string): Promise<GroupDetailResult
 /** Expenses live on the balances endpoint (not group detail). */
 export async function getGroupExpenses(groupId: string): Promise<BalancesData> {
   return unwrap(await apiFetch<ApiEnvelope<BalancesData>>(`/api/v1/groups/${groupId}/balances`));
+}
+
+export async function getGroupRecurring(groupId: string): Promise<RecurringConfig[]> {
+  return unwrap(
+    await apiFetch<ApiEnvelope<RecurringConfig[]>>(`/api/v1/groups/${groupId}/recurring-configs`),
+  );
+}
+
+export async function toggleRecurringConfig(
+  groupId: string,
+  configId: string,
+  active: boolean,
+): Promise<void> {
+  unwrap(
+    await apiFetch<ApiEnvelope<{ active: boolean }>>(
+      `/api/v1/groups/${groupId}/recurring-configs/${configId}/toggle`,
+      { method: "POST", body: { active } },
+    ),
+  );
 }
 
 export async function createExpense(input: CreateExpenseInput): Promise<SavedExpense> {

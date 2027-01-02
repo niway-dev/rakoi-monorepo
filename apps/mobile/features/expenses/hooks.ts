@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
+import { configToggleHandlers } from "@/features/groups/recurring-toggle";
+import type { ToggleConfigVariables } from "@/features/groups/recurring-toggle";
 import { walletKeys } from "@/features/wallet/query-keys";
 import {
   addOfflineMember,
@@ -12,8 +14,10 @@ import {
   deleteGroup,
   getGroupDetail,
   getGroupExpenses,
+  getGroupRecurring,
   listGroups,
   removeGroupMember,
+  toggleRecurringConfig,
   updateExpense,
   updateGroup,
 } from "./api";
@@ -32,6 +36,7 @@ export const groupKeys = {
   group: (groupId: string) => ["groups", groupId] as const,
   detail: (groupId: string) => ["groups", groupId, "detail"] as const,
   expenses: (groupId: string) => ["groups", groupId, "expenses"] as const,
+  recurring: (groupId: string) => ["groups", groupId, "recurring"] as const,
 };
 
 export function useGroups() {
@@ -145,12 +150,35 @@ export function groupExpensesQuery(qc: QueryClient, groupId: string) {
   };
 }
 
+export function groupRecurringQuery(qc: QueryClient, groupId: string) {
+  return {
+    queryKey: groupKeys.recurring(groupId),
+    queryFn: () => getGroupRecurring(groupId),
+    enabled: groupQueryEnabled(qc, groupId),
+  };
+}
+
 export function useGroupDetail(groupId: string) {
   return useQuery(groupDetailQuery(useQueryClient(), groupId));
 }
 
 export function useGroupExpenses(groupId: string) {
   return useQuery(groupExpensesQuery(useQueryClient(), groupId));
+}
+
+/** The group's fixed expenses. */
+export function useRecurringConfigs(groupId: string) {
+  return useQuery(groupRecurringQuery(useQueryClient(), groupId));
+}
+
+/** Pause or resume a fixed expense, moving the switch before the server answers. */
+export function useToggleRecurringConfig(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    ...configToggleHandlers(qc, groupKeys.recurring(groupId)),
+    mutationFn: ({ id, active }: ToggleConfigVariables) =>
+      toggleRecurringConfig(groupId, id, active),
+  });
 }
 
 /** Invalidate everything a new/edited/deleted expense affects: the list, the
